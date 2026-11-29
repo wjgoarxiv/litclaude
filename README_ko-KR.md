@@ -15,7 +15,7 @@ Claude에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말합�
 
 LitClaude를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Claude는 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `handoff`라고 치면 Claude가 기록을 남기고, 다음 세션이 그 기록을 읽고 이어서 합니다.
 
-<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-걸-만들-수-있어요">작업 예시</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> 영상</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./README.md">English</a></p>
+<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-걸-만들-수-있어요">작업 예시</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./README.md">English</a></p>
 
 <!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="Claude Code에서 LitClaude로 요청 하나를 처리하는 무음 반복 영상입니다. 프롬프트 &quot;lit fix the --shout flag so it prints capitals, with a test&quot;를 보내면 훅이 LIT 마크와 LIT IGNITED · lit-loop로 답합니다. 프롬프트 위의 LIT 카드는 PIN, RED, GREEN, VERIFY, REVIEW, RECORD 지도를 그리고 기준은 0/1입니다. 서브에이전트 세 레인이 그 아래에 나타나고 줄무늬 해가 빛의 바다 위에 섭니다. 첫 npm test가 실패하면 지도가 RED로 바뀌고, 고친 뒤에는 통과해 GREEN, VERIFY, REVIEW가 체크됩니다. 카드는 COMPLETE · goal met · 1/1 criteria를 보인 뒤 DONE ✓에 머뭅니다." /></p>
 
@@ -361,6 +361,7 @@ Claude 설정을 건드리게 두기 전에, 설치 프로그램이 어디에 �
 ### 코딩 에이전트에게 설치 맡기기
 
 아래 프롬프트를 코딩 에이전트에 붙여 넣으면 에이전트가 환경을 확인하고, 무엇이 바뀌는지 보여 준 뒤, 사용자가 승인해야 설치를 시작합니다.
+에이전트가 `npx --yes @litfamily/litclaude@latest install --agent`를 실행해 같은 단계를 직접 읽을 수도 있습니다. 이 명령은 안내만 보여 주고 아무것도 바꾸지 않습니다.
 
 <details>
 <summary>코딩 에이전트용 설치 프롬프트</summary>
@@ -831,8 +832,7 @@ LitClaude는 npm에 `@litfamily/litclaude`로 올라가며,
 
 ## LITFAMILY
 
-표지는 LITFAMILY 글자 아래에 노을빛으로 그린 LitClaude의 LIT 카드를 보여 줍니다. LitFamily 제품 일곱 개는 각자 자기 호스트에서 따로 동작하니 쓰는 것 하나만 설치하면 됩니다. 표지는 브랜드 모션이고,
-[Ignition 영상](./docs/assets/readme/ignition-film.mp4)도 같은 분위기의 짧은 브랜드 영상입니다. 이 페이지 위쪽의 데모는 요청 하나가 끝나기까지의
+표지는 LITFAMILY 글자 아래에 노을빛으로 그린 LitClaude의 LIT 카드를 보여 줍니다. LitFamily 제품 일곱 개는 각자 자기 호스트에서 따로 동작하니 쓰는 것 하나만 설치하면 됩니다. 표지는 브랜드 모션입니다. 이 페이지 위쪽의 데모는 요청 하나가 끝나기까지의
 한 판으로, 카드, 훅이 찍는 글, 상태줄은 LitClaude가 직접 만든 출력이고 주변의 Claude Code 채팅 화면은 다시 그린 것입니다.
 
 <p align="center"><img src="./docs/assets/readme/ascii-readme.svg" width="480" alt="LitClaude ASCII logo" /></p>

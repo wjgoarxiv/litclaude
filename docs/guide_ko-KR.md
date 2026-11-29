@@ -137,10 +137,6 @@ MP4에는 생성한 배경 음악이 들어 있습니다. 이 한국어 판은 �
 명령 처리로 곧장 넘어갑니다. 그래서 `/litclaude:lit-loop` 같은 명령을 쓰면 hook이 끼어들지 않고
 스킬이 한 번만 시작됩니다. 스킬을 이름으로 부르고 싶을 때 이 형태를 쓰세요.
 
-<p align="center"><a href="./assets/readme/ignition-film.mp4"><img src="./assets/readme/ignition-poster.png" width="720" alt="Ignition 모션 포스터" /></a></p>
-
-포스터를 누르면 Ignition 영상이 열립니다. 영상은 직접 고를 때만 재생됩니다.
-
 ### 다음 세션으로 이어가기
 
 ```text
@@ -922,10 +918,6 @@ LitClaude의 정책 참조는 `tools/check-model-routing.mjs`에 있고, 경계 
 바꾸면 `npm run gen:skill-resources`로 리소스 맵을 다시 만들고
 `npm run check:skill-resources`로 확인합니다.
 
-## Ignition
+## 아이콘과 글꼴 라이선스
 
-짧은 브랜드 영상이며, 실제 사용 화면을 녹화한 것은 아닙니다. 정적 포스터를 누르면 재생됩니다.
-
-[![Ignition 모션 그래픽](./assets/readme/ignition-poster.png)](./assets/readme/ignition-film.mp4)
-
-[애니메이션 보기 (GIF)](./assets/readme/ignition-readme.gif) · [Lucide 아이콘 라이선스 (ISC)](./assets/readme/Lucide-LICENSE.txt) · [JetBrains Mono 글꼴 라이선스 (OFL)](./assets/readme/JetBrainsMono-OFL.txt)
+[Lucide 아이콘 라이선스 (ISC)](./assets/readme/Lucide-LICENSE.txt) · [JetBrains Mono 글꼴 라이선스 (OFL)](./assets/readme/JetBrainsMono-OFL.txt)

@@ -18,7 +18,7 @@ With LitClaude you add `lit` to the same request. Claude first writes down what 
 task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not.
 When you stop, type `handoff`. Claude saves a note, and the next session reads it and carries on.
 
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-can-make">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Film</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-can-make">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
 <!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the hook answers with the LIT mark and LIT IGNITED · lit-loop. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1. Three subagent lanes appear under it while a striped sun stands over a sea of light. The first npm test fails and the map turns RED; after the fix the test passes and the map checks GREEN, VERIFY and REVIEW. The card shows COMPLETE · goal met · 1/1 criteria and settles on DONE ✓." /></p>
 
@@ -403,7 +403,8 @@ Pick one of the two routes, because enabling the plugin both ways loads its hook
 ### Hand the install to a coding agent
 
 Paste the prompt below into a coding agent. The agent checks your setup, shows you what would change and waits
-for your yes before it installs anything.
+for your yes before it installs anything. An agent can also print the same steps itself with
+`npx --yes @litfamily/litclaude@latest install --agent`, which shows the guide and changes nothing.
 
 <details>
 <summary>Install prompt for a coding agent</summary>
@@ -963,8 +964,7 @@ or sells it under another name, please [open an issue](https://github.com/wjgoar
 ## LITFAMILY
 
 The cover shows LitClaude's LIT card in the sunset look under the LITFAMILY wordmark. The seven LitFamily products each
-run on their own in their own host, so install just the one you use. The cover is brand motion, and the
-[Ignition film](./docs/assets/readme/ignition-film.mp4) is a short brand film in the same spirit. The demo
+run on their own in their own host, so install just the one you use. The cover is brand motion. The demo
 near the top of this page follows one request from start to finish: the card, the hook text and the status line are
 LitClaude's own output, and the Claude Code chat around them is redrawn.
 

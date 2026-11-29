@@ -144,10 +144,6 @@ to Claude Code's own command handling, so a command like `/litclaude:lit-loop` s
 skill once and the hook stays out of the way. Use that form when you want to call a skill
 by name.
 
-<p align="center"><a href="./assets/readme/ignition-film.mp4"><img src="./assets/readme/ignition-poster.png" width="720" alt="Ignition motion poster" /></a></p>
-
-The poster opens the Ignition film, which plays only when you choose it.
-
 ### Carry work into the next session
 
 ```text
@@ -982,10 +978,6 @@ The package CLI form is:
 
 `npm exec --yes --package @litfamily/litclaude -- litclaude wikify <capture|save|review|query|config>`
 
-## Ignition
+## Icon and font licenses
 
-A short brand film rather than a screen recording. Select the static poster to play it.
-
-[![Ignition motion graphic](./assets/readme/ignition-poster.png)](./assets/readme/ignition-film.mp4)
-
-[Animated version (GIF)](./assets/readme/ignition-readme.gif) · [Lucide icon license (ISC)](./assets/readme/Lucide-LICENSE.txt) · [JetBrains Mono font license (OFL)](./assets/readme/JetBrainsMono-OFL.txt)
+[Lucide icon license (ISC)](./assets/readme/Lucide-LICENSE.txt) · [JetBrains Mono font license (OFL)](./assets/readme/JetBrainsMono-OFL.txt)

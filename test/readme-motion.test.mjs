@@ -33,10 +33,12 @@ const assets = {
   "lucide-shield-check.svg": "aefbe606a9d7cf919208bbd64dfd453b83364f020585be43f32ba162fda4115c",
   "Lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
 };
+// The old brand film and the play icon that opened it are still packed, but no page links them any more.
+const retired = new Set(["ignition-poster.png", "ignition-film.mp4", "ignition-readme.gif", "lucide-play.svg"]);
 
 // The GitHub README is a landing page with exactly one cover. Every asset loads from the repository
 // by a relative path that exists; the brand mark and copyable ASCII sit in the LITFAMILY section at
-// the end, and the remaining README artwork (film poster, GIF, licenses) lives on the guide.
+// the end, and the icon and font licenses live on the guide.
 function assertPresentation(content, installAnchor, guidePage) {
   const assetRef = (path) => `./${path}`;
   const coverSrc = assetRef("docs/assets/cover-motion.webp");
@@ -60,7 +62,7 @@ function assertPresentation(content, installAnchor, guidePage) {
   }
   assert.ok(hero[1].includes(`href="#${installAnchor}"`), "install action is in the hero nav");
   assert.ok(hero[1].includes(`href="${assetRef(guidePage)}"><img src="${assetRef("docs/assets/readme/lucide-book-open.svg")}"`), "the book icon opens the guide");
-  assert.ok(hero[1].includes(`href="${assetRef("docs/assets/readme/ignition-film.mp4")}"><img src="${assetRef("docs/assets/readme/lucide-play.svg")}"`), "the play icon opens the film");
+  assert.doesNotMatch(content, /ignition-|lucide-play/u, "the retired brand film and its play icon are not linked");
   assert.ok(hero[1].includes(`<img src="${assetRef("docs/assets/readme/lucide-shield-check.svg")}"`), "the shield icon stays in the nav");
   const heroImages = [...hero[1].matchAll(/<img src="([^"]+)"/gu)].map((match) => match[1]);
   assert.ok(heroImages.every((src) => src.startsWith("https://img.shields.io/") || src.startsWith(assetRef("docs/assets/readme/lucide-"))), "no artwork other than badges and icons before the demo");
@@ -92,10 +94,10 @@ function assertAssetsUsed(lang) {
   const suffix = lang === "ko" ? "_ko-KR" : "";
   const pages = [read(`README${suffix}.md`), read(`docs/guide${suffix}.md`), read(`README_npm${suffix}.md`)].join("\n");
   for (const name of [...Object.keys(assets), "badge-version.svg"]) {
-    assert.ok(pages.includes(`assets/readme/${name}`), `${name} must have a reader-facing use (${lang})`);
+    if (retired.has(name)) assert.ok(!pages.includes(`assets/readme/${name}`), `${name} is retired and must not be linked (${lang})`);
+    else assert.ok(pages.includes(`assets/readme/${name}`), `${name} must have a reader-facing use (${lang})`);
   }
   const guide = read(`docs/guide${suffix}.md`);
-  assert.ok(guide.includes(`](./assets/readme/ignition-poster.png)](./assets/readme/ignition-film.mp4)`), `the ${lang} guide plays the film from its poster`);
   for (const [, target] of guide.matchAll(/\b(?:src|srcset|href)="(\.\/[^"#]+)"|\]\((\.\.?\/[^)\s#]+)/gu)) {
     if (target) assert.ok(lstatSync(new URL(target, new URL("docs/", root))).isFile(), `guide target must exist on disk: ${target}`);
   }
@@ -157,8 +159,8 @@ test("README presentation rejects missing, shifted, stacked, or disconnected vis
     content.replace("img.shields.io/github/stars/wjgoarxiv/litclaude", "img.shields.io/github/forks/wjgoarxiv/litclaude"),
     `${content.slice(0, content.lastIndexOf("<details>"))}<section>${content.slice(content.lastIndexOf("<details>") + "<details>".length)}`,
     content.replace(ascii, ascii.replace("▄▄▄▄", "▄▄▄")),
-    content.replaceAll("./docs/assets/readme/ignition-film.mp4", "missing.mp4"),
-    content.replace('src="./docs/assets/readme/lucide-play.svg"', 'src="./docs/assets/readme/lucide-missing.svg"'),
+    content.replace('src="./docs/assets/readme/lucide-book-open.svg"', 'src="./docs/assets/readme/lucide-missing.svg"'),
+    content.replace("<a href=\"./docs/skills.md\">Skills</a>", "<a href=\"./docs/assets/readme/ignition-film.mp4\">Film</a>"),
     content.replace("./docs/assets/cover-motion.webp", `${npmCdn}/docs/assets/cover-motion.webp`),
   ]) {
     assert.notEqual(mutation, content);
