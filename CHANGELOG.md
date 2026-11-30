@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.72 - 2026-12-01
+
+- The `lit` banner no longer sends a 24-bit colour line to a terminal that only has 256 colours. Its label, "LIT IGNITED · lit-loop" and the like, kept its pink-to-cyan gradient in 24-bit codes while the sunset above it was already drawn in 256 colours, so a 256-colour terminal showed that one line in wrong colours. The label now draws the same gradient in the nearest 256-colour values there. A terminal that announces truecolor, or announces nothing (`TERM` unset or plain `xterm`, a dropped `COLORTERM` over ssh, kitty, alacritty, foot), keeps the 24-bit label it always had, and `NO_COLOR` still draws the plain mark.
+- `LITCLAUDE_HUD_COLOR_DEPTH` now steers the banner too, the way it already steered the status line: `256` draws the whole banner, art and label, in 256 colours even where `COLORTERM` says truecolor, and `truecolor` draws it in 24-bit even where `TERM` names 256 colours. Unset, nothing changes. The status line and the LIT card on 256 colours keep the forms they had.
+- The LIT card keeps its top-right corner in a very narrow terminal (12 to 14 columns). The frame used to open there because the badge and the corner did not both fit. Wider cards are unchanged, in every look and with the basic glyph set.
+- The README and the guide show LitClaude's own screens: sunset covers, a showcase called "What you see", and the six-line `lit adhd` card in Korean (the default) and in English (`--en`). The old brand film, its poster and the concept pictures are gone, so the package is smaller.
+- For maintainers, not packed: `npm run qa:host` drives the real `claude` program against the installed plugin and judges each `lit` behaviour and HUD surface from what the host did, and `--rejudge` re-applies the judging to saved runs. The script itself writes only under the folders you give it (the host keeps its own session files in your Claude home), and its tests start no host.
+
 ## 1.0.71 - 2026-11-29
 
 - A plan says who runs each row. A plan the main session runs alone keeps the one line `Orchestration: single lane`. A plan whose rows run at the same time, or go to a subagent, a Workflow fan-out, lit-team, a herdr pane or the user, carries a dependency matrix (what each row waits for, what it shares, what runs with it, who else must act) and a `## Orchestration` section: executors with a fallback, isolation, concurrency, hand-back files, a watchdog, courier rows and guard notes.
