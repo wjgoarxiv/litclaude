@@ -5,7 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path
 import { fileURLToPath } from "node:url";
 import { colorMode, supportsBlocks } from "../lib/lit-mark.mjs";
 import { synthwaveRows } from "../lib/synthwave-mark.mjs";
-import { NEON_END, NEON_START } from "../lib/hud-accent-palette.mjs";
+import { NEON_END, NEON_START, hudColorDepth, nearestXterm256, normalizeHudColorDepth } from "../lib/hud-accent-palette.mjs";
 import { ignitionMark, writeIgnitionState } from "../lib/hud-ignition.mjs";
 import { clearActivation, hasActivated, readActivation, recordActivation } from "../lib/lit-activation.mjs";
 import { parsePlanTaskRows } from "../lib/plan-task-rows.mjs";
@@ -155,15 +155,21 @@ const lerp = (stops, t) => {
   return stops[segment].map((value, channel) => Math.round(value + (stops[segment + 1][channel] - value) * progress));
 };
 
-const paint = (text) => {
+// The label gradient in 24-bit colour, or on a terminal that does not announce truecolor in the nearest xterm-256
+// entries: the same gradient either way, and never a 24-bit escape the terminal did not ask for.
+const paint = (text, depth = "truecolor") => {
   const chars = [...text];
   const length = chars.length;
   return `\x1b[1m${chars.map((char, index) => {
     if (char === " ") return char;
     const [red, green, blue] = lerp(activationStops, length === 1 ? 0 : index / (length - 1));
-    return `\x1b[38;2;${red};${green};${blue}m${char}`;
+    return depth === "truecolor" ? `\x1b[38;2;${red};${green};${blue}m${char}` : `\x1b[38;5;${nearestXterm256(red, green, blue)}m${char}`;
   }).join("")}\x1b[0m`;
 };
+// The label follows the status line's one depth decision, hudColorDepth (so the two cannot disagree): 24-bit unless that
+// says 256 colours (TERM names 256color, or LITCLAUDE_HUD_COLOR_DEPTH says so). A terminal that announces nothing, such
+// as a dropped COLORTERM over ssh, TERM=xterm or no TERM, keeps the released 24-bit label.
+const labelDepth = () => (hudColorDepth(process.env) === "256" ? "256" : "truecolor");
 
 // A hook has no terminal to read a width from, so both banners draw the 24-wide mark.
 const BANNER_COLS = 24;
@@ -173,7 +179,10 @@ const HORIZON_ROW = 5;
 const bannerMode = () => {
   if (!supportsBlocks()) return "plain";
   const mode = colorMode({ isTTY: true });
-  return mode === "none" ? "mono" : mode;
+  if (mode === "none") return "mono";
+  // The depth override the status line honours also sets the art, so a forced 256 never gets a 24-bit sunset.
+  const forced = normalizeHudColorDepth(process.env.LITCLAUDE_HUD_COLOR_DEPTH);
+  return forced === "truecolor" || forced === "256" ? forced : mode;
 };
 
 // Claude Code renders ANSI in activation systemMessage; the model probe remains markdown text.
@@ -181,7 +190,7 @@ const activationMessage = (discipline) => {
   const mode = bannerMode();
   if (mode === "plain") return `\nLIT\n${ignitionMark(discipline)}`;
   const rows = synthwaveRows({ cols: BANNER_COLS, mode }).slice(0, HORIZON_ROW + 1);
-  const label = mode === "mono" ? ignitionMark(discipline) : `🔥 ${paint(`LIT IGNITED · ${discipline}`)} 🔥`;
+  const label = mode === "mono" ? ignitionMark(discipline) : `🔥 ${paint(`LIT IGNITED · ${discipline}`, labelDepth())} 🔥`;
   return `\n${[...rows, label].join("\n")}`;
 };
 const probeInstruction = (discipline) => `Begin your reply with the exact probe line \`${ignitionMark(discipline, { markdown: true })}\` on its own line, exactly once before anything else. The harness status mark is a separate plain-text surface; do not draw ASCII art or repeat the probe. A bare \`lit\` in the prompt is the LitClaude activation word, not a request for the Lit web-components library or any other package named Lit; do not mention or explain the activation word in the reply. This context is written in English; reply in the language the user wrote the prompt in.`;

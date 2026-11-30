@@ -26,6 +26,9 @@ const env = (extra = {}) => {
   delete base.NO_COLOR;
   delete base.CI;
   delete base.LC_CTYPE;
+  // The hook reads the status line's two colour switches too; a shell that exports either must not change these tests.
+  delete base.LITCLAUDE_HUD_COLOR_DEPTH;
+  delete base.LITCLAUDE_HUD_NO_COLOR;
   return { ...base, ...extra };
 };
 const colour = () => env();
@@ -107,6 +110,68 @@ describe("activation banner draws a compact sunset mark", () => {
     assert.equal(count(strip(systemMessage), "LIT IGNITED · lit-plan"), 1);
     for (const row of micro) assert.ok(!systemMessage.includes(row.trimEnd()), `micro row ${row}`);
     assert.match(rows[7], /\x1b\[1m\x1b\[38;2;/u, "the label keeps its gradient paint");
+  });
+
+  // The label follows the status line's depth decision (hudColorDepth) and the art follows COLORTERM (lib/lit-mark.mjs
+  // colorMode) unless LITCLAUDE_HUD_COLOR_DEPTH forces a depth. A terminal that announces 256 colours only (TERM names
+  // 256color, nothing says truecolor) gets no 24-bit escape; the tests below pin that and the cases that keep 24-bit.
+  const noTruecolor = () => env({ COLORTERM: "", TERM_PROGRAM: "", WT_SESSION: "", WSL_DISTRO_NAME: "", WSL_INTEROP: "", TERM: "xterm-256color" });
+  const escapes = (text) => [...text.matchAll(/\x1b\[([\d;]*)m/gu)].map((match) => match[1]);
+
+  it("on 256 colours the label draws the same gradient with 38;5 codes and no 24-bit escape anywhere", () => {
+    const { systemMessage } = activation(noTruecolor());
+    const rows = systemMessage.split("\n");
+    assert.ok(!/[34]8;2;/u.test(systemMessage), "no 24-bit escape in the whole banner");
+    assert.equal(strip(rows[7]), label, "the label text is unchanged");
+    assert.match(rows[7], /\x1b\[1m\x1b\[38;5;\d+m/u, "the label keeps its bold gradient paint, in 256-colour codes");
+    const codes = new Set(escapes(rows[7]).filter((code) => code.startsWith("38;5;")));
+    assert.ok(codes.size >= 5, `a gradient, not one flat colour (${codes.size} distinct codes)`);
+    assert.ok([...codes].every((code) => Number(code.slice(5)) >= 16 && Number(code.slice(5)) <= 255), "codes are xterm palette entries");
+    assert.deepEqual(rows.slice(1, 7), synthwaveRows({ cols: 24, mode: "256" }).slice(0, 6), "the art is the 256-colour art");
+    assert.ok(widest(systemMessage) <= 44);
+  });
+
+  it("keeps the 24-bit label wherever the product's own detection says truecolor, with or without COLORTERM", () => {
+    for (const environment of [colour(), env({ COLORTERM: "", WT_SESSION: "abc" }), env({ COLORTERM: "", TERM_PROGRAM: "WezTerm" }), env({ COLORTERM: "", WSL_DISTRO_NAME: "Ubuntu" }), env({ COLORTERM: "", TERM: "xterm-direct" })]) {
+      assert.match(activation(environment).systemMessage.split("\n")[7], /\x1b\[1m\x1b\[38;2;/u);
+    }
+  });
+
+  // The label follows the status line's one depth decision (hudColorDepth): 24-bit unless the terminal says 256 colours
+  // (TERM names 256color, or LITCLAUDE_HUD_COLOR_DEPTH=256). A terminal that drops COLORTERM and announces nothing else
+  // (kitty, alacritty or foot over ssh, TERM=xterm, no TERM) keeps the released 24-bit label.
+  const noSignal = (term) => {
+    const environment = env({ COLORTERM: "", TERM_PROGRAM: "", WT_SESSION: "", WSL_DISTRO_NAME: "", WSL_INTEROP: "" });
+    if (term === undefined) delete environment.TERM;
+    else environment.TERM = term;
+    return environment;
+  };
+  const labelRow = (environment) => activation(environment).systemMessage.split("\n")[7];
+
+  it("keeps the released 24-bit label where COLORTERM is dropped and the terminal does not say 256 colours", () => {
+    for (const term of [undefined, "xterm", "xterm-kitty", "alacritty", "foot", "screen"]) {
+      assert.match(labelRow(noSignal(term)), /\x1b\[1m\x1b\[38;2;/u, `TERM=${term ?? "(unset)"}`);
+    }
+  });
+
+  it("draws the 256-colour label only when TERM names 256color or the depth override says 256", () => {
+    for (const term of ["xterm-256color", "screen-256color", "tmux-256color"]) {
+      assert.match(labelRow(noSignal(term)), /\x1b\[1m\x1b\[38;5;/u, `TERM=${term}`);
+      assert.ok(!/38;2;/u.test(labelRow(noSignal(term))), `TERM=${term} has no 24-bit label`);
+    }
+    for (const override of ["256", "256color", "ansi256"]) {
+      const { systemMessage } = activation(env({ LITCLAUDE_HUD_COLOR_DEPTH: override }));
+      assert.ok(!/[34]8;2;/u.test(systemMessage), `override ${override}: no 24-bit escape anywhere, art included, even with COLORTERM=truecolor`);
+      assert.match(systemMessage.split("\n")[7], /\x1b\[38;5;/u);
+      assert.deepEqual(systemMessage.split("\n").slice(1, 7), synthwaveRows({ cols: 24, mode: "256" }).slice(0, 6));
+    }
+  });
+
+  it("the depth override to truecolor wins over a TERM that names 256 colours, for the art and the label", () => {
+    const { systemMessage } = activation(env({ COLORTERM: "", TERM_PROGRAM: "", TERM: "xterm-256color", LITCLAUDE_HUD_COLOR_DEPTH: "truecolor" }));
+    const rows = systemMessage.split("\n");
+    assert.match(rows[7], /\x1b\[1m\x1b\[38;2;/u);
+    assert.deepEqual(rows.slice(1, 7), synthwaveRows({ cols: 24, mode: "truecolor" }).slice(0, 6));
   });
 
   it("under NO_COLOR: mono letters, sun and horizon, then the label", () => {

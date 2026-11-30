@@ -66,6 +66,22 @@ export const NEON_END = Object.freeze([0, 229, 255]); // #00e5ff electric cyan
 const PILL_START = Object.freeze([139, 233, 253]); // #8be9fd, Synthwave chrome stop 1
 const PILL_END = Object.freeze([255, 154, 213]); // #ff9ad5, Synthwave chrome stop 4
 
+// The xterm palette entry (16-255) nearest to an RGB colour: the 6x6x6 cube or the 24-step grey ramp, whichever is
+// closer. A 256-colour terminal gets the same gradient as a truecolor one, in the nearest values it has.
+const CUBE_LEVELS = [0, 95, 135, 175, 215, 255];
+export const nearestXterm256 = (red, green, blue) => {
+  const nearLevel = (value) => CUBE_LEVELS.reduce((best, level, index) => (Math.abs(level - value) < Math.abs(CUBE_LEVELS[best] - value) ? index : best), 0);
+  const cube = 16 + 36 * nearLevel(red) + 6 * nearLevel(green) + nearLevel(blue);
+  const grey = 232 + Math.max(0, Math.min(23, Math.round(((red + green + blue) / 3 - 8) / 10)));
+  const distance = (code) => {
+    const target = code >= 232
+      ? [8 + (code - 232) * 10, 8 + (code - 232) * 10, 8 + (code - 232) * 10]
+      : [CUBE_LEVELS[Math.floor((code - 16) / 36)], CUBE_LEVELS[Math.floor((code - 16) / 6) % 6], CUBE_LEVELS[(code - 16) % 6]];
+    return target.reduce((sum, value, index) => sum + (value - [red, green, blue][index]) ** 2, 0);
+  };
+  return distance(grey) < distance(cube) ? grey : cube;
+};
+
 export const supportsTruecolor = (env = process.env) => {
   // The portable signal: terminals that export COLORTERM=truecolor|24bit.
   if (/truecolor|24bit/iu.test(String(env.COLORTERM || ""))) return true;

@@ -234,6 +234,14 @@ const edgeRow = (open, left, right, close, width, color, comet = null, paint = n
   const tail = right.length ? [span(" "), ...right, ...piece(` ${close}`, width - textWidth(close) - 1)] : piece(close, width - textWidth(close));
   const fill = Math.max(1, width - textWidth(open) - rowWidth(left) - 1 - rowWidth(tail));
   const start = textWidth(open) + rowWidth(left) + 1;
+  // Too narrow for the corners, the title, a gap and one rule cell: keep both corners, shed the dash after the opening
+  // corner and the gap, shorten the title if it still does not fit, and let the rule take what is left.
+  if (textWidth(open) + rowWidth(left) + 1 + 1 + rowWidth(tail) > width) {
+    const corner = [...open][0];
+    const end = [...close].at(-1);
+    const head = clipRow(left, Math.max(0, width - 2));
+    return [...piece(corner, 0), ...head, ...ruleSpans(width - 2 - rowWidth(head), color, 1 + rowWidth(head), comet, paint), ...piece(end, width - 1)];
+  }
   return clipRow([...piece(open, 0), ...left, span(" "), ...ruleSpans(fill, color, start, comet, paint), ...tail], width);
 };
 

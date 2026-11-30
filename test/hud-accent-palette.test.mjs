@@ -8,8 +8,21 @@ import {
   litBrandPrefix,
   normalizeHudAccent,
   normalizeHudAppearance,
+  nearestXterm256,
   normalizeHudColorDepth,
 } from "../plugins/litclaude/lib/hud-accent-palette.mjs";
+
+test("nearestXterm256 maps an RGB colour to the closest xterm palette entry, cube or grey ramp", () => {
+  assert.equal(nearestXterm256(0, 0, 0), 16);
+  assert.equal(nearestXterm256(255, 255, 255), 231);
+  assert.equal(nearestXterm256(128, 128, 128), 244, "a mid grey lands on the grey ramp, not on a cube corner");
+  assert.equal(nearestXterm256(255, 0, 0), 196);
+  assert.equal(nearestXterm256(255, 95, 135), 204, "an exact cube colour maps to itself");
+  for (const [red, green, blue] of [[255, 45, 149], [255, 99, 55], [0, 229, 255], [11, 14, 20], [250, 250, 250]]) {
+    const code = nearestXterm256(red, green, blue);
+    assert.ok(Number.isInteger(code) && code >= 16 && code <= 255, `${red},${green},${blue} -> ${code}`);
+  }
+});
 
 const packageJson = JSON.parse(await import("node:fs/promises").then(({ readFile }) => readFile(new URL("../package.json", import.meta.url), "utf8")));
 
