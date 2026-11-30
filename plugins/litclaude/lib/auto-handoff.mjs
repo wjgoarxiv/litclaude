@@ -1,14 +1,18 @@
 // Opt-in automatic handoff.
 //
 // When the user turns it on and picks a percent, the Stop hook asks the model to write a handoff
-// the first time context usage reaches that percent in a session. Claude Code gives a plugin no way
-// to start compaction, so the user compacts (or the host does on its own); the SessionStart hook
-// for the compact source then brings the fresh handoff back once.
+// the first time context usage reaches that percent in a session. By default the model then ends with a
+// reminder line and the user compacts (or the host does on its own). With the compaction switch on
+// (`lit-handoff auto on <percent> compact`), the LitClaude mod (hooks/lit-mod.mjs) calls the host's
+// `$.session.compact` once the handoff file is written and the session is idle; a hook cannot start a
+// compaction, and the host refuses the call in a headless session, so every other outcome falls back to
+// the reminder. Either way the SessionStart hook for the compact source brings the fresh handoff back once.
 //
 // State lives in the project's `.litclaude/auto-handoff/` folder: `settings.json` (the user's
 // choice), `context-<session>.json` (the percent the status line last saw) and `session-<session>.json`
-// (whether this session's crossing was spent, and the id the handoff must carry). No percent is
-// built in; nothing happens until the user sets one.
+// (whether this session's crossing was spent, and the id the handoff must carry); the mod adds
+// `compact-<session>.json` (what became of the compaction for that crossing). No percent is built in;
+// nothing happens until the user sets one.
 //
 // The pre-compaction save at the end of this file is separate and on by default: the PreCompact hook
 // writes a handoff itself (no model turn, so it works for host-started compaction too) and the same
@@ -20,6 +24,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { latestUsageTokens } from "./cache-measurement.mjs";
+import { COMPACT_FLAG, COMPACT_REMINDER, COMPACT_SELF_NOTE, MAX_HANDOFF_BYTES, hasMarker, resolveCompactSwitch, safeId } from "./mod/compact.mjs";
 import { ensureStateDirIgnored } from "./project-state-root.mjs";
 
 export const AUTO_HANDOFF_FLAG = "LITCLAUDE_AUTO_HANDOFF";
@@ -27,9 +32,8 @@ export const AUTO_HANDOFF_PERCENT = "LITCLAUDE_AUTO_HANDOFF_PERCENT";
 export const AUTO_HANDOFF_WINDOW = "LITCLAUDE_AUTO_HANDOFF_WINDOW";
 export const PRECOMPACT_FLAG = "LITCLAUDE_PRECOMPACT_HANDOFF";
 export const PERCENT_PROBLEM = "The percent must be a whole number from 1 to 99.";
-export const COMPACT_REMINDER = "Handoff saved. Run /compact now.";
+export { COMPACT_REMINDER };
 
-const MAX_HANDOFF_BYTES = 256 * 1024;
 const DIGEST_CHARS = 4000;
 const RELOAD_WINDOW_MS = 6 * 60 * 60 * 1000;
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
@@ -42,11 +46,7 @@ export const parsePercent = (raw, { max = 99 } = {}) => {
   return value <= max ? value : null;
 };
 
-const safeSessionId = (sessionId) => {
-  if (typeof sessionId !== "string") return null;
-  const cleaned = sessionId.replace(/[^A-Za-z0-9_-]/gu, "").slice(0, 64);
-  return cleaned || null;
-};
+const safeSessionId = safeId;
 
 // `.litclaude` and its `auto-handoff` folder must be real folders; a symlink at either level
 // would carry reads and writes outside the project, so the whole path is refused.
@@ -102,7 +102,7 @@ const writeText = (stateRoot, name, text) => {
 
 const readSettings = (stateRoot) => {
   const parsed = readJson(stateRoot, "settings.json");
-  return { enabled: parsed?.enabled === true, percent: parsed?.percent ?? null };
+  return { enabled: parsed?.enabled === true, percent: parsed?.percent ?? null, compact: parsed?.compact === true };
 };
 
 /**
@@ -126,21 +126,26 @@ export const resolveAutoHandoff = ({ env = process.env, stateRoot } = {}) => {
       ? "No percent is set. Run lit-handoff auto on <percent> or set LITCLAUDE_AUTO_HANDOFF_PERCENT."
       : PERCENT_PROBLEM);
   }
-  return { enabled: requested && percent !== null, percent, requested, warnings };
+  const enabled = requested && percent !== null;
+  const switchState = resolveCompactSwitch({ fileValue: file.compact, envValue: env[COMPACT_FLAG] });
+  if (enabled) warnings.push(...switchState.warnings);
+  return { enabled, percent, requested, compact: enabled && switchState.on, warnings };
 };
 
 export const describeAutoHandoff = (resolved) => [
   resolved.enabled ? `Automatic handoff is on at ${resolved.percent}%.` : "Automatic handoff is off.",
+  ...(resolved.compact ? ["Compaction starts by itself when the session is idle."] : []),
   ...resolved.warnings,
 ].join(" ");
 
-const ROUTE = /^\s*lit-handoff\s+auto\s+(?:(on)(?:\s+(\S+))?|(off)|(status))\s*$/iu;
+const ROUTE = /^\s*lit-handoff\s+auto\s+(?:(on)(?:\s+(compact)|\s+(\S+)(?:\s+(compact))?)?|(off)|(status)|compact\s+(off))\s*$/iu;
 
 export const parseAutoHandoffRoute = (prompt) => {
   const match = typeof prompt === "string" ? ROUTE.exec(prompt) : null;
   if (!match) return null;
-  if (match[1]) return { action: "on", value: match[2] };
-  return { action: match[3] ? "off" : "status" };
+  if (match[1]) return { action: "on", value: match[3], compact: Boolean(match[2] || match[4]) };
+  if (match[7]) return { action: "compact-off" };
+  return { action: match[5] ? "off" : "status" };
 };
 
 /** Applies the route and returns the one line the user should see. */
@@ -153,9 +158,11 @@ export const applyAutoHandoffRoute = ({ route, env = process.env, stateRoot }) =
     if (given === null) return `Nothing changed. ${PERCENT_PROBLEM} ${current()}`;
     const percent = given ?? saved;
     if (percent === null) return "Tell me the percent to use, for example: lit-handoff auto on 60. Nothing changed.";
-    if (!writeJson(stateRoot, "settings.json", { enabled: true, percent })) return `Nothing changed: the settings file could not be written. ${current()}`;
+    if (!writeJson(stateRoot, "settings.json", { enabled: true, percent, compact: route.compact === true })) return `Nothing changed: the settings file could not be written. ${current()}`;
   } else if (route.action === "off") {
-    if (!writeJson(stateRoot, "settings.json", { enabled: false, percent: saved })) return `Nothing changed: the settings file could not be written. ${current()}`;
+    if (!writeJson(stateRoot, "settings.json", { enabled: false, percent: saved, compact: file.compact })) return `Nothing changed: the settings file could not be written. ${current()}`;
+  } else if (route.action === "compact-off") {
+    if (!writeJson(stateRoot, "settings.json", { enabled: file.enabled, percent: saved, compact: false })) return `Nothing changed: the settings file could not be written. ${current()}`;
   }
   return current();
 };
@@ -173,6 +180,9 @@ export const autoHandoffDoctorLines = ({ env = process.env, stateRoot } = {}) =>
     if (env.CLAUDE_CODE_AUTO_COMPACT_WINDOW) {
       lines.push("Auto-handoff note: CLAUDE_CODE_AUTO_COMPACT_WINDOW is set, so the status line percent no longer shows when Claude Code compacts.");
     }
+  }
+  if (resolved.compact) {
+    lines.push(`Auto-handoff compaction: on (it starts by itself at an idle once the handoff is written; ${COMPACT_FLAG}=0 or lit-handoff auto compact off turns it off; a headless session falls back to the reminder)`);
   }
   lines.push(precompactEnabled(env)
     ? `Pre-compaction handoff: on (${PRECOMPACT_FLAG}=0 turns it off)`
@@ -208,12 +218,12 @@ const currentPercent = ({ env, stateRoot, id, transcriptPath }) => {
 
 const readSession = (stateRoot, id) => readJson(stateRoot, `session-${id}.json`);
 
-const directive = ({ percent, limit, nonce }) => [
+const directive = ({ percent, limit, nonce, compact = false }) => [
   `LitClaude automatic handoff: context is at ${percent}%, which reached the ${limit}% you chose. Write the handoff now, before you stop.`,
   `1. Do not call the Skill tool for this, because the lit-handoff skill only starts from a user command. Read ${handoffSkillPath} completely and follow its destination and verification rules, then create or update the handoff file it resolves.`,
   "2. Nobody reviews this file before it is written, so keep secrets out of it. Replace credentials, tokens, cookies, private URLs and secret-bearing command output with a short redacted note, and cite only safe paths.",
   `3. Put this exact line near the top of the handoff file: Auto-handoff id: ${nonce}`,
-  `4. When the file is written, end with exactly one plain line for the user: ${COMPACT_REMINDER}`,
+  `4. When the file is written, end with exactly one plain line for the user: ${compact ? COMPACT_SELF_NOTE : COMPACT_REMINDER}`,
   "Do not start any other work.",
 ].join("\n");
 
@@ -240,10 +250,10 @@ export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionI
   const spent = { ...session, armed: false, pending: true, nonce, firedAt: now(), firedAtPercent: percent };
   // Spend the crossing before blocking: a state folder that cannot be written never loops.
   if (!writeJson(stateRoot, `session-${id}.json`, spent)) return allow;
-  return { action: "block", reason: directive({ percent, limit: settings.percent, nonce }) };
+  return { action: "block", reason: directive({ percent, limit: settings.percent, nonce, compact: settings.compact }) };
 };
 
-const candidateFiles = (cwd, stateRoot) => {
+export const candidateFiles = (cwd, stateRoot) => {
   const files = [];
   let current = resolve(typeof cwd === "string" && cwd ? cwd : stateRoot);
   const top = resolve(stateRoot);
@@ -254,20 +264,6 @@ const candidateFiles = (cwd, stateRoot) => {
   }
   return files;
 };
-
-// A model often dresses the marker up (bullet, bold label, backticks, an HTML comment). Each line is read
-// with that Markdown decoration removed, then must hold the label and this exact id with a boundary after it.
-const markerOnLine = (line, nonce) => {
-  const plain = line.replace(/<!--|-->|[*_`]/gu, "").replace(/\s+/gu, " ");
-  const label = "Auto-handoff id: ";
-  for (let at = plain.indexOf(label); at !== -1; at = plain.indexOf(label, at + 1)) {
-    const start = at + label.length;
-    if (plain.startsWith(nonce, start) && !/^[0-9a-f]/iu.test(plain.slice(start + nonce.length, start + nonce.length + 1))) return true;
-  }
-  return false;
-};
-
-const hasMarker = (text, nonce) => text.split(/\r?\n/u).some((line) => markerOnLine(line, nonce));
 
 const readHandoff = (path, { nonce, firedAt }) => {
   let fd;

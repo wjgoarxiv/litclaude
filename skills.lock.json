@@ -481,8 +481,8 @@
         "sha256": "d521cd2fc1dcd6b51111411c21709fba8a897a752c19d7c606a59fcdbfd2e3ff"
       },
       "files": 69,
-      "bytes": 313979,
-      "sha256": "abde71cd40062de603382b13ff13c48938a8e04de6f8a0f5f87186b5874d7af6"
+      "bytes": 314606,
+      "sha256": "43b49bc6d739cffa5f5fcf1618d5bae723729129de9e016a3d77f5440d81dc7b"
     },
     "lit-init": {
       "skillMd": {
@@ -871,6 +871,7 @@
     "plugins/litclaude/lib/mark-logo.png",
     "plugins/litclaude/lib/mark.mjs",
     "plugins/litclaude/lib/mod/backdrop.mjs",
+    "plugins/litclaude/lib/mod/compact.mjs",
     "plugins/litclaude/lib/mod/frame.mjs",
     "plugins/litclaude/lib/mod/goal.mjs",
     "plugins/litclaude/lib/mod/layout.mjs",

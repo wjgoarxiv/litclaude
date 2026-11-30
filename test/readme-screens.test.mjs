@@ -176,9 +176,10 @@ const handoffQuotes = {
 
 test("both READMEs show automatic handoff with the strings LitClaude really prints", () => {
   const source = read("plugins/litclaude/lib/auto-handoff.mjs");
-  for (const line of ["`Automatic handoff is on at ${resolved.percent}%.`", '"Automatic handoff is off."', '"Handoff saved. Run /compact now."', "`Auto-handoff: on at ${resolved.percent}%`"]) {
+  for (const line of ["`Automatic handoff is on at ${resolved.percent}%.`", '"Automatic handoff is off."', "`Auto-handoff: on at ${resolved.percent}%`"]) {
     assert.ok(source.includes(line), `auto-handoff.mjs still prints ${line}`);
   }
+  assert.ok(read("plugins/litclaude/lib/mod/compact.mjs").includes('"Handoff saved. Run /compact now."'), "compact.mjs still holds the reminder line the directive and the mod print");
   assert.ok(read("plugins/litclaude/bin/litclaude-hud.js").includes("text(`handoff@${setting.percent}%`)"), "the status line still shows handoff@<percent>%");
   const handoffRoot = new URL("docs/assets/handoff/", root);
   assert.deepEqual(readdirSync(handoffRoot).sort(), Object.keys(handoffShots).sort());

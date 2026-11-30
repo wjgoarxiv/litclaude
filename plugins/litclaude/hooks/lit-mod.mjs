@@ -30,9 +30,10 @@ import { accentFromSettings, effectiveMotion, normalizeModSettings, resolveGlyph
 import { composeSvgCard } from "../lib/mod/svg-card.mjs";
 import { chipStates, litSkillId, noteSkill } from "../lib/mod/skills.mjs";
 import { TOAST_GAP_MS, gateToast, statusChanges, statusOf } from "../lib/mod/toasts.mjs";
-import { detectIconFont, readGitBranch, readInvited, readLedgerTail, readLitSnapshot, readPluginVersions } from "../lib/mod/state.mjs";
+import { detectIconFont, parseAutoHandoff, readGitBranch, readGuarded, readGuardedJson, readInvited, readLedgerTail, readLitSnapshot, readPluginVersions } from "../lib/mod/state.mjs";
 import { settledSample } from "../lib/mod/timeline.mjs";
 import { GOAL_DIR, goalStep, sessionGoalDir, transcriptPathFor } from "../lib/mod/goal.mjs";
+import { COMPACT_REMINDER, MAX_HANDOFF_BYTES, compactInstructions, compactRecordPath, compactStep, firstLine, handoffCandidates, hasMarker, safeId } from "../lib/mod/compact.mjs";
 import {
   EMPTY_ACTIVITY,
   EMPTY_LISTS,
@@ -244,6 +245,83 @@ async function goalTick($, live) {
     // The goal record is best effort; the card keeps drawing.
   } finally {
     live.goalBusy = false;
+  }
+}
+
+// Whether this session still has lanes at work: a start-work run of its own, or a subagent running.
+function lanesActive(live) {
+  return Boolean(live.snapshot?.work) || (live.model?.lanes?.count ?? 0) > 0;
+}
+
+// The first file that holds this crossing's id and is a plain file newer than the crossing, as `{ path, mtimeMs }`.
+async function findHandoff($, stateRoot, cwd, session) {
+  const io = stateIo($);
+  const root = stateRoot.replaceAll("\\", "/").replace(/\/+$/u, "");
+  for (const path of handoffCandidates(cwd, stateRoot)) {
+    if (!path.startsWith(`${root}/`)) continue;
+    const stat = await io.stat(path).catch(() => null);
+    if (!stat || stat.kind !== "file" || stat.isLink || !(stat.size <= MAX_HANDOFF_BYTES) || !(stat.mtimeMs >= session.firedAt)) continue;
+    const text = await readGuarded(io, root, path.slice(root.length + 1), MAX_HANDOFF_BYTES);
+    if (text !== null && hasMarker(text, session.nonce)) return { path, mtimeMs: stat.mtimeMs };
+  }
+  return null;
+}
+
+// What became of the compaction for one crossing, kept so the same crossing never asks again. The reminder line
+// is the fallback for every outcome but a compaction that ran.
+async function closeCompaction($, recordPath, nonce, state, reason, at) {
+  try {
+    await $.fs.write(recordPath, `${JSON.stringify({ nonce, state, at, ...(reason ? { reason } : {}) })}\n`);
+  } catch {
+    // The record is a convenience once the call was made; the toast still says what happened.
+  }
+  $.ui.toast(state === "compacted" ? "Compacted. The handoff is where the summary says." : COMPACT_REMINDER);
+}
+
+// One idle's compaction work (opt-in): read the settings, this session's crossing and the handoff, take the step
+// compactStep picks and, on `fire`, ask the host once. A hook cannot start a compaction and the host refuses the call
+// in a headless session, so every refusal falls back to the reminder line.
+async function compactTick($, live) {
+  if (live.compactBusy) return;
+  live.compactBusy = true;
+  try {
+    const [cwd, sessionId] = await Promise.all([$.session.cwd(), $.session.id()]);
+    const id = safeId(sessionId);
+    const stateRoot = live.snapshot?.stateRoot;
+    if (!id || !stateRoot) return;
+    const io = stateIo($);
+    const [settingsJson, session] = await Promise.all([
+      readGuardedJson(io, stateRoot, ".litclaude/auto-handoff/settings.json", 4096),
+      readGuardedJson(io, stateRoot, `.litclaude/auto-handoff/session-${id}.json`, 4096),
+    ]);
+    const settings = parseAutoHandoff(settingsJson, session, live.env);
+    if (!settings?.compact || !settings.pending || !settings.nonce || !Number.isFinite(settings.firedAt)) return;
+    const record = await readGuardedJson(io, stateRoot, `.litclaude/auto-handoff/compact-${id}.json`, 4096);
+    if (record?.nonce === settings.nonce) return;
+    const handoff = await findHandoff($, stateRoot, cwd, settings);
+    const now = await $.clock.now();
+    const step = compactStep({ settings, session: { pending: settings.pending, nonce: settings.nonce, firedAt: settings.firedAt }, record, handoff, idle: !live.isWorking, lanesActive: lanesActive(live), now });
+    if (step !== "fire") return;
+    const recordPath = compactRecordPath(stateRoot, id);
+    const at = new Date(now).toISOString();
+    // Recorded before the call, so a crash or a second tick can never ask for the same crossing twice.
+    await $.fs.write(recordPath, `${JSON.stringify({ nonce: settings.nonce, state: "fired", at })}\n`);
+    try {
+      const answer = await $.session.compact({ instructions: compactInstructions(handoff.path) });
+      if (answer && typeof answer === "object" && answer.skip) {
+        await closeCompaction($, recordPath, settings.nonce, "skipped", firstLine(typeof answer.skip === "string" ? answer.skip : "the host skipped it"), at);
+      } else {
+        await closeCompaction($, recordPath, settings.nonce, "compacted", null, at);
+      }
+    } catch (error) {
+      // The loader takes `$` only in a full call, so an older host with no session.compact lands here as a TypeError.
+      const missing = error instanceof TypeError && /not a function|undefined/u.test(String(error.message));
+      await closeCompaction($, recordPath, settings.nonce, "failed", missing ? "this Claude Code has no session.compact" : firstLine(error?.message), at);
+    }
+  } catch {
+    // Compaction is best effort; the handoff and its reminder line are already in place.
+  } finally {
+    live.compactBusy = false;
   }
 }
 
@@ -524,6 +602,7 @@ export const register = (on, options) => {
       LITCLAUDE_HUD_STATE_ROOT: await $.env.get("LITCLAUDE_HUD_STATE_ROOT"),
       LITCLAUDE_AUTO_HANDOFF: await $.env.get("LITCLAUDE_AUTO_HANDOFF"),
       LITCLAUDE_AUTO_HANDOFF_PERCENT: await $.env.get("LITCLAUDE_AUTO_HANDOFF_PERCENT"),
+      LITCLAUDE_AUTO_HANDOFF_COMPACT: await $.env.get("LITCLAUDE_AUTO_HANDOFF_COMPACT"),
       LITCLAUDE_HOME: await $.env.get("LITCLAUDE_HOME"),
       HOME: await $.env.get("HOME"),
     };
@@ -575,6 +654,10 @@ export const register = (on, options) => {
     live.mainToolCalls = 0;
     $.clock.after(250, () => {
       void goalTick($, live);
+    });
+    // The compaction waits a little longer: the turn that wrote the handoff must be over and its file settled.
+    $.clock.after(1500, () => {
+      void compactTick($, live);
     });
     const now = await $.clock.now();
     const took = Number.isFinite(e.durationMs) ? e.durationMs : now - (live.turnStartedAt ?? now);

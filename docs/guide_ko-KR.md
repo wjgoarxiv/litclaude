@@ -181,7 +181,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 | `lit adhd recap [session]` | 파일을 건드리지 않고 세션을 요약합니다. 예전 `lit recap`, `litrecap`, `/litclaude:lit-recap`도 그대로 되며, lit-recap이 lit-adhd로 옮겨 갔다는 안내와 함께 이 화면을 엽니다. |
 | `lit adhd`, `lit rewind`, `$lit-adhd`, `$lit-rewind`, `/litclaude:lit-adhd`, `/litclaude:lit-rewind` | 여섯 줄짜리 한국어 판정 카드입니다(`--en`이면 영어). 마지막으로 본 뒤 바뀐 것, 지금 할 한 가지, 얼마나 읽었는지를 보여 줍니다. `lit adhd 자세히`(또는 `detail`)는 이 저장소의 최근 세션을 담은 KPI 보드 전체를 엽니다. 맨 위에 지금 할 일 하나와 입력할 말이 있고, 끝남·진행 중·나를 기다림·남음 개수와 전체 진행 막대, 마일스톤 표, 최근 끝낸 일, 계획 순서대로 남은 일, `할 일 → 할 행동` 꼴의 알림(커밋 안 된 변경, 푸시 안 된 커밋, 아직 일하는 레인, 일주일 넘게 멈춘 계획)이 이어집니다. 세션별 카드는 `lit adhd 자세히`라고 하면 보드 아래에 붙고, `go`라고 하면 그 단계를 이어 갑니다. 파일은 건드리지 않습니다(`lit-rewind`는 계속 쓰는 별칭). |
 | `handoff`, `/litclaude:lit-handoff` | 확인을 거친 이어가기 파일을 씁니다. |
-| `lit-handoff auto on <퍼센트>`, `auto off`, `auto status` | [자동 핸드오프](#자동-핸드오프)를 정한 퍼센트에서 켜거나 끄고, 상태를 보여 줍니다. |
+| `lit-handoff auto on <퍼센트>`(끝에 `compact`를 붙이면 압축도 LitClaude가 시작), `auto compact off`, `auto off`, `auto status` | [자동 핸드오프](#자동-핸드오프)를 정한 퍼센트에서 켜고, 압축만 끄고, 끄고, 상태를 보여 줍니다. |
 | `lit invite @<github-id>`, `lit invite` | 누가 초대했는지 남깁니다. 프롬프트 전체로 입력해야 합니다. Claude 턴 없이 바로 답하고, 아이디를 이 컴퓨터의 `~/.litclaude/invite.json`에만 저장하고, 쉬고 있는 카드를 클럽 룩으로 바꿉니다(`config club off`로 끕니다). 아이디 없이 입력하면 친구에게 보낼 문장을 보여 줍니다. `litclaude-ai invite`도 같습니다. |
 | `lit-scientific-visualization` | 논문에 넣을 그림을 준비합니다. `/litclaude:lit-scientific-visualization`도 됩니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있습니다. 설치돼 있으면 LitClaude의 같은 이름 안내 스킬이 `figures:lit-scientific-visualization`을 불러오고(`/figures:lit-scientific-visualization`을 직접 입력해도 됩니다), 없으면 설치 명령을 알려 줍니다. |
 | `/litclaude:lit-diagram-drawer <요청>` | 개념 다이어그램을 그리고 검사한 뒤 내보냅니다. `lit-diagram-drawer`와 `$lit-diagram-drawer`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
@@ -264,16 +264,17 @@ push, tag, publish, 버전 올리기는 들어가지 않습니다.
 아래 줄 중 하나를 프롬프트 전체로 입력하세요.
 
 - `lit-handoff auto on 60`은 컨텍스트 창의 60%에서 켭니다. 1부터 99까지 정수를 쓸 수 있습니다. 숫자 없이 `lit-handoff auto on`만 입력하면 마지막으로 정한 퍼센트를 다시 쓰고, 한 번도 정하지 않았다면 퍼센트를 물어봅니다.
+- `lit-handoff auto on 60 compact`는 60%에서 켜고, LitClaude가 압축까지 직접 시작하게 합니다(아래 3단계). `lit-handoff auto on 60`은 알림만 남기고, `lit-handoff auto compact off`는 압축만 끕니다. 압축은 따로 요청하지 않으면 꺼져 있습니다.
 - `lit-handoff auto off`는 끄고, 정해 둔 퍼센트는 다음을 위해 기억합니다.
 - `lit-handoff auto status`는 지금 적용 중인 설정을 알려 줍니다.
 
-Claude Code를 시작하기 전에 셸에서 정할 수도 있습니다. `LITCLAUDE_AUTO_HANDOFF=1`은 켜고, `LITCLAUDE_AUTO_HANDOFF_PERCENT=60`은 퍼센트를 고릅니다. 환경 변수가 저장된 설정보다 우선하고, `LITCLAUDE_AUTO_HANDOFF=0`이면 계속 꺼 둡니다. 1~99 밖의 퍼센트는 꺼진 상태로 두고, 이유는 `litclaude doctor`가 알려 줍니다. 저장된 설정은 프로젝트마다 `.litclaude/auto-handoff/`에 있습니다.
+Claude Code를 시작하기 전에 셸에서 정할 수도 있습니다. `LITCLAUDE_AUTO_HANDOFF=1`은 켜고, `LITCLAUDE_AUTO_HANDOFF_PERCENT=60`은 퍼센트를 고르며, `LITCLAUDE_AUTO_HANDOFF_COMPACT=1` 또는 `0`은 압축 스위치를 정합니다. 환경 변수가 저장된 설정보다 우선하고, `LITCLAUDE_AUTO_HANDOFF=0`이면 계속 꺼 둡니다. 1~99 밖의 퍼센트는 꺼진 상태로 두고, 이유는 `litclaude doctor`가 알려 줍니다. 저장된 설정은 프로젝트마다 `.litclaude/auto-handoff/`에 있습니다.
 
 켜면 이런 일이 일어납니다. 플러그인이 할 수 있는 일은 Claude Code가 정하므로, 단계마다 LitClaude가 직접 하는지 알려 주기만 하는지 적어 두었습니다.
 
 1. **자동:** 상태 표시줄이 답변마다 컨텍스트 퍼센트를 기록합니다. LitClaude 상태 표시줄이 없다면, 모델의 창 크기(토큰)를 `LITCLAUDE_AUTO_HANDOFF_WINDOW`로 알려 주면 Stop 훅이 대화 기록에서 퍼센트를 추정합니다.
 2. **자동:** 퍼센트가 정한 숫자에 처음 닿으면 Stop 훅이 Claude에게 lit-handoff 절차대로 핸드오프를 쓰고 마지막에 평범한 한 줄을 남기라고 요청합니다. 파일은 Claude가 쓰므로 이 단계는 Claude가 지시를 따르는지에 달려 있습니다. 한 번 넘을 때마다 한 번만 일어나며, 다시 일어나려면 사용량이 정한 퍼센트 아래로 내려갔다가 올라야 합니다.
-3. **알림:** Claude Code는 플러그인이 압축을 시작하게 해 주지 않으므로, Claude가 남기는 마지막 줄은 `Handoff saved. Run /compact now.`이고 `/compact`는 직접 실행합니다. Claude Code가 알아서 압축하게 하려면 `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`를 정한 퍼센트보다 큰 숫자로 설정하세요. 알림 줄은 그대로 나오지만 무시해도 됩니다.
+3. **알림:** 기본값에서 Claude가 남기는 마지막 줄은 `Handoff saved. Run /compact now.`이고 `/compact`는 직접 실행합니다. Claude Code가 알아서 압축하게 하려면 `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`를 정한 퍼센트보다 큰 숫자로 설정하세요. 알림 줄은 그대로 나오지만 무시해도 됩니다. 이 단계는 압축 스위치를 켠 경우(`lit-handoff auto on 60 compact`)에만 자동이 되며, 이때 마지막 줄이 "세션이 쉬는 때 압축이 저절로 시작되고 `/compact`는 여전히 직접 쓸 수 있다"고 알려 줍니다. 핸드오프 파일이 있고 이번 트리거의 id가 들어 있으며, 실행 중인 턴도 활성 start-work 레인도 없으면 LitClaude mod가 트리거당 한 번, 핸드오프 파일 경로를 담은 한 문장과 함께 Claude Code에 압축을 요청합니다. 대화형 세션이 필요합니다. Claude Code는 헤드리스(`-p`) 세션에서 이 호출을 거부하고, 오래된 Claude Code에는 호출 자체가 없을 수 있습니다. 호출이 거부되거나 건너뛰어지거나 실패하면 `.litclaude/auto-handoff/compact-<세션>.json`에 기록하고 알림 줄을 한 번 보여 준 뒤 더 하지 않습니다. 핸드오프와 압축 뒤의 다시 불러오기는 그대로 동작합니다.
 4. **자동:** 압축이 끝나면 세션 시작 훅이 핸드오프를 한 번 다시 불러옵니다. 파일 경로와 앞 4,000자를 전달합니다. 트리거 이후에 쓰였고 트리거의 id 줄이 들어 있는 파일만 받아들이며, 그런 파일이 없으면 없다고 알려 줍니다.
 
 켜 있는 동안 상태 표시줄에 `handoff@60%`가 보이고(설정이 잘못되면 `handoff ⚠`), `litclaude doctor`는 `Auto-handoff: on at 60%`를 출력합니다. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`가 정한 퍼센트 이하이면 핸드오프를 쓰기 전에 Claude Code가 먼저 압축하므로 doctor가 경고합니다. 훅의 자세한 동작은 [훅 안내](./hooks.md#automatic-handoff)에, 저장하는 파일은 [개인정보 안내](./privacy.md#local-state)에 있습니다.

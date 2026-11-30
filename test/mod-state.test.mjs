@@ -202,7 +202,7 @@ test("the snapshot reads every LitClaude state file for this session and nothing
     assert.equal(snapshot.litPlan.blockCount, 1);
     assert.equal(snapshot.probe.issue, "a HIGH finding remains");
     assert.equal("motion" in snapshot, false, "the motion gate left with lit-typographic-motion, so the card reads no motion turn");
-    assert.deepEqual(snapshot.handoff, { percent: 80, firedAt: 99, firedAtPercent: 81, pending: true });
+    assert.deepEqual(snapshot.handoff, { percent: 80, firedAt: 99, firedAtPercent: 81, pending: true, nonce: null, compact: false });
 
     const stranger = await readLitSnapshot(realIo(), { cwd: project, sessionId: "other", env: { LITCLAUDE_HUD_STATE_ROOT: hud } });
     assert.equal(stranger.work, null);

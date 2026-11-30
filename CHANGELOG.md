@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Automatic handoff can now start the compaction too, if you ask for it. Type `lit-handoff auto on 60 compact` as your whole prompt (or set `LITCLAUDE_AUTO_HANDOFF_COMPACT=1`). Once the handoff file is written and the session is idle, with no turn running and no start-work lane active, LitClaude asks Claude Code to compact, once per crossing, with one sentence that names the handoff file. The line Claude ends with then says the compaction starts by itself and that `/compact` still works by hand. It stays off unless you ask: `lit-handoff auto on 60` keeps the reminder only, `lit-handoff auto compact off` turns off just the compaction, and `litclaude doctor` prints `Auto-handoff compaction: on` while it is on.
+- That compaction needs an interactive Claude Code session. Claude Code refuses the call in a headless (`-p`) session and an older Claude Code may not have it; it has not been run in an interactive session yet. In every such case, and when a hook skips it, LitClaude writes what happened to `.litclaude/auto-handoff/compact-<session>.json`, shows the usual reminder line `Handoff saved. Run /compact now.` once, and carries on as before.
+- The release-command guard in the CI workflows now fails when a scanned folder is missing or grep itself fails; it used to pass on every tree because it scanned a folder that does not exist. It scans the workflows, `package.json`, `bin`, `scripts` and `tools`, and a new test runs the workflow's own step against planted files. For maintainers, not packed.
+- A checkout under a folder named `app` (or `ui`, `components`, `pages`, `styles`) is no longer read as an interface change: LitClaude's post-edit routing judges the path inside the project, so every code edit stops pointing at the interface skills. A real `app/` folder inside the project still does.
+
 ## 1.0.72 - 2026-12-01
 
 - The `lit` banner no longer sends a 24-bit colour line to a terminal that only has 256 colours. Its label, "LIT IGNITED · lit-loop" and the like, kept its pink-to-cyan gradient in 24-bit codes while the sunset above it was already drawn in 256 colours, so a 256-colour terminal showed that one line in wrong colours. The label now draws the same gradient in the nearest 256-colour values there. A terminal that announces truecolor, or announces nothing (`TERM` unset or plain `xterm`, a dropped `COLORTERM` over ssh, kitty, alacritty, foot), keeps the 24-bit label it always had, and `NO_COLOR` still draws the plain mark.

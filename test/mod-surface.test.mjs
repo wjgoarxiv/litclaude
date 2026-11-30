@@ -76,10 +76,16 @@ test("the mod is read-only apart from its native goal: no other writes, processe
   // .litclaude/goal/, found by findGoalRecord), its one command `/goal`.
   const hooksText = closure.get(join(pluginRoot, "hooks", "lit-mod.mjs"));
   const writes = [...hooksText.matchAll(/\$\.fs\.write\(([^,]+),/gu)].map((match) => match[1].trim());
-  assert.ok(writes.length > 0 && writes.every((target) => /^`\$\{(?:dir|path)\}(?:\/(?:intent|owner|clear)\.json)?`$|^(?:path|intentPath|ownerPath|clearPath)$|^intentPath\.replace\(\/intent\\\.json\$\/u$/u.test(target)), writes.join(" "));
+  // Opt-in compaction (lib/mod/compact.mjs): its one more write is the crossing's record, `recordPath`, always the
+  // compactRecordPath(...) under .litclaude/auto-handoff/, and its one more call is `$.session.compact({ instructions })`.
+  assert.ok(writes.length > 0 && writes.every((target) => /^`\$\{(?:dir|path)\}(?:\/(?:intent|owner|clear)\.json)?`$|^(?:path|intentPath|ownerPath|clearPath|recordPath)$|^intentPath\.replace\(\/intent\\\.json\$\/u$/u.test(target)), writes.join(" "));
+  assert.equal(writes.filter((target) => target === "recordPath").length, 2, "the compaction record is written before the call and when it is closed, nothing more");
+  assert.deepEqual([...hooksText.matchAll(/recordPath = ([A-Za-z]+)\(/gu)].map((match) => match[1]), ["compactRecordPath"]);
+  assert.match(readFileSync(join(pluginRoot, "lib", "mod", "compact.mjs"), "utf8"), /\.litclaude\/auto-handoff\/compact-\$\{safeId\(sessionId\)\}\.json/u);
+  assert.deepEqual([...hooksText.matchAll(/\$\.session\.compact\(([^)]*)\)/gu)].map((match) => match[1].replace(/\(.*$/u, "")), ["{ instructions: compactInstructions"], "one call, with the instructions only");
   assert.deepEqual([...new Set([...hooksText.matchAll(/\$\.command\.run\(\{ command: "([a-z]+)"/gu)].map((match) => match[1]))], ["goal"]);
   for (const [path, text] of closure) if (path !== join(pluginRoot, "hooks", "lit-mod.mjs")) assert.doesNotMatch(text, /\$\.(?:fs\.write|command\.run)/u, relative(pluginRoot, path));
-  const forbidden = /\$\.(?:process\.|http\.|model\.|store\.(?:set|delete)|env\.set|prompt\.(?:submit|fill)|session\.(?:append|send|compact)|tool\.call|agent\.spawn|mcp\.|audio\.)/u;
+  const forbidden = /\$\.(?:process\.|http\.|model\.|store\.(?:set|delete)|env\.set|prompt\.(?:submit|fill)|session\.(?:append|send)|tool\.call|agent\.spawn|mcp\.|audio\.)/u;
   for (const [path, text] of closure) assert.doesNotMatch(text, forbidden, relative(pluginRoot, path));
   const calls = new Set([...closure.values()].flatMap((text) => [...text.matchAll(/\$\.([a-z]+\.[a-zA-Z]+)/gu)].map((match) => match[1])));
   assert.deepEqual([...calls].sort(), [
@@ -94,6 +100,7 @@ test("the mod is read-only apart from its native goal: no other writes, processe
     "fs.read",
     "fs.stat",
     "fs.write",
+    "session.compact",
     "session.cwd",
     "session.id",
     "session.surfaces",

@@ -13,6 +13,7 @@
 // from the working directory and across a linked Git worktree to its main checkout.
 
 import { canRunParked } from "../parked-step.mjs";
+import { COMPACT_FLAG, resolveCompactSwitch } from "./compact.mjs";
 import { parsePlanTaskRows } from "../plan-task-rows.mjs";
 import { xdgDataHome } from "./round.mjs";
 import { parseStageRecord } from "./workflow.mjs";
@@ -320,6 +321,8 @@ export const parseAutoHandoff = (settings, session, env) => {
     firedAt: num(session?.firedAt),
     firedAtPercent: num(session?.firedAtPercent),
     pending: session?.pending === true,
+    nonce: str(session?.nonce, 64),
+    compact: resolveCompactSwitch({ fileValue: settings?.compact, envValue: env?.[COMPACT_FLAG] }).on,
   };
 };
 

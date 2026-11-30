@@ -252,7 +252,8 @@ files only:
 ## Automatic handoff
 
 Automatic handoff is off until the user turns it on and picks a percent. It has no default
-percent. The setting comes from the exact prompts `lit-handoff auto on <percent>`,
+percent. The setting comes from the exact prompts `lit-handoff auto on <percent>` (with `compact`
+added at the end it also turns the compaction switch on), `lit-handoff auto compact off`,
 `lit-handoff auto off` and `lit-handoff auto status` (the prompt hook answers them with one
 line and starts no workflow), or from the environment:
 
@@ -260,6 +261,7 @@ line and starts no workflow), or from the environment:
 | --- | --- |
 | `LITCLAUDE_AUTO_HANDOFF` | `1` turns it on, `0` keeps it off whatever was saved. Any other value is treated as off and the doctor says so. |
 | `LITCLAUDE_AUTO_HANDOFF_PERCENT` | The percent, a whole number from 1 to 99. It wins over the saved percent. A value outside that range, or an on flag with no percent anywhere, leaves the feature off and adds a doctor warning. |
+| `LITCLAUDE_AUTO_HANDOFF_COMPACT` | `1` turns the compaction switch on, `0` keeps it off whatever was saved; it has an effect only while automatic handoff is on. Any other value is treated as off and the doctor says so. |
 | `LITCLAUDE_AUTO_HANDOFF_WINDOW` | The model's context window in tokens. Only needed when the LitClaude status line is not installed: the Stop hook then turns the last assistant usage in the transcript into a percent. Without a window and without the status line the percent is unknown and nothing happens. |
 
 `lit-handoff auto on` with no number reuses the last percent the user saved and asks for one
@@ -282,8 +284,23 @@ The pieces, in the order they run:
    `Auto-handoff id: <id>` into the handoff file, and to end with the single line
    `Handoff saved. Run /compact now.` A reading below the chosen percent re-arms the crossing,
    so the next rise past it fires again.
-3. Claude Code offers a plugin no way to start compaction. The user runs `/compact`, or
-   Claude Code compacts on its own: its `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` variable (1 to 100)
+3. A hook cannot start a compaction. By default the user runs `/compact`; with the compaction
+   switch on, the LitClaude mod (`hooks/lit-mod.mjs`) does it: at its idle tick (1.5 seconds after a
+   main turn ends) it reads `settings.json`, `session-<session>.json`, this session's
+   `compact-<session>.json` and the handoff file, and `compactStep` (`lib/mod/compact.mjs`) answers
+   `fire`, `hold:<reason>` or `spent`. It fires only when the switch is on, this session's crossing is
+   pending, no record exists for the crossing's id yet, a `.handoff/HANDOFF.md` or `HANDOFF.md` that
+   carries the crossing's id and is newer than the crossing exists, no turn is running and no start-work
+   run or subagent lane is active. It writes `{ nonce, state: "fired" }` to `compact-<session>.json`
+   first, then calls the host's `$.session.compact({ instructions })` once, the instructions being one
+   sentence that names the handoff file. A resolved call records `compacted` and toasts one line; a
+   `{ skip }` answer records `skipped` with its reason, and a rejection (the host refuses the call in a
+   headless `-p` session, or while a turn runs; an older host has no such call) records `failed` with
+   the first line of the message. Those two show the reminder line once, and a crossing with a record is
+   never tried again. Everything stays best effort: the Stop hook's directive then names the compaction
+   in its closing line (`Handoff saved. Compaction starts by itself when this session is idle;
+   /compact still works by hand.`) and the reload in step 4 is the same either way. Without the
+   switch, Claude Code can still compact on its own: its `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` variable (1 to 100)
    lowers the percent of the auto-compact window at which it does, and
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (100000 to 1000000) sets that window. The doctor warns when
    the override is at or below the chosen percent, and notes that the status line percent stops
@@ -299,7 +316,8 @@ The pieces, in the order they run:
    reading cannot keep the crossing spent.
 
 `litclaude doctor` prints `Auto-handoff: off` or `Auto-handoff: on at <percent>%` for the
-project it runs in. The model still has to follow the block reason to write the file; the hook
+project it runs in, and, with the compaction switch on, a line `Auto-handoff compaction: on (...)`
+that says how to turn it off and that a headless session falls back to the reminder. The model still has to follow the block reason to write the file; the hook
 can require nothing more than that.
 
 ### Save before every compaction
