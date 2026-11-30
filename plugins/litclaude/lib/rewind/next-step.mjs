@@ -8,6 +8,7 @@
 //   5. other lanes still at work                  -> none, with `wait` (the brief says not to type `go`)
 //   6. otherwise                                  -> none
 
+import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -69,16 +70,24 @@ export const NEXT_STEP_MAX_AGE_MS = 30 * 60_000;
 const KINDS = new Set(["resume-frame", "approve-boundary", "continue-work", "start-plan", "none"]);
 
 /**
- * Reads and deletes this session's next-step record. The session binding is the file name, so
+ * Takes this session's next-step record: at most one caller gets it. The record is claimed by renaming it to a
+ * name of this call's own (a rename of one name succeeds for one caller only; several processes can all delete
+ * the same name and all win on macOS), then read and deleted. The session binding is the file name, so
  * another session's record is never opened. Returns `{kind, target}` when the record is whole and
  * at most 30 minutes old, otherwise null; a stale or unreadable record is deleted all the same.
  */
 export const takeNextStep = (stateRoot, sessionId, now = Date.now()) => {
   if (typeof sessionId !== "string" || sessionId.length === 0) return null;
   const path = nextStepPath(stateRoot, sessionId);
+  const claimed = `${path}.taken.${process.pid}.${randomUUID()}`;
+  try {
+    renameSync(path, claimed);
+  } catch {
+    return null;
+  }
   let text;
   try {
-    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const fd = openSync(claimed, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       const stat = fstatSync(fd);
       if (!stat.isFile() || stat.size > 16_384) return null;
@@ -90,9 +99,9 @@ export const takeNextStep = (stateRoot, sessionId, now = Date.now()) => {
     return null;
   } finally {
     try {
-      unlinkSync(path);
+      unlinkSync(claimed);
     } catch {
-      // Nothing to consume.
+      // Nothing left to remove.
     }
   }
   try {
