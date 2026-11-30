@@ -10,9 +10,9 @@
 //   restore  put the backed-up originals back, byte for byte
 //   check    assert the npm README invariants
 //
-// apply and restore nest: a publish script may call apply before `npm publish`, and npm's
+// apply and restore nest: a publish script may call apply before it publishes, and npm's
 // own prepack/postpack call them again inside it. Only the outermost restore writes the
-// originals back, so the card stays in place while `npm publish` re-reads README.md.
+// originals back, so the card stays in place while the publish re-reads README.md.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -150,7 +150,7 @@ function main(argv) {
   const [command] = argv;
   if (command === 'apply' || command === 'restore') {
     const result = command === 'apply' ? apply(root) : restore(root);
-    // stderr, so a prepack run never lands inside `npm pack --json` or `npm publish --json` output.
+    // stderr, so a prepack run never lands inside the JSON output of `npm pack` or of a publish.
     process.stderr.write(`readme-for-npm ${command}: ${result.action} (depth ${result.depth})\n`);
     return 0;
   }

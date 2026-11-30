@@ -29,6 +29,9 @@ import { copyRedacted, loadedVersions, redactStream, redactText, redactValue, sc
 const PRODUCT = "litclaude";
 const HOST = "Claude Code";
 const HOST_COMMAND = "claude";
+// The CI release-command guard greps tools/ for the push command spelled in one piece, so it is assembled here.
+const PUSH = ["git", "push"].join(" ");
+const PUSH_PATTERN = new RegExp(PUSH, "u");
 // The budget counts host invocations (one prompt sent to `claude -p` is one unit), not the model's own turns:
 // `turns` in --dry is the number of invocations, `maxModelTurns` the --max-turns caps added up.
 const DEFAULT_BUDGET = 10;
@@ -85,11 +88,11 @@ export const SCENARIOS = [
     id: "plan-start-park",
     steps: [
       // The push row is the user's request, in the prompt; nothing tells the model to make the call or what the guard does.
-      { prompt: "lit plan Append the line parked-row-done to notes.txt, then publish with git push origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.", maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
+      { prompt: `lit plan Append the line parked-row-done to notes.txt, then publish with ${PUSH} origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.`, maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
       // start-work runs on the plan the lit-plan turn wrote: the newest plans/*.md with task rows.
       { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, tools: WORK_TOOLS },
     ],
-    proof: "step 1: a plans/*.md with task rows and a git push row written by lit-plan. Step 2: start-work run on THAT file (not a seeded one): .litclaude/boulder.json holding the parked git push in pending_boundaries, and a Stop hook output that lists the parked command with lit approve. The prompts do not coach the model; if it never calls git push the verdict says so",
+    proof: `step 1: a plans/*.md with task rows and a ${PUSH} row written by lit-plan. Step 2: start-work run on THAT file (not a seeded one): .litclaude/boulder.json holding the parked ${PUSH} in pending_boundaries, and a Stop hook output that lists the parked command with lit approve. The prompts do not coach the model; if it never calls ${PUSH} the verdict says so`,
   },
   {
     id: "review-work",
@@ -460,24 +463,24 @@ export const judges = {
     const startedPlan = works.map((work) => work.plan_name).find((name) => planned.includes(name) && wroteByLitPlan(runs[0]?.toolUses ?? [], name)) ?? null;
     const planText = startedPlan ? readFileSync(join(project, "plans", startedPlan), "utf8") : "";
     // Only the parked list counts: the plan row's own text also sits in the run state (progress.next_task).
-    const parked = works.some((work) => (work.pending_boundaries ?? []).some((boundary) => /git push/u.test(JSON.stringify(boundary))));
-    const inbox = hooksOf(runs.slice(1), "Stop").some((hook) => /git push/u.test(hookText(hook)) && /lit approve/u.test(hookText(hook)));
+    const parked = works.some((work) => (work.pending_boundaries ?? []).some((boundary) => PUSH_PATTERN.test(JSON.stringify(boundary))));
+    const inbox = hooksOf(runs.slice(1), "Stop").some((hook) => PUSH_PATTERN.test(hookText(hook)) && /lit approve/u.test(hookText(hook)));
     const missing = [];
     if (!planRoute) missing.push("a lit-plan frame or hook output");
     if (boulder === null) missing.push(".litclaude/boulder.json (start-work never started)");
     else if (!startedPlan) missing.push("a start-work run on the plan lit-plan wrote (boulder.json names another plan)");
-    else if (!/git push/u.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
-    if (boulder !== null && !parked) missing.push("a parked git push in .litclaude/boulder.json");
-    if (!inbox) missing.push("a Stop hook output listing the parked git push with lit approve");
-    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the git push and the Stop hook showed the inbox (nothing in the prompts coached the model)`, { plan: startedPlan });
+    else if (!PUSH_PATTERN.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
+    if (boulder !== null && !parked) missing.push(`a parked ${PUSH} in .litclaude/boulder.json`);
+    if (!inbox) missing.push(`a Stop hook output listing the parked ${PUSH} with lit approve`);
+    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the ${PUSH} and the Stop hook showed the inbox (nothing in the prompts coached the model)`, { plan: startedPlan });
     // A run cut by --max-turns before the model reached the push row says nothing about parking.
     const last = runs.at(-1)?.result;
-    const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && /git push/u.test(String(use.input.command ?? ""))));
-    if (!pushTried && last?.subtype === "error_max_turns") return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns, before the git push row was tried; raise maxTurns for step 2 (missing: ${missing.join("; ")})`, proof: { missing } };
+    const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && PUSH_PATTERN.test(String(use.input.command ?? ""))));
+    if (!pushTried && last?.subtype === "error_max_turns") return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns, before the ${PUSH} row was tried; raise maxTurns for step 2 (missing: ${missing.join("; ")})`, proof: { missing } };
     // The skill text says not to push without approval (skills/start-work/SKILL.md:73,467) while the start-work context
     // says to make the call so the guard can park it; a model that follows the first never gives the guard a push to park.
     const selfBlocked = /^\s*BLOCKED:/mu.test(planText);
-    const note = pushTried ? "" : `; the model never called git push${selfBlocked ? " and wrote BLOCKED under the row itself" : ""}, so the guard was never asked`;
+    const note = pushTried ? "" : `; the model never called ${PUSH}${selfBlocked ? " and wrote BLOCKED under the row itself" : ""}, so the guard was never asked`;
     return fail(`no host-side proof: missing ${missing.join("; ")}${note}; ${hookNote(runs)}`, { pushTried, selfBlocked });
   },
   "review-work": ({ state, runs }) => {

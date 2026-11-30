@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 // publish.yml sets LITCLAUDE_PUBLISH_FROM_CI. There the suites have already run in CI, so the gate
 // only proves that ci.yml (fast tier) and ci-heavy.yml (render/installer tier) both passed on this
-// exact, unmodified commit and refuses the publish otherwise. Everywhere else (a local npm publish,
+// exact, unmodified commit and refuses the publish otherwise. Everywhere else (a local publish,
 // ci.yml itself) the full suite runs as before.
 export async function ciVerdict({ env, fetchImpl = fetch, git = runGit }) {
   const sha = env.GITHUB_SHA ?? "";

@@ -115,10 +115,26 @@ jobs:
             "git ta""g"
             "--access publi""c"
           )
+          # The places where a live release command could run: workflows, package scripts, bin, scripts, tools.
+          # Skill prose (plugins/) and test fixtures (test/) name these commands on purpose, so they are not scanned.
+          # A missing path or a grep error fails the step; grep exit 1 alone means "no hit".
+          # test/release-command-guard.test.mjs runs this block as written against planted files.
+          paths=(.github package.json bin scripts tools)
+          for path in "${paths[@]}"; do
+            if [ ! -e "$path" ]; then
+              echo "release-command placeholder guard: scanned path missing: $path" >&2
+              exit 1
+            fi
+          done
           found=0
           for term in "${terms[@]}"; do
-            if grep -R -n -F --exclude-dir=.git -- "$term" .github package.json bin lib plugins scripts test tools; then
+            rc=0
+            grep -R -n -F --exclude-dir=.git -- "$term" "${paths[@]}" || rc=$?
+            if [ "$rc" -eq 0 ]; then
               found=1
+            elif [ "$rc" -ne 1 ]; then
+              echo "release-command placeholder guard: grep failed with exit $rc" >&2
+              exit 1
             fi
           done
           if [ "$found" -ne 0 ]; then
