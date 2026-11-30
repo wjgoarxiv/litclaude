@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -915,18 +914,10 @@ test("documentation explains that lit-recap moved into lit-adhd and its old trig
   assert.doesNotMatch(`${readme}\n${readmeKo}`, /`lit-plan`, `lit-recap`, `lit-loop`/u);
 });
 
-test("README cover matches the accepted Ignition vector master and raster fallback", async () => {
-  const svg = await text("docs/assets/cover.svg");
-  assert.equal(createHash("sha256").update(svg).digest("hex"), "0238d3e21d87836e7439c22cc82ce136cb8979d0389f848543d4876b95c7f448");
-  assert.match(svg, /<svg[^>]+width="1920" height="960" viewBox="0 0 1920 960"/u);
-  assert.match(svg, /<title id="title">LITCLAUDE — Ignition vector cover<\/title>/u);
-  assert.doesNotMatch(svg, /<(?:image|text|script|foreignObject|style)\b|\b(?:href|on\w+)\s*=|url\s*\(|data:/iu);
-  for (const color of ["#080D14", "#FF6337", "#D7F75B", "#F2EFDF"]) assert.ok(svg.includes(color));
-  const cover = await readFile(new URL("docs/assets/cover.webp", root));
-  assert.equal(createHash("sha256").update(cover).digest("hex"), "116cd4eeb43b376b4502fc8f1768ea8dcc3252cdb5198e56ee8508d55170e75c");
-  assert.equal(cover.subarray(0, 4).toString(), "RIFF");
-  assert.equal(cover.subarray(8, 12).toString(), "WEBP");
-  assert.ok(cover.length > 0, "cover.webp must contain the accepted raster bytes");
+test("README cover is the motion cover, and the retired static covers stay deleted", async () => {
+  for (const path of ["docs/assets/cover.svg", "docs/assets/cover.webp"]) {
+    await assert.rejects(lstat(new URL(path, root)), { code: "ENOENT" }, `${path} is a retired static cover`);
+  }
   const englishAlt = "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.";
   const koreanAlt = "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.";
   for (const [name, alt, base] of [
@@ -937,7 +928,7 @@ test("README cover matches the accepted Ignition vector master and raster fallba
   ]) {
     const readme = await text(name);
     assertCoverPresentation(readme, alt, base);
-    assert.doesNotMatch(readme, /cdn\.jsdelivr\.net\/npm\/[^"\n]+\/cover\.png|\/cover\.png"/u);
+    assert.doesNotMatch(readme, /cdn\.jsdelivr\.net\/npm\/[^"\n]+\/cover\.png|\/cover\.(?:png|svg|webp)"/u);
   }
   for (const path of ["docs/assets/cover-motion.webp", "docs/assets/cover-motion-still.webp"]) {
     assert.ok((await lstat(new URL(path, root))).isFile(), `${path} backs the GitHub README cover`);

@@ -74,7 +74,5 @@ The npm package page shows a shorter README. Its source is `README_npm.md` (Kore
 or publish and `restore` puts the GitHub README back. The release steps are in
 [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md).
 
-`docs/assets/cover.svg` stays as an editable, low-bandwidth fallback. The static product
-emphasis export `docs/assets/cover.webp`, the wordmark `docs/assets/litclaude-wordmark.svg`
-and the clay mark `docs/assets/litclaude-clay-icon.png` still ship in the package but are no
+The wordmark `docs/assets/litclaude-wordmark.svg` and the clay mark `docs/assets/litclaude-clay-icon.png` still ship in the package but are no
 longer shown on the README.

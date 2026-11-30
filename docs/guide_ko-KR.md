@@ -338,19 +338,7 @@ flowchart TD
 
 hook과 모델은 Claude Code가 돌립니다. 그래서 권한과 브라우저 접근, 화면 확인은 쓰고 있는
 Claude Code 설정이 허락하는 만큼입니다. 실제로 무엇이 끝났는지는 프로젝트에 남은 기록에서
-확인하세요. hook 표시는 작업이 시작됐다는 것을, 아래 두 이미지는 아이디어를 보여 줄 뿐입니다.
-
-<p align="center"><img src="./assets/litclaude-ignition-1600.webp" width="49%" alt="LitClaude 시작 편집 이미지" /> <img src="./assets/litclaude-continuity-1600.webp" width="49%" alt="LitClaude 이어가기 편집 이미지" /></p>
-
-<details>
-<summary>LITFAMILY · 일곱 아머드 머신</summary>
-
-![일곱 LIT 제품을 아머드 머신으로 표현한 콘셉트 아트](./assets/litfamily-machines.png)
-
-LitClaude, LitHermes, LitCodex, LitOpenCode, LitGrok, LitMuse, LitGravity를 아머드 머신으로 그린 콘셉트 아트입니다.
-각 제품은 자신의 호스트에서 따로 동작합니다.
-
-</details>
+확인하세요. hook 표시는 작업이 시작됐다는 것만 보여 줍니다.
 
 ## 확장
 

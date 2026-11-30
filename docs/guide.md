@@ -358,20 +358,7 @@ flowchart TD
 
 Claude Code runs the hook and the model, so permissions, browser access and screen checks
 are whatever your Claude Code setup allows. To see what actually finished, read the record
-in your project; the hook mark and the two pictures below only show that work began and
-what the idea looks like.
-
-<p align="center"><img src="./assets/litclaude-ignition-1600.webp" width="49%" alt="LitClaude ignition editorial cue" /> <img src="./assets/litclaude-continuity-1600.webp" width="49%" alt="LitClaude continuity editorial cue" /></p>
-
-<details>
-<summary>LITFAMILY · seven armored machines</summary>
-
-![Concept art showing the seven LIT products as armored machines](./assets/litfamily-machines.png)
-
-Seven armored machines: LitClaude, LitHermes, LitCodex, LitOpenCode, LitGrok, LitMuse, and LitGravity.
-Concept art; each product runs in its own host.
-
-</details>
+in your project; the hook mark only shows that work began.
 
 ## Extensions
 

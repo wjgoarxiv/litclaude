@@ -153,7 +153,6 @@ test("npm pack dry-run includes runtime payload and excludes local state", () =>
   }
 
   const landingAssets = new Set([
-    "docs/assets/cover.webp",
     "docs/assets/cover-motion.webp",
     "docs/assets/cover-motion-still.webp",
     "docs/assets/litclaude-wordmark.svg",
@@ -162,16 +161,9 @@ test("npm pack dry-run includes runtime payload and excludes local state", () =>
     "docs/assets/readme/badge-license.svg",
     "docs/assets/readme/ascii-readme.svg",
     "docs/assets/readme/lucide-book-open.svg",
-    "docs/assets/readme/lucide-play.svg",
     "docs/assets/readme/lucide-shield-check.svg",
-    "docs/assets/readme/ignition-film.mp4",
-    "docs/assets/readme/ignition-poster.png",
-    "docs/assets/readme/ignition-readme.gif",
     "docs/assets/readme/Lucide-LICENSE.txt",
     "docs/assets/readme/JetBrainsMono-OFL.txt",
-    "docs/assets/litclaude-ignition-1600.webp",
-    "docs/assets/litclaude-continuity-1600.webp",
-    "docs/assets/litfamily-machines.png",
     ...README_SKILL_IMAGE_PATHS,
   ]);
   assert.equal(README_SKILL_IMAGE_PATHS.length, 41, "one skill-table snapshot per README row");

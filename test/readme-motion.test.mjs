@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { banner, lockup } from "../bin/litfamily-banner.mjs";
 
@@ -25,16 +25,23 @@ const assets = {
   "JetBrainsMono-OFL.txt": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
   "ascii-readme.svg": "00cfb3a89e737bd8e3a873e87ec89da9bd2e1f0a39a43562f6913a345190f826",
   "badge-license.svg": "decba749e28b4b87635e62eae766899fdc3e91a8e312208ff152831f620b18d7",
-  "ignition-poster.png": "0fac2d0fc78d311710d1658968a45f8d9ff07ff73c6ca6f3ebc60bcb698d318f",
-  "ignition-film.mp4": "b1579c89a677ab453765f77ae6361bd9730fabc4291a85071de7f373fc5ebfad",
-  "ignition-readme.gif": "0be7badaee33df26a5a200c4f664273a21e9f2513fc066571f579f235220ca81",
   "lucide-book-open.svg": "3ae327cc4bbff19933a3ed535978ff558985b1bcca950e5484f61aa78764ebd2",
-  "lucide-play.svg": "ab6e5f5c9e61ec2d8ddd6b93b5476b976c8a0086f5529142a7981284d85f8b83",
   "lucide-shield-check.svg": "aefbe606a9d7cf919208bbd64dfd453b83364f020585be43f32ba162fda4115c",
   "Lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
 };
-// The old brand film and the play icon that opened it are still packed, but no page links them any more.
-const retired = new Set(["ignition-poster.png", "ignition-film.mp4", "ignition-readme.gif", "lucide-play.svg"]);
+// Retired art: the old brand film with its poster, GIF and play icon, the robot pictures and the static covers.
+// The files are gone, and no README, npm card or guide may point at them again.
+const retiredArt = [
+  "docs/assets/readme/ignition-film.mp4",
+  "docs/assets/readme/ignition-poster.png",
+  "docs/assets/readme/ignition-readme.gif",
+  "docs/assets/readme/lucide-play.svg",
+  "docs/assets/litclaude-ignition-1600.webp",
+  "docs/assets/litclaude-continuity-1600.webp",
+  "docs/assets/litfamily-machines.png",
+  "docs/assets/cover.webp",
+  "docs/assets/cover.svg",
+];
 
 // The GitHub README is a landing page with exactly one cover. Every asset loads from the repository
 // by a relative path that exists; the brand mark and copyable ASCII sit in the LITFAMILY section at
@@ -94,8 +101,11 @@ function assertAssetsUsed(lang) {
   const suffix = lang === "ko" ? "_ko-KR" : "";
   const pages = [read(`README${suffix}.md`), read(`docs/guide${suffix}.md`), read(`README_npm${suffix}.md`)].join("\n");
   for (const name of [...Object.keys(assets), "badge-version.svg"]) {
-    if (retired.has(name)) assert.ok(!pages.includes(`assets/readme/${name}`), `${name} is retired and must not be linked (${lang})`);
-    else assert.ok(pages.includes(`assets/readme/${name}`), `${name} must have a reader-facing use (${lang})`);
+    assert.ok(pages.includes(`assets/readme/${name}`), `${name} must have a reader-facing use (${lang})`);
+  }
+  for (const path of retiredArt) {
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    assert.ok(!new RegExp(`assets/(?:readme/)?${name.replaceAll(".", "\\.")}`, "u").test(pages), `${name} is retired and must not be shown (${lang})`);
   }
   const guide = read(`docs/guide${suffix}.md`);
   for (const [, target] of guide.matchAll(/\b(?:src|srcset|href)="(\.\/[^"#]+)"|\]\((\.\.?\/[^)\s#]+)/gu)) {
@@ -169,13 +179,12 @@ test("README presentation rejects missing, shifted, stacked, or disconnected vis
 });
 
 test("README assets retain the approved outlined mark, motion bytes, and used icon licenses", () => {
-  const cover = readFileSync(new URL("docs/assets/cover.webp", root));
-  assert.equal(createHash("sha256").update(cover).digest("hex"), "116cd4eeb43b376b4502fc8f1768ea8dcc3252cdb5198e56ee8508d55170e75c", "cover.webp must match the accepted LitClaude emphasis export");
+  for (const path of retiredArt) assert.equal(existsSync(new URL(path, root)), false, `${path} is retired and must stay deleted`);
   const motionCover = readFileSync(new URL("docs/assets/cover-motion.webp", root));
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
-  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "e286e8e5d45415e0221e4d05f9f4114eb5540ab848403fbb3ba68556c2018026");
+  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "27d18db650aa78526d37b2be78a808d06d1d1e437012ab7cc175fe6358126e04");
   const motionStill = readFileSync(new URL("docs/assets/cover-motion-still.webp", root));
-  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "4d53fdd14c6488a7da32f5947abd60b3b99ab9579da36ff512b3446409c73ed3");
+  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "4d2c685e8b85aa2af1331d8f8dcc0f81338d61b6bbf834a0cc6b20c41befbc22");
   assert.equal(motionStill.subarray(0, 4).toString(), "RIFF");
   assert.equal(motionStill.subarray(8, 12).toString(), "WEBP");
   assert.deepEqual(readdirSync(assetRoot).sort(), [...Object.keys(assets), "badge-version.svg", ...Object.keys(githubOnlyPictures)].sort());

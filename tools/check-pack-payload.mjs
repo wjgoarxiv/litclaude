@@ -43,23 +43,15 @@ const APPROVED_PAYLOAD_PATHS = new Set([
   // README artwork that ships in the package. The npm README (README_npm.md, swapped in
   // as README.md at pack time) serves its media from these paths through jsDelivr at the
   // published version; the GitHub README loads the same files from the repository.
-  'docs/assets/cover.webp',
   'docs/assets/cover-motion.webp',
   'docs/assets/cover-motion-still.webp',
   'docs/assets/litclaude-wordmark.svg',
   'docs/assets/litclaude-clay-icon.png',
-  'docs/assets/litclaude-ignition-1600.webp',
-  'docs/assets/litclaude-continuity-1600.webp',
-  'docs/assets/litfamily-machines.png',
   'docs/assets/readme/badge-version.svg',
   'docs/assets/readme/badge-license.svg',
   'docs/assets/readme/ascii-readme.svg',
   'docs/assets/readme/lucide-book-open.svg',
-  'docs/assets/readme/lucide-play.svg',
   'docs/assets/readme/lucide-shield-check.svg',
-  'docs/assets/readme/ignition-film.mp4',
-  'docs/assets/readme/ignition-poster.png',
-  'docs/assets/readme/ignition-readme.gif',
   'docs/assets/readme/Lucide-LICENSE.txt',
   'docs/assets/readme/JetBrainsMono-OFL.txt',
   ...README_SKILL_IMAGE_PATHS,

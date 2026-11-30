@@ -71,7 +71,6 @@ npm 패키지 페이지에는 더 짧은 README가 올라갑니다. 원본은 `R
 바꿔 넣으며 `restore`가 GitHub README를 되돌려 놓습니다. 배포 절차는
 [`RELEASE_CHECKLIST.md`](../RELEASE_CHECKLIST.md)에 있습니다.
 
-소스 트리의 `docs/assets/cover.svg`는 편집 가능한 저대역폭 대체 표지로 남아 있습니다. 정적 제품
-강조 표지 `docs/assets/cover.webp`, 워드마크 `docs/assets/litclaude-wordmark.svg`, 클레이 마크
+워드마크 `docs/assets/litclaude-wordmark.svg`와 클레이 마크
 `docs/assets/litclaude-clay-icon.png`는 패키지에 계속 포함되지만 README에는 더 이상 표시하지
 않습니다.

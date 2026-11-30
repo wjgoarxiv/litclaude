@@ -343,6 +343,15 @@ describe('ci-hardening: pack guard path-shape coverage', () => {
     'test/a.mjs',
     'plugins/litclaude/lib/a.test.mjs',
     'plugins/litclaude/.claude/skills/private/SKILL.md',
+    // Retired README art: the old brand film, its poster, GIF and play icon, the robot pictures and the static cover.
+    'docs/assets/cover.webp',
+    'docs/assets/litclaude-ignition-1600.webp',
+    'docs/assets/litclaude-continuity-1600.webp',
+    'docs/assets/litfamily-machines.png',
+    'docs/assets/readme/lucide-play.svg',
+    'docs/assets/readme/ignition-film.mp4',
+    'docs/assets/readme/ignition-poster.png',
+    'docs/assets/readme/ignition-readme.gif',
   ];
 
   // Deliberate exceptions — these ship by design and must NOT be blocked.
@@ -352,16 +361,9 @@ describe('ci-hardening: pack guard path-shape coverage', () => {
     'plugins/litclaude/skills/litwork/SKILL.md',
     'docs/rules.md',
     'docs/assets/cover-motion-still.webp',
-    'docs/assets/litclaude-ignition-1600.webp',
-    'docs/assets/litclaude-continuity-1600.webp',
-    'docs/assets/litfamily-machines.png',
     'docs/assets/readme/ascii-readme.svg',
     'docs/assets/readme/lucide-book-open.svg',
-    'docs/assets/readme/lucide-play.svg',
     'docs/assets/readme/lucide-shield-check.svg',
-    'docs/assets/readme/ignition-film.mp4',
-    'docs/assets/readme/ignition-poster.png',
-    'docs/assets/readme/ignition-readme.gif',
     'docs/assets/readme/Lucide-LICENSE.txt',
     'docs/assets/readme/JetBrainsMono-OFL.txt',
     'scripts/scaffold-plan.mjs',

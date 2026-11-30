@@ -134,95 +134,59 @@ stiff Korean or English prose.
 
 ## What you can make
 
-Every picture below is a real output of LitClaude and none of them is a mock-up, so typing the same line with
-LitClaude installed gets you the same kind of result. Where a prompt sits under a picture, that request
-produced it in a Claude Code session (long ones are cut short with …); where none does, the skill's own engine
-made it from the example the skill ships with.
+LitClaude on its own makes no slides or reports. What it changes is what your session shows while
+Claude works, and what you find when you come back. Every picture below, up to the last row, is a real output of LitClaude's own code: the
+hook, the status line, the LIT card and the lit-adhd collector, captured from a throwaway project.
 
-The skills that make things aim for a full, dense result by default: decks, diagrams, schematics, figures,
-interfaces and films come out dressed, with several accent colours and a signature detail. Say calm, minimal
-or quiet and they hold back.
+### Watch a run
 
-> [!NOTE]
-> The slides, documents, figures, diagrams and films come from the LitFamily extensions, so add the ones you
-> want first (see [Extensions](#extensions)). Each part below names its plugin.
-
-### Draw it
-
-Equipment, systems and data, each drawn by the skill that knows its rules: ISA-5.1 tags and a title block on a
-P&ID, material colours on a cutaway, numbered flows on an architecture, error bands on a figure.
-lit-diagram-drawer, lit-schematic and lit-scientific-visualization ship in the `figures` plugin.
+The LIT card sits under the prompt and draws what is running now. Here start-work runs under a paused
+lit-loop, and three helpers work beside it, each with its state. The status line under it shows the
+model, how full the context is, and both usage windows; the weekly one turns amber when, at this pace,
+it would run out before it resets.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/pid-column.webp" width="400" alt="P&amp;ID of a distillation column overhead section: column, shell-and-tube condenser, reflux drum, two reflux pumps, ISA instrument bubbles, a legend column on the right and a title block at the bottom." /><br /><b>lit-schematic</b> · P&amp;ID on one A3 sheet<br /><code>lit draw a detailed P&amp;ID of a distillation column overhead section on one A3 sheet: shell-and-tube overhead condenser, reflux drum, duty and standby reflux pumps, LIC to FIC cascade …</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/cutaway-reactor.webp" width="400" alt="Isometric cutaway of a jacketed stirred batch reactor in material colours: motor on top, steel shell cut open to show the blue liquid, impeller and coil, green legs on a concrete pad, Korean callouts on both sides." /><br /><b>lit-schematic</b> · isometric cutaway<br /><code>lit-schematic 교반식 재킷 회분 반응기(jacketed stirred batch reactor)의 등각 단면 사시도를 그려줘</code></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/architecture.webp" width="400" alt="Korean architecture diagram of a food delivery platform: client apps, an API gateway, order, payment, dispatch and tracking services, Kafka, PostgreSQL and Redis, with numbered request flows in five colours and a legend." /><br /><b>lit-diagram-drawer</b> · system architecture<br /><code>lit-diagram-drawer 음식 배달 플랫폼의 시스템 아키텍처 다이어그램을 그려줘</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/isotherm-figure.webp" width="400" alt="Two-panel figure: (a) CO2 uptake against pressure at 273, 298 and 323 K with replicate markers, Langmuir fits and an inset; (b) isosteric heat against loading with a 95% interval band." /><br /><b>lit-scientific-visualization</b> · two-panel journal figure<br /><code>/litclaude:lit-scientific-visualization 현재 폴더의 data.csv(세 온도에서 측정한 CO2 흡착 등온선, 반복 2회)를 논문용 그림으로 만들어줘</code></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/optics-bench.webp" width="400" alt="Isometric optical bench: a He-Ne laser, beam expander, two mirrors, a beam splitter, a lens, the sample and two photodetectors, with the orange beam path and labelled callouts." /><br /><b>lit-schematic</b> · apparatus figure<br /><code>lit 레이저 광학 벤치 실험 장치를 저널 double column 그림 한 장으로 그려줘 …</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/cutaway-loop.webp" width="400" alt="Animated cutaway of a stirred autoclave: the parts assemble, the impeller turns and coolant flows through the internal coil." /><br /><b>lit-schematic</b> · cutaway as a loop<br /><code>lit … 오토클레이브 컷어웨이를 짧은 루프 모션 영상으로 만들어줘: 분해된 부품이 조립되고, 임펠러가 돌고, 냉각수가 코일을 따라 흐르게</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="The LIT card: lit-loop paused at GREEN 2/5, start-work running at 3/6 beneath it, three helper lanes lit-executor, librarian-researcher and lit-verifier running, skill pills for start-work, lit-loop and lit-plan, context 23%, 5h 31%, 1w 58%, branch main, and a pixel sunset on the right." /><br /><b>LIT card</b> · a run with three helpers</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="Status line: the LIT pill with the release, O5.5 [xhigh], ctx 23%/1m, 5h 31% resets in 2h13m, 1w 58% ! out 2d17h, git main, and the last prompt under it." /><br /><b>Status line</b> · context and usage at a glance</td></tr>
 </table>
 
-### Present it
+### Start with a goal, end with proof
 
-Name a style, or let lit-pptx choose one from thirteen. Every deck has native, editable charts and KPI rows,
-Pretendard embedded, and passed a gate for overflow, contrast and empty slides. lit-pptx ships in the `decks`
-plugin.
+Type `lit loop` and a task. If the project has a test command, LitClaude offers a goal you can accept
+with one word: the tests pass and the task is done. The card then counts the goal's criteria, and the
+run only reads COMPLETE once they all pass.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="400" alt="Contact sheet of a ten-slide newsroom-style deck: black masthead bands, an orange data series, bar and line charts and big figures." /><br /><b>lit-pptx</b> · newsroom, 10 slides<br /><code>lit 우리 구 주민에게 보여줄 2026년 대중교통 이용 데이터 브리핑 발표자료 10장, 뉴스룸 스타일로</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-neo.webp" width="400" alt="Contact sheet of a ten-slide neo-brutalism pitch deck: blue and yellow blocks, thick outlines, hard shadows and large bold numbers." /><br /><b>lit-pptx</b> · neo-brutalism pitch<br /><code>lit 신규 서비스 투자 피칭 덱 10장, 네오 브루탈리즘 스타일로. 글자와 숫자는 크고 굵게</code></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-themes.webp" width="400" alt="Grid of the same deck in thirteen tonalities, one row per tonality, from light paper styles to dark night and teal themes." /><br /><b>lit-pptx</b> · one deck, 13 tonalities<br /><sub>The same sample deck rendered by the engine in all thirteen tonalities, from paper and newsroom to riso, night and ledger.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/loop-ignition.webp" width="400" alt="After typing lit loop make the CSV parser keep commas inside quoted fields: the LIT mark, the line LIT IGNITED · lit-loop, and the question Set goal for this lit-loop: /goal `npm test` exits 0 and this is done … (yes / no), with what yes and no do." /><br /><b>lit-loop</b> · the goal question<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The LIT card at the end: PIN, RED, GREEN, VERIFY, REVIEW and RECORD all ticked, DONE in the corner, and COMPLETE · goal met · 5/5 criteria · npm test passed." /><br /><b>LIT card</b> · done means checked</td></tr>
 </table>
 
-### Write it
+### Let it run, then answer once
 
-lit-docx writes a Word file you can keep editing: a cover, key figures with their basis, tables with
-right-aligned numbers and a decision box, then renders the pages and looks at them before it hands the file
-over. It ships in the `documents` plugin.
+During a planned run (`lit plan`, then `yes`) Claude keeps going without you. Anything that cannot be
+undone or leaves your machine, such as a version bump, a tag, a publish or a push, is set aside instead
+of run. When the run has done what it can, you get one list with each step in full and the few
+answers that settle it.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="400" alt="Three pages of a Korean operations report: a title page with three key figures and an approval box, then pages with ruled tables and numbered sections." /><br /><b>lit-docx</b> · Korean report, Report tonality<br /><sub>Built from the skill's bundled example <code>references/examples/01-report-ko.md</code> by its own converter; the layout gate passed.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-mix.webp" width="400" alt="Pages from an English quarterly support report and a Korean pilot-project proposal, each with its own cover treatment." /><br /><b>lit-docx</b> · English report and a proposal<br /><sub>Two more bundled examples: <code>07-report-en.md</code> (Report) and <code>04-proposal-ko.md</code> (Proposal).</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: start-work is waiting on you; waiting row 4, bump to 0.3.1, tag and publish; four parked steps npm version patch, git tag v0.3.1, npm publish --access public and git push origin main --tags; answers lit approve x, lit deny, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list</td></tr>
 </table>
 
-### Build it
+### Come back after a break
 
-frontend-ui-ux locks a house style before it writes markup, builds the page, then opens it at several widths
-and reviews its own screenshots; readme-studio does the same for a project cover. frontend-ui-ux and visual-qa
-ship in the `design` plugin, and the frontend-ui-ux stub keeps the interface probe, so lit-loop and litwork
-still check the web pages they build.
+`lit adhd` reads your sessions, plans and Git and answers in six lines: what changed since you last
+looked, the one thing to do now, and what to type. It answers in the language you write in.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ui-dashboard.webp" width="400" alt="Coldline operations dashboard: four figure cards (on-time rate 91.7%, five temperature excursions, trucks on the road, deliveries), a planned-versus-delivered bar chart with a now marker and an excursion list." /><br /><b>frontend-ui-ux</b> · operations dashboard<br /><code>Build the operations dashboard for Coldline, a regional delivery company that runs a fleet of refrigerated trucks. …</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ui-landing-neo.webp" width="400" alt="Ledgerline landing page on lavender: a huge black headline, yellow buttons, and an invoice card and a fee-budget card with thick outlines and hard shadows." /><br /><b>frontend-ui-ux</b> · landing page, neo-brutalism<br /><code>Build the marketing landing page for Ledgerline … Make it neo-brutalism: loud, friendly, bold outlines and hard shadows.</code></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ui-landing-brutalist.webp" width="400" alt="Ledgerline landing page as a spec sheet: a grid background, a stacked capital headline, and a project monitor panel reading 115% over budget." /><br /><b>frontend-ui-ux</b> · landing page, computational brutalism<br /><code>Build the marketing landing page for Ledgerline … Make it retro-futurist computational brutalism: raw, mechanical, like an instrument or a spec sheet.</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/readme-cover.webp" width="400" alt="Dark README cover for a sample project, hydrate-kit: a label line, a large outlined title, an orange rule and a subtitle over a blurred reactor drawing, with a pixel notebook motif on the right." /><br /><b>readme-studio</b> · README cover<br /><sub>The skill's HyperFrames cover template with every letter outlined by its own type tool, for a sample project.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd: Since 07:52: 0 finished, 2 waiting on you; Do now: approve or cancel the parked step of quoted-commas; Type: lit approve; why, what happens if not, the next waiting session, and Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="The same card in Korean: 처음 봄, 지금 할 일, 입력, 이유, 다음 대기, 읽음 2/2 세션." /><br /><b>lit-adhd</b> · in Korean<br /><code>lit adhd</code></td></tr>
 </table>
 
-### Film it
-
-lit-typographic-motion writes a treatment first, then renders the film frame by frame with a sound bed and
-checks flashes, legibility and the loop seam. The prompt below names no tool and never asks for a dense look;
-the layering, colour and sound came from the defaults. It ships with readme-studio in the `video-covers`
-plugin.
+You get all of this with LitClaude alone. Slides, Word reports, figures, diagrams and films come from
+the LitFamily extensions. The four files in the row below were made with that extension pack,
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills), not by LitClaude alone;
+[Extensions](#extensions) shows how to add it.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/film-hero.webp" width="400" alt="Poster frame of the film: a glowing flame keycap on a dark teal field of keys, the word LitClaude, and a stage bar reading PROMPT, PLAN, WORK 2/2, REVIEW and DONE." /><br /><b>lit-typographic-motion</b> · 13-second hero film, poster<br /><code>lit LitClaude 히어로 영상 13초짜리 만들어줘. LIT 불꽃 키가 주인공으로, 프롬프트 → 계획 → 작업 → 리뷰 → 완료로 lit-loop가 돌아가는 세계를 고퀄리티 3D로 보여줘.</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/film-frames.webp" width="400" alt="Twelve frames of the hero film in a grid: the keycap lights up, Korean captions for each stage appear, and the last row lands on the LitClaude title." /><br /><b>lit-typographic-motion</b> · frames from the same film<br /><sub>Twelve frames of that film, from the dark opening to the LitClaude title.</sub></td></tr>
-</table>
-
-### Keep track of it
-
-When two workflows and three helpers run at once, the LIT card draws them as threads under the prompt. Type
-<code>lit adhd</code> after a scattered day and you get a short card: what changed since you last looked and
-the one thing to do now. <code>lit adhd detail</code> opens the whole board, and <code>go</code> then picks up
-the single open plan.
-
-<table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/card/threads.webp" width="400" alt="The LIT card with thread rows: lit-loop paused at GREEN 2/5, start-work running at 3/6 beneath it, and a fork into executor, librarian-researcher and lit-verifier lanes." /><br /><b>LIT card</b> · thread rows<br /><sub>Drawn by the card's own renderer: lit-loop paused at GREEN, start-work running under it, three lanes in parallel.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-brief.webp" width="400" alt="Terminal with the lit-adhd brief: a headline with four sessions and the next step, one card per active session with its last ask, finished work and commit, a roadmap with two commits and the clamp plan at 0/6, and a boxed recommended next step, with the rainbow REWIND card below." /><br /><b>lit-adhd</b> · the brief<br /><code>lit adhd</code></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-go.webp" width="400" alt="Terminal after typing go: start-work runs the open clamp plan, the tests pass, and the card shows start-work at review." /><br /><b>lit-adhd</b> · go resumes the plan<br /><code>go</code></td></tr>
-</table>
-
-### Learn from others
-
-Point <code>lit hijack</code> at an article, a post, a PDF or a repository and name your own skill. It records
-where each source came from and what its licence allows, writes a spec in its own words, has it built in
-isolation, runs the old and new skill on the same held-out prompt, and ends with a port report.
-
-<table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-report.webp" width="400" alt="The port report: five mechanisms taken with their parity results (2/2 new runs against 0/2 old), six left with reasons, a provenance table marking the source ideas-only, and exposure, credit and review-by sections." /><br /><b>lit-hijack</b> · port report<br /><code>lit hijack https://x.com/… into .claude/skills/promo-brief</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-ab.webp" width="400" alt="Contact sheet of four promo briefs side by side, two from the old skill and two from the new one, with the new briefs carrying takeaway, real assets, timed scenes and reject-if sections." /><br /><b>lit-hijack</b> · old skill against new<br /><sub>The proof: two runs of the old skill beside two of the new one on the same prompt. The old briefs invent product features; the new ones ask instead.</sub></td></tr>
+<tr><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="200" alt="Contact sheet of a ten-slide newsroom-style deck: black masthead bands, an orange data series, bar and line charts and big figures." /><br /><b>lit-pptx</b> · a deck</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="200" alt="Three pages of a Korean operations report: a title page with three key figures and an approval box, then pages with ruled tables and numbered sections." /><br /><b>lit-docx</b> · a Word report</td><td width="25%" valign="top"><img src="./docs/assets/showcase/pid-column.webp" width="200" alt="P&amp;ID of a distillation column overhead section: column, shell-and-tube condenser, reflux drum, two reflux pumps, ISA instrument bubbles, a legend column on the right and a title block at the bottom." /><br /><b>lit-schematic</b> · a P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/ui-dashboard.webp" width="200" alt="Coldline operations dashboard: four figure cards (on-time rate 91.7%, five temperature excursions, trucks on the road, deliveries), a planned-versus-delivered bar chart with a now marker and an excursion list." /><br /><b>frontend-ui-ux</b> · a dashboard page</td></tr>
 </table>
 
 ## Extensions
@@ -242,8 +206,8 @@ in LitClaude hands your request to each one once it is installed, or gives you t
 </p>
 
 On the left is the core: 33 skills grouped by the job they do, plus the agents, hooks, LIT card, status line
-and the MCP and LSP servers around them. The picture predates the `sheets` plugin, so it shows nine of the ten
-stubs. The middle column holds those stubs, which ship in the same
+and the MCP and LSP servers around them. LitClaude ships ten stubs; the picture predates the `sheets`
+plugin, so its middle column shows nine of them, and the tenth, lit-xlsx, hands off to `sheets`. The middle column holds those stubs, which ship in the same
 package and keep the old skill names, so a deck request or a bare `lit-pptx` still lands somewhere; the band
 at the bottom shows the four steps an install takes and the `litclaude-ai extensions` commands that run them
 for you.
