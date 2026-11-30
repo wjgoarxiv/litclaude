@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const VALID_LANGS = new Set(['ko', 'en', 'code']);
@@ -23,8 +24,19 @@ export function parseRules(raw) {
   });
 }
 
+// The skip reads an absolute path from the project root down (the nearest folder above the file that holds a `.git`), so a
+// project that merely lives under a folder named plans or evidence is still scanned. With no `.git` above, the whole path counts.
+function insideProject(file) {
+  if (!path.isAbsolute(file)) return file;
+  const absolute = path.resolve(file);
+  for (let dir = path.dirname(absolute); ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, '.git'))) return path.relative(dir, absolute);
+    if (path.dirname(dir) === dir) return file;
+  }
+}
+
 function isInternalPath(file) {
-  const segments = path.normalize(file).split(/[\\/]+/);
+  const segments = path.normalize(insideProject(file)).split(/[\\/]+/);
   const plansAt = segments.indexOf('plans');
   if (plansAt >= 0 && segments[plansAt + 1] === 'lit-humanizer-canonical') return false;
   return segments.some((segment) => segment === 'plans' || segment === 'evidence' ||
