@@ -15,7 +15,7 @@ Claude에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말합�
 
 LitClaude를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Claude는 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `handoff`라고 치면 Claude가 기록을 남기고, 다음 세션이 그 기록을 읽고 이어서 합니다.
 
-<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-걸-만들-수-있어요">작업 예시</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./README.md">English</a></p>
+<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-화면을-봅니다">화면 예시</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./README.md">English</a></p>
 
 <!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="Claude Code에서 LitClaude로 요청 하나를 처리하는 무음 반복 영상입니다. 프롬프트 &quot;lit fix the --shout flag so it prints capitals, with a test&quot;를 보내면 훅이 LIT 마크와 LIT IGNITED · lit-loop로 답합니다. 프롬프트 위의 LIT 카드는 PIN, RED, GREEN, VERIFY, REVIEW, RECORD 지도를 그리고 기준은 0/1입니다. 서브에이전트 세 레인이 그 아래에 나타나고 줄무늬 해가 빛의 바다 위에 섭니다. 첫 npm test가 실패하면 지도가 RED로 바뀌고, 고친 뒤에는 통과해 GREEN, VERIFY, REVIEW가 체크됩니다. 카드는 COMPLETE · goal met · 1/1 criteria를 보인 뒤 DONE ✓에 머뭅니다." /></p>
 
@@ -65,7 +65,7 @@ npx @litfamily/litclaude@latest install
 | 하고 싶은 일 | 할 일 | 바로 가기 |
 | --- | --- | --- |
 | 작업 하나로 써 보기 | 설치하고 `lit`을 입력한 뒤 작업 맡기기 | [빠른 시작](#빠른-시작) |
-| 무엇을 만드는지 보기 | 실제 결과와 프롬프트 둘러보기 | [이런 걸 만들 수 있어요](#이런-걸-만들-수-있어요) |
+| 어떤 화면이 뜨는지 보기 | LitClaude가 그리는 카드, 상태 줄, 실행 끝 목록 보기 | [이런 화면을 봅니다](#이런-화면을-봅니다) |
 | 발표자료, 문서, 그림, 영상 만들기 | 맞는 확장 플러그인 설치 | [확장](#확장) |
 | 설치가 무엇을 건드리는지 알기 | 설치 다섯 단계 읽기 | [설치가 쓰는 곳](#설치가-쓰는-곳) |
 | 알맞은 작업 흐름 고르기 | 할 일과 프롬프트 찾기 | [무엇을 할 수 있나요](#무엇을-할-수-있나요) |
@@ -120,11 +120,12 @@ LitClaude는 그 위에 일하는 방식을 더합니다. 이미 Claude Code로 
 테스트를 곁들인 기능 추가, 리팩터링, 조사처럼 한 번에 끝나지 않는 일에서 특히 도움이 됩니다. 발표자료와 워드 보고서를 만들고 딱딱한 한국어나 영어 문장을 다듬는 일도 맡으니 코드 밖에서도 쓸
 수 있습니다.
 
-## 이런 걸 만들 수 있어요
+## 이런 화면을 봅니다
 
 LitClaude만으로는 발표자료나 보고서가 나오지 않습니다. LitClaude가 바꾸는 것은 Claude가 일하는 동안 세션에 보이는 화면과, 자리를 비웠다
-돌아왔을 때 찾게 되는 정리입니다. 마지막 줄 앞까지의 그림은 모두 LitClaude 코드가 실제로 낸 결과입니다. hook, 상태 줄, LIT 카드, lit-adhd
-수집기를 버려도 되는 프로젝트에서 캡처했습니다.
+돌아왔을 때 찾게 되는 정리입니다. 처음 네 부분의 그림은 LitClaude 코드가 실제로 낸 결과입니다. hook, 상태 줄, LIT 카드, lit-adhd
+수집기를 버려도 되는 프로젝트에서 캡처했습니다. lit-hijack 부분은 Claude Code 세션에서 나온 이식 보고서와 그 증거이고, 마지막 줄은
+확장 묶음에서 나왔습니다.
 
 ### 실행 지켜보기
 
@@ -157,15 +158,24 @@ LIT 카드는 프롬프트 아래에서 지금 도는 일을 그립니다. 여�
 
 ### 쉬었다 돌아오기
 
-`lit adhd`는 세션, 계획, Git을 읽고 여섯 줄로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금 할 한 가지, 그리고 칠 명령입니다. 내가 쓰는
-언어로 답합니다.
+`lit adhd`는 세션, 계획, Git을 읽고 여섯 줄로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금 할 한 가지, 그리고 칠 명령입니다. 기본은 한국어이고,
+영어로 받으려면 `lit adhd --en`을 치거나 "영어로", "in English"를 붙이세요.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 처음 봄, 지금 할 일, 입력, 이유, 다음 대기, 읽음 2/2 세션 줄이 있다." /><br /><b>lit-adhd</b> · 여섯 줄 카드<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 같은 카드. Since 07:52: 0 finished, 2 waiting on you, Do now: approve or cancel the parked step of quoted-commas, Type: lit approve, 이유, 안 하면 생기는 일, 다음 대기 세션, Read 2/2 sessions가 있다." /><br /><b>lit-adhd</b> · 영어로<br /><code>lit adhd</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 이전 기준이 없는 첫 조회라 처음 봄 – 기준 없음으로 시작하고, 지금 할 일(project의 quoted-commas 멈춘 단계 승인 또는 취소), 입력 lit approve, 이유, 다음 대기, 읽음 2/2 세션 줄이 있다." /><br /><b>lit-adhd</b> · 기본, 한국어 여섯 줄 카드<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 lit adhd 카드. Since 07:52: 0 finished, 2 waiting on you, Do now: in project: approve or cancel the parked step of quoted-commas, Type: lit approve, 이유와 안 하면 생기는 일, 다음 대기 세션, Read 2/2 sessions가 있다." /><br /><b>lit-adhd</b> · 영어로<br /><code>lit adhd --en</code></td></tr>
+</table>
+
+### 남의 기법 배워 오기
+
+글, 게시물, PDF, 저장소를 <code>lit hijack</code>에 주고 내 스킬 이름을 적으면 됩니다. 출처마다 어디서 왔고 라이선스가 무엇을 허락하는지 적고, 자기 말로 사양을 쓴 뒤
+격리된 곳에서 구현합니다. 같은 미공개 프롬프트로 이전 스킬과 새 스킬을 돌려 보고, 마지막에 이식 보고서를 남깁니다.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-report.webp" width="400" alt="이식 보고서. 가져온 기법 다섯 개와 비교 결과(새 스킬 2/2, 이전 스킬 0/2), 이유를 단 남긴 기법 여섯 개, 출처를 아이디어만으로 표시한 출처 표, 노출·출처 표기·재검토 절이 있다." /><br /><b>lit-hijack</b> · 이식 보고서<br /><code>lit hijack https://x.com/… into .claude/skills/promo-brief</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-ab.webp" width="400" alt="프로모 브리프 네 개를 나란히 놓은 한눈 보기. 이전 스킬 두 개, 새 스킬 두 개이며 새 브리프에는 핵심 한 줄, 실제 자료, 시간 붙은 장면, 거절 조건 절이 있다." /><br /><b>lit-hijack</b> · 이전 스킬과 새 스킬<br /><sub>같은 프롬프트로 이전 스킬 두 번, 새 스킬 두 번을 돌려 나란히 놓았습니다. 이전 브리프는 없는 제품 기능을 지어내고, 새 브리프는 대신 묻습니다.</sub></td></tr>
 </table>
 
 여기까지는 모두 LitClaude 하나로 됩니다. 발표자료, 워드 보고서, 그림, 다이어그램, 영상은 LitFamily 확장에서 나옵니다. 아래 줄의 파일 네 개는
-LitClaude만이 아니라 확장 묶음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)로 만든 것이고, 추가하는 방법은
+지금 확장 묶음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 들어 있는 스킬로 만든 것이고, 추가하는 방법은
 [확장](#확장)에 있습니다.
 
 <table>

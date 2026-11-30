@@ -18,7 +18,7 @@ With LitClaude you add `lit` to the same request. Claude first writes down what 
 task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not.
 When you stop, type `handoff`. Claude saves a note, and the next session reads it and carries on.
 
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-can-make">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
 <!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the hook answers with the LIT mark and LIT IGNITED · lit-loop. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1. Three subagent lanes appear under it while a striped sun stands over a sea of light. The first npm test fails and the map turns RED; after the fix the test passes and the map checks GREEN, VERIFY and REVIEW. The card shows COMPLETE · goal met · 1/1 criteria and settles on DONE ✓." /></p>
 
@@ -72,7 +72,7 @@ npx @litfamily/litclaude@latest install
 | I want to… | Do this | Go to |
 | --- | --- | --- |
 | Try it on one task | Install, type `lit`, hand it a task | [Quick start](#quick-start) |
-| See what it makes | Browse real outputs with their prompts | [What you can make](#what-you-can-make) |
+| See what it shows | Look at the card, status line and end-of-run list it draws | [What you see](#what-you-see) |
 | Make slides, documents, figures or films | Install the matching extension plugin | [Extensions](#extensions) |
 | Know what the installer touches | Read the five install steps | [What install writes](#what-install-writes) |
 | Pick the right workflow | Find the job and its prompt | [What you get](#what-you-get) |
@@ -132,11 +132,12 @@ where the last one stopped. It helps most on work that runs longer than one sitt
 tests, a refactor or a research question, and it is useful outside code too, for slides, Word reports and
 stiff Korean or English prose.
 
-## What you can make
+## What you see
 
 LitClaude on its own makes no slides or reports. What it changes is what your session shows while
-Claude works, and what you find when you come back. Every picture below, up to the last row, is a real output of LitClaude's own code: the
-hook, the status line, the LIT card and the lit-adhd collector, captured from a throwaway project.
+Claude works, and what you find when you come back. The pictures in the first four parts are real output of LitClaude's own code: the
+hook, the status line, the LIT card and the lit-adhd collector, captured from a throwaway project. The
+lit-hijack part shows a port report and its proof from a Claude Code session, and the last row comes from the extension pack.
 
 ### Watch a run
 
@@ -174,15 +175,26 @@ answers that settle it.
 ### Come back after a break
 
 `lit adhd` reads your sessions, plans and Git and answers in six lines: what changed since you last
-looked, the one thing to do now, and what to type. It answers in the language you write in.
+looked, the one thing to do now, and what to type. It answers in Korean; add `--en` (or say "in English")
+for English.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd: Since 07:52: 0 finished, 2 waiting on you; Do now: approve or cancel the parked step of quoted-commas; Type: lit approve; why, what happens if not, the next waiting session, and Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="The same card in Korean: 처음 봄, 지금 할 일, 입력, 이유, 다음 대기, 읽음 2/2 세션." /><br /><b>lit-adhd</b> · in Korean<br /><code>lit adhd</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en: Since 07:52: 0 finished, 2 waiting on you; Do now: in project, approve or cancel the parked step of quoted-commas; Type: lit approve; why, what happens if not, the next waiting session, and Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card in English<br /><code>lit adhd --en</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd in Korean, on a first look with no earlier baseline: 처음 봄 – 기준 없음; 지금 할 일: approve or cancel the parked step of quoted-commas in project; 입력: lit approve; 이유, 다음 대기 and 읽음 2/2 세션." /><br /><b>lit-adhd</b> · the default, in Korean<br /><code>lit adhd</code></td></tr>
+</table>
+
+### Learn from others
+
+Point <code>lit hijack</code> at an article, a post, a PDF or a repository and name your own skill. It records
+where each source came from and what its licence allows, writes a spec in its own words, has it built in
+isolation, runs the old and new skill on the same held-out prompt, and ends with a port report.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-report.webp" width="400" alt="The port report: five mechanisms taken with their parity results (2/2 new runs against 0/2 old), six left with reasons, a provenance table marking the source ideas-only, and exposure, credit and review-by sections." /><br /><b>lit-hijack</b> · port report<br /><code>lit hijack https://x.com/… into .claude/skills/promo-brief</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/hijack-ab.webp" width="400" alt="Contact sheet of four promo briefs side by side, two from the old skill and two from the new one, with the new briefs carrying takeaway, real assets, timed scenes and reject-if sections." /><br /><b>lit-hijack</b> · old skill against new<br /><sub>Two runs of the old skill beside two of the new one on the same prompt. The old briefs invent product features; the new ones ask instead.</sub></td></tr>
 </table>
 
 You get all of this with LitClaude alone. Slides, Word reports, figures, diagrams and films come from
-the LitFamily extensions. The four files in the row below were made with that extension pack,
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills), not by LitClaude alone;
+the LitFamily extensions. The four files in the row below were made by the skills that now ship in that
+extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills);
 [Extensions](#extensions) shows how to add it.
 
 <table>
