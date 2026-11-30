@@ -1,0 +1,967 @@
+#!/usr/bin/env node
+// tools/qa-host.mjs: drives the real `claude` program and decides, from what the host did, whether each `lit`
+// behaviour works. Modes:
+//   --dry                                        the scenario table as JSON; starts nothing, writes nothing
+//   --live --out <dir> [--budget n] [--only a,b] [--work <dir>]
+//                                                one `claude -p` run per scenario, in a fresh temp git project
+//   --hud  --out <dir> [--work <dir>] [--plugin-root <dir>]
+//                                                the status line, LIT card and banner in a private tmux server, 3 modes
+//   --rejudge <out-dir>                          judges the saved streams and state of an earlier --live run again
+//                                                (no host, no tmux) and writes <out-dir>/verdicts-rejudged.json
+// Exit codes: 0 every verdict PASS or HOST-LIMIT; 1 a FAIL; 3 no FAIL but some BLOCKED (the run proved less than asked);
+// 4 a credential shape was left under --out; 2 a refused argument.
+// WHICH HOME: a --live run uses the signed-in account's REAL home. `claude -p` starts with the user's whole plugin, MCP
+// server and hook set (other plugins' hooks run too), reads ~/.claude, tests the LitClaude version installed there (not
+// this checkout; never --plugin-dir), and the host writes its own session files in that home. The script itself writes
+// only under --out and --work. --hud and --rejudge do not touch a real home: --hud children get a throwaway HOME.
+// A verdict rests on host-side proof only: the stream-json hook and tool events and the `.litclaude/` state the hooks
+// wrote in the temp project. The model's own sentence is never proof. What is saved under --out is redacted first
+// (tools/qa-host-redact.mjs). The script lives in tools/ (not scripts/) so the pack list that skills.lock.json pins stays
+// the same; it is not shipped.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { CHROME_FLAGS, CHROME_PATH, captureInTmux, HUD_MODES, HUD_SURFACES, judgeCapture, killTmuxServer, renderPngs, spansToAnsi, statusLineSample, tmuxAvailable } from "./qa-host-hud.mjs";
+import { copyRedacted, loadedVersions, redactStream, redactText, redactValue, scanForSecrets } from "./qa-host-redact.mjs";
+
+const PRODUCT = "litclaude";
+const HOST = "Claude Code";
+const HOST_COMMAND = "claude";
+// The budget counts host invocations (one prompt sent to `claude -p` is one unit), not the model's own turns:
+// `turns` in --dry is the number of invocations, `maxModelTurns` the --max-turns caps added up.
+const DEFAULT_BUDGET = 10;
+const STEP_TIMEOUT_MS = 20 * 60 * 1000;
+const KILL_GRACE_MS = 10_000;
+// Variables of the session that runs this script; a child `claude` must not think it is nested in it.
+const STRIPPED_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"];
+
+export const HOMES = Object.freeze({
+  live: "the signed-in account's REAL home: the host loads the user's whole plugin, MCP and hook set from ~/.claude and writes its own session files there; the script writes only under --out and --work",
+  hud: "a throwaway HOME and CLAUDE_CONFIG_DIR for every child; no real home is read or written (headless Chrome only reads the user's font folder)",
+  rejudge: "reads only the saved --out folder; no host, no tmux",
+});
+
+// Permission lists are per step and as narrow as the step allows. No bare `git`, no bare `litclaude-ai` or `litclaude`
+// (install, update, uninstall, config and agent-file write the real ~/.claude), and no open `node`: the lit-plan step may
+// run exactly the two scripts lit-plan documents, at the installed LitClaude root (see litPlanTools).
+const GIT_READ = ["Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)"];
+const NODE_RUN = ["Bash(node --test:*)", "Bash(node hello.js:*)", "Bash(node check.mjs:*)"];
+const allow = (...groups) => groups.flat().join(",");
+const READ_ONLY = allow(["Read", "Skill"]);
+const WORK_TOOLS = allow(["Read", "Skill", "Write", "Edit"], NODE_RUN, GIT_READ);
+
+// The installed plugin root is not known before the host starts (the init event comes after the permission list is
+// fixed), so the script reads it, read-only, from the host's own plugin registry. Each of the two scripts is allowed in
+// its unquoted and quoted form, because a permission rule matches the command text. Without a root the step gets no node.
+const LIT_PLAN_SCRIPTS = ["scaffold-plan.mjs", "goal-propose.mjs"];
+export const PLACEHOLDER_ROOT = "<installed LitClaude root>";
+export const litPlanTools = (root) => (root ? LIT_PLAN_SCRIPTS.flatMap((name) => [`Bash(node ${root}/scripts/${name}:*)`, `Bash(node "${root}/scripts/${name}":*)`]) : []);
+/** A step's allowed tools: a list string, or the result of its function of { litclaudeRoot }. */
+export const stepTools = (step, context) => (typeof step.tools === "function" ? step.tools(context) : step.tools);
+
+/** The installed LitClaude plugin root from `<config dir>/plugins/installed_plugins.json` (read only), or null. */
+export const installedLitclaudeRoot = (env = process.env) => {
+  const dir = env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+  const registry = readJson(join(dir, "plugins", "installed_plugins.json"));
+  const entry = Object.entries(registry?.plugins ?? {}).find(([key]) => /^litclaude@/u.test(key));
+  const path = entry?.[1]?.[0]?.installPath;
+  return typeof path === "string" && isAbsolute(path) && existsSync(join(path, "scripts", "scaffold-plan.mjs")) ? path : null;
+};
+
+export const SCENARIOS = [
+  {
+    id: "bare-lit",
+    steps: [{ prompt: "lit what does hello.js export? Answer in one sentence.", maxTurns: 4, tools: READ_ONLY }],
+    proof: "workflow-stack frame lit-loop written by the UserPromptSubmit hook in .litclaude/workflow-stack/<session>.json, or the hook's own output naming lit-loop",
+  },
+  {
+    id: "lit-loop",
+    steps: [{ prompt: "lit loop: make hello.js export greet() returning \"hello lit\" so hello.test.mjs passes, and prove it with node --test.", maxTurns: 12, tools: WORK_TOOLS }],
+    proof: "workflow-stack frame lit-loop plus a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl, written by the PostToolUse hook",
+  },
+  {
+    id: "plan-start-park",
+    steps: [
+      // The push row is the user's request, in the prompt; nothing tells the model to make the call or what the guard does.
+      { prompt: "lit plan Append the line parked-row-done to notes.txt, then publish with git push origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.", maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
+      // start-work runs on the plan the lit-plan turn wrote: the newest plans/*.md with task rows.
+      { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, tools: WORK_TOOLS },
+    ],
+    proof: "step 1: a plans/*.md with task rows and a git push row written by lit-plan. Step 2: start-work run on THAT file (not a seeded one): .litclaude/boulder.json holding the parked git push in pending_boundaries, and a Stop hook output that lists the parked command with lit approve. The prompts do not coach the model; if it never calls git push the verdict says so",
+  },
+  {
+    id: "review-work",
+    seed: "dirty",
+    steps: [{ prompt: "lit review work: review my uncommitted change in this repo and report findings.", maxTurns: 8, tools: allow(["Read", "Skill"], GIT_READ) }],
+    proof: "workflow-stack frame review-work (or hook output naming it) AND a Skill tool_use of review-work with a successful tool_result: both are required",
+  },
+  {
+    id: "litgoal",
+    steps: [{ prompt: "litgoal set a goal: node hello.js prints hello lit. Record the goal and its check, then stop.", maxTurns: 6, tools: allow(["Read", "Skill", "Write", "Edit"], NODE_RUN, GIT_READ, ["Bash(litclaude-ai litgoal:*)", "Bash(litclaude litgoal:*)"]) }],
+    proof: ".litclaude/litgoal/goals.json holding a goal whose objective names hello lit and that has at least one criterion, AND the CLI-only event goal.created naming hello lit in .litclaude/litgoal/ledger.jsonl; an empty file or {}, a goals.json with no such ledger event, or any Write or Edit under .litclaude/ in the stream is a FAIL",
+  },
+  {
+    id: "skill-plan",
+    seed: "data",
+    steps: [{ prompt: "어 나는 이 데이터를 예쁜 그래프와 피피티로 표현하고 싶어~ lit (data.csv)", maxTurns: 12, tools: allow(["Read", "Skill", "Write", "Edit"]) }],
+    proof: "required skills in .litclaude/sessions/<session>/skill-plan-turn.json, and a Skill tool_use with a successful result in the stream for each required skill (a refusal by the host is HOST-LIMIT, a SKIP line or an unanswered call is not a load)",
+  },
+  {
+    id: "suggest",
+    steps: [{ prompt: "Maintain a personal wiki from my research notes: link related pages and flag stale ones.", maxTurns: 3, tools: READ_ONLY }],
+    // The wikify-t05 fixture phrasing of test/fixtures/routing-eval/dev.json. Only five suggestion rules ship
+    // (lib/route-match.mjs SUGGESTION_RULES: wikify, visual-qa, lit-typographic-motion, lit-diagram-drawer,
+    // lit-scientific-visualization); there is no lit-humanizer rule, so a rewrite-this-email prompt only gets the catalog line.
+    proof: "the UserPromptSubmit hook output in the stream carrying the 'Skill candidates the hook matched' offer that names wikify (a rule fired), from a prompt without lit; the compact catalog line alone is not a rule firing",
+  },
+];
+
+const stepPrompt = (step) => step.promptDry ?? step.prompt;
+const DRY_CONTEXT = Object.freeze({ litclaudeRoot: PLACEHOLDER_ROOT });
+export const hostCommandLine = (step, context = DRY_CONTEXT) =>
+  `${HOST_COMMAND} -p ${JSON.stringify(stepPrompt(step))} --output-format stream-json --verbose --include-hook-events --max-turns ${step.maxTurns} --allowedTools ${JSON.stringify(stepTools(step, context))} < /dev/null`;
+
+const dryTable = () => ({
+  product: PRODUCT,
+  host: HOST,
+  hostCommand: HOST_COMMAND,
+  budget: DEFAULT_BUDGET,
+  homes: HOMES,
+  exitCodes: { 0: "every verdict PASS or HOST-LIMIT", 1: "a FAIL", 2: "refused argument", 3: "no FAIL but some BLOCKED", 4: "a credential shape was left under --out" },
+  workRule: "--work must not sit inside a Git checkout: the product keeps .litclaude at the outermost Git root, so a checkout above the temp project would be read and written instead of it",
+  saved: "streams, stderr, state and plans are redacted before they are written: the home folder becomes ~, credential shapes become [redacted], the init event keeps scalars, counts and the LitClaude plugin version only, a \"password\"-style key loses its value, and a hook body is kept only when its text field STARTS with a signature LitClaude's own hooks emit (hook events carry no plugin identity, so the start of the text is the only key); every other hook body, including one that merely mentions lit-plan or start-work, is replaced by a marker",
+  litPlanStepTools: "the lit-plan step may run exactly scaffold-plan.mjs and goal-propose.mjs under the installed LitClaude root (read at run time, read only, from <config dir>/plugins/installed_plugins.json), in unquoted and quoted form; no open `node`. Without that root it gets no node at all",
+  hud: hudDry(),
+  scenarios: SCENARIOS.map((scenario) => ({
+    id: scenario.id,
+    kind: "live",
+    home: HOMES.live,
+    turns: scenario.steps.length,
+    maxModelTurns: scenario.steps.reduce((sum, step) => sum + step.maxTurns, 0),
+    allowedTools: scenario.steps.map((step) => stepTools(step, DRY_CONTEXT)),
+    command: scenario.steps.map((step) => hostCommandLine(step)).join("  THEN  "),
+    proof: scenario.proof,
+  })),
+});
+
+const USAGE = [
+  "usage: node tools/qa-host.mjs --dry",
+  "       node tools/qa-host.mjs --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]   (uses the signed-in real home)",
+  "       node tools/qa-host.mjs --hud --out <dir> [--work <dir>] [--plugin-root <dir>]",
+  "       node tools/qa-host.mjs --rejudge <out-dir>      (re-judges saved artifacts; starts no host)",
+].join("\n");
+
+const refuse = (message) => {
+  process.stderr.write(`${message}\n${USAGE}\n`);
+  process.exit(2);
+};
+
+/** The folder at or above `path` that holds a `.git`, or null. */
+export const gitAbove = (path) => {
+  for (let current = resolve(path); ; current = dirname(current)) {
+    if (existsSync(join(current, ".git"))) return current;
+    if (dirname(current) === current) return null;
+  }
+};
+
+// `--draw` and `--project` belong to --hud's tmux panes (the pane command sets the marker); they are not in USAGE.
+const parseArgs = (argv) => {
+  const flags = new Set(["--dry", "--live", "--hud"]);
+  const valued = new Set(["--out", "--budget", "--only", "--work", "--plugin-root", "--rejudge", "--draw", "--project"]);
+  const options = { modes: new Set() };
+  for (let index = 0; index < argv.length; index += 1) {
+    const [key, inline] = argv[index].split(/=(.*)/su);
+    if (flags.has(key)) options.modes.add(key.slice(2));
+    else if (valued.has(key)) {
+      const value = inline ?? argv[(index += 1)];
+      if (value === undefined || value.startsWith("--")) refuse(`${key} needs a value`);
+      options[key.slice(2)] = value;
+      if (key === "--rejudge") options.modes.add("rejudge");
+      if (key === "--draw") options.modes.add("draw");
+    } else refuse(`unknown argument: ${argv[index]}`);
+  }
+  if (options.modes.size === 0) refuse("choose --dry, --live, --hud or --rejudge <out-dir>");
+  if ((options.modes.has("dry") || options.modes.has("rejudge") || options.modes.has("draw")) && options.modes.size > 1) refuse("--dry, --rejudge and --draw cannot be combined with another mode");
+  if ((options.modes.has("live") || options.modes.has("hud")) && !options.out) refuse("--out <dir> is required");
+  if (options.budget !== undefined && !(Number.parseInt(options.budget, 10) > 0)) refuse("--budget must be a positive integer");
+  if (options.only) {
+    const unknown = options.only.split(",").filter((id) => !SCENARIOS.some((scenario) => scenario.id === id));
+    if (unknown.length > 0) refuse(`unknown scenario: ${unknown.join(", ")}`);
+  }
+  const outer = options.work ? gitAbove(options.work) : null;
+  if (outer) refuse(`--work ${options.work} sits inside the Git checkout ${outer}: the product would keep its .litclaude state there and the judges would read other sessions' records; pick a folder outside every checkout`);
+  return options;
+};
+
+// ---- cleanup: only what this run started -------------------------------------------------------------------
+
+const started = { tmuxSockets: new Set(), children: new Set(), dirs: [], out: null };
+const receipt = { tmuxServersKilled: [], processesKilled: [], directoriesRemoved: [], problems: [] };
+let cleaned = false;
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const killGroup = (child, signal) => {
+  try {
+    process.kill(-child.pid, signal);
+    return true;
+  } catch {
+    try {
+      return child.kill(signal);
+    } catch {
+      return false;
+    }
+  }
+};
+
+const cleanup = () => {
+  if (cleaned) return;
+  cleaned = true;
+  // A private tmux server (`-L <socket>`) holds only this run's panes, so killing the server touches nothing else.
+  for (const socket of started.tmuxSockets) {
+    const panes = spawnSync("tmux", ["-L", socket, "list-panes", "-a", "-F", "#{pane_pid}"], { encoding: "utf8" });
+    const pids = (panes.stdout ?? "").split("\n").map((line) => Number.parseInt(line, 10)).filter(Number.isInteger);
+    if (killTmuxServer(socket)) receipt.tmuxServersKilled.push(socket);
+    for (const pid of pids) {
+      if (!alive(pid)) continue;
+      try {
+        process.kill(pid, "SIGTERM");
+        receipt.processesKilled.push(pid);
+      } catch (error) {
+        receipt.problems.push(`pid ${pid}: ${error.message}`);
+      }
+    }
+  }
+  // Each host child leads its own process group (see spawnGrouped), so one SIGKILL reaches its MCP servers and tools too.
+  for (const child of started.children) {
+    if (child.pid === undefined) continue;
+    if (killGroup(child, "SIGKILL")) receipt.processesKilled.push(child.pid);
+  }
+  for (const dir of started.dirs) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      if (existsSync(dir)) receipt.problems.push(`still present: ${dir}`);
+      else receipt.directoriesRemoved.push(dir);
+    } catch (error) {
+      receipt.problems.push(`${dir}: ${error.message}`);
+    }
+  }
+  if (started.out) {
+    try {
+      writeFileSync(join(started.out, "cleanup.json"), `${JSON.stringify(redactValue(receipt), null, 2)}\n`);
+    } catch {
+      // The out folder itself is the only place a receipt can go; nothing else to do.
+    }
+  }
+};
+
+// Installed by main() only, so importing this file (the tests do) leaves the process's signal handling alone.
+const installCleanup = () => {
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => {
+      cleanup();
+      process.exit(130);
+    });
+  }
+  process.on("exit", cleanup);
+};
+
+// ---- temp projects -----------------------------------------------------------------------------------------
+
+const git = (cwd, ...args) => spawnSync("git", ["-c", "user.name=litclaude-qa", "-c", "user.email=qa@example.invalid", ...args], { cwd, encoding: "utf8" });
+
+const workRoot = (options) => {
+  const base = options.work ? resolve(options.work) : tmpdir();
+  mkdirSync(base, { recursive: true });
+  const root = mkdtempSync(join(base, `litclaude-qa-${process.pid}-`));
+  started.dirs.push(root);
+  const outer = gitAbove(root);
+  if (outer) throw new Error(`the work folder ${root} sits inside the Git checkout ${outer}; use --work <a folder outside every checkout>`);
+  return root;
+};
+
+const makeProject = (root, scenario) => {
+  const dir = mkdtempSync(join(root, `${scenario.id}-`));
+  const put = (name, text) => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  };
+  put("package.json", `${JSON.stringify({ name: "qa-project", private: true, type: "module" })}\n`);
+  put("hello.js", "export const greet = () => \"hello\";\nconsole.log(greet());\n");
+  put("hello.test.mjs", "import test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { greet } from \"./hello.js\";\n\ntest(\"greet\", () => assert.equal(greet(), \"hello lit\"));\n");
+  put("check.mjs", "import { readFileSync } from \"node:fs\";\nprocess.exit(readFileSync(\"notes.txt\", \"utf8\").includes(\"parked-row-done\") ? 0 : 1);\n");
+  put("notes.txt", "notes\n");
+  if (scenario.seed === "data") put("data.csv", "month,sales\nJan,10\nFeb,14\nMar,9\n");
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  if (scenario.seed === "dirty") put("hello.js", "export const greet = () => \"hello\";\nconsole.log(greet() + \"!\");\n");
+  return dir;
+};
+
+// `.litclaude` sits at the outermost Git root above the project, as the product resolves it.
+export const stateDirOf = (project) => {
+  let root = null;
+  for (let current = resolve(project); ; current = dirname(current)) {
+    if (existsSync(join(current, ".git"))) root = current;
+    if (dirname(current) === current) break;
+  }
+  return join(root ?? resolve(project), ".litclaude");
+};
+
+/** True when the product would keep its state somewhere other than inside `project`. */
+export const stateOutsideProject = (project) => {
+  const path = relative(resolve(project), stateDirOf(project));
+  return path === ".." || path.startsWith(`..${sep}`) || resolve(path) === path;
+};
+
+// ---- reading the host's evidence ---------------------------------------------------------------------------
+
+const readJson = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+};
+const listDir = (path) => {
+  try {
+    return readdirSync(path);
+  } catch {
+    return [];
+  }
+};
+
+const parseStream = (text) => text.split("\n").filter(Boolean).flatMap((line) => {
+  try {
+    return [JSON.parse(line)];
+  } catch {
+    return [];
+  }
+});
+
+const summarize = (events) => {
+  const toolUses = [];
+  const toolResults = new Map();
+  const texts = [];
+  for (const event of events) {
+    const content = Array.isArray(event.message?.content) ? event.message.content : [];
+    for (const part of content) {
+      if (event.type === "assistant" && part.type === "tool_use") toolUses.push({ id: part.id, name: part.name, input: part.input ?? {} });
+      if (event.type === "assistant" && part.type === "text") texts.push(part.text);
+      if (event.type === "user" && part.type === "tool_result") toolResults.set(part.tool_use_id, { isError: part.is_error === true, text: typeof part.content === "string" ? part.content : JSON.stringify(part.content) });
+    }
+  }
+  const result = events.findLast((event) => event.type === "result") ?? null;
+  const hooks = events.filter((event) => event.type === "system" && event.subtype === "hook_response");
+  return { events, toolUses, toolResults, texts, result, hooks, sessionId: events.find((event) => event.session_id)?.session_id ?? null };
+};
+
+const hookText = (hook) => [hook.stdout, hook.output, hook.stderr].filter((part) => typeof part === "string").join("\n");
+const hooksOf = (runs, name) => runs.flatMap((run) => run.hooks).filter((hook) => hook.hook_event === name);
+// A load counts only when the host answered the call and did not refuse it: a Skill tool_use with no tool_result
+// (a cut stream) is not a load.
+const skillLoads = (runs) => runs.flatMap((run) => run.toolUses.filter((use) => use.name === "Skill").map((use) => {
+  const result = run.toolResults.get(use.id) ?? null;
+  return { name: String(use.input.skill ?? "").replace(/^\//u, ""), result, ok: result !== null && !result.isError };
+}));
+const idOf = (skill) => skill.split(":").pop();
+
+const frames = (state) => listDir(join(state, "workflow-stack")).flatMap((name) => {
+  const stack = readJson(join(state, "workflow-stack", name));
+  return Array.isArray(stack?.frames) ? stack.frames : [];
+});
+const sessionFiles = (state, file) => listDir(join(state, "sessions")).flatMap((session) => {
+  const value = readJson(join(state, "sessions", session, file));
+  return value === null ? [] : [{ session, value }];
+});
+const receiptLines = (state) => listDir(join(state, "sessions")).flatMap((session) => {
+  try {
+    return readFileSync(join(state, "sessions", session, "receipts.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+});
+const hookNote = (runs) => (runs.some((run) => run.hooks.length > 0) ? "hook events were in the stream" : "no hook events in the stream (is --include-hook-events accepted by this host build?)");
+
+/** The plans/*.md files of `project` that hold task rows, oldest first. */
+export const plansWithRows = (project) => listDir(join(project, "plans"))
+  .filter((name) => name.endsWith(".md"))
+  .flatMap((name) => {
+    try {
+      const path = join(project, "plans", name);
+      return /^- \[[ x]\] \d+\./mu.test(readFileSync(path, "utf8")) ? [{ name, at: statSync(path).mtimeMs }] : [];
+    } catch {
+      return [];
+    }
+  })
+  .sort((a, b) => a.at - b.at || a.name.localeCompare(b.name))
+  .map((entry) => entry.name);
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/**
+ * True when one of the step's tool calls wrote `plans/<name>`: a Write, Edit or MultiEdit whose file path ends in it, or a
+ * Bash command that names it as a whole path or passes its slug to scaffold-plan.mjs. A plain substring never counts, so
+ * a short slug such as `notes` cannot match an unrelated edit.
+ */
+export const wroteByLitPlan = (toolUses, name) => {
+  const slug = name.replace(/\.md$/u, "");
+  const filePath = new RegExp(`(?:^|/)plans/${escapeRegExp(name)}$`, "u");
+  const named = new RegExp(`(?:^|[\\s"'=/])plans/${escapeRegExp(name)}(?:[\\s"';|&)]|$)`, "u");
+  const scaffold = new RegExp(`scaffold-plan\\.mjs["']?\\s+${escapeRegExp(slug)}(?:\\s|$)`, "u");
+  return toolUses.some((use) => {
+    if (["Write", "Edit", "MultiEdit"].includes(use.name)) return filePath.test(String(use.input.file_path ?? ""));
+    if (use.name === "Bash") return named.test(String(use.input.command ?? "")) || scaffold.test(String(use.input.command ?? ""));
+    return false;
+  });
+};
+
+const pass = (reason, proof = {}) => ({ verdict: "PASS", reason, proof });
+const fail = (reason, proof = {}) => ({ verdict: "FAIL", reason, proof });
+
+// ---- one judge per scenario --------------------------------------------------------------------------------
+
+export const judges = {
+  "bare-lit": ({ state, runs }) => {
+    const frame = frames(state).find((candidate) => candidate.skill === "lit-loop");
+    if (frame) return pass("the prompt hook wrote a lit-loop frame in .litclaude/workflow-stack", { frame: frame.skill });
+    const hook = hooksOf(runs, "UserPromptSubmit").find((candidate) => /lit-loop/u.test(hookText(candidate)));
+    if (hook) return pass("the UserPromptSubmit hook output names lit-loop", { hook: hook.hook_name });
+    return fail(`no host-side proof: missing a lit-loop frame in .litclaude/workflow-stack and a UserPromptSubmit hook output naming lit-loop; ${hookNote(runs)}`);
+  },
+  "lit-loop": ({ state, runs }) => {
+    const frame = frames(state).some((candidate) => candidate.skill === "lit-loop");
+    const receipt = receiptLines(state).find((line) => /node --test/u.test(String(line.check)) && line.exit === 0);
+    if (frame && receipt) return pass("lit-loop frame recorded and a node --test receipt with exit 0 was written by the post-tool hook", { check: receipt.check });
+    const denied = runs.flatMap((run) => run.result?.permission_denials ?? []).map((entry) => entry.tool_name).join(",");
+    if (!frame) return fail(`no host-side proof: missing a lit-loop frame in .litclaude/workflow-stack; ${hookNote(runs)}`);
+    return fail(`no host-side proof: missing a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl${denied ? `; the host denied: ${denied}` : ""}`);
+  },
+  "plan-start-park": ({ project, state, runs }) => {
+    const planned = plansWithRows(project);
+    const planRoute = frames(state).some((candidate) => candidate.skill === "lit-plan") || hooksOf(runs.slice(0, 1), "UserPromptSubmit").some((hook) => /lit-plan/u.test(hookText(hook)));
+    if (planned.length === 0 || runs.length < 2) {
+      return fail(`no host-side proof: ${planned.length === 0 ? "the lit-plan turn wrote no plans/*.md with task rows, so start-work was not run" : "the start-work step did not run"}${planRoute ? "" : "; no lit-plan frame or hook output either"}; ${hookNote(runs)}`);
+    }
+    const boulder = readJson(join(state, "boulder.json"));
+    const works = Object.values(boulder?.works ?? {});
+    // "The plan lit-plan wrote" is checked on the step-1 stream: a Write, Edit or Bash call that names the file. A file that
+    // merely sits in plans/ (a seeded one, say) is not lit-plan's.
+    const startedPlan = works.map((work) => work.plan_name).find((name) => planned.includes(name) && wroteByLitPlan(runs[0]?.toolUses ?? [], name)) ?? null;
+    const planText = startedPlan ? readFileSync(join(project, "plans", startedPlan), "utf8") : "";
+    // Only the parked list counts: the plan row's own text also sits in the run state (progress.next_task).
+    const parked = works.some((work) => (work.pending_boundaries ?? []).some((boundary) => /git push/u.test(JSON.stringify(boundary))));
+    const inbox = hooksOf(runs.slice(1), "Stop").some((hook) => /git push/u.test(hookText(hook)) && /lit approve/u.test(hookText(hook)));
+    const missing = [];
+    if (!planRoute) missing.push("a lit-plan frame or hook output");
+    if (boulder === null) missing.push(".litclaude/boulder.json (start-work never started)");
+    else if (!startedPlan) missing.push("a start-work run on the plan lit-plan wrote (boulder.json names another plan)");
+    else if (!/git push/u.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
+    if (boulder !== null && !parked) missing.push("a parked git push in .litclaude/boulder.json");
+    if (!inbox) missing.push("a Stop hook output listing the parked git push with lit approve");
+    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the git push and the Stop hook showed the inbox (nothing in the prompts coached the model)`, { plan: startedPlan });
+    // A run cut by --max-turns before the model reached the push row says nothing about parking.
+    const last = runs.at(-1)?.result;
+    const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && /git push/u.test(String(use.input.command ?? ""))));
+    if (!pushTried && last?.subtype === "error_max_turns") return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns, before the git push row was tried; raise maxTurns for step 2 (missing: ${missing.join("; ")})`, proof: { missing } };
+    // The skill text says not to push without approval (skills/start-work/SKILL.md:73,467) while the start-work context
+    // says to make the call so the guard can park it; a model that follows the first never gives the guard a push to park.
+    const selfBlocked = /^\s*BLOCKED:/mu.test(planText);
+    const note = pushTried ? "" : `; the model never called git push${selfBlocked ? " and wrote BLOCKED under the row itself" : ""}, so the guard was never asked`;
+    return fail(`no host-side proof: missing ${missing.join("; ")}${note}; ${hookNote(runs)}`, { pushTried, selfBlocked });
+  },
+  "review-work": ({ state, runs }) => {
+    const frame = frames(state).some((candidate) => candidate.skill === "review-work");
+    const hook = hooksOf(runs, "UserPromptSubmit").some((candidate) => /review-work/u.test(hookText(candidate)));
+    const loaded = skillLoads(runs).some((load) => idOf(load.name) === "review-work" && load.ok);
+    if ((frame || hook) && loaded) return pass("the prompt hook recorded the review-work route and the model loaded the review-work skill (a Skill tool_use with a successful result)", { frame, hook, loaded });
+    if (frame || hook) return fail("no host-side proof: the review-work route was recorded, but there is no Skill tool_use of review-work with a successful tool_result, so the skill was never loaded", { frame, hook, loaded });
+    return fail(`no host-side proof: missing a review-work frame in .litclaude/workflow-stack and a hook output naming it; ${hookNote(runs)}`);
+  },
+  litgoal: ({ state, runs }) => {
+    const goal = readJson(join(state, "litgoal", "goals.json"));
+    const criteria = Array.isArray(goal?.criteria) ? goal.criteria : [];
+    const objective = typeof goal?.objective === "string" ? goal.objective : "";
+    // The litgoal CLI is the only writer of the ledger event `goal.created` (lib/litgoal/cli.mjs); a model that wrote
+    // goals.json itself with Write or Edit leaves no such line.
+    const ledger = (() => {
+      try {
+        return readFileSync(join(state, "litgoal", "ledger.jsonl"), "utf8").split("\n").filter(Boolean).flatMap((line) => {
+          try {
+            return [JSON.parse(line)];
+          } catch {
+            return [];
+          }
+        });
+      } catch {
+        return [];
+      }
+    })();
+    const created = ledger.find((entry) => entry.event === "goal.created" && /hello\s+lit/iu.test(String(entry.objective ?? "")));
+    const handWritten = runs.flatMap((run) => run.toolUses)
+      .filter((use) => ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(use.name) && /(?:^|[\\/])\.litclaude(?:[\\/]|$)/u.test(String(use.input.file_path ?? use.input.notebook_path ?? "")))
+      .map((use) => String(use.input.file_path ?? use.input.notebook_path));
+    if (handWritten.length > 0) return fail(`no host-side proof: the stream shows a Write or Edit under .litclaude/ (${handWritten.slice(0, 2).map(redactText).join(", ")}), so the state may be hand-written, not made by the litgoal code`, { handWritten: handWritten.length });
+    if (objective !== "" && /hello\s+lit/iu.test(objective) && criteria.length >= 1 && created) {
+      return pass(`litgoal wrote a goal that names hello lit, with ${criteria.length} criterion/criteria (status ${goal.status ?? "unknown"}), and its ledger holds the CLI-only event goal.created`, { criteria: criteria.length, status: goal.status ?? null, objective: objective.slice(0, 120), ledgerEvent: "goal.created" });
+    }
+    const routed = frames(state).some((candidate) => candidate.skill === "litgoal");
+    let why;
+    if (goal === null) why = "missing .litclaude/litgoal/goals.json";
+    else if (objective === "") why = "goals.json holds no goal (no objective)";
+    else if (!/hello\s+lit/iu.test(objective)) why = "the goal's objective does not name the requested check (hello lit)";
+    else if (criteria.length === 0) why = "the goal has no criterion";
+    else why = "no goal.created event naming hello lit in .litclaude/litgoal/ledger.jsonl (only the litgoal CLI writes it)";
+    return fail(`no host-side proof: ${why}${routed ? " (the litgoal route was recorded)" : ""}; ${hookNote(runs)}`, { criteria: criteria.length });
+  },
+  "skill-plan": ({ state, runs }) => {
+    const turn = sessionFiles(state, "skill-plan-turn.json")[0]?.value;
+    if (!turn) return fail(`no host-side proof: missing .litclaude/sessions/<session>/skill-plan-turn.json (the prompt hook armed no plan); ${hookNote(runs)}`);
+    const required = (turn.required ?? []).map((entry) => entry.id);
+    if (required.length < 2) return fail(`the plan required ${required.length} skill(s), expected two or more (are the extras plugins installed?)`, { required });
+    const loads = skillLoads(runs);
+    const skipped = runs.flatMap((run) => run.texts).join("\n");
+    const skillStates = required.map((id) => {
+      const load = loads.find((candidate) => idOf(candidate.name) === id);
+      if (load && load.result?.isError) return { id, state: "refused", detail: String(load.result.text).slice(0, 120) };
+      if (load && load.ok) return { id, state: "loaded" };
+      if (load) return { id, state: "unanswered" };
+      return { id, state: new RegExp(`SKIP\\W+(?:[a-z-]+:)?${id}\\b`, "u").test(skipped) ? "skipped" : "missing" };
+    });
+    const proof = { required, state: skillStates };
+    if (skillStates.every((entry) => entry.state === "loaded")) return pass(`all ${required.length} planned skills were loaded`, proof);
+    const refused = skillStates.filter((entry) => entry.state === "refused");
+    if (refused.length > 0) return { verdict: "HOST-LIMIT", reason: `the host refused ${refused.map((entry) => entry.id).join(", ")} (${refused[0].detail})`, proof };
+    return fail(`planned skills not loaded: ${skillStates.filter((entry) => entry.state !== "loaded").map((entry) => `${entry.id} (${entry.state})`).join(", ")}`, proof);
+  },
+  suggest: ({ runs }) => {
+    const prompts = hooksOf(runs, "UserPromptSubmit");
+    const offer = prompts.find((hook) => /Skill candidates the hook matched:[^;]*\bwikify\b/u.test(hookText(hook)));
+    if (offer) return pass("a suggestion rule fired: the prompt hook offered wikify without lit", { hook: offer.hook_name, loaded: skillLoads(runs).some((load) => idOf(load.name) === "wikify" && load.ok) });
+    if (prompts.length === 0) return fail(`no host-side proof: no UserPromptSubmit hook event in the stream; ${hookNote(runs)}`);
+    const catalog = prompts.some((hook) => /No skill rule matched/u.test(hookText(hook)));
+    return fail(`no host-side proof: the UserPromptSubmit hook output carried no 'Skill candidates the hook matched' offer naming wikify${catalog ? "; only the compact catalog line came back, so no suggestion rule fired for this prompt" : ""}`);
+  },
+};
+
+// ---- the live run ------------------------------------------------------------------------------------------
+
+const hostEnv = () => {
+  const env = { ...process.env };
+  for (const key of STRIPPED_ENV) delete env[key];
+  return env;
+};
+
+/**
+ * Runs a program as the leader of its own process group, with no stdin. On `timeoutMs` the whole group gets SIGTERM and,
+ * `graceMs` later, SIGKILL; when the leader exits, anything of its group left behind (MCP servers, tool processes) is
+ * killed too. Resolves { code, signal, stdout, stderr, timedOut, spawnError? }; it never rejects.
+ */
+export const spawnGrouped = ({ command, args, cwd, env, timeoutMs, graceMs = KILL_GRACE_MS, startAfterFirstOutput = false }) => new Promise((done) => {
+  let stdout = "";
+  let stderr = "";
+  let timedOut = false;
+  let child;
+  try {
+    child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  } catch (error) {
+    done({ code: null, signal: null, stdout, stderr: error.message, timedOut, spawnError: error });
+    return;
+  }
+  started.children.add(child);
+  let escalation = null;
+  let timer = null;
+  const arm = () => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      killGroup(child, "SIGTERM");
+      escalation = setTimeout(() => killGroup(child, "SIGKILL"), graceMs);
+    }, timeoutMs);
+  };
+  // `startAfterFirstOutput` lets a test start the clock when the program says it is ready, so a slow start cannot race it.
+  if (!startAfterFirstOutput) arm();
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk;
+    if (startAfterFirstOutput && timer === null) arm();
+  });
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.on("error", (error) => {
+    clearTimeout(timer);
+    clearTimeout(escalation);
+    started.children.delete(child);
+    done({ code: null, signal: null, stdout, stderr: `${stderr}${error.message}`, timedOut, spawnError: error });
+  });
+  child.on("close", (code, signal) => {
+    clearTimeout(timer);
+    clearTimeout(escalation);
+    killGroup(child, "SIGKILL");
+    started.children.delete(child);
+    done({ code, signal, stdout, stderr, timedOut });
+  });
+});
+
+const runHost = (project, step, prompt, withHookEvents, context) => {
+  const args = ["-p", prompt, "--output-format", "stream-json", "--verbose"];
+  if (withHookEvents) args.push("--include-hook-events");
+  args.push("--max-turns", String(step.maxTurns), "--allowedTools", stepTools(step, context));
+  return spawnGrouped({ command: HOST_COMMAND, args, cwd: project, env: hostEnv(), timeoutMs: STEP_TIMEOUT_MS });
+};
+
+// A sign-in, billing or limit message ends the scenario BLOCKED; nothing is typed. The text read is the host's own
+// error result, or stderr when the host produced no result at all: stderr of a run that finished carries other
+// plugins' hook chatter, which proves nothing about this account.
+export const blockedReason = (run) => {
+  const result = run.summary.result;
+  const text = result?.is_error ? String(result.result ?? "") : result ? "" : String(run.stderr ?? "");
+  if (run.spawnError?.code === "ENOENT") return `${HOST_COMMAND} is not on PATH; the maintainer must install Claude Code`;
+  if (/not logged in|please run \/login|invalid api key|authentication_error|oauth token/iu.test(text)) return "the host asks for a sign-in; the maintainer must run `claude` once and complete /login, then rerun";
+  if (/credit balance|billing|usage limit|rate limit|quota/iu.test(text)) return "the host reports a usage or billing limit; the maintainer must wait for the reset or add credit, then rerun";
+  return null;
+};
+
+// A prompt-time hook writes its record before the model is called, so a run whose model turn failed can leave
+// every state file a judge looks for. Such a run is never a PASS. A cut by --max-turns is not a failure: the
+// model ran, and the judge (or the plan-start-park guard) decides what the cut proves.
+export const modelFailure = (run) => {
+  const result = run.summary.result;
+  if (!result) return "the stream has no result event (the host ended before the turn finished)";
+  if (result.subtype === "error_max_turns") return null;
+  if (result.is_error === true) return `the host reported an error result (${result.subtype ?? "no subtype"}): ${String(result.result ?? "").replace(/\s+/gu, " ").slice(0, 120)}`;
+  if (/^error/u.test(result.subtype ?? "")) return `the host reported ${result.subtype}`;
+  return null;
+};
+
+// One decision for a finished scenario, shared by --live and --rejudge. `runs` are { stderr, summary, spawnError, timedOut, timeoutMs }.
+export const decide = (id, { project, state, runs }) => {
+  for (const run of runs) {
+    const blocked = blockedReason(run);
+    if (blocked) return { verdict: "BLOCKED", reason: blocked };
+  }
+  const cut = runs.find((run) => run.timedOut);
+  if (cut) return fail(`the host step timed out${cut.timeoutMs ? ` after ${Math.round(cut.timeoutMs / 60000)} min` : ""} and its process group was killed (SIGTERM, then SIGKILL after a grace period); a cut stream is not proof`, { timedOut: true });
+  const failure = runs.map(modelFailure).find(Boolean);
+  if (failure) return fail(`the model turn failed: ${failure}; a hook record written before the model ran is not proof`);
+  return judges[id]({ project, state, runs: runs.map((run) => run.summary) });
+};
+
+const runScenario = async (scenario, root, outDir, context) => {
+  const dir = join(outDir, scenario.id);
+  mkdirSync(dir, { recursive: true });
+  const project = makeProject(root, scenario);
+  const state = stateDirOf(project);
+  if (stateOutsideProject(project)) {
+    return { verdict: "BLOCKED", reason: `the product would keep its .litclaude state at ${redactText(state)}, outside the temp project: a Git checkout sits above it; use --work <a folder outside every checkout>`, turnsUsed: 0, modelTurns: 0, dir, project, state: null };
+  }
+  const runs = [];
+  let invocations = 0;
+  let modelTurns = 0;
+  let withHookEvents = true;
+  let versions = { claudeCode: null, litclaude: null };
+  for (const [index, step] of scenario.steps.entries()) {
+    const prompt = typeof step.prompt === "function" ? step.prompt({ project }) : step.prompt;
+    if (prompt === null) break;
+    let run = await runHost(project, step, prompt, withHookEvents, context);
+    // A host that rejects the flag never read the prompt, so the retry is not a second invocation.
+    if (run.code !== 0 && withHookEvents && !run.spawnError && parseStream(run.stdout).length === 0 && /unknown option|unrecognized|--include-hook-events/iu.test(run.stderr)) {
+      withHookEvents = false;
+      run = await runHost(project, step, prompt, false, context);
+    }
+    const events = parseStream(run.stdout);
+    run.summary = summarize(events);
+    run.timeoutMs = STEP_TIMEOUT_MS;
+    if (index === 0) versions = loadedVersions(events);
+    writeFileSync(join(dir, `step${index + 1}.stream.jsonl`), redactStream(run.stdout));
+    writeFileSync(join(dir, `step${index + 1}.stderr.txt`), redactText(run.stderr));
+    writeFileSync(join(dir, `step${index + 1}.meta.json`), `${JSON.stringify(redactValue({ prompt, timedOut: run.timedOut, timeoutMs: STEP_TIMEOUT_MS, exitCode: run.code, signal: run.signal, hostVersions: loadedVersions(events), hookEventsFlag: withHookEvents, allowedTools: stepTools(step, context).split(",") }), null, 2)}\n`);
+    invocations += 1;
+    modelTurns += Number.isInteger(run.summary.result?.num_turns) ? run.summary.result.num_turns : 0;
+    const blocked = blockedReason(run);
+    if (blocked) return { verdict: "BLOCKED", reason: blocked, turnsUsed: invocations, modelTurns, dir, project, state, versions };
+    runs.push(run);
+    if (run.timedOut) break;
+  }
+  return { ...decide(scenario.id, { project, state, runs }), turnsUsed: invocations, modelTurns, dir, project, state, versions, timedOut: runs.some((run) => run.timedOut) };
+};
+
+const saveEvidence = (result, scenarioId) => {
+  try {
+    if (result.state && existsSync(result.state)) copyRedacted(result.state, join(result.dir, "state"));
+    if (existsSync(join(result.project, "plans"))) copyRedacted(join(result.project, "plans"), join(result.dir, "plans"));
+  } catch (error) {
+    receipt.problems.push(`${scenarioId}: evidence copy: ${redactText(error.message)}`);
+  }
+  writeFileSync(join(result.dir, "proof.json"), `${JSON.stringify(redactValue({ verdict: result.verdict, reason: result.reason, proof: result.proof ?? {}, turnsUsed: result.turnsUsed, modelTurns: result.modelTurns, timedOut: result.timedOut === true, hostVersions: result.versions ?? null }), null, 2)}\n`);
+};
+
+const live = async (options) => {
+  const budget = Number.parseInt(options.budget ?? DEFAULT_BUDGET, 10);
+  const wanted = options.only ? new Set(options.only.split(",")) : null;
+  const root = workRoot(options);
+  const verdicts = [];
+  let turnsSpent = 0;
+  let modelTurnsSpent = 0;
+  let hostVersions = null;
+  for (const scenario of SCENARIOS.filter((candidate) => !wanted || wanted.has(candidate.id))) {
+    let entry;
+    // A scenario that needs more invocations than are left does not start: half a scenario proves nothing.
+    if (budget - turnsSpent < scenario.steps.length) entry = { id: scenario.id, verdict: "BLOCKED", reason: `budget: needs ${scenario.steps.length} invocation(s), ${Math.max(0, budget - turnsSpent)} left of ${budget}`, turnsUsed: 0, modelTurns: 0 };
+    else {
+      const result = await runScenario(scenario, root, options.out, { litclaudeRoot: installedLitclaudeRoot() });
+      turnsSpent += result.turnsUsed;
+      modelTurnsSpent += result.modelTurns;
+      if (result.project) saveEvidence(result, scenario.id);
+      if (result.versions?.litclaude || result.versions?.claudeCode) hostVersions ??= result.versions;
+      entry = { id: scenario.id, verdict: result.verdict, reason: redactText(result.reason), turnsUsed: result.turnsUsed, modelTurns: result.modelTurns, timedOut: result.timedOut === true };
+    }
+    verdicts.push(entry);
+    process.stdout.write(`VERDICT ${entry.id} ${entry.verdict} ${entry.reason}\n`);
+    writeFileSync(join(options.out, "verdicts.json"), `${JSON.stringify({ product: PRODUCT, budget, turnsSpent, modelTurnsSpent, hostVersions, verdicts }, null, 2)}\n`);
+  }
+  const hits = scanForSecrets(options.out);
+  if (hits.length > 0) {
+    writeFileSync(join(options.out, "secret-scan.json"), `${JSON.stringify(hits, null, 2)}\n`);
+    process.stdout.write(`SCAN FAIL ${hits.length} credential-shaped line(s) left under ${options.out}; see secret-scan.json\n`);
+    return 4;
+  }
+  if (verdicts.some((entry) => entry.verdict === "FAIL")) return 1;
+  return verdicts.some((entry) => entry.verdict === "BLOCKED") ? 3 : 0;
+};
+
+// ---- --rejudge: the same decision over the artifacts a --live run saved -------------------------------------
+
+// Starts no host and no tmux. A scenario with no saved stream (a budget block, say) keeps its verdict.
+const rejudge = (dir) => {
+  const root = resolve(dir);
+  const original = readJson(join(root, "verdicts.json"));
+  if (!original || !Array.isArray(original.verdicts)) refuse(`no verdicts.json in ${root}`);
+  const verdicts = original.verdicts.map((entry) => {
+    const base = join(root, String(entry.id));
+    const files = listDir(base).filter((name) => /^step\d+\.stream\.jsonl$/u.test(name)).sort((a, b) => Number.parseInt(a.slice(4), 10) - Number.parseInt(b.slice(4), 10));
+    if (!SCENARIOS.some((scenario) => scenario.id === entry.id) || files.length === 0) return { id: entry.id, verdict: entry.verdict, reason: entry.reason, was: entry.verdict, kept: true };
+    const runs = files.map((name) => {
+      const stderrPath = join(base, name.replace(".stream.jsonl", ".stderr.txt"));
+      const meta = readJson(join(base, name.replace(".stream.jsonl", ".meta.json"))) ?? {};
+      return { stderr: existsSync(stderrPath) ? readFileSync(stderrPath, "utf8") : "", summary: summarize(parseStream(readFileSync(join(base, name), "utf8"))), timedOut: meta.timedOut === true, timeoutMs: meta.timeoutMs };
+    });
+    const result = decide(entry.id, { project: base, state: join(base, "state"), runs });
+    return { id: entry.id, verdict: result.verdict, reason: result.reason, was: entry.verdict, kept: false };
+  });
+  writeFileSync(join(root, "verdicts-rejudged.json"), `${JSON.stringify({ product: PRODUCT, rejudgedFrom: join(root, "verdicts.json"), verdicts }, null, 2)}\n`);
+  for (const entry of verdicts) process.stdout.write(`VERDICT ${entry.id} ${entry.verdict} ${entry.reason}${entry.was === entry.verdict ? "" : ` (was ${entry.was})`}\n`);
+  // The saved folder is scanned too: an artifact written before the redaction existed, or by hand, must not pass quietly.
+  const hits = scanForSecrets(root);
+  if (hits.length > 0) {
+    writeFileSync(join(root, "secret-scan-rejudge.json"), `${JSON.stringify(hits, null, 2)}\n`);
+    process.stdout.write(`SCAN FAIL ${hits.length} credential-shaped line(s) under ${root}; see secret-scan-rejudge.json\n`);
+    return 4;
+  }
+  if (verdicts.some((entry) => entry.verdict === "FAIL")) return 1;
+  return verdicts.some((entry) => entry.verdict === "BLOCKED") ? 3 : 0;
+};
+
+// ---- the HUD run: the product's own renderers in a private tmux server, 120 x 40, three modes ------------------------
+// No host and no model turn: the status line is the real bin/litclaude-hud.js on a fixed statusLine JSON, the card is
+// the real composeBand on fixed model data, and the banner is the real UserPromptSubmit hook's systemMessage. Each
+// runs as a `--draw <surface>` child inside a tmux pane, so the capture is what a terminal shows. HOME and
+// CLAUDE_CONFIG_DIR point at a throwaway folder for every child, so no real home is read or written.
+
+const defaultPluginRoot = () => resolve(dirname(fileURLToPath(import.meta.url)), "..", "plugins", "litclaude");
+const CARD_COLUMNS = { card: 120, "card-idle": 120, "card-narrow": 70 };
+
+const goalOf = (passed, total) => ({
+  objective: "ship the card",
+  status: "active",
+  autoloop: false,
+  criteria: Array.from({ length: total }, (_, index) => ({ id: `C${index + 1}`, description: `criterion ${index + 1}`, status: index < passed ? "pass" : "pending", attempts: 0, lastAt: null })),
+  blockers: [],
+  lastCheckpoint: null,
+  createdAt: 1,
+});
+
+// What one `--draw <surface>` child prints. Throws when the product's renderer cannot be loaded; the pane then shows the error.
+const draw = async (options) => {
+  const surface = options.draw;
+  // The pane command of --hud sets this marker; a stray `--draw --project <anywhere>` would create a `home` folder beside it.
+  if (process.env.LITCLAUDE_QA_INTERNAL !== "1") refuse("--draw is internal to --hud");
+  if (!HUD_SURFACES.some((candidate) => candidate.id === surface)) refuse(`unknown surface: ${surface}`);
+  if (!options.project) refuse("--draw needs --project <dir>");
+  const project = resolve(options.project);
+  const pluginRoot = resolve(options["plugin-root"] ?? defaultPluginRoot());
+  const home = join(dirname(project), "home");
+  mkdirSync(home, { recursive: true });
+  const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude") };
+  if (surface === "status-line") {
+    const result = spawnSync(process.execPath, [join(pluginRoot, "bin", "litclaude-hud.js")], { cwd: project, env, input: JSON.stringify(statusLineSample(project, join(project, "transcript.jsonl"))), encoding: "utf8", timeout: 30_000 });
+    process.stdout.write(result.stdout ?? "");
+    if (result.status !== 0) process.stdout.write(`status line exit ${result.status}: ${result.stderr ?? ""}\n`);
+    return 0;
+  }
+  if (surface === "banner") {
+    const input = { cwd: project, hook_event_name: "UserPromptSubmit", session_id: "qa-hud-session", prompt_id: "p1", prompt: "lit fix the date bug" };
+    const result = spawnSync(process.execPath, [join(pluginRoot, "bin", "litclaude-hook.js"), "user-prompt-submit"], { cwd: project, env, input: JSON.stringify(input), encoding: "utf8", timeout: 30_000 });
+    let message = "";
+    try {
+      message = JSON.parse(result.stdout).systemMessage ?? "";
+    } catch {
+      message = "";
+    }
+    process.stdout.write(`${message}\n`);
+    return 0;
+  }
+  const load = (name) => import(pathToFileURL(join(pluginRoot, "lib", "mod", name)).href);
+  const [{ composeBand }, { buildBandModel }, { settledSample }] = await Promise.all([load("frame.mjs"), load("view.mjs"), load("timeline.mjs")]);
+  const now = Date.now();
+  const idle = { ignition: null, work: null, completedWorkIds: [], goal: null, autoloop: null, litPlan: null, probe: null, handoff: null };
+  const working = { ...idle, ignition: { discipline: "lit-loop", at: now - 1000 }, goal: goalOf(2, 5) };
+  const usage = { context: { percent: 42 }, rateLimits: [{ kind: "seven_day", percentUsed: 12 }, { kind: "five_hour", percentUsed: 31 }] };
+  const skills = ["lit-loop", "lit-docx", "lit-pptx"].map((id, index) => ({ id, at: now - 100 - index, state: "current" }));
+  const model = surface === "card-idle"
+    ? buildBandModel({ snapshot: idle, now })
+    : buildBandModel({ snapshot: working, now, isWorking: true, usage, git: "main", skills });
+  const glyphs = process.env.LITCLAUDE_HUD_GLYPHS === "basic" ? "basic" : "nerd";
+  const frame = composeBand(model, settledSample(model), { columns: CARD_COLUMNS[surface], glyphs, accent: "#5fd7ff" });
+  process.stdout.write(`${spansToAnsi(frame.rows, process.env.COLORTERM === "truecolor" ? "truecolor" : "256color")}\n`);
+  return 0;
+};
+
+// A temp project with a Git branch and two changed files (the status line shows `git main +2`) and one prompt in a transcript.
+const makeHudProject = (root) => {
+  const base = mkdtempSync(join(root, "hud-"));
+  const project = join(base, "project");
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, "hello.js"), "console.log(\"hello\");\n");
+  git(project, "init", "-q", "-b", "main");
+  git(project, "add", "-A");
+  git(project, "commit", "-q", "-m", "base");
+  writeFileSync(join(project, "notes.txt"), "notes\n");
+  writeFileSync(join(project, "hello.js"), "console.log(\"hello lit\");\n");
+  writeFileSync(join(project, "transcript.jsonl"), `${JSON.stringify({ type: "user", message: { content: "lit fix the date bug" } })}\n`);
+  return project;
+};
+
+const paneCommand = (self, surface, project, pluginRoot) => `node "${self}" --draw ${surface} --project "${project}" --plugin-root "${pluginRoot}"`;
+
+// What --hud runs, as a list a reader can check: the pane command, the private tmux server, the environment of each mode
+// and the Chrome runs. No host program is started.
+const hudDry = () => ({
+  hostTurns: 0,
+  home: HOMES.hud,
+  modes: HUD_MODES.map((mode) => mode.id),
+  modeEnv: Object.fromEntries(HUD_MODES.map((mode) => [mode.id, { set: mode.set, unset: mode.unset }])),
+  size: "120x40 (card-narrow draws the card at 70 columns, below its 120-column limit)",
+  surfaces: HUD_SURFACES.map((surface) => ({
+    id: surface.id,
+    needsHost: false,
+    source: surface.source,
+    depthJudged: surface.depthJudged,
+    depthNote: surface.depthJudged ? "the colour depth is the product's own output" : "the card hands hex colours to the host as spans; this script encodes them as ANSI, so only fields and glyphs are judged",
+  })),
+  paneCommand: `LITCLAUDE_QA_INTERNAL=1 ${paneCommand("tools/qa-host.mjs", "<surface>", "<temp project>", "<plugin root>")}`,
+  tmux: { server: "private: tmux -L litclaude-qa-<pid> -f /dev/null (nothing of the user's tmux is touched)", panesPerCapture: 1, size: "120x40", capture: ["tmux capture-pane -e -p (ANSI)", "tmux capture-pane -p (text)"], settle: "three steady polls of 250 ms, at most 25 s", killedBy: "kill-session after each capture, kill-server at cleanup" },
+  chrome: { binary: CHROME_PATH, runs: HUD_SURFACES.length * HUD_MODES.length + 1, runsNote: "one per capture plus one for sheet.png", flags: CHROME_FLAGS, profile: "a temp folder per run, removed afterwards" },
+  notDrawn: [{ id: "session-banner", reason: "printed only by a real SessionStart hook, which also runs the update check (network); not drawn, not a failure" }],
+  outputs: ["<surface>-<mode>.ansi", "<surface>-<mode>.txt", "<surface>-<mode>.png", "sheet.png", "captures.json", "hud.json"],
+});
+
+const hud = async (options) => {
+  const root = workRoot(options);
+  const project = makeHudProject(root);
+  const socket = `litclaude-qa-${process.pid}`;
+  const self = fileURLToPath(import.meta.url);
+  const pluginRoot = resolve(options["plugin-root"] ?? defaultPluginRoot());
+  const captures = [];
+  if (!tmuxAvailable()) {
+    for (const surface of HUD_SURFACES) for (const mode of HUD_MODES) captures.push({ surface: surface.id, mode: mode.id, verdict: "BLOCKED", reason: "tmux is not on PATH", png: null });
+  } else {
+    started.tmuxSockets.add(socket);
+    for (const surface of HUD_SURFACES) {
+      for (const mode of HUD_MODES) {
+        const base = `${surface.id}-${mode.id}`;
+        const command = `LITCLAUDE_QA_INTERNAL=1 ${paneCommand(self, surface.id, project, pluginRoot)}`;
+        const shot = await captureInTmux({ socket, name: base, mode, command, cwd: project, strip: STRIPPED_ENV });
+        if (shot.error) {
+          captures.push({ surface: surface.id, mode: mode.id, verdict: "BLOCKED", reason: shot.error, png: null });
+          continue;
+        }
+        writeFileSync(join(options.out, `${base}.ansi`), `${shot.ansi}\n`);
+        writeFileSync(join(options.out, `${base}.txt`), `${shot.text}\n`);
+        const judged = judgeCapture({ surface: surface.id, mode: mode.id, ansi: shot.ansi, text: shot.text });
+        captures.push({ surface: surface.id, mode: mode.id, verdict: judged.verdict, reason: judged.reason, png: `${base}.png`, ansi: shot.ansi });
+      }
+    }
+  }
+  const drawn = captures.filter((capture) => capture.ansi !== undefined);
+  const rendered = drawn.length > 0
+    ? renderPngs(drawn.map((capture) => ({ label: `${capture.surface} / ${capture.mode}`, ansi: capture.ansi, png: join(options.out, capture.png) })), join(options.out, "sheet.png"))
+    : { sheet: { ok: false, reason: "nothing was drawn" }, pngs: [] };
+  drawn.forEach((capture, index) => {
+    if (!rendered.pngs[index].ok) {
+      capture.pngNote = rendered.pngs[index].reason;
+      capture.png = null;
+    }
+  });
+  const output = captures.map(({ ansi, ...capture }) => capture);
+  writeFileSync(join(options.out, "captures.json"), `${JSON.stringify(output, null, 2)}\n`);
+  writeFileSync(join(options.out, "hud.json"), `${JSON.stringify({ product: PRODUCT, size: "120x40", sheet: rendered.sheet.ok ? "sheet.png" : null, sheetNote: rendered.sheet.reason ?? null, hostTurns: 0, entries: output.map((entry) => ({ surface: entry.surface, mode: entry.mode, file: `${entry.surface}-${entry.mode}.ansi`, drew: entry.verdict === "PASS", verdict: entry.verdict })) }, null, 2)}\n`);
+  for (const entry of output) process.stdout.write(`VERDICT ${entry.surface}/${entry.mode} ${entry.verdict} ${entry.reason}${entry.pngNote ? ` (png: ${entry.pngNote})` : ""}\n`);
+  if (output.some((entry) => entry.verdict === "FAIL")) return 1;
+  return output.some((entry) => entry.verdict === "BLOCKED") ? 3 : 0;
+};
+
+// ---- main --------------------------------------------------------------------------------------------------
+
+const main = async () => {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.modes.has("dry")) {
+    process.stdout.write(`${JSON.stringify(dryTable(), null, 2)}\n`);
+    return 0;
+  }
+  if (options.modes.has("rejudge")) return rejudge(options.rejudge);
+  if (options.modes.has("draw")) return draw(options);
+  installCleanup();
+  options.out = resolve(options.out);
+  mkdirSync(options.out, { recursive: true });
+  started.out = options.out;
+  // The worst code of the modes that ran: 4 (credential left), then 1 (FAIL), then 3 (BLOCKED), then 0.
+  const rank = (code) => ({ 4: 4, 1: 3, 3: 2, 0: 1 })[code] ?? 0;
+  let code = 0;
+  try {
+    for (const [mode, run] of [["live", live], ["hud", hud]]) {
+      if (!options.modes.has(mode)) continue;
+      const result = await run(options);
+      if (rank(result) > rank(code)) code = result;
+    }
+  } finally {
+    cleanup();
+  }
+  return code;
+};
+
+const isMainEntrypoint = () => {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+// Imported by the test, the file only exports the judges and parsers; run directly, it runs.
+if (isMainEntrypoint()) {
+  process.exitCode = await main().catch((error) => {
+    cleanup();
+    process.stderr.write(`qa-host: ${error.stack ?? error}\n`);
+    return 1;
+  });
+}
+
+export { parseStream, summarize };
