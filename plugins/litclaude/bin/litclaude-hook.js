@@ -21,6 +21,7 @@ import { evaluateDeliverableHedgeGuard, formatDeliverableHedgeContext } from "..
 import { dynamicRulesBlock, staticRulesBlock } from "../lib/rules/engine.mjs";
 import { claimSessionIgnition, consumePostCompactBudget } from "../lib/rules/session-state.mjs";
 import { resolveProjectStateRoot } from "../lib/project-state-root.mjs";
+import { findProjectRoot } from "../lib/rules/project-root.mjs";
 import { lifecycleRootFor, sessionOwnsRun } from "../lib/lifecycle-root.mjs";
 import { isGoPrompt, takeNextStep, writeNextStep } from "../lib/rewind/next-step.mjs";
 import { markLiveness } from "../lib/session-liveness.mjs";
@@ -298,6 +299,16 @@ const sourceExtensions = new Set([
 const interfaceExtensions = new Set([".css", ".scss", ".sass", ".less", ".html", ".htm", ".vue", ".svelte", ".astro", ".tsx", ".jsx"]);
 const interfaceSegments = ["/components/", "/ui/", "/styles/", "/pages/", "/app/"];
 
+// The segment signal reads the path inside the project, with a leading slash, so a checkout that sits under a folder
+// named app or ui does not turn every edit into an interface change. A path outside the project keeps its full spelling.
+const pathInsideProject = (filePath, projectRoot) => {
+  if (!isAbsolute(filePath)) return `/${filePath.replace(/^\.\//u, "")}`;
+  if (typeof projectRoot !== "string" || projectRoot === "") return filePath;
+  const inside = relative(projectRoot, filePath);
+  if (inside === "" || isAbsolute(inside) || /^\.\.(?:[\\/]|$)/u.test(inside)) return filePath;
+  return `/${inside}`;
+};
+
 // The set of extensions an LSP server is actually configured for, read from the shipped .lsp.json.
 // Resolved against import.meta.url, not process.cwd(), so it works from any working directory.
 const configuredLspExtensions = () => {
@@ -351,10 +362,10 @@ const postEditOmissionContext = ({ skillEntries, filePaths, addedComments }) => 
 // Name the skills whose trigger condition the edit actually met, and say which condition fired.
 // One generic sentence on every edit trains the reader to ignore the hook, so an edit that matches
 // nothing stays silent. Capped at two names: past that it is noise again.
-const postEditSkillEntries = (filePaths, addedComments) => {
+const postEditSkillEntries = (filePaths, addedComments, projectRoot = null) => {
   const sourcePaths = filePaths.filter((p) => sourceExtensions.has(extname(p).toLowerCase()));
   const interfacePaths = filePaths.filter(
-    (p) => interfaceExtensions.has(extname(p).toLowerCase()) || interfaceSegments.some((seg) => p.toLowerCase().includes(seg)),
+    (p) => interfaceExtensions.has(extname(p).toLowerCase()) || interfaceSegments.some((seg) => pathInsideProject(p, projectRoot).toLowerCase().includes(seg)),
   );
   // A stylesheet or template carries no "source" extension but is still an interface change, so both
   // sets have to be empty before staying silent.
@@ -1680,7 +1691,8 @@ switch (eventName) {
       // The interface-probe gate is fail-safe: an unwritable record only means no reminder.
     }
     const addedComments = extractAddedCommentLines(input);
-    const skillEntries = postEditSkillEntries(filePaths, addedComments);
+    const editCwd = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
+    const skillEntries = postEditSkillEntries(filePaths, addedComments, findProjectRoot(editCwd) ?? resolve(editCwd));
     const fullSkillContext = skillEntries.length
       ? `LitClaude post-edit routes for ${toolName} on untrusted inert path data ${serializeUntrustedData(filePaths)}: ${skillEntries.map((entry) => entry.text).join(" ")}`
       : "";
