@@ -330,7 +330,7 @@ test("redaction: the home folder, credential shapes, the init event and other pl
   assert.doesNotMatch(text, /ghp_/u);
   assert.match(text, /^see ~\/notes and \[redacted\]$/u);
 
-  const init = { type: "system", subtype: "init", session_id: "s1", cwd: `${home}/x`, model: "opus", tools: Array.from({ length: 30 }, (_, index) => `Tool${index}`), mcp_servers: [{ name: "private-connector" }], plugins: [{ name: "litclaude", path: `${home}/.claude/plugins/cache/litclaude-ai/litclaude/1.0.71` }, { name: "someone-elses", path: `${home}/.claude/plugins/x` }], claude_code_version: "2.1.332" };
+  const init = { type: "system", subtype: "init", session_id: "s1", cwd: `${home}/x`, model: "opus", tools: Array.from({ length: 30 }, (_, index) => `Tool${index}`), mcp_servers: [{ name: "private-connector" }], plugins: [{ name: "litclaude", path: `${home}/.claude/plugins/cache/litclaude-ai/litclaude/7.7.7` }, { name: "someone-elses", path: `${home}/.claude/plugins/x` }], claude_code_version: "2.1.332" };
   const lines = [
     JSON.stringify(init),
     JSON.stringify(hook("SessionStart", "private memory of another plugin: the user's notes")),
@@ -342,13 +342,13 @@ test("redaction: the home folder, credential shapes, the init event and other pl
   const parsed = saved.slice(0, 4).map((line) => JSON.parse(line));
   assert.deepEqual(parsed[0].tools, { count: 30 });
   assert.deepEqual(parsed[0].mcp_servers, { count: 1 });
-  assert.deepEqual(parsed[0].litclaude, [{ name: "litclaude", version: "1.0.71" }]);
+  assert.deepEqual(parsed[0].litclaude, [{ name: "litclaude", version: "7.7.7" }]);
   assert.equal(parsed[0].plugins.count, 2);
   assert.equal(parsed[0].cwd, "~/x");
   assert.match(parsed[1].stdout, /omitted: not a LitClaude hook body/u);
   assert.match(parsed[2].stdout, /lit approve/u, "a LitClaude hook body is kept for the judges");
   assert.doesNotMatch(saved.join("\n"), /private-connector|private memory|ghp_/u);
-  assert.deepEqual(loadedVersions([init]), { claudeCode: "2.1.332", litclaude: "1.0.71" });
+  assert.deepEqual(loadedVersions([init]), { claudeCode: "2.1.332", litclaude: "7.7.7" });
 
   const jsonFile = redactFile("goals.json", JSON.stringify({ objective: `at ${home}/p`, note: secret }));
   assert.doesNotMatch(jsonFile, /ghp_|Users/u);
@@ -457,13 +457,13 @@ test("--rejudge re-applies the judging to saved artifacts, honours a saved timeo
 test("the HUD judge wants fields, the glyph set of the mode, and the colour depth only where the product writes the ANSI", () => {
   const esc = String.fromCharCode(27);
   const cap = String.fromCodePoint(0xe0b6);
-  const rich = `${esc}[38;2;255;45;149mLIT v1.0.71${esc}[0m`;
-  const palette = `${esc}[38;5;205mLIT v1.0.71${esc}[0m`;
-  const statusText = "LIT v1.0.71 | O4.7 ctx 42% 5h 31% 1w 12% git main +3";
+  const rich = `${esc}[38;2;255;45;149mLIT v7.7.7${esc}[0m`;
+  const palette = `${esc}[38;5;205mLIT v7.7.7${esc}[0m`;
+  const statusText = "LIT v7.7.7 | O4.7 ctx 42% 5h 31% 1w 12% git main +3";
   const status = (overrides) => judgeCapture({ surface: "status-line", mode: "truecolor", ansi: rich, text: statusText, ...overrides });
   assert.equal(status({}).verdict, "PASS");
   assert.match(status({ text: "", ansi: "" }).reason, /drew nothing/u);
-  assert.match(status({ text: "LIT v1.0.71" }).reason, /fields missing/u);
+  assert.match(status({ text: "LIT v7.7.7" }).reason, /fields missing/u);
   assert.match(status({ ansi: palette }).reason, /38;2/u, "truecolor needs 24-bit sequences");
   assert.equal(status({ mode: "256color", ansi: palette }).verdict, "PASS");
   assert.match(status({ mode: "256color", ansi: rich }).reason, /24-bit/u, "256 colours must not carry 38;2");
