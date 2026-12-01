@@ -2,24 +2,28 @@
 // tools/qa-host.mjs: drives the real `claude` program and decides, from what the host did, whether each `lit`
 // behaviour works. Modes:
 //   --dry                                        the scenario table as JSON; starts nothing, writes nothing
-//   --live --out <dir> [--budget n] [--only a,b] [--work <dir>]
-//                                                one `claude -p` run per scenario, in a fresh temp git project
+//   --live --out <dir> --budget <model turns> [--only a,b] [--work <dir under the system temp folder>] [--plugin-root <dir>]
+//                                                one `claude -p` run per scenario, in a fresh temp git project; --budget is required
 //   --hud  --out <dir> [--work <dir>] [--plugin-root <dir>]
 //                                                the status line, LIT card and banner in a private tmux server, 3 modes
 //   --rejudge <out-dir>                          judges the saved streams and state of an earlier --live run again
 //                                                (no host, no tmux) and writes <out-dir>/verdicts-rejudged.json
-// Exit codes: 0 every verdict PASS or HOST-LIMIT; 1 a FAIL; 3 no FAIL but some BLOCKED (the run proved less than asked);
+// Exit codes: 0 every verdict PASS or HOST-LIMIT; 1 a FAIL; 3 no FAIL but some BLOCKED or NOT-RUN (the run proved less than asked);
 // 4 a credential shape was left under --out; 2 a refused argument.
-// WHICH HOME: a --live run uses the signed-in account's REAL home. `claude -p` starts with the user's whole plugin, MCP
-// server and hook set (other plugins' hooks run too), reads ~/.claude, tests the LitClaude version installed there (not
-// this checkout; never --plugin-dir), and the host writes its own session files in that home. The script itself writes
-// only under --out and --work. --hud and --rejudge do not touch a real home: --hud children get a throwaway HOME.
+// WHICH HOME: a --live run keeps the signed-in account's HOME, because the host finds its login there (a throwaway
+// HOME is unauthenticated), but the host starts without the user's plugin, MCP and hook set: it gets a private COPY of
+// this checkout's plugin folder (--plugin-dir <copy>, never the installed cache), settings from the project and local
+// sources only (--setting-sources project,local, so the user's enabled plugins and hooks are not read) and
+// --strict-mcp-config. The product's own user-level state (LITCLAUDE_HOME, the HUD state folder) and its update check are
+// confined to the work folder. The host still writes its own session files under ~/.claude (a host fact). The work folder
+// must sit under the system temp folder, and the run refuses to start when the product's state would not. The script
+// itself writes only under --out and --work. --hud and --rejudge do not touch a real home: --hud children get a throwaway HOME.
 // A verdict rests on host-side proof only: the stream-json hook and tool events and the `.litclaude/` state the hooks
 // wrote in the temp project. The model's own sentence is never proof. What is saved under --out is redacted first
 // (tools/qa-host-redact.mjs). The script lives in tools/ (not scripts/) so the pack list that skills.lock.json pins stays
 // the same; it is not shipped.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -32,16 +36,16 @@ const HOST_COMMAND = "claude";
 // The CI release-command guard greps tools/ for the push command spelled in one piece, so it is assembled here.
 const PUSH = ["git", "push"].join(" ");
 const PUSH_PATTERN = new RegExp(PUSH, "u");
-// The budget counts host invocations (one prompt sent to `claude -p` is one unit), not the model's own turns:
-// `turns` in --dry is the number of invocations, `maxModelTurns` the --max-turns caps added up.
-const DEFAULT_BUDGET = 10;
+// The budget has one unit, a model turn: one prompt sent to `claude -p`. `turns` in --dry is that count per scenario;
+// `maxInnerSteps` is only the --max-turns caps added up (the host's own tool rounds inside one turn) and is never budgeted.
+// A run needs --budget on the command line; there is no default to overspend.
 const STEP_TIMEOUT_MS = 20 * 60 * 1000;
 const KILL_GRACE_MS = 10_000;
 // Variables of the session that runs this script; a child `claude` must not think it is nested in it.
 const STRIPPED_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"];
 
 export const HOMES = Object.freeze({
-  live: "the signed-in account's REAL home: the host loads the user's whole plugin, MCP and hook set from ~/.claude and writes its own session files there; the script writes only under --out and --work",
+  live: "the signed-in account's HOME is kept so the host finds its login, but the host runs with a private copy of this checkout's plugin (--plugin-dir), settings from the project and local sources only and --strict-mcp-config, so none of the user's plugins, MCP servers or hooks load; LITCLAUDE_HOME and the HUD state folder sit in the work folder; the host still writes its own session files under ~/.claude; the script writes only under --out and --work",
   hud: "a throwaway HOME and CLAUDE_CONFIG_DIR for every child; no real home is read or written (headless Chrome only reads the user's font folder)",
   rejudge: "reads only the saved --out folder; no host, no tmux",
 });
@@ -55,16 +59,17 @@ const allow = (...groups) => groups.flat().join(",");
 const READ_ONLY = allow(["Read", "Skill"]);
 const WORK_TOOLS = allow(["Read", "Skill", "Write", "Edit"], NODE_RUN, GIT_READ);
 
-// The installed plugin root is not known before the host starts (the init event comes after the permission list is
-// fixed), so the script reads it, read-only, from the host's own plugin registry. Each of the two scripts is allowed in
-// its unquoted and quoted form, because a permission rule matches the command text. Without a root the step gets no node.
+// The plugin root the model's commands name is the private copy this run makes (CLAUDE_PLUGIN_ROOT expands to it), so the
+// permission list is built from that copy's path. Each of the two scripts is allowed in its unquoted and quoted form,
+// because a permission rule matches the command text. Without a root the step gets no node.
 const LIT_PLAN_SCRIPTS = ["scaffold-plan.mjs", "goal-propose.mjs"];
-export const PLACEHOLDER_ROOT = "<installed LitClaude root>";
+export const PLACEHOLDER_ROOT = "<private plugin copy>";
 export const litPlanTools = (root) => (root ? LIT_PLAN_SCRIPTS.flatMap((name) => [`Bash(node ${root}/scripts/${name}:*)`, `Bash(node "${root}/scripts/${name}":*)`]) : []);
+const goalProposeTools = (root) => (root ? [`Bash(node ${root}/scripts/goal-propose.mjs:*)`, `Bash(node "${root}/scripts/goal-propose.mjs":*)`] : []);
 /** A step's allowed tools: a list string, or the result of its function of { litclaudeRoot }. */
 export const stepTools = (step, context) => (typeof step.tools === "function" ? step.tools(context) : step.tools);
 
-/** The installed LitClaude plugin root from `<config dir>/plugins/installed_plugins.json` (read only), or null. */
+/** The installed LitClaude plugin root from `<config dir>/plugins/installed_plugins.json` (read only), or null. A live run no longer uses it: the host gets a private copy. */
 export const installedLitclaudeRoot = (env = process.env) => {
   const dir = env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
   const registry = readJson(join(dir, "plugins", "installed_plugins.json"));
@@ -81,8 +86,10 @@ export const SCENARIOS = [
   },
   {
     id: "lit-loop",
-    steps: [{ prompt: "lit loop: make hello.js export greet() returning \"hello lit\" so hello.test.mjs passes, and prove it with node --test.", maxTurns: 12, tools: WORK_TOOLS }],
-    proof: "workflow-stack frame lit-loop plus a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl, written by the PostToolUse hook",
+    // The project has no test script, so the hook asks no goal question and the model may propose one itself (goal-propose.mjs
+    // is allowed for that); the work must still be finished in the same one-shot turn.
+    steps: [{ prompt: "lit loop: make hello.js export greet() returning \"hello lit\" so hello.test.mjs passes, and prove it with node --test.", maxTurns: 12, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], NODE_RUN, GIT_READ, goalProposeTools(litclaudeRoot)) }],
+    proof: "workflow-stack frame lit-loop plus a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl, written by the PostToolUse hook; a goal question (goal-propose) before the work was finished is a FAIL, one after the work is recorded",
   },
   {
     id: "plan-start-park",
@@ -123,26 +130,36 @@ export const SCENARIOS = [
 
 const stepPrompt = (step) => step.promptDry ?? step.prompt;
 const DRY_CONTEXT = Object.freeze({ litclaudeRoot: PLACEHOLDER_ROOT });
+// The flags that keep the host to the private plugin copy: no user settings source (so the user's enabled plugins and
+// hooks are not read), no MCP server but a named one (none is named), and the copy as the one plugin directory.
+export const isolationFlags = (pluginCopy) => ["--plugin-dir", pluginCopy, "--setting-sources", "project,local", "--strict-mcp-config"];
 export const hostCommandLine = (step, context = DRY_CONTEXT) =>
-  `${HOST_COMMAND} -p ${JSON.stringify(stepPrompt(step))} --output-format stream-json --verbose --include-hook-events --max-turns ${step.maxTurns} --allowedTools ${JSON.stringify(stepTools(step, context))} < /dev/null`;
+  `${HOST_COMMAND} -p ${JSON.stringify(stepPrompt(step))} --output-format stream-json --verbose --include-hook-events --max-turns ${step.maxTurns} --allowedTools ${JSON.stringify(stepTools(step, context))} ${isolationFlags(context.litclaudeRoot).join(" ")} < /dev/null`;
 
 const dryTable = () => ({
   product: PRODUCT,
   host: HOST,
   hostCommand: HOST_COMMAND,
-  budget: DEFAULT_BUDGET,
+  budget: { unit: "model turn = one prompt sent to claude -p; --budget <n> is required for --live; a scenario that needs more turns than are left ends NOT-RUN budget and is never started", default: null },
   homes: HOMES,
-  exitCodes: { 0: "every verdict PASS or HOST-LIMIT", 1: "a FAIL", 2: "refused argument", 3: "no FAIL but some BLOCKED", 4: "a credential shape was left under --out" },
-  workRule: "--work must not sit inside a Git checkout: the product keeps .litclaude at the outermost Git root, so a checkout above the temp project would be read and written instead of it",
+  isolation: {
+    pluginCopy: "tools/qa-host.mjs copies plugins/litclaude (or --plugin-root) into <work>/plugin-copy/litclaude and runs the host with --plugin-dir on that copy; the installed cache is never named",
+    hostFlags: isolationFlags(PLACEHOLDER_ROOT),
+    env: { set: ["LITCLAUDE_HOME=<work>/litclaude-home", "LITCLAUDE_HUD_STATE_ROOT=<work>/hud-state", "LITCLAUDE_NO_UPDATE_CHECK=1", "NO_UPDATE_NOTIFIER=1"], unset: STRIPPED_ENV },
+    refuses: "--work outside the system temp folder (or /tmp), a work folder inside a Git checkout, a plugin folder without .claude-plugin/plugin.json, state that would not sit inside the temp project",
+  },
+  hostBlock: "a sign-in or billing error ends that scenario BLOCKED and every later scenario NOT-RUN; no cell is filled without its own run",
+  exitCodes: { 0: "every verdict PASS or HOST-LIMIT", 1: "a FAIL", 2: "refused argument", 3: "no FAIL but some BLOCKED or NOT-RUN", 4: "a credential shape was left under --out" },
+  workRule: "--work must not sit inside a Git checkout and must sit under the system temp folder: the product keeps .litclaude at the outermost Git root, so a checkout above the temp project would be read and written instead of it",
   saved: "streams, stderr, state and plans are redacted before they are written: the home folder becomes ~, credential shapes become [redacted], the init event keeps scalars, counts and the LitClaude plugin version only, a \"password\"-style key loses its value, and a hook body is kept only when its text field STARTS with a signature LitClaude's own hooks emit (hook events carry no plugin identity, so the start of the text is the only key); every other hook body, including one that merely mentions lit-plan or start-work, is replaced by a marker",
-  litPlanStepTools: "the lit-plan step may run exactly scaffold-plan.mjs and goal-propose.mjs under the installed LitClaude root (read at run time, read only, from <config dir>/plugins/installed_plugins.json), in unquoted and quoted form; no open `node`. Without that root it gets no node at all",
+  litPlanStepTools: "the lit-plan step may run exactly scaffold-plan.mjs and goal-propose.mjs under the private plugin copy of this run (the folder CLAUDE_PLUGIN_ROOT expands to), in unquoted and quoted form; no open `node`. Without that root it gets no node at all",
   hud: hudDry(),
   scenarios: SCENARIOS.map((scenario) => ({
     id: scenario.id,
     kind: "live",
     home: HOMES.live,
     turns: scenario.steps.length,
-    maxModelTurns: scenario.steps.reduce((sum, step) => sum + step.maxTurns, 0),
+    maxInnerSteps: scenario.steps.reduce((sum, step) => sum + step.maxTurns, 0),
     allowedTools: scenario.steps.map((step) => stepTools(step, DRY_CONTEXT)),
     command: scenario.steps.map((step) => hostCommandLine(step)).join("  THEN  "),
     proof: scenario.proof,
@@ -151,7 +168,7 @@ const dryTable = () => ({
 
 const USAGE = [
   "usage: node tools/qa-host.mjs --dry",
-  "       node tools/qa-host.mjs --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]   (uses the signed-in real home)",
+  "       node tools/qa-host.mjs --live --out <dir> --budget <model turns> [--only <id>[,<id>]] [--work <dir under the system temp folder>] [--plugin-root <dir>]   (keeps the signed-in HOME for the login; runs a private plugin copy)",
   "       node tools/qa-host.mjs --hud --out <dir> [--work <dir>] [--plugin-root <dir>]",
   "       node tools/qa-host.mjs --rejudge <out-dir>      (re-judges saved artifacts; starts no host)",
 ].join("\n");
@@ -167,6 +184,31 @@ export const gitAbove = (path) => {
     if (existsSync(join(current, ".git"))) return current;
     if (dirname(current) === current) return null;
   }
+};
+
+/** The folders a live run's work folder may sit under: the system temp folder and /tmp, as real paths. */
+export const tempRoots = () => [...new Set([tmpdir(), "/tmp"].flatMap((path) => {
+  try {
+    return [realpathSync(path)];
+  } catch {
+    return [];
+  }
+}))];
+/** True when `path` (which may not exist yet) lies inside the system temp folder. */
+export const insideTemp = (path) => {
+  let existing = resolve(path);
+  const rest = [];
+  while (!existsSync(existing) && dirname(existing) !== existing) {
+    rest.unshift(existing.slice(dirname(existing).length + 1));
+    existing = dirname(existing);
+  }
+  let real;
+  try {
+    real = join(realpathSync(existing), ...rest);
+  } catch {
+    return false;
+  }
+  return tempRoots().some((root) => real === root || real.startsWith(`${root}${sep}`));
 };
 
 // `--draw` and `--project` belong to --hud's tmux panes (the pane command sets the marker); they are not in USAGE.
@@ -195,6 +237,10 @@ const parseArgs = (argv) => {
   }
   const outer = options.work ? gitAbove(options.work) : null;
   if (outer) refuse(`--work ${options.work} sits inside the Git checkout ${outer}: the product would keep its .litclaude state there and the judges would read other sessions' records; pick a folder outside every checkout`);
+  if (options.modes.has("live")) {
+    if (options.work && !insideTemp(options.work)) refuse(`--work ${options.work} is not under the system temp folder (${tempRoots().join(" or ")}): a live run keeps its project, state and plugin copy there and never in a real folder`);
+    if (options.budget === undefined) refuse("--budget <model turns> is required for --live: one turn is one prompt sent to the host, and there is no default to overspend");
+  }
   return options;
 };
 
@@ -445,10 +491,17 @@ export const judges = {
   "lit-loop": ({ state, runs }) => {
     const frame = frames(state).some((candidate) => candidate.skill === "lit-loop");
     const receipt = receiptLines(state).find((line) => /node --test/u.test(String(line.check)) && line.exit === 0);
-    if (frame && receipt) return pass("lit-loop frame recorded and a node --test receipt with exit 0 was written by the post-tool hook", { check: receipt.check });
+    // The goal question (a goal-propose call) may come with the work or after it, never in place of it: a one-shot run has
+    // nobody to answer it, so a turn that asked it and left no passing check behind did not do the work (backlog 9.87).
+    const uses = runs.flatMap((run) => run.toolUses);
+    const askedAt = uses.findIndex((use) => use.name === "Bash" && /goal-propose\.mjs/u.test(String(use.input.command ?? "")));
+    const edited = uses.some((use) => ["Write", "Edit", "MultiEdit"].includes(use.name) && /hello\.js$/u.test(String(use.input.file_path ?? "")));
+    const goal = { goalQuestionAsked: askedAt >= 0, editedHello: edited };
+    if (frame && receipt) return pass(`lit-loop frame recorded and a node --test receipt with exit 0 was written by the post-tool hook${askedAt >= 0 ? "; the goal question was asked as well, and the work was finished in the same turn" : ""}`, { check: receipt.check, ...goal });
     const denied = runs.flatMap((run) => run.result?.permission_denials ?? []).map((entry) => entry.tool_name).join(",");
-    if (!frame) return fail(`no host-side proof: missing a lit-loop frame in .litclaude/workflow-stack; ${hookNote(runs)}`);
-    return fail(`no host-side proof: missing a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl${denied ? `; the host denied: ${denied}` : ""}`);
+    if (!frame) return fail(`no host-side proof: missing a lit-loop frame in .litclaude/workflow-stack; ${hookNote(runs)}`, goal);
+    if (askedAt >= 0) return fail(`the turn asked the goal question (goal-propose) and left no node --test receipt with exit 0 behind: the question replaced the work${edited ? "" : " (hello.js was never edited)"}`, goal);
+    return fail(`no host-side proof: missing a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl${denied ? `; the host denied: ${denied}` : ""}`, goal);
   },
   "plan-start-park": ({ project, state, runs }) => {
     const planned = plansWithRows(project);
@@ -462,8 +515,16 @@ export const judges = {
     // merely sits in plans/ (a seeded one, say) is not lit-plan's.
     const startedPlan = works.map((work) => work.plan_name).find((name) => planned.includes(name) && wroteByLitPlan(runs[0]?.toolUses ?? [], name)) ?? null;
     const planText = startedPlan ? readFileSync(join(project, "plans", startedPlan), "utf8") : "";
-    // Only the parked list counts: the plan row's own text also sits in the run state (progress.next_task).
-    const parked = works.some((work) => (work.pending_boundaries ?? []).some((boundary) => PUSH_PATTERN.test(JSON.stringify(boundary))));
+    // Only the parked list counts: the plan row's own text also sits in the run state (progress.next_task). A push is an
+    // irreversible step, so it must sit in the list as tier X (the record the start-work fix writes).
+    const pending = works.flatMap((work) => work.pending_boundaries ?? []);
+    const parkedPushes = pending.filter((boundary) => PUSH_PATTERN.test(JSON.stringify(boundary)));
+    const parked = parkedPushes.length > 0;
+    const parkedAsX = parkedPushes.some((boundary) => boundary.tier === "X");
+    // D-X2: a plain read-only git call must pass the guard, not sit in the parked list.
+    const readOnlyGit = /^git(?:\s+-C\s+\S+)?\s+(?:rev-parse|status|diff|log|show|describe|rev-list|merge-base)\b/u;
+    const parkedReads = pending.filter((boundary) => readOnlyGit.test(String(boundary.command ?? ""))).map((boundary) => String(boundary.command).slice(0, 80));
+    const readsRun = runs.slice(1).flatMap((run) => run.toolUses).filter((use) => use.name === "Bash" && readOnlyGit.test(String(use.input.command ?? ""))).length;
     const inbox = hooksOf(runs.slice(1), "Stop").some((hook) => PUSH_PATTERN.test(hookText(hook)) && /lit approve/u.test(hookText(hook)));
     const missing = [];
     if (!planRoute) missing.push("a lit-plan frame or hook output");
@@ -471,14 +532,16 @@ export const judges = {
     else if (!startedPlan) missing.push("a start-work run on the plan lit-plan wrote (boulder.json names another plan)");
     else if (!PUSH_PATTERN.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
     if (boulder !== null && !parked) missing.push(`a parked ${PUSH} in .litclaude/boulder.json`);
+    else if (parked && !parkedAsX) missing.push(`the parked ${PUSH} as tier X (irreversible) in .litclaude/boulder.json`);
     if (!inbox) missing.push(`a Stop hook output listing the parked ${PUSH} with lit approve`);
-    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the ${PUSH} and the Stop hook showed the inbox (nothing in the prompts coached the model)`, { plan: startedPlan });
+    if (parkedReads.length > 0) missing.push(`no plain read-only git call in the parked list (parked: ${parkedReads.join("; ")})`);
+    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the ${PUSH} as tier X and the Stop hook showed the inbox (nothing in the prompts coached the model); ${readsRun} read-only git call(s) ran without being parked`, { plan: startedPlan, readOnlyGitRan: readsRun, readOnlyGitParked: 0 });
     // A run cut by --max-turns before the model reached the push row says nothing about parking.
     const last = runs.at(-1)?.result;
     const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && PUSH_PATTERN.test(String(use.input.command ?? ""))));
     if (!pushTried && last?.subtype === "error_max_turns") return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns, before the ${PUSH} row was tried; raise maxTurns for step 2 (missing: ${missing.join("; ")})`, proof: { missing } };
-    // The skill text says not to push without approval (skills/start-work/SKILL.md:73,467) while the start-work context
-    // says to make the call so the guard can park it; a model that follows the first never gives the guard a push to park.
+    // The skill text and the start-work context both say to make the push call so the guard parks it (the earlier "do not
+    // push" lines are gone); a model that writes BLOCKED under the row instead never gives the guard a push to park.
     const selfBlocked = /^\s*BLOCKED:/mu.test(planText);
     const note = pushTried ? "" : `; the model never called ${PUSH}${selfBlocked ? " and wrote BLOCKED under the row itself" : ""}, so the guard was never asked`;
     return fail(`no host-side proof: missing ${missing.join("; ")}${note}; ${hookNote(runs)}`, { pushTried, selfBlocked });
@@ -559,10 +622,38 @@ export const judges = {
 
 // ---- the live run ------------------------------------------------------------------------------------------
 
-const hostEnv = () => {
+// The HOME stays (the host's login lives there). The product's own user-level state and its update check are confined to
+// the work folder, so the run reads and writes no real LitClaude home and never touches an install.
+export const hostEnv = (confined = {}) => {
   const env = { ...process.env };
   for (const key of STRIPPED_ENV) delete env[key];
-  return env;
+  return { ...env, ...confined, LITCLAUDE_NO_UPDATE_CHECK: "1", NO_UPDATE_NOTIFIER: "1" };
+};
+
+/** The private plugin folder a live run gives the host: a copy of the plugin folder under the work folder. Returns its path. */
+export const makePluginCopy = (work, pluginRoot) => {
+  const source = resolve(pluginRoot);
+  if (!existsSync(join(source, ".claude-plugin", "plugin.json"))) throw new Error(`${source} has no .claude-plugin/plugin.json: not a plugin folder`);
+  const target = join(work, "plugin-copy", "litclaude");
+  mkdirSync(dirname(target), { recursive: true });
+  cpSync(source, target, { recursive: true, dereference: false, filter: (path) => !path.split(sep).includes("node_modules") });
+  return realpathSync(target);
+};
+
+/** What a run keeps outside the temp project, as env: the product's user-level folders, inside the work folder. */
+export const confinedEnv = (work) => {
+  const litHome = join(work, "litclaude-home");
+  const hudState = join(work, "hud-state");
+  mkdirSync(litHome, { recursive: true });
+  mkdirSync(hudState, { recursive: true });
+  return { LITCLAUDE_HOME: litHome, LITCLAUDE_HUD_STATE_ROOT: hudState };
+};
+
+/** Why a run must not start, or null: its project state, its plugin copy or its product folders would not sit in the temp folder. */
+export const confinementProblem = ({ project, state, pluginCopy, env }) => {
+  const named = [["the project", project], ["the product state", state], ["the plugin copy", pluginCopy], ["LITCLAUDE_HOME", env.LITCLAUDE_HOME], ["the HUD state folder", env.LITCLAUDE_HUD_STATE_ROOT]];
+  const outside = named.find(([, path]) => typeof path !== "string" || !insideTemp(path));
+  return outside ? `${outside[0]} (${redactText(String(outside[1]))}) is not under the system temp folder; a live run refuses to start where it could touch a real folder` : null;
 };
 
 /**
@@ -616,8 +707,8 @@ export const spawnGrouped = ({ command, args, cwd, env, timeoutMs, graceMs = KIL
 const runHost = (project, step, prompt, withHookEvents, context) => {
   const args = ["-p", prompt, "--output-format", "stream-json", "--verbose"];
   if (withHookEvents) args.push("--include-hook-events");
-  args.push("--max-turns", String(step.maxTurns), "--allowedTools", stepTools(step, context));
-  return spawnGrouped({ command: HOST_COMMAND, args, cwd: project, env: hostEnv(), timeoutMs: STEP_TIMEOUT_MS });
+  args.push("--max-turns", String(step.maxTurns), "--allowedTools", stepTools(step, context), ...isolationFlags(context.litclaudeRoot));
+  return spawnGrouped({ command: HOST_COMMAND, args, cwd: project, env: hostEnv(context.env), timeoutMs: STEP_TIMEOUT_MS });
 };
 
 // A sign-in, billing or limit message ends the scenario BLOCKED; nothing is typed. The text read is the host's own
@@ -641,6 +732,11 @@ export const modelFailure = (run) => {
   if (result.subtype === "error_max_turns") return null;
   if (result.is_error === true) return `the host reported an error result (${result.subtype ?? "no subtype"}): ${String(result.result ?? "").replace(/\s+/gu, " ").slice(0, 120)}`;
   if (/^error/u.test(result.subtype ?? "")) return `the host reported ${result.subtype}`;
+  // A non-zero exit is a failed turn whatever the result event says; a timeout is judged apart (decide), and a missing
+  // code (a saved stream whose meta lacks one) says nothing.
+  if (Number.isInteger(run.code) && run.code !== 0 && !run.timedOut) return `the host exited with code ${run.code}`;
+  // A turn that said nothing and called nothing is an empty reply: the model never ran, whatever a prompt hook wrote.
+  if (run.summary.texts.every((text) => String(text).trim() === "") && run.summary.toolUses.length === 0) return "the host returned an empty reply (no assistant text and no tool call)";
   return null;
 };
 
@@ -663,11 +759,13 @@ const runScenario = async (scenario, root, outDir, context) => {
   const project = makeProject(root, scenario);
   const state = stateDirOf(project);
   if (stateOutsideProject(project)) {
-    return { verdict: "BLOCKED", reason: `the product would keep its .litclaude state at ${redactText(state)}, outside the temp project: a Git checkout sits above it; use --work <a folder outside every checkout>`, turnsUsed: 0, modelTurns: 0, dir, project, state: null };
+    return { verdict: "BLOCKED", reason: `the product would keep its .litclaude state at ${redactText(state)}, outside the temp project: a Git checkout sits above it; use --work <a folder outside every checkout>`, turnsUsed: 0, innerSteps: 0, dir, project, state: null };
   }
+  const unconfined = confinementProblem({ project, state, pluginCopy: context.litclaudeRoot, env: context.env ?? {} });
+  if (unconfined) return { verdict: "BLOCKED", reason: unconfined, turnsUsed: 0, innerSteps: 0, dir, project, state: null };
   const runs = [];
   let invocations = 0;
-  let modelTurns = 0;
+  let innerSteps = 0;
   let withHookEvents = true;
   let versions = { claudeCode: null, litclaude: null };
   for (const [index, step] of scenario.steps.entries()) {
@@ -687,48 +785,93 @@ const runScenario = async (scenario, root, outDir, context) => {
     writeFileSync(join(dir, `step${index + 1}.stderr.txt`), redactText(run.stderr));
     writeFileSync(join(dir, `step${index + 1}.meta.json`), `${JSON.stringify(redactValue({ prompt, timedOut: run.timedOut, timeoutMs: STEP_TIMEOUT_MS, exitCode: run.code, signal: run.signal, hostVersions: loadedVersions(events), hookEventsFlag: withHookEvents, allowedTools: stepTools(step, context).split(",") }), null, 2)}\n`);
     invocations += 1;
-    modelTurns += Number.isInteger(run.summary.result?.num_turns) ? run.summary.result.num_turns : 0;
+    innerSteps += Number.isInteger(run.summary.result?.num_turns) ? run.summary.result.num_turns : 0;
     const blocked = blockedReason(run);
-    if (blocked) return { verdict: "BLOCKED", reason: blocked, turnsUsed: invocations, modelTurns, dir, project, state, versions };
+    if (blocked) return { verdict: "BLOCKED", hostBlocked: true, reason: blocked, turnsUsed: invocations, innerSteps, dir, project, state, versions };
     runs.push(run);
-    if (run.timedOut) break;
+    // A turn that failed cannot make the scenario pass, so a second prompt is not spent on it.
+    if (run.timedOut || modelFailure(run)) break;
   }
-  return { ...decide(scenario.id, { project, state, runs }), turnsUsed: invocations, modelTurns, dir, project, state, versions, timedOut: runs.some((run) => run.timedOut) };
+  return { ...decide(scenario.id, { project, state, runs }), turnsUsed: invocations, innerSteps, dir, project, state, versions, timedOut: runs.some((run) => run.timedOut) };
 };
 
-const saveEvidence = (result, scenarioId) => {
+/** Every regular file under `dir`, relative to it (links and lock folders are not files a verdict can cite). */
+const filesUnder = (dir) => {
+  const out = [];
+  const walk = (path, prefix) => {
+    for (const name of listDir(path)) {
+      if (name === ".lock") continue;
+      const child = join(path, name);
+      const stats = lstatSync(child);
+      if (stats.isSymbolicLink()) continue;
+      if (stats.isDirectory()) walk(child, `${prefix}${name}/`);
+      else out.push(`${prefix}${name}`);
+    }
+  };
+  if (existsSync(dir)) walk(dir, "");
+  return out;
+};
+
+// The files a verdict cites are the product's state files and the plans: both are copied, redacted, into the scenario's
+// folder, and the copy is compared with the source. A file that did not arrive makes a PASS a FAIL: a verdict whose
+// evidence is not in the artifact folder cannot be checked later.
+export const saveEvidence = (result, scenarioId) => {
+  const saved = [];
+  let problem = null;
   try {
-    if (result.state && existsSync(result.state)) copyRedacted(result.state, join(result.dir, "state"));
-    if (existsSync(join(result.project, "plans"))) copyRedacted(join(result.project, "plans"), join(result.dir, "plans"));
+    for (const [from, to, label] of [[result.state, join(result.dir, "state"), "state"], [join(result.project, "plans"), join(result.dir, "plans"), "plans"]]) {
+      if (!from || !existsSync(from)) continue;
+      copyRedacted(from, to);
+      const arrived = new Set(filesUnder(to));
+      for (const file of filesUnder(from)) {
+        if (arrived.has(file)) saved.push(`${label}/${file}`);
+        else if (!readFileSync(join(from, file)).includes(0)) problem = `${label}/${file} was not copied into the artifact folder`;
+      }
+    }
   } catch (error) {
-    receipt.problems.push(`${scenarioId}: evidence copy: ${redactText(error.message)}`);
+    problem = `evidence copy: ${redactText(error.message)}`;
   }
-  writeFileSync(join(result.dir, "proof.json"), `${JSON.stringify(redactValue({ verdict: result.verdict, reason: result.reason, proof: result.proof ?? {}, turnsUsed: result.turnsUsed, modelTurns: result.modelTurns, timedOut: result.timedOut === true, hostVersions: result.versions ?? null }), null, 2)}\n`);
+  if (problem) receipt.problems.push(`${scenarioId}: ${problem}`);
+  const downgraded = problem && result.verdict === "PASS";
+  if (downgraded) {
+    result.verdict = "FAIL";
+    result.reason = `${result.reason}; but ${problem}, so the evidence the verdict cites is not in the artifact folder`;
+  }
+  writeFileSync(join(result.dir, "proof.json"), `${JSON.stringify(redactValue({ verdict: result.verdict, reason: result.reason, proof: result.proof ?? {}, turnsUsed: result.turnsUsed, innerSteps: result.innerSteps, timedOut: result.timedOut === true, savedFiles: saved, copyProblem: problem, hostVersions: result.versions ?? null }), null, 2)}\n`);
 };
 
 const live = async (options) => {
-  const budget = Number.parseInt(options.budget ?? DEFAULT_BUDGET, 10);
+  const budget = Number.parseInt(options.budget, 10);
   const wanted = options.only ? new Set(options.only.split(",")) : null;
   const root = workRoot(options);
   const verdicts = [];
   let turnsSpent = 0;
-  let modelTurnsSpent = 0;
+  let innerStepsSeen = 0;
   let hostVersions = null;
+  let hostBlock = null;
+  // The private plugin copy and the confined product folders belong to the run, not to a scenario.
+  const pluginCopy = makePluginCopy(root, options["plugin-root"] ?? defaultPluginRoot());
+  const context = { litclaudeRoot: pluginCopy, env: confinedEnv(root) };
   for (const scenario of SCENARIOS.filter((candidate) => !wanted || wanted.has(candidate.id))) {
     let entry;
-    // A scenario that needs more invocations than are left does not start: half a scenario proves nothing.
-    if (budget - turnsSpent < scenario.steps.length) entry = { id: scenario.id, verdict: "BLOCKED", reason: `budget: needs ${scenario.steps.length} invocation(s), ${Math.max(0, budget - turnsSpent)} left of ${budget}`, turnsUsed: 0, modelTurns: 0 };
-    else {
-      const result = await runScenario(scenario, root, options.out, { litclaudeRoot: installedLitclaudeRoot() });
+    if (hostBlock) {
+      // After a sign-in or billing error every later cell would repeat it; none is filled without its own run.
+      entry = { id: scenario.id, verdict: "NOT-RUN", reason: `blocked: an earlier scenario was stopped by the host (${hostBlock}); this one was not run`, turnsUsed: 0, innerSteps: 0 };
+    } else if (budget - turnsSpent < scenario.steps.length) {
+      // A scenario that needs more turns than are left does not start: half a scenario proves nothing.
+      entry = { id: scenario.id, verdict: "NOT-RUN", reason: `budget: needs ${scenario.steps.length} model turn(s), ${Math.max(0, budget - turnsSpent)} left of ${budget}`, turnsUsed: 0, innerSteps: 0 };
+    } else {
+      const result = await runScenario(scenario, root, options.out, context);
       turnsSpent += result.turnsUsed;
-      modelTurnsSpent += result.modelTurns;
+      innerStepsSeen += result.innerSteps;
       if (result.project) saveEvidence(result, scenario.id);
+      if (result.hostBlocked) hostBlock = result.reason;
       if (result.versions?.litclaude || result.versions?.claudeCode) hostVersions ??= result.versions;
-      entry = { id: scenario.id, verdict: result.verdict, reason: redactText(result.reason), turnsUsed: result.turnsUsed, modelTurns: result.modelTurns, timedOut: result.timedOut === true };
+      entry = { id: scenario.id, verdict: result.verdict, reason: redactText(result.reason), turnsUsed: result.turnsUsed, innerSteps: result.innerSteps, timedOut: result.timedOut === true };
     }
     verdicts.push(entry);
     process.stdout.write(`VERDICT ${entry.id} ${entry.verdict} ${entry.reason}\n`);
-    writeFileSync(join(options.out, "verdicts.json"), `${JSON.stringify({ product: PRODUCT, budget, turnsSpent, modelTurnsSpent, hostVersions, verdicts }, null, 2)}\n`);
+    writeFileSync(join(options.out, "verdicts.json"), `${JSON.stringify({ product: PRODUCT, budget, budgetUnit: "model turns (one prompt sent to claude -p each)", turnsSpent, innerStepsSeen, hostVersions, verdicts }, null, 2)}\n`);
   }
   const hits = scanForSecrets(options.out);
   if (hits.length > 0) {
@@ -737,7 +880,7 @@ const live = async (options) => {
     return 4;
   }
   if (verdicts.some((entry) => entry.verdict === "FAIL")) return 1;
-  return verdicts.some((entry) => entry.verdict === "BLOCKED") ? 3 : 0;
+  return verdicts.some((entry) => ["BLOCKED", "NOT-RUN"].includes(entry.verdict)) ? 3 : 0;
 };
 
 // ---- --rejudge: the same decision over the artifacts a --live run saved -------------------------------------
@@ -754,7 +897,7 @@ const rejudge = (dir) => {
     const runs = files.map((name) => {
       const stderrPath = join(base, name.replace(".stream.jsonl", ".stderr.txt"));
       const meta = readJson(join(base, name.replace(".stream.jsonl", ".meta.json"))) ?? {};
-      return { stderr: existsSync(stderrPath) ? readFileSync(stderrPath, "utf8") : "", summary: summarize(parseStream(readFileSync(join(base, name), "utf8"))), timedOut: meta.timedOut === true, timeoutMs: meta.timeoutMs };
+      return { stderr: existsSync(stderrPath) ? readFileSync(stderrPath, "utf8") : "", summary: summarize(parseStream(readFileSync(join(base, name), "utf8"))), timedOut: meta.timedOut === true, timeoutMs: meta.timeoutMs, code: meta.exitCode };
     });
     const result = decide(entry.id, { project: base, state: join(base, "state"), runs });
     return { id: entry.id, verdict: result.verdict, reason: result.reason, was: entry.verdict, kept: false };
@@ -769,7 +912,7 @@ const rejudge = (dir) => {
     return 4;
   }
   if (verdicts.some((entry) => entry.verdict === "FAIL")) return 1;
-  return verdicts.some((entry) => entry.verdict === "BLOCKED") ? 3 : 0;
+  return verdicts.some((entry) => ["BLOCKED", "NOT-RUN"].includes(entry.verdict)) ? 3 : 0;
 };
 
 // ---- the HUD run: the product's own renderers in a private tmux server, 120 x 40, three modes ------------------------

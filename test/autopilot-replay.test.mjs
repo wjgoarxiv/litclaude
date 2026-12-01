@@ -547,8 +547,9 @@ describe("F2 fix round 1", async () => {
     assert.equal(init(root).status, 0);
     writeFileSync(join(root, "slow.mjs"), "setTimeout(() => {}, 20000);\n");
     bash(root, "touch a.txt && node slow.mjs");
+    // A file step chained with a script that runs alone is a local step (tier B), so `lit approve` replays it.
     promptRaw(root, "lit approve", "u-1");
-    promptRaw(root, "lit approve x", "u-2", { LITCLAUDE_REPLAY_BUDGET_MS: "6000" });
+    promptRaw(root, "lit approve", "u-2", { LITCLAUDE_REPLAY_BUDGET_MS: "6000" });
     const [left] = parkedCommands(root);
     assert.equal(left?.command, "touch a.txt && node slow.mjs");
     assert.match(left?.last_result ?? "", /timed out/u);

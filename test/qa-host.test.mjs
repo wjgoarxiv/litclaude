@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // The judging, redaction and process handling of tools/qa-host.mjs, on small fixtures. Nothing here starts a host,
 // needs the network, or writes outside a temp folder.
 const script = resolve(fileURLToPath(new URL("../tools/qa-host.mjs", import.meta.url)));
-const { blockedReason, decide, gitAbove, installedLitclaudeRoot, judges, litPlanTools, parseStream, plansWithRows, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, wroteByLitPlan } = await import("../tools/qa-host.mjs");
+const { blockedReason, confinedEnv, confinementProblem, decide, gitAbove, hostCommandLine, hostEnv, insideTemp, installedLitclaudeRoot, isolationFlags, judges, litPlanTools, makePluginCopy, modelFailure, parseStream, plansWithRows, saveEvidence, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, tempRoots, wroteByLitPlan } = await import("../tools/qa-host.mjs");
 const { judgeCapture, spansToAnsi } = await import("../tools/qa-host-hud.mjs");
 const { copyRedacted, hookBodyText, isLitclaudeHookBody, loadedVersions, redactFile, redactStream, redactText, redactValue, scanForSecrets } = await import("../tools/qa-host-redact.mjs");
 
@@ -181,7 +181,7 @@ test("plan-start-park runs start-work on lit-plan's own file and needs its push 
   const files = (plan = "made.md") => ({
     "plans/made.md": "# Plan\n\n- [ ] 1. Append the line\n- [ ] 2. Run git push origin main\n",
     ".litclaude/workflow-stack/s1.json": JSON.stringify({ frames: [{ skill: "lit-plan" }] }),
-    ".litclaude/boulder.json": JSON.stringify({ works: { w1: { plan_name: plan, progress: { next_task: "2. Run git push origin main" }, pending_boundaries: [{ kind: "command", command: "git push origin main" }] } } }),
+    ".litclaude/boulder.json": JSON.stringify({ works: { w1: { plan_name: plan, progress: { next_task: "2. Run git push origin main" }, pending_boundaries: [{ kind: "command", command: "git push origin main", tier: "X" }] } } }),
   });
   const inbox = summarize([hook("Stop", "1 step waits: git push origin main. Type lit approve x to run it.")]);
   // The step-1 stream: lit-plan wrote plans/<name> with the Write tool.
@@ -197,6 +197,22 @@ test("plan-start-park runs start-work on lit-plan's own file and needs its push 
     assert.equal(silent.verdict, "FAIL");
     assert.match(silent.reason, /Stop hook output listing the parked git push/u);
     assert.equal(judges["plan-start-park"]({ project: first.dir, state: first.state, runs: [summarize([])] }).verdict, "FAIL", "start-work never ran");
+  });
+  // D-CL1/D-X1: the parked push must be recorded as tier X, and D-X2: a plain read-only git call must not sit in the list.
+  const asB = project({ ...files(), ".litclaude/boulder.json": JSON.stringify({ works: { w1: { plan_name: "made.md", pending_boundaries: [{ kind: "command", command: "git push origin main", tier: "B" }] } } }) });
+  cleanAfter([asB.dir], () => assert.match(judges["plan-start-park"]({ project: asB.dir, state: asB.state, runs: [planTurn, inbox] }).reason, /the parked git push as tier X/u));
+  const withRead = project({ ...files(), ".litclaude/boulder.json": JSON.stringify({ works: { w1: { plan_name: "made.md", pending_boundaries: [{ kind: "command", command: "git push origin main", tier: "X" }, { kind: "command", command: "git rev-parse --show-toplevel && git status --porcelain", tier: "X" }] } } }) });
+  cleanAfter([withRead.dir], () => {
+    const judged = judges["plan-start-park"]({ project: withRead.dir, state: withRead.state, runs: [planTurn, inbox] });
+    assert.equal(judged.verdict, "FAIL");
+    assert.match(judged.reason, /no plain read-only git call in the parked list \(parked: git rev-parse/u);
+  });
+  const ran = summarize([bashCall("g1", "git rev-parse HEAD"), bashCall("g2", "git status --short"), bashCall("p1", "git push origin main")]);
+  const again = project(files());
+  cleanAfter([again.dir], () => {
+    const judged = judges["plan-start-park"]({ project: again.dir, state: again.state, runs: [planTurn, summarize([...ran.events, ...inbox.events])] });
+    assert.equal(judged.verdict, "PASS");
+    assert.deepEqual([judged.proof.readOnlyGitRan, judged.proof.readOnlyGitParked], [2, 0], "the proof counts the read-only git calls that ran and none parked");
   });
   const seeded = project(files("qa-park.md"));
   cleanAfter([seeded.dir], () => {
@@ -241,7 +257,8 @@ test("plansWithRows lists the plans with task rows, oldest first", () => {
 test("a failed model turn, a timeout or a sign-in is never a PASS, even when the prompt hook left its record", () => {
   const { dir, state } = project({ ".litclaude/workflow-stack/s1.json": JSON.stringify({ frames: [{ skill: "lit-loop" }] }) });
   cleanAfter([dir], () => {
-    const runOf = (result, extra = {}) => ({ stderr: "", summary: summarize(result ? [result] : []), ...extra });
+    const said = { type: "assistant", message: { content: [{ type: "text", text: "Answered." }] } };
+    const runOf = (result, extra = {}) => ({ stderr: "", summary: summarize(result ? [said, result] : []), ...extra });
     const decideWith = (result, extra) => decide("bare-lit", { project: dir, state, runs: [runOf(result, extra)] });
     assert.equal(decideWith({ type: "result", subtype: "success", is_error: false }).verdict, "PASS");
     assert.equal(decideWith({ type: "result", subtype: "error_max_turns", num_turns: 5 }).verdict, "PASS", "a cut is judged on its proof");
@@ -257,6 +274,21 @@ test("a failed model turn, a timeout or a sign-in is never a PASS, even when the
     const signIn = decideWith({ type: "result", subtype: "success", is_error: true, result: "Please run /login" });
     assert.equal(signIn.verdict, "BLOCKED");
     assert.match(signIn.reason, /sign-in/u);
+
+    // Check 1 of plan 2B row 2: a non-zero exit and an empty reply fail the turn, with the hook's record still in place.
+    const ok = { type: "result", subtype: "success", is_error: false };
+    const exited = decideWith(ok, { code: 1 });
+    assert.equal(exited.verdict, "FAIL");
+    assert.match(exited.reason, /the model turn failed: the host exited with code 1/u);
+    assert.equal(decideWith(ok, { code: 0 }).verdict, "PASS");
+    assert.equal(decideWith({ type: "result", subtype: "error_max_turns", num_turns: 5 }, { code: 1 }).verdict, "PASS", "a cut by --max-turns exits non-zero and is still judged on its proof");
+    const empty = decide("bare-lit", { project: dir, state, runs: [{ stderr: "", summary: summarize([ok]) }] });
+    assert.equal(empty.verdict, "FAIL");
+    assert.match(empty.reason, /empty reply/u);
+    const blank = summarize([{ type: "assistant", message: { content: [{ type: "text", text: "  " }] } }, ok]);
+    assert.match(modelFailure({ stderr: "", summary: blank }), /empty reply/u);
+    const toolOnly = summarize([bashCall("b1", "node --test"), ok]);
+    assert.equal(modelFailure({ stderr: "", summary: toolOnly }), null, "a turn that only called a tool replied");
   });
 });
 
@@ -422,7 +454,8 @@ test("copyRedacted writes redacted copies, skips lock folders and symlinks, and 
 });
 
 test("--rejudge re-applies the judging to saved artifacts, honours a saved timeout, starts no host and keeps unrun scenarios", () => {
-  const stream = (result) => `${JSON.stringify({ type: "system", subtype: "init", session_id: "s1" })}\n${JSON.stringify(result)}\n`;
+  const said = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "Answered." }] } });
+  const stream = (result) => `${JSON.stringify({ type: "system", subtype: "init", session_id: "s1" })}\n${said}\n${JSON.stringify(result)}\n`;
   const out = (result, meta) => project({
     "verdicts.json": JSON.stringify({ verdicts: [{ id: "bare-lit", verdict: "PASS", reason: "was fine" }, { id: "suggest", verdict: "BLOCKED", reason: "budget" }] }),
     "bare-lit/step1.stream.jsonl": stream(result),
@@ -496,4 +529,218 @@ test("spansToAnsi writes 24-bit or 256-colour sequences, never both, and ends ev
 
 test("parseStream skips lines that are not JSON", () => {
   assert.equal(parseStream("{\"type\":\"result\"}\nnot json\n\n{\"type\":\"system\"}\n").length, 2);
+});
+
+test("lit-loop: the goal question may come with the work or after it, never in place of it (D-OC5)", () => {
+  const frame = JSON.stringify({ frames: [{ skill: "lit-loop" }] });
+  const receipt = `${JSON.stringify({ at: 1, check: "node --test", exit: 0 })}\n`;
+  const propose = bashCall("g1", "node \"/work/plugin-copy/litclaude/scripts/goal-propose.mjs\" --loop --check \"node --test\" make hello.js greet");
+  const edit = { type: "assistant", message: { content: [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: "/tmp/p/hello.js" } }] } };
+  const done = project({ ".litclaude/workflow-stack/s1.json": frame, ".litclaude/sessions/s1/receipts.jsonl": receipt });
+  const undone = project({ ".litclaude/workflow-stack/s1.json": frame });
+  cleanAfter([done.dir, undone.dir], () => {
+    const asked = judges["lit-loop"]({ state: done.state, runs: [summarize([edit, propose])] });
+    assert.equal(asked.verdict, "PASS");
+    assert.match(asked.reason, /goal question was asked as well, and the work was finished in the same turn/u);
+    assert.deepEqual([asked.proof.goalQuestionAsked, asked.proof.editedHello], [true, true]);
+    const replaced = judges["lit-loop"]({ state: undone.state, runs: [summarize([propose])] });
+    assert.equal(replaced.verdict, "FAIL");
+    assert.match(replaced.reason, /the question replaced the work \(hello\.js was never edited\)/u);
+    const halfway = judges["lit-loop"]({ state: undone.state, runs: [summarize([edit, propose])] });
+    assert.match(halfway.reason, /the question replaced the work$/u);
+    assert.equal(judges["lit-loop"]({ state: undone.state, runs: [summarize([edit])] }).reason.includes("replaced"), false, "no question, no verdict about one");
+  });
+  const loop = SCENARIOS.find((scenario) => scenario.id === "lit-loop").steps[0];
+  assert.ok(stepTools(loop, { litclaudeRoot: "/r/copy" }).split(",").includes("Bash(node /r/copy/scripts/goal-propose.mjs:*)"), "the loop step may propose the goal");
+  assert.equal(stepTools(loop, { litclaudeRoot: "/r/copy" }).includes("scaffold-plan"), false);
+});
+
+test("saveEvidence copies the cited files, lists them in proof.json, and turns a PASS into a FAIL when the copy fails", () => {
+  const project = temp("proj");
+  const out = temp("out");
+  cleanAfter([project, out], () => {
+    mkdirSync(join(project, ".litclaude", "sessions", "s1"), { recursive: true });
+    mkdirSync(join(project, "plans"), { recursive: true });
+    writeFileSync(join(project, ".litclaude", "sessions", "s1", "receipts.jsonl"), `${JSON.stringify({ check: "node --test", exit: 0 })}\n`);
+    writeFileSync(join(project, ".litclaude", "boulder.json"), JSON.stringify({ works: {} }));
+    writeFileSync(join(project, "plans", "made.md"), "- [ ] 1. a\n");
+    const result = { verdict: "PASS", reason: "fine", proof: {}, dir: join(out, "lit-loop"), project, state: join(project, ".litclaude"), turnsUsed: 1, innerSteps: 3 };
+    mkdirSync(result.dir, { recursive: true });
+    saveEvidence(result, "lit-loop");
+    const proof = JSON.parse(readFileSync(join(result.dir, "proof.json"), "utf8"));
+    assert.equal(proof.verdict, "PASS");
+    assert.deepEqual(proof.savedFiles.sort(), ["plans/made.md", "state/boulder.json", "state/sessions/s1/receipts.jsonl"]);
+    assert.equal(proof.copyProblem, null);
+    assert.equal(readFileSync(join(result.dir, "state", "sessions", "s1", "receipts.jsonl"), "utf8").includes("node --test"), true);
+    // A state path that cannot be copied (here a plain file where a folder is expected) must not leave a PASS standing.
+    writeFileSync(join(project, "not-a-folder"), "x");
+    const broken = { ...result, dir: join(out, "broken"), state: join(project, "not-a-folder") };
+    mkdirSync(broken.dir, { recursive: true });
+    saveEvidence(broken, "broken");
+    const brokenProof = JSON.parse(readFileSync(join(broken.dir, "proof.json"), "utf8"));
+    assert.equal(brokenProof.verdict, "FAIL");
+    assert.match(brokenProof.reason, /evidence copy: .*so the evidence the verdict cites is not in the artifact folder/u);
+    assert.equal(broken.verdict, "FAIL");
+  });
+});
+
+test("the host runs on a private plugin copy with no user plugin set, and the run refuses a place that is not the temp folder", () => {
+  const base = temp("iso");
+  cleanAfter([base], () => {
+    assert.deepEqual(isolationFlags("/w/copy"), ["--plugin-dir", "/w/copy", "--setting-sources", "project,local", "--strict-mcp-config"]);
+    const line = hostCommandLine(SCENARIOS[0].steps[0], { litclaudeRoot: "/w/copy" });
+    assert.match(line, /--plugin-dir \/w\/copy --setting-sources project,local --strict-mcp-config < \/dev\/null$/u);
+
+    const source = join(base, "checkout", "plugins", "litclaude");
+    mkdirSync(join(source, ".claude-plugin"), { recursive: true });
+    mkdirSync(join(source, "node_modules", "x"), { recursive: true });
+    mkdirSync(join(source, "scripts"), { recursive: true });
+    writeFileSync(join(source, ".claude-plugin", "plugin.json"), "{}");
+    writeFileSync(join(source, "scripts", "goal-propose.mjs"), "// fixture\n");
+    writeFileSync(join(source, "node_modules", "x", "i.js"), "x");
+    const work = join(base, "work");
+    mkdirSync(work);
+    const copy = makePluginCopy(work, source);
+    assert.equal(copy.endsWith(join("plugin-copy", "litclaude")), true);
+    assert.notEqual(copy, source, "the host gets a copy, never the checkout or an installed cache");
+    assert.equal(existsSync(join(copy, "scripts", "goal-propose.mjs")), true);
+    assert.equal(existsSync(join(copy, "node_modules")), false, "node_modules is not copied");
+    assert.throws(() => makePluginCopy(work, join(base, "checkout")), /not a plugin folder/u);
+
+    const env = confinedEnv(work);
+    assert.equal(env.LITCLAUDE_HOME, join(work, "litclaude-home"));
+    assert.equal(env.LITCLAUDE_HUD_STATE_ROOT, join(work, "hud-state"));
+    const project = join(work, "bare-lit-x");
+    mkdirSync(project);
+    assert.equal(confinementProblem({ project, state: join(project, ".litclaude"), pluginCopy: copy, env }), null);
+    assert.match(confinementProblem({ project, state: join(homedir(), ".litclaude"), pluginCopy: copy, env }), /the product state \(.*\) is not under the system temp folder/u);
+    assert.match(confinementProblem({ project, state: join(project, ".litclaude"), pluginCopy: copy, env: { ...env, LITCLAUDE_HOME: join(homedir(), ".litclaude") } }), /LITCLAUDE_HOME/u);
+    assert.match(confinementProblem({ project, state: join(project, ".litclaude"), pluginCopy: copy, env: {} }), /LITCLAUDE_HOME/u, "an unset product folder is not confined");
+    assert.equal(insideTemp(join(work, "not", "yet")), true);
+    assert.equal(insideTemp(homedir()), false);
+    assert.equal(insideTemp("/usr/qa-never-created"), false);
+    assert.ok(tempRoots().length >= 1);
+
+    const hostile = { ...process.env, CLAUDECODE: "1", CLAUDE_PLUGIN_ROOT: "/installed/cache" };
+    const saved = { ...process.env };
+    Object.assign(process.env, hostile);
+    try {
+      const child = hostEnv(env);
+      assert.equal(child.CLAUDECODE, undefined);
+      assert.equal(child.CLAUDE_PLUGIN_ROOT, undefined, "the session's own plugin root is never handed on");
+      assert.equal(child.LITCLAUDE_HOME, env.LITCLAUDE_HOME);
+      assert.equal(child.LITCLAUDE_NO_UPDATE_CHECK, "1", "the update check cannot touch an install");
+      assert.equal(child.NO_UPDATE_NOTIFIER, "1");
+    } finally {
+      for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+      Object.assign(process.env, saved);
+    }
+  });
+});
+
+// A stand-in for the host binary: a script named `claude` that prints a recorded stream and logs how it was called.
+// The driver is run as a child with this folder first on PATH; no real host starts.
+const fakeHost = (base) => {
+  const bin = join(base, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "claude"), [
+    "#!/usr/bin/env node",
+    "const { appendFileSync } = require(\"node:fs\");",
+    "const keys = [\"LITCLAUDE_HOME\", \"LITCLAUDE_HUD_STATE_ROOT\", \"LITCLAUDE_NO_UPDATE_CHECK\", \"NO_UPDATE_NOTIFIER\", \"CLAUDECODE\"];",
+    "appendFileSync(process.env.FAKE_CLAUDE_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: Object.fromEntries(keys.map((key) => [key, process.env[key] ?? null])) })}\\n`);",
+    "const out = (event) => console.log(JSON.stringify(event));",
+    "const mode = process.env.FAKE_CLAUDE_MODE || \"ok\";",
+    "out({ type: \"system\", subtype: \"init\", session_id: \"fake\", claude_code_version: \"0.0.0\", plugins: [] });",
+    "if (mode === \"billing\") { out({ type: \"result\", subtype: \"success\", is_error: true, result: \"Credit balance is too low\", num_turns: 0 }); process.exit(1); }",
+    "out({ type: \"assistant\", message: { content: [{ type: \"text\", text: \"Hello.\" }] } });",
+    "out({ type: \"result\", subtype: \"success\", is_error: false, num_turns: 1 });",
+    "process.exit(mode === \"exit1\" ? 1 : 0);",
+    "",
+  ].join("\n"), { mode: 0o755 });
+  return bin;
+};
+const runLive = (base, args, mode) => {
+  const source = join(base, "plugin-src");
+  mkdirSync(join(source, ".claude-plugin"), { recursive: true });
+  writeFileSync(join(source, ".claude-plugin", "plugin.json"), "{}");
+  const log = join(base, "calls.jsonl");
+  writeFileSync(log, "");
+  const out = join(base, "out");
+  const result = spawnSync(process.execPath, [script, "--live", "--out", out, "--work", join(base, "work"), "--plugin-root", source, ...args], {
+    cwd: base,
+    encoding: "utf8",
+    env: { PATH: `${join(base, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`, TMPDIR: tmpdir(), HOME: join(base, "home"), FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_MODE: mode },
+  });
+  const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return { result, calls, out, verdicts: JSON.parse(readFileSync(join(out, "verdicts.json"), "utf8")) };
+};
+
+test("a live run counts model turns one way, stops at --budget with NOT-RUN budget, and starts the host on the private copy", () => {
+  const base = temp("budget");
+  cleanAfter([base], () => {
+    fakeHost(base);
+    const { calls, verdicts, result, out } = runLive(base, ["--budget", "3", "--only", "bare-lit,lit-loop,plan-start-park"], "ok");
+    assert.ok([1, 3].includes(result.status), `${result.status}: ${result.stderr}`);
+    assert.equal(calls.length, 2, "bare-lit and lit-loop ran; plan-start-park needs 2 turns and 1 was left");
+    assert.deepEqual(verdicts.verdicts.map((entry) => [entry.id, entry.verdict === "NOT-RUN" ? "NOT-RUN" : "ran"]), [["bare-lit", "ran"], ["lit-loop", "ran"], ["plan-start-park", "NOT-RUN"]]);
+    assert.match(verdicts.verdicts[2].reason, /^budget: needs 2 model turn\(s\), 1 left of 3/u);
+    assert.equal(verdicts.turnsSpent, 2);
+    assert.match(verdicts.budgetUnit, /model turns/u);
+    assert.equal("modelTurnsSpent" in verdicts, false);
+    for (const call of calls) {
+      const flag = (name) => call.argv[call.argv.indexOf(name) + 1];
+      assert.equal(flag("--setting-sources"), "project,local");
+      assert.ok(call.argv.includes("--strict-mcp-config"));
+      assert.equal(flag("--plugin-dir").includes(`${join("plugin-copy", "litclaude")}`), true, "the private copy under the work folder");
+      assert.equal(flag("--plugin-dir").startsWith(join(base, "plugin-src")), false, "never the source folder");
+      assert.equal(call.env.LITCLAUDE_NO_UPDATE_CHECK, "1");
+      assert.equal(call.env.CLAUDECODE, null);
+      assert.equal(call.env.LITCLAUDE_HOME.endsWith("litclaude-home"), true);
+      assert.equal(insideTemp(call.cwd) && insideTemp(call.env.LITCLAUDE_HOME), true, "project and product home are both in the temp folder");
+    }
+    for (const id of ["bare-lit", "lit-loop"]) {
+      const proof = JSON.parse(readFileSync(join(out, id, "proof.json"), "utf8"));
+      assert.equal(proof.turnsUsed, 1);
+      assert.equal(Array.isArray(proof.savedFiles), true, `${id}: proof.json lists what it saved`);
+    }
+    assert.equal(existsSync(join(out, "plan-start-park", "proof.json")), false, "a scenario that never ran has no proof file");
+  });
+});
+
+test("a billing error ends its scenario BLOCKED and every later one NOT-RUN, with no further host call", () => {
+  const base = temp("billing");
+  cleanAfter([base], () => {
+    fakeHost(base);
+    const { calls, verdicts, result } = runLive(base, ["--budget", "6", "--only", "bare-lit,lit-loop,review-work"], "billing");
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(calls.length, 1, "one call: nothing after the billing error was run");
+    assert.deepEqual(verdicts.verdicts.map((entry) => entry.verdict), ["BLOCKED", "NOT-RUN", "NOT-RUN"]);
+    assert.match(verdicts.verdicts[0].reason, /usage or billing limit/u);
+    assert.match(verdicts.verdicts[1].reason, /^blocked: an earlier scenario was stopped by the host/u);
+    assert.equal(verdicts.turnsSpent, 1);
+  });
+});
+
+test("a host that exits non-zero fails the scenario even though a prompt hook could have left its record", () => {
+  const base = temp("exit1");
+  cleanAfter([base], () => {
+    fakeHost(base);
+    const { verdicts, result, out } = runLive(base, ["--budget", "2", "--only", "bare-lit"], "exit1");
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(verdicts.verdicts[0].verdict, "FAIL");
+    assert.match(verdicts.verdicts[0].reason, /the model turn failed: the host exited with code 1/u);
+    assert.equal(JSON.parse(readFileSync(join(out, "bare-lit", "step1.meta.json"), "utf8")).exitCode, 1);
+  });
+});
+
+test("a budget too small for one scenario starts nothing: the scenario ends NOT-RUN budget and the host is never called", () => {
+  const base = temp("nobudget");
+  cleanAfter([base], () => {
+    fakeHost(base);
+    const { calls, verdicts, result } = runLive(base, ["--budget", "1", "--only", "plan-start-park"], "ok");
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(calls.length, 0, "the host was never called");
+    assert.equal(verdicts.verdicts[0].verdict, "NOT-RUN");
+    assert.match(verdicts.verdicts[0].reason, /^budget: needs 2 model turn\(s\), 1 left of 1/u);
+  });
 });

@@ -1852,11 +1852,16 @@ const commandUncheckable = (command) => {
 // Tier B is an allowlist of shapes known to stay in this project and be undoable: `cd`, `touch`,
 // `mkdir`, `git add`, and `cp` / `mv` onto a path that does not exist yet. Every path is resolved with
 // realpath (the nearest existing parent for a new one; a dangling symlink is not new, so it fails) and
-// must lie inside the project, outside `.git`
-// and outside every protected path. Package scripts and runners (npm, npx, node, python, make, …) run
-// arbitrary code, so they are X like every other command, a git alias the guard cannot resolve included.
+// must lie inside the project, outside `.git` (any letter case) and outside every protected path. A word with a `..`
+// segment is never taken: the shell follows a link before it climbs, so the guard's text-level climb can name another
+// place. `cp` and `mv` also refuse a protected folder by name on either side (see protectedName). Package scripts and
+// runners (npm, npx, python, make, …) run arbitrary code, so they are X like every other command, a git alias the guard
+// cannot resolve included. The one exception is a chain step that is `node <script in the project>` or `node --test`:
+// the run may do either on its own call, so beside file steps it keeps a chain local (see runsAlone). `rm` and the
+// package runners never do.
 const FILE_VERB_FLAGS = Object.freeze({ touch: /^$/u, mkdir: /^-p$/u, cp: /^-[rRp]+$/u, mv: /^$/u });
 const projectPath = (projectRoot, here, word) => {
+  if (word.split(/[\\/]/u).includes("..")) return null;
   let at = resolve(here, word);
   const rest = [];
   const present = (path) => {
@@ -1874,19 +1879,68 @@ const projectPath = (projectRoot, here, word) => {
   try {
     const real = join(realpathSync(at), ...rest);
     const project = realpathSync(projectRoot);
-    if (!rootCovers(project, real) || relative(project, real).split(/[\\/]/u).includes(".git")) return null;
+    if (!rootCovers(project, real) || relative(project, real).toLowerCase().split(/[\\/]/u).includes(".git")) return null;
     return sensitiveReason(real, "write") ? null : real;
   } catch {
     return null;
   }
 };
-const localReversibleTier = (command, cwd, projectRoot) => {
+// Folders a copy or move never touches by name, in any letter case: the git folder, the run's own state folder and every
+// host tool home (HOST_HOMES).
+const protectedFolderNames = () => new Set([".git", ".litclaude", ...HOST_HOMES].map((name) => name.toLowerCase()));
+const protectedName = (projectRoot, path) => {
+  const names = protectedFolderNames();
+  return relative(realpathSync(projectRoot), path).toLowerCase().split(/[\\/]/u).some((part) => names.has(part));
+};
+// A recursive copy lands every entry of the source tree under the destination, so the entries are checked too: one named
+// like a protected folder, or landing on a protected file, makes the copy X. A tree too large to read, or a link inside
+// it, is not taken (X).
+const MAX_TREE_ENTRIES = 2000;
+const treeLandsOnProtected = (source, landing) => {
+  const names = protectedFolderNames();
+  let seen = 0;
+  const walk = (dir, rel) => {
+    for (const name of readdirSync(dir)) {
+      seen += 1;
+      if (seen > MAX_TREE_ENTRIES) return true;
+      const path = join(dir, name);
+      const here = join(rel, name);
+      const stats = lstatSync(path);
+      if (stats.isSymbolicLink()) return true;
+      if (names.has(name.toLowerCase()) || sensitiveReason(join(landing, here), "write")) return true;
+      if (stats.isDirectory() && walk(path, here)) return true;
+    }
+    return false;
+  };
+  try {
+    return walk(source, "");
+  } catch {
+    return true;
+  }
+};
+// A chained step the guard would run on its own call, inside the grants, that cannot change a file the chain's other
+// steps do not name: `node <script>` or `node --test`. A delete, a package runner and every other shape are not one, so a
+// chain that holds them stays X. A commit and anything it classifies as denied, protected or outside the grants is not one.
+const NODE_STEP = /^node(?:[ \t]|$)/u;
+const runsAlone = (work, segment, here) => {
+  if (!NODE_STEP.test(segment.trim())) return false;
+  try {
+    const classified = classifyToolAuthority(here, { tool_name: "Bash", tool_input: { command: segment } });
+    if (classified.denied || classified.control || classified.chain || !["execute", "test"].includes(classified.action) || sensitiveDenial(classified)) return false;
+    return linkCovered(work.authority.grants, { ...classified, targetRoots: classified.targetRoots ?? [classified.targetRoot] });
+  } catch {
+    return false;
+  }
+};
+const localReversibleTier = (command, cwd, projectRoot, work) => {
   if (forbiddenShellCommand(command)) return "X";
   let here = cwd;
   for (const segment of command.trim().split(/[ \t]+&&[ \t]+/u)) {
     const words = shellWords(segment)?.map(({ text }) => text);
     if (!words) return "X";
     const [verb, ...rest] = words;
+    const fileStep = verb === "cd" || Object.hasOwn(FILE_VERB_FLAGS, verb) || (verb === "git" && rest[0] === "add");
+    if (!fileStep && work && runsAlone(work, segment, here)) continue;
     const names = rest.filter((word) => !word.startsWith("-"));
     const reals = names.map((word) => projectPath(projectRoot, here, word));
     if (!names.length || reals.some((real) => !real)) return "X";
@@ -1901,6 +1955,20 @@ const localReversibleTier = (command, cwd, projectRoot) => {
         const target = reals.at(-1);
         const into = existsSync(target) && lstatSync(target).isDirectory();
         if (reals.length < 2 || (!into && existsSync(target)) || (into && reals.slice(0, -1).some((source) => existsSync(join(target, basename(source)))))) return "X";
+        // Neither side may be, or sit inside, a protected folder; a recursive copy also checks the tree it brings.
+        if (reals.some((real) => protectedName(projectRoot, real))) return "X";
+        const recursive = rest.some((word) => /^-[A-Za-z]*[rR]/u.test(word));
+        if (recursive) {
+          for (const source of reals.slice(0, -1)) {
+            let directory = false;
+            try {
+              directory = lstatSync(source).isDirectory();
+            } catch {
+              return "X";
+            }
+            if (directory && treeLandsOnProtected(source, into ? join(target, basename(source)) : target)) return "X";
+          }
+        }
       }
       continue;
     }
@@ -1931,7 +1999,7 @@ const parkedRow = (work) => {
 };
 const parkCommand = (canonicalRoot, state, work, input, cwd, askedTier, reason, readOnly = false, messageFile = null) => {
   const command = typeof input?.tool_input?.command === "string" ? input.tool_input.command : "";
-  const tier = askedTier === "X" ? "X" : localReversibleTier(command, cwd, canonicalRoot);
+  const tier = askedTier === "X" ? "X" : localReversibleTier(command, cwd, canonicalRoot, work);
   const hold = commandUncheckable(command);
   if (!command.trim() || command.length > MAX_PARKED_COMMAND_CHARS) return bashDenial(reason, work);
   const protectedReason = commandProtectedReason(command, cwd);
@@ -3424,7 +3492,7 @@ const replayHoldReason = (canonicalRoot, work, boundary) => {
   if (real !== String(boundary.cwd).normalize("NFC")) return `its folder ${boundary.cwd} now leads somewhere else`;
   const roots = [canonicalRoot, ...(work.authority?.grants ?? []).map(({ root: granted }) => granted)];
   if (!roots.some((root) => typeof root === "string" && rootCovers(root, real))) return `its folder ${boundary.cwd} is outside this run's grants`;
-  if (boundary.tier === "B" && localReversibleTier(boundary.command, boundary.cwd, canonicalRoot) !== "B") return "is no longer a known local, reversible step, so it never runs from this list; run it yourself if you want it";
+  if (boundary.tier === "B" && localReversibleTier(boundary.command, boundary.cwd, canonicalRoot, work) !== "B") return "is no longer a known local, reversible step, so it never runs from this list; run it yourself if you want it";
   if (boundary.message_file) {
     // The list named the file the commit message is read from; a link re-pointed since then is not what the user approved.
     const classified = classifyBash(boundary.command, boundary.cwd);

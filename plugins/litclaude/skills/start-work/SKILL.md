@@ -70,7 +70,7 @@ audit detail appears only when the current authoritative request selects it.
 
 ## #contract.hard_stops
 
-- Do not commit, push, publish, tag, mutate registry state, or change host config without explicit approval.
+- Never change host config. A commit runs only inside the run charter. A push, publish, tag, version bump or registry write is never yours to decide: when a row calls for one, make the tool call; the guard parks it with its command and folder (tier X), the wrap-up inbox lists it, and the run goes on. Do not skip such a call, write `BLOCKED:` for it without calling, or reach the same effect by another route.
 - Stop on missing inputs, contradictory state, unavailable native Claude Code surfaces, or evidence that cannot support the claim.
 - Stop before crossing repo scope, secret boundaries, private data, authentication, paywalls, or unrelated worktree changes.
 
@@ -459,12 +459,15 @@ declaring the run done:
   exists on disk.
 
 If any phase fails, fix the gap before proceeding. Then update the plan file,
-update the ledger, commit/push if requested, and leave a handoff if the session
+update the ledger, commit when the run charter covers it, make any push the plan
+calls for as a tool call (the guard parks it), and leave a handoff if the session
 stops at a checkpoint.
 
 ## Stop rules
 
-Stop before commit/push or publish unless the user approved it for this run.
+A push, publish, tag or version bump does not stop the run and is not left to the
+user unasked: make the call, let the guard park it (tier X), and carry on with the
+next row. Mark a row `BLOCKED:` only after the call came back parked, never instead of it.
 Stop when the plan is malformed, missing acceptance criteria, missing Manual-QA
 channels, missing cleanup receipts, or contradicts current repository state.
 Record the blocker and the next executable command instead of guessing.

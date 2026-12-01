@@ -316,12 +316,18 @@ const GIT_VALUE_FLAG = /^--(?:format|pretty|grep|author|committer|since|until|af
 const GIT_OPERAND = /^[\p{L}\p{N}_.\/@^~:=+, -]+$/u;
 const GIT_SHORT = /^-(?:\d+|n|[pusbzwRaMCDcmtr]+|U\d+|n\d+|[SG].+)$/u;
 const GIT_CLOSED = {
-  "rev-parse": { long: ["show-toplevel", "abbrev-ref", "verify", "is-inside-work-tree", "git-dir", "git-common-dir", "show-prefix", "show-cdup", "quiet"], longMaybe: { short: NUM } },
+  "rev-parse": { long: ["show-toplevel", "abbrev-ref", "verify", "is-inside-work-tree", "is-inside-git-dir", "is-bare-repository", "git-dir", "absolute-git-dir", "git-common-dir", "show-prefix", "show-cdup", "symbolic-full-name", "quiet"], longMaybe: { short: NUM } },
+  // Plain history reads that name revisions: a count, the nearest tag, the common ancestor. They print
+  // object names and counts, so only the flags below pass; an output file, an exec path or a pattern does not.
+  describe: { long: ["tags", "always", "long", "first-parent", "all", "contains", "exact-match"], longMaybe: { abbrev: NUM } },
+  "rev-list": { long: ["count", "all", "branches", "tags", "first-parent", "reverse", "no-merges", "merges", "parents", "left-right", "left-only", "right-only", "abbrev-commit"], longMaybe: { "max-count": NUM, skip: NUM }, number: true },
+  "merge-base": { long: ["is-ancestor", "all", "octopus"] },
   "ls-files": { short: "cdmosuz", long: ["cached", "deleted", "modified", "others", "stage", "unmerged", "exclude-standard", "error-unmatch", "full-name", "directory"] },
   blame: { short: "wslefnpt", value: { L: /^[\d,+-]+$/u }, long: ["line-porcelain", "porcelain", "show-email", "show-name", "show-number"] },
   branch: { short: "arvl",long: ["show-current", "all", "remotes", "list", "merged", "no-merged", "verbose"] },
   remote: { short: "v", long: ["verbose"] },
 };
+const REVISION_VERBS = new Set(["rev-parse", "describe", "rev-list", "merge-base"]);
 // git grep: the flags below, then a pattern, then revisions; pathspecs follow `--`. `lead` refuses a flag
 // after the pattern, as git does, and an allowlist leaves out every flag that opens a pager, reads a
 // pattern file or leaves the index (`-O`, `-f`, `--no-index`, `--untracked`, `--recurse-submodules`).
@@ -367,11 +373,20 @@ const git = (args) => {
     if (word.includes(":")) found.targets.push(word.slice(word.lastIndexOf(":") + 1) || ".");
   };
   if (Object.hasOwn(GIT_CLOSED, verb ?? "")) {
+    if (REVISION_VERBS.has(verb) && words.includes("--")) {
+      // Revisions come before `--`; the words after it are paths, read as files.
+      const cut = words.indexOf("--");
+      const parsed = parseArgs(words.slice(0, cut).map((text) => ({ text })), GIT_CLOSED[verb]);
+      if (!parsed) return null;
+      parsed.operands.forEach(operand);
+      found.targets.push(...words.slice(cut + 1));
+      return found;
+    }
     const parsed = parseArgs(words.map((text) => ({ text })), GIT_CLOSED[verb]);
     if (!parsed) return null;
     if (verb === "remote") return parsed.operands.length === 0 ? found : null;
     if (verb === "branch") return parsed.operands.length === 0 || parsed.seen.has("list") ? found : null;
-    if (verb === "rev-parse") parsed.operands.forEach(operand);
+    if (REVISION_VERBS.has(verb)) parsed.operands.forEach(operand);
     else found.targets.push(...parsed.operands);
     return found;
   }
