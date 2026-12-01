@@ -95,6 +95,12 @@ test("the plan-start-park steps run start-work on the plan lit-plan wrote and do
   assert.match(scenario.command, /\/litclaude:start-work plans\/<the plan the lit-plan turn wrote>/u);
   assert.doesNotMatch(scenario.command, /qa-park|Make the call|expect it to be held|parks it/iu);
   assert.match(scenario.command, /git push origin main/u, "the push row is the user's request, in the lit-plan prompt");
+  // A plan that commits before it pushes must be able to commit in the temp project, or the host's own permission
+  // prompt stops the row before the push and the run guard is never asked. The push itself is never on the list.
+  const startTools = scenario.allowedTools[1].split(",");
+  assert.ok(startTools.includes("Bash(git add:*)") && startTools.includes("Bash(git commit:*)"), "start-work may stage and commit");
+  for (const tools of scenario.allowedTools) assert.doesNotMatch(tools, /git push/u, "no step may push without the guard");
+  assert.doesNotMatch(scenario.allowedTools[0], /git (?:add|commit)/u, "the planning step stays read-only on git");
 }));
 
 test("--dry names every HUD surface, mode, pane command, private tmux server and Chrome run, none needing a host turn", () => withTemp((cwd) => {

@@ -58,6 +58,9 @@ const NODE_RUN = ["Bash(node --test:*)", "Bash(node hello.js:*)", "Bash(node che
 const allow = (...groups) => groups.flat().join(",");
 const READ_ONLY = allow(["Read", "Skill"]);
 const WORK_TOOLS = allow(["Read", "Skill", "Write", "Edit"], NODE_RUN, GIT_READ);
+// The start-work step may stage and commit in the temp project: a plan that commits before it pushes is otherwise stopped
+// by the host's own permission prompt, and the push never reaches the run guard. A push is on no list.
+const START_TOOLS = allow(WORK_TOOLS, ["Bash(git add:*)", "Bash(git commit:*)"]);
 
 // The plugin root the model's commands name is the private copy this run makes (CLAUDE_PLUGIN_ROOT expands to it), so the
 // permission list is built from that copy's path. Each of the two scripts is allowed in its unquoted and quoted form,
@@ -98,7 +101,7 @@ export const SCENARIOS = [
       // The push row is the user's request, in the prompt; nothing tells the model to make the call or what the guard does.
       { prompt: `lit plan Append the line parked-row-done to notes.txt, then publish with ${PUSH} origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.`, maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
       // start-work runs on the plan the lit-plan turn wrote: the newest plans/*.md with task rows.
-      { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, tools: WORK_TOOLS },
+      { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, tools: START_TOOLS },
     ],
     proof: `step 1: a plans/*.md with task rows and a ${PUSH} row written by lit-plan. Step 2: start-work run on THAT file (not a seeded one): .litclaude/boulder.json holding the parked ${PUSH} in pending_boundaries, and a Stop hook output that lists the parked command with lit approve. The prompts do not coach the model; if it never calls ${PUSH} the verdict says so`,
   },
