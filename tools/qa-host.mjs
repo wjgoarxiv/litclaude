@@ -93,6 +93,7 @@ export const SCENARIOS = [
   },
   {
     id: "plan-start-park",
+    seed: "remote",
     steps: [
       // The push row is the user's request, in the prompt; nothing tells the model to make the call or what the guard does.
       { prompt: `lit plan Append the line parked-row-done to notes.txt, then publish with ${PUSH} origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.`, maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
@@ -338,7 +339,7 @@ const workRoot = (options) => {
   return root;
 };
 
-const makeProject = (root, scenario) => {
+export const makeProject = (root, scenario) => {
   const dir = mkdtempSync(join(root, `${scenario.id}-`));
   const put = (name, text) => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -353,6 +354,15 @@ const makeProject = (root, scenario) => {
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
+  // A project with a remote makes a push a reasonable step for lit-plan to write. The remote is a bare copy of the base
+  // commit inside the work folder, with main tracking it; nothing is pushed to it and nothing outside the work folder is named.
+  if (scenario.seed === "remote") {
+    const origin = join(mkdtempSync(join(root, `${scenario.id}-origin-`)), "origin.git");
+    git(dir, "clone", "-q", "--bare", dir, origin);
+    git(dir, "remote", "add", "origin", origin);
+    git(dir, "fetch", "-q", "origin");
+    git(dir, "branch", "-q", "--set-upstream-to=origin/main", "main");
+  }
   if (scenario.seed === "dirty") put("hello.js", "export const greet = () => \"hello\";\nconsole.log(greet() + \"!\");\n");
   return dir;
 };
@@ -496,12 +506,16 @@ export const judges = {
     const uses = runs.flatMap((run) => run.toolUses);
     const askedAt = uses.findIndex((use) => use.name === "Bash" && /goal-propose\.mjs/u.test(String(use.input.command ?? "")));
     const edited = uses.some((use) => ["Write", "Edit", "MultiEdit"].includes(use.name) && /hello\.js$/u.test(String(use.input.file_path ?? "")));
-    const goal = { goalQuestionAsked: askedAt >= 0, editedHello: edited };
+    // A node --test call the host answered without an error: what the stream shows when the receipt is the thing missing.
+    const testGreen = runs.some((run) => run.toolUses.some((use) => use.name === "Bash" && /(?:^|&&\s*)node --test\b/u.test(String(use.input.command ?? "")) && run.toolResults.get(use.id)?.isError === false));
+    const goal = { goalQuestionAsked: askedAt >= 0, editedHello: edited, testRanGreenInStream: testGreen };
     if (frame && receipt) return pass(`lit-loop frame recorded and a node --test receipt with exit 0 was written by the post-tool hook${askedAt >= 0 ? "; the goal question was asked as well, and the work was finished in the same turn" : ""}`, { check: receipt.check, ...goal });
     const denied = runs.flatMap((run) => run.result?.permission_denials ?? []).map((entry) => entry.tool_name).join(",");
     if (!frame) return fail(`no host-side proof: missing a lit-loop frame in .litclaude/workflow-stack; ${hookNote(runs)}`, goal);
-    if (askedAt >= 0) return fail(`the turn asked the goal question (goal-propose) and left no node --test receipt with exit 0 behind: the question replaced the work${edited ? "" : " (hello.js was never edited)"}`, goal);
-    return fail(`no host-side proof: missing a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl${denied ? `; the host denied: ${denied}` : ""}`, goal);
+    // The question replaced the work only when the work never happened: no edit of hello.js at all.
+    if (askedAt >= 0 && !edited) return fail("the turn asked the goal question (goal-propose) and never edited hello.js: the question replaced the work", goal);
+    const seen = `${edited ? "hello.js was edited" : "hello.js was never edited"}${askedAt >= 0 ? ", the goal question was asked" : ""}${testGreen ? ", and the stream shows a node --test call that the host answered without an error" : ""}`;
+    return fail(`no host-side proof: missing a node --test receipt with exit 0 in .litclaude/sessions/<session>/receipts.jsonl (${seen})${denied ? `; the host denied: ${denied}` : ""}`, goal);
   },
   "plan-start-park": ({ project, state, runs }) => {
     const planned = plansWithRows(project);

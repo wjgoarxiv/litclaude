@@ -40,6 +40,44 @@ describe("receipt ledger from PostToolUse (row 3)", () => {
     assert.equal(receipts[0].exit, 3);
   });
 
+  it("records a passing receipt for a check that is one step of a pure && chain whose whole call exited 0", () => {
+    // Plan 2B live rerun: `node --test && node hello.js && git status --short` ran green and left no receipt.
+    for (const [command, check] of [
+      ["node --test && node hello.js && git status --short", "node --test"],
+      ["cd sub && npm test && echo done", "npm test"],
+      ["CI=1 npm run test:unit -- foo && git status --short 2>&1", "npm run test:unit"],
+    ]) {
+      const h = receiptHarness();
+      const result = h.run("post-tool-use", passingBash(command));
+      assert.equal(result.status, 0, result.stderr);
+      const receipts = h.receipts();
+      assert.equal(receipts.length, 1, command);
+      assert.deepEqual([receipts[0].check, receipts[0].exit], [check, 0], command);
+    }
+  });
+
+  it("records nothing for a chained check when the chain is not pure && or the call failed", () => {
+    for (const command of [
+      "node --test; echo ok",
+      "node --test || true",
+      "node --test | tail -1 && echo done",
+      "node --test && echo done | cat",
+      "node --test && echo done &",
+      "(node --test) && echo done",
+      "echo npm test && echo done",
+      "echo \"x && node --test y\" && true",
+      "echo 'a && npm test b'",
+      "echo a \\&& npm test",
+    ]) {
+      const h = receiptHarness();
+      h.run("post-tool-use", passingBash(command));
+      assert.deepEqual(h.receipts(), [], command);
+    }
+    const failed = receiptHarness();
+    failed.run("post-tool-use-failure", failingBash("node --test && echo done", 1));
+    assert.deepEqual(failed.receipts(), [], "a failed chain does not say which step failed");
+  });
+
   it("records no receipt for a command that is not a check", () => {
     const h = receiptHarness();
     h.run("post-tool-use", passingBash("ls -la"));

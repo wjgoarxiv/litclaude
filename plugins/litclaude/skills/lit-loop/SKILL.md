@@ -178,8 +178,12 @@ like this:
   `pytest`, `cargo test`, `go test ./...`), the prompt hook shows the user
   `Set goal for this lit-loop: /goal <cond>? (yes / no)` itself at the loop's first activation; do
   not ask it again. Without one, once a failing check proves the objective (after the RED step), run
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/goal-propose.mjs" --loop --check "<check>" <objective>`; it only
-  prints, so do not stop there. The question comes with the work or after it, never in place of it: a
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/goal-propose.mjs" --loop --check "<check>" <objective>`, only
+  after that check has run and failed, since it refuses a passing check. `${CLAUDE_PLUGIN_ROOT}` is
+  the plugin folder that holds this `skills/lit-loop/SKILL.md`. The Bash tool leaves it unset, so
+  when this file came from Read instead of the Skill tool, write that folder's absolute path in its
+  place. If the call fails to run, carry on with the work. The script only prints, so keep going
+  after it. The question comes with the work or after it, never in place of it: a
   one-shot run has nobody to answer it, so finish the work in the same turn, then end the reply with
   the line it prints and, under it, the answer guide it prints (a quoted table of
   `yes` / `no` and what each does, ending `Type the word alone.`; descriptions in the user's

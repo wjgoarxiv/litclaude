@@ -36,7 +36,10 @@ describe("the goal question never replaces the work of a one-shot run", () => {
 
   it("the lit-loop skill says the same", () => {
     const skill = readFileSync(join(plugin, "skills", "lit-loop", "SKILL.md"), "utf8").replace(/\s+/gu, " ");
-    assert.match(skill, /it only prints, so do not stop there\. The question comes with the work or after it, never in place of it/u);
+    assert.match(skill, /The script only prints, so keep going after it\. The question comes with the work or after it, never in place of it/u);
+    assert.match(skill, /only after that check has run and failed, since it refuses a passing check/u);
+    assert.match(skill, /The Bash tool leaves it unset, so when this file came from Read instead of the Skill tool, write that folder's absolute path in its place/u);
+    assert.match(skill, /If the call fails to run, carry on with the work/u);
     assert.match(skill, /finish the work in the same turn, then end the reply with the line it prints/u);
     assert.doesNotMatch(skill, /<objective>` and end the reply with the line it prints/u);
   });

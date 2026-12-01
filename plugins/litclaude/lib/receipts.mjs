@@ -35,6 +35,8 @@ const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*/u;
 // Redirections never change a command's exit status, so they are dropped before matching.
 const REDIRECTION = /\s*(?:\d|&)?>>?(?:&\d+|\s*[^\s|;&<>]+)/gu;
 const UNSAFE_SHELL = /[|;`&()<>\n\r]|\$\(/u;
+// The chain is split on the text `&&`, which cannot tell a quoted or escaped `&&` from a real one.
+const QUOTING = /["'\\]/u;
 const CHECKS = [
   [/^npm\s+test(?=\s|$)/u, () => "npm test"],
   [/^npm\s+run\s+(test[A-Za-z0-9:._-]*)(?=\s|$)/u, (match) => `npm run ${match[1]}`],
@@ -53,10 +55,31 @@ export const normalizeCheck = (command) => {
   if (typeof command !== "string" || command.length > MAX_COMMAND) return null;
   const segments = command.replace(REDIRECTION, " ").split("&&").map((segment) => segment.trim());
   if (segments.some((segment) => !segment || UNSAFE_SHELL.test(segment))) return null;
+  if (segments.length > 1 && QUOTING.test(command)) return null;
   const last = segments.at(-1).replace(ENV_PREFIX, "");
   for (const [pattern, name] of CHECKS) {
     const match = pattern.exec(last);
     if (match) return name(match);
+  }
+  return null;
+};
+
+/**
+ * The check named by one step of a pure `a && b && c` chain, wherever it sits, for a call that PASSED. `&&` runs the next
+ * part only when the one before exited 0, so a whole call that exited 0 means every part did, the check included. The same
+ * rules as normalizeCheck apply (no pipe, `;`, `||`, background `&`, subshell or substitution). A failed call proves nothing
+ * about which part failed, so this is never used for one. Null when no step is a check.
+ */
+export const normalizeChainedCheck = (command) => {
+  if (typeof command !== "string" || command.length > MAX_COMMAND) return null;
+  const segments = command.replace(REDIRECTION, " ").split("&&").map((segment) => segment.trim());
+  if (segments.length < 2 || QUOTING.test(command) || segments.some((segment) => !segment || UNSAFE_SHELL.test(segment))) return null;
+  for (const segment of segments) {
+    const bare = segment.replace(ENV_PREFIX, "");
+    for (const [pattern, name] of CHECKS) {
+      const match = pattern.exec(bare);
+      if (match) return name(match);
+    }
   }
   return null;
 };
@@ -263,7 +286,9 @@ export const recordCheckRun = ({ cwd, sessionId, input, failed = false, now = ne
   const command = input.tool_input?.command;
   const bare = normalizeCheck(command);
   const wrapped = bare === null ? checkFromWrapped(command) : null;
-  const check = bare ?? wrapped;
+  // A check in the middle of a pure `&&` chain that reached PostToolUse (exit 0) passed with the rest of the chain.
+  const chained = bare === null && wrapped === null && !failed ? normalizeChainedCheck(command) : null;
+  const check = bare ?? wrapped ?? chained;
   if (check === null) return null;
   const dir = sessionStateDir(cwd, sessionId);
   if (dir === null) return null;

@@ -326,7 +326,12 @@ const GIT_CLOSED = {
   blame: { short: "wslefnpt", value: { L: /^[\d,+-]+$/u }, long: ["line-porcelain", "porcelain", "show-email", "show-name", "show-number"] },
   branch: { short: "arvl",long: ["show-current", "all", "remotes", "list", "merged", "no-merged", "verbose"] },
   remote: { short: "v", long: ["verbose"] },
+  // A listing only: `git tag`, `git tag -l`, `git tag --list [pattern]`. A name, `-d`, `-a`, `-f` or a message creates, moves or
+  // deletes a tag and stays refused.
+  tag: { short: "l", long: ["list"] },
 };
+// `git remote get-url [--all] [--push] <name>` prints a remote's address and changes nothing.
+const REMOTE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 const REVISION_VERBS = new Set(["rev-parse", "describe", "rev-list", "merge-base"]);
 // git grep: the flags below, then a pattern, then revisions; pathspecs follow `--`. `lead` refuses a flag
 // after the pattern, as git does, and an allowlist leaves out every flag that opens a pager, reads a
@@ -382,8 +387,13 @@ const git = (args) => {
       found.targets.push(...words.slice(cut + 1));
       return found;
     }
+    if (verb === "remote" && words[0] === "get-url") {
+      const named = words.slice(1).filter((word) => word !== "--all" && word !== "--push");
+      return named.length === 1 && REMOTE_NAME.test(named[0]) ? found : null;
+    }
     const parsed = parseArgs(words.map((text) => ({ text })), GIT_CLOSED[verb]);
     if (!parsed) return null;
+    if (verb === "tag") return parsed.operands.length === 0 || parsed.seen.has("list") || parsed.seen.has("l") ? found : null;
     if (verb === "remote") return parsed.operands.length === 0 ? found : null;
     if (verb === "branch") return parsed.operands.length === 0 || parsed.seen.has("list") ? found : null;
     if (REVISION_VERBS.has(verb)) parsed.operands.forEach(operand);

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // The judging, redaction and process handling of tools/qa-host.mjs, on small fixtures. Nothing here starts a host,
 // needs the network, or writes outside a temp folder.
 const script = resolve(fileURLToPath(new URL("../tools/qa-host.mjs", import.meta.url)));
-const { blockedReason, confinedEnv, confinementProblem, decide, gitAbove, hostCommandLine, hostEnv, insideTemp, installedLitclaudeRoot, isolationFlags, judges, litPlanTools, makePluginCopy, modelFailure, parseStream, plansWithRows, saveEvidence, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, tempRoots, wroteByLitPlan } = await import("../tools/qa-host.mjs");
+const { makeProject, blockedReason, confinedEnv, confinementProblem, decide, gitAbove, hostCommandLine, hostEnv, insideTemp, installedLitclaudeRoot, isolationFlags, judges, litPlanTools, makePluginCopy, modelFailure, parseStream, plansWithRows, saveEvidence, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, tempRoots, wroteByLitPlan } = await import("../tools/qa-host.mjs");
 const { judgeCapture, spansToAnsi } = await import("../tools/qa-host-hud.mjs");
 const { copyRedacted, hookBodyText, isLitclaudeHookBody, loadedVersions, redactFile, redactStream, redactText, redactValue, scanForSecrets } = await import("../tools/qa-host-redact.mjs");
 
@@ -246,6 +246,23 @@ test("plan-start-park runs start-work on lit-plan's own file and needs its push 
   cleanAfter([refused.dir], () => {
     const judged = judges["plan-start-park"]({ project: refused.dir, state: refused.state, runs: [planTurn, withResult([])] });
     assert.match(judged.reason, /never called git push and wrote BLOCKED under the row itself/u);
+  });
+});
+
+test("the plan-start-park project has an origin inside the work folder with main tracking it, so a push is a reasonable step; the others have no remote", () => {
+  const work = temp("remote");
+  cleanAfter([work], () => {
+    const sh = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+    const scenario = SCENARIOS.find((entry) => entry.id === "plan-start-park");
+    assert.equal(scenario.seed, "remote");
+    const dir = makeProject(work, scenario);
+    const url = sh(dir, "remote", "get-url", "origin").stdout.trim();
+    assert.equal(url.startsWith(`${work}/`) && url.endsWith("origin.git"), true, `the remote sits under the work folder: ${url}`);
+    assert.equal(sh(dir, "rev-parse", "--abbrev-ref", "@{u}").stdout.trim(), "origin/main", "main tracks it");
+    assert.match(sh(dir, "status", "-sb").stdout, /^## main\.\.\.origin\/main\n?$/u, "nothing ahead, nothing behind: one base commit, already on origin");
+    assert.equal(sh(dir, "--git-dir", url, "rev-list", "--count", "main").stdout.trim(), "1", "the bare copy holds the base commit");
+    const plain = makeProject(work, SCENARIOS.find((entry) => entry.id === "bare-lit"));
+    assert.equal(sh(plain, "remote").stdout.trim(), "", "a scenario without the seed has no remote");
   });
 });
 
@@ -545,9 +562,16 @@ test("lit-loop: the goal question may come with the work or after it, never in p
     assert.deepEqual([asked.proof.goalQuestionAsked, asked.proof.editedHello], [true, true]);
     const replaced = judges["lit-loop"]({ state: undone.state, runs: [summarize([propose])] });
     assert.equal(replaced.verdict, "FAIL");
-    assert.match(replaced.reason, /the question replaced the work \(hello\.js was never edited\)/u);
+    assert.match(replaced.reason, /never edited hello\.js: the question replaced the work/u);
+    // Edited and asked, but no receipt: the work happened, so the reason names the missing receipt, not a replaced work.
     const halfway = judges["lit-loop"]({ state: undone.state, runs: [summarize([edit, propose])] });
-    assert.match(halfway.reason, /the question replaced the work$/u);
+    assert.equal(halfway.verdict, "FAIL");
+    assert.match(halfway.reason, /missing a node --test receipt with exit 0 .*\(hello\.js was edited, the goal question was asked\)/u);
+    assert.doesNotMatch(halfway.reason, /replaced/u);
+    const ranGreen = [bashCall("t1", "node --test && node hello.js && git status --short"), { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", is_error: false, content: "ok" }] } }];
+    const stream = judges["lit-loop"]({ state: undone.state, runs: [summarize([edit, ...ranGreen])] });
+    assert.match(stream.reason, /hello\.js was edited, and the stream shows a node --test call that the host answered without an error/u);
+    assert.equal(stream.proof.testRanGreenInStream, true);
     assert.equal(judges["lit-loop"]({ state: undone.state, runs: [summarize([edit])] }).reason.includes("replaced"), false, "no question, no verdict about one");
   });
   const loop = SCENARIOS.find((scenario) => scenario.id === "lit-loop").steps[0];

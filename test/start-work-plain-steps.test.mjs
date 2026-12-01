@@ -150,6 +150,16 @@ describe("9.69 plain read-only git passes the run guard", () => {
     "git rev-list -3 HEAD",
     "git merge-base HEAD HEAD",
     "git merge-base --is-ancestor HEAD HEAD && git rev-parse HEAD",
+    // Plan 2B live rerun: both only read.
+    "git remote get-url origin",
+    "git remote get-url --push origin",
+    "git remote get-url --all origin",
+    "git remote get-url origin && git status --short",
+    "git tag",
+    "git tag -l",
+    "git tag --list",
+    "git tag --list v1",
+    "git tag && git remote -v",
   ];
   it(`${reads.length} read-only git calls run and park nothing`, withProject((root) => {
     const wrong = reads.filter((command) => decisionOf(bash(root, command)) !== "allow");
@@ -169,6 +179,18 @@ describe("9.69 plain read-only git passes the run guard", () => {
       "git rev-list HEAD --exec=x",
       "git merge-base --is-ancestor HEAD HEAD && git push",
       "git rev-list --count HEAD -- .env",
+      "git tag v1",
+      "git tag -d v1",
+      "git tag -a v1 -m x",
+      "git tag -f v1",
+      "git tag -l -d v1",
+      "git tag v1 HEAD",
+      "git remote add other /tmp/x",
+      "git remote set-url origin /tmp/x",
+      "git remote remove origin",
+      "git remote get-url",
+      "git remote get-url origin extra",
+      "git remote get-url --set origin",
     ]) {
       assert.notEqual(decisionOf(bash(root, command)), "allow", `${command} must not pass`);
     }
