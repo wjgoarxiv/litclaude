@@ -602,7 +602,7 @@ export const diffNotices = (previous, next, previousModel = null, nextModel = nu
   }
   const handoff = next.handoff;
   if (handoff?.firedAt !== null && handoff?.firedAt !== undefined && handoff.firedAt !== previous.handoff?.firedAt) {
-    notices.push({ id: `handoff:${handoff.firedAt}`, tone: "pink", title: `auto-handoff fired at ${handoff.firedAtPercent ?? handoff.percent}%`, detail: "write the handoff, then run /compact" });
+    notices.push({ id: `handoff:${handoff.firedAt}`, tone: "pink", title: `auto-handoff fired at ${handoff.firedAtPercent ?? handoff.percent}%`, detail: handoff.compact === true ? "write the handoff, then the compaction starts by itself" : "write the handoff, then run /compact" });
   }
   if (nextModel?.ctxWarning && !previousModel?.ctxWarning) {
     const { percent, threshold } = nextModel.ctxWarning;

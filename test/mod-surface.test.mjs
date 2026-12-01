@@ -56,6 +56,28 @@ test("the band's options are plain strings: an options list would stop Claude Co
   }
 });
 
+// The calls of `$.session.compact(...)` in one file's text, each reduced to its argument up to the first nested call.
+const compactCallsIn = (text) => [...text.matchAll(/\$\.session\.compact\(([^)]*)\)/gu)].map((match) => match[1].replace(/\(.*$/u, ""));
+
+// The files of the closure, other than the hooks module, that write a file, run a command or compact.
+const filesWithPrivilegedCalls = (closure) => [...closure]
+  .filter(([path, text]) => path !== join(pluginRoot, "hooks", "lit-mod.mjs") && /\$\.(?:fs\.write|command\.run|session\.compact)/u.test(text))
+  .map(([path]) => relative(pluginRoot, path));
+
+test("a planted second compaction call, or a write, in another file of the mod's closure is caught", () => {
+  const closure = modClosure();
+  assert.deepEqual(filesWithPrivilegedCalls(closure), []);
+  for (const planted of ['await $.session.compact({ instructions: "x" });', 'await $.fs.write(path, "x");', 'await $.command.run({ command: "goal" });']) {
+    for (const name of [["lib", "mod", "view.mjs"], ["lib", "mod", "compact.mjs"], ["lib", "mod", "state.mjs"]]) {
+      const file = join(pluginRoot, ...name);
+      const changed = new Map(closure).set(file, `${closure.get(file)}\n${planted}\n`);
+      assert.deepEqual(filesWithPrivilegedCalls(changed), [relative(pluginRoot, file)], `${planted} in ${name.join("/")}`);
+    }
+  }
+  const hooks = join(pluginRoot, "hooks", "lit-mod.mjs");
+  assert.equal(compactCallsIn(`${closure.get(hooks)}\nawait $.session.compact({ instructions: compactInstructions(other) });\n`).length, 2, "a second call in the hooks module is counted");
+});
+
 test("the mod keeps to the static rules: own files only, no dynamic import, no Node", () => {
   const closure = modClosure();
   for (const [path, text] of closure) {
@@ -82,9 +104,9 @@ test("the mod is read-only apart from its native goal: no other writes, processe
   assert.equal(writes.filter((target) => target === "recordPath").length, 2, "the compaction record is written before the call and when it is closed, nothing more");
   assert.deepEqual([...hooksText.matchAll(/recordPath = ([A-Za-z]+)\(/gu)].map((match) => match[1]), ["compactRecordPath"]);
   assert.match(readFileSync(join(pluginRoot, "lib", "mod", "compact.mjs"), "utf8"), /\.litclaude\/auto-handoff\/compact-\$\{safeId\(sessionId\)\}\.json/u);
-  assert.deepEqual([...hooksText.matchAll(/\$\.session\.compact\(([^)]*)\)/gu)].map((match) => match[1].replace(/\(.*$/u, "")), ["{ instructions: compactInstructions"], "one call, with the instructions only");
+  assert.deepEqual(compactCallsIn(hooksText), ["{ instructions: compactInstructions"], "one call, with the instructions only");
   assert.deepEqual([...new Set([...hooksText.matchAll(/\$\.command\.run\(\{ command: "([a-z]+)"/gu)].map((match) => match[1]))], ["goal"]);
-  for (const [path, text] of closure) if (path !== join(pluginRoot, "hooks", "lit-mod.mjs")) assert.doesNotMatch(text, /\$\.(?:fs\.write|command\.run)/u, relative(pluginRoot, path));
+  assert.deepEqual(filesWithPrivilegedCalls(closure), [], "only hooks/lit-mod.mjs writes, runs a command or compacts");
   const forbidden = /\$\.(?:process\.|http\.|model\.|store\.(?:set|delete)|env\.set|prompt\.(?:submit|fill)|session\.(?:append|send)|tool\.call|agent\.spawn|mcp\.|audio\.)/u;
   for (const [path, text] of closure) assert.doesNotMatch(text, forbidden, relative(pluginRoot, path));
   const calls = new Set([...closure.values()].flatMap((text) => [...text.matchAll(/\$\.([a-z]+\.[a-zA-Z]+)/gu)].map((match) => match[1])));

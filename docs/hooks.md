@@ -282,7 +282,9 @@ The pieces, in the order they run:
    `vendor/handoff/SKILL.md` and follow it (the lit-handoff skill cannot be invoked by a hook,
    because it is marked `disable-model-invocation: true`), to write the line
    `Auto-handoff id: <id>` into the handoff file, and to end with the single line
-   `Handoff saved. Run /compact now.` A reading below the chosen percent re-arms the crossing,
+   `Handoff saved. Run /compact now.` (with the compaction switch on, the self-starting line
+   `Handoff saved. Compaction starts by itself when this session is idle; /compact still works by hand.`
+   instead). A reading below the chosen percent re-arms the crossing,
    so the next rise past it fires again.
 3. A hook cannot start a compaction. By default the user runs `/compact`; with the compaction
    switch on, the LitClaude mod (`hooks/lit-mod.mjs`) does it: at its idle tick (1.5 seconds after a
@@ -297,7 +299,10 @@ The pieces, in the order they run:
    `{ skip }` answer records `skipped` with its reason, and a rejection (the host refuses the call in a
    headless `-p` session, or while a turn runs; an older host has no such call) records `failed` with
    the first line of the message. Those two show the reminder line once, and a crossing with a record is
-   never tried again. Everything stays best effort: the Stop hook's directive then names the compaction
+   never tried again. While no handoff file with the crossing's id is found (the model wrote it
+   somewhere the walk does not look, or never wrote it), while a turn or a lane is still running,
+   or once the crossing is more than six hours old, nothing happens: no call, no record and no toast,
+   and the closing line's `/compact` is the only prompt. Everything stays best effort: the Stop hook's directive then names the compaction
    in its closing line (`Handoff saved. Compaction starts by itself when this session is idle;
    /compact still works by hand.`) and the reload in step 4 is the same either way. Without the
    switch, Claude Code can still compact on its own: its `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` variable (1 to 100)

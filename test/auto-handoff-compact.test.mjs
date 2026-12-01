@@ -29,6 +29,7 @@ import {
   resolveCompactSwitch,
 } from "../plugins/litclaude/lib/mod/compact.mjs";
 import { parseAutoHandoff } from "../plugins/litclaude/lib/mod/state.mjs";
+import { diffNotices } from "../plugins/litclaude/lib/mod/view.mjs";
 import { register } from "../plugins/litclaude/hooks/lit-mod.mjs";
 
 const SID = "s-compact";
@@ -212,6 +213,23 @@ describe("the Stop hook's directive", () => {
   });
 });
 
+describe("the card's auto-handoff notice", () => {
+  const noticeFor = (compact) => diffNotices(
+    { handoff: { percent: 60, firedAt: null, firedAtPercent: null, pending: false } },
+    { handoff: { percent: 60, firedAt: 99, firedAtPercent: 61, pending: true, ...(compact === undefined ? {} : { compact }) } },
+  ).find((notice) => notice.id === "handoff:99");
+
+  it("says the compaction starts by itself when the switch is on", () => {
+    assert.equal(noticeFor(true).detail, "write the handoff, then the compaction starts by itself");
+    assert.equal(noticeFor(true).title, "auto-handoff fired at 61%");
+  });
+
+  it("keeps the released words when the switch is off or the field is absent", () => {
+    assert.equal(noticeFor(false).detail, "write the handoff, then run /compact");
+    assert.equal(noticeFor(undefined).detail, "write the handoff, then run /compact");
+  });
+});
+
 describe("shared handoff rules", () => {
   it("handoffCandidates names the same files as the hook's own walk", (t) => {
     const dir = project(t);
@@ -240,7 +258,7 @@ describe("shared handoff rules", () => {
 });
 
 // A mods host cut down to what the compaction touches: a map for the files, a session whose compact answers as told.
-const makeHost = async ({ files = {}, compact, env = {}, working = false, boulder = null } = {}) => {
+const makeHost = async ({ files = {}, compact, env = {}, working = false, boulder = null, agents = [] } = {}) => {
   const cwd = "/proj";
   const hooks = [];
   register((event, matcher, hook) => {
@@ -275,7 +293,7 @@ const makeHost = async ({ files = {}, compact, env = {}, working = false, boulde
       list: async () => [],
     },
     session,
-    agent: { list: async () => [] },
+    agent: { list: async () => agents },
     clock: { now: async () => clock, after: (ms, fn) => { timers.push({ ms, fn }); }, every: () => () => undefined },
     env: { get: async (name) => env[name] },
     settings: { read: async () => null },
@@ -406,6 +424,16 @@ describe("the mod's compaction", () => {
     assert.equal(busy.calls.length, 0, "a new turn started before the idle tick ran");
     await busy.idle();
     assert.equal(busy.calls.length, 1);
+  });
+
+  it("holds while a subagent is running, and goes once the subagent has ended", async () => {
+    const running = await makeHost({ files: READY, compact: async () => ({}), agents: [{ id: "a1", status: "running", type: "lit-executor", description: "row 3" }] });
+    await running.idle();
+    assert.equal(running.calls.length, 0, "a live subagent is a lane at work");
+    assert.equal(running.record(), null, "holding leaves no record, so a later idle looks again");
+    const ended = await makeHost({ files: READY, compact: async () => ({}), agents: [{ id: "a1", status: "completed", type: "lit-executor", description: "row 3" }] });
+    await ended.idle();
+    assert.equal(ended.calls.length, 1, "an ended subagent is no lane");
   });
 
   it("an environment switch of 0 stops it too", async () => {
