@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +15,7 @@ import { xterm256Hex } from "../lib/mod/settings.mjs";
 import { lerpColor } from "../lib/mod/motion.mjs";
 import { roundCapsHere } from "../lib/round-caps.mjs";
 import { ignitionStatePath } from "../lib/hud-ignition.mjs";
+import { hudGitStatus } from "../lib/hud-git.mjs";
 import { resolveProjectStateRoot } from "../lib/project-state-root.mjs";
 import { recordContextUsage, resolveAutoHandoff } from "../lib/auto-handoff.mjs";
 
@@ -177,33 +177,6 @@ const latestUserMessage = (transcriptPath) => {
   return "";
 };
 
-const gitStatus = (cwd) => {
-  if (!cwd || !existsSync(cwd)) return "";
-  try {
-    const branch = execFileSync("git", ["-C", cwd, "branch", "--show-current"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (!branch) return "";
-    const status = execFileSync("git", ["-C", cwd, "--no-optional-locks", "status", "--porcelain", "-uall"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    const count = status ? status.split(/\r?\n/u).length : 0;
-    let sync = "✓";
-    try {
-      execFileSync("git", ["-C", cwd, "rev-parse", "--abbrev-ref", "@{upstream}"], { stdio: "ignore" });
-      const [ahead, behind] = execFileSync("git", ["-C", cwd, "rev-list", "--left-right", "--count", "HEAD...@{upstream}"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim().split(/\s+/u).map(Number);
-      sync = `${ahead > 0 ? `↑${ahead}` : ""}${behind > 0 ? `↓${behind}` : ""}` || "✓";
-    } catch {
-      sync = "✓";
-    }
-    return `${branch}${count > 0 ? ` +${count}` : ""} ${sync}`;
-  } catch {
-    return "";
-  }
-};
-
 const firstNumber = (...values) => {
   for (const value of values) {
     const number = Number(value);
@@ -344,7 +317,7 @@ const main = async () => {
   // Without a host percent or a transcript usage record the size is unknown, and the line says so.
   const knownContextPct = statusContextPct !== null ? statusContextPct : tokens > 0 ? Math.floor((tokens * 100) / maxContext) : null;
   const usage = parseUsage(status);
-  const git = gitStatus(status.cwd);
+  const git = hudGitStatus(status.cwd);
   const prefix = litBrandPrefix(version, {
     noColor: plainOutput,
     depth: colorDepth,

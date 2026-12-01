@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The status line no longer runs a full `git status` on every redraw. On a slow file system (a Windows drive read from WSL, a very large repository) one run took 30 to 45 seconds and several ran at once. The Git text is now kept for a few seconds, only one redraw collects it at a time, one redraw spends at most about five seconds on git in total, and a repository that runs out of time shows its branch alone and is asked again after a minute, then less often, up to five minutes. A new folder now counts as one change instead of one per file inside it, so the `+N` can be smaller than before.
+
 ## 1.0.73 - 2026-12-01
 
 - Automatic handoff can now start the compaction too, if you ask for it. Type `lit-handoff auto on 60 compact` as your whole prompt (or set `LITCLAUDE_AUTO_HANDOFF_COMPACT=1`). Once the handoff file is written and the session is idle, with no turn running and no start-work lane active, LitClaude asks Claude Code to compact, once per crossing, with one sentence that names the handoff file. The line Claude ends with then says the compaction starts by itself and that `/compact` still works by hand. It stays off unless you ask: `lit-handoff auto on 60` keeps the reminder only, `lit-handoff auto compact off` turns off just the compaction, and `litclaude doctor` prints `Auto-handoff compaction: on` while it is on.
