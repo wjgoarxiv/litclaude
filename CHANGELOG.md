@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.75 - 2026-12-02
 
 - start-work no longer tells the model to hold a push back. Its text said both "do not push" and "make the call so the guard parks it"; an unattended run followed the first and wrote `BLOCKED:` under the row without calling anything, so nothing was parked and the inbox listed nothing. The skill now says one thing, like the prompt hook and the guard: when a row calls for a push, publish, tag or version bump, make the call; the guard parks it as an irreversible step with its command and folder, the wrap-up inbox lists it, and the run goes on. `BLOCKED:` is for a row that stays blocked after a call came back parked.
 - A run's guard now lets more plain read-only git through instead of parking it: `git describe`, `git rev-list` (counts and revision walks), `git merge-base`, and the extra `git rev-parse` forms (`--is-bare-repository`, `--absolute-git-dir`, `--symbolic-full-name`). Anything that writes, pushes or starts a program is still parked or refused.
