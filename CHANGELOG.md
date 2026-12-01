@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.73 - 2026-12-01
 
 - Automatic handoff can now start the compaction too, if you ask for it. Type `lit-handoff auto on 60 compact` as your whole prompt (or set `LITCLAUDE_AUTO_HANDOFF_COMPACT=1`). Once the handoff file is written and the session is idle, with no turn running and no start-work lane active, LitClaude asks Claude Code to compact, once per crossing, with one sentence that names the handoff file. The line Claude ends with then says the compaction starts by itself and that `/compact` still works by hand. It stays off unless you ask: `lit-handoff auto on 60` keeps the reminder only, `lit-handoff auto compact off` turns off just the compaction, and `litclaude doctor` prints `Auto-handoff compaction: on` while it is on.
-- That compaction needs an interactive Claude Code session. Claude Code refuses the call in a headless (`-p`) session and an older Claude Code may not have it; it has not been run in an interactive session yet. In every such case, and when a hook skips it, LitClaude writes what happened to `.litclaude/auto-handoff/compact-<session>.json`, shows the usual reminder line `Handoff saved. Run /compact now.` once, and carries on as before.
+- That compaction needs an interactive Claude Code session, and it has now been run in one: after the handoff file was written, LitClaude started the compaction at an idle. Claude Code refuses the call in a headless (`-p`) session and an older Claude Code may not have it. In every such case, and when a hook skips it, LitClaude writes what happened to `.litclaude/auto-handoff/compact-<session>.json`, shows the usual reminder line `Handoff saved. Run /compact now.` once, and carries on as before.
 - The release-command guard in the CI workflows now fails when a scanned folder is missing or grep itself fails; it used to pass on every tree because it scanned a folder that does not exist. It scans the workflows, `package.json`, `bin`, `scripts` and `tools`, and a new test runs the workflow's own step against planted files. For maintainers, not packed.
 - A checkout under a folder named `app` (or `ui`, `components`, `pages`, `styles`) is no longer read as an interface change: LitClaude's post-edit routing judges the path inside the project, so every code edit stops pointing at the interface skills. A real `app/` folder inside the project still does.
+- The next-step record that a bare `go` reads is now taken by one process only. When two hook processes reached `go` at the same moment, both could read the same record and both act on it; now one takes it and the other finds nothing waiting.
+- The humanizer scan no longer skips a whole project because of where it lives. It leaves out LitClaude's own working files (`plans/`, `evidence/`, `.lit*` folders, `HANDOFF*` files, ledgers), but it judged the full path, so a project that sat under a folder named `plans` or a dot folder was skipped entirely. It now reads the path from the project root (the nearest folder with a `.git`) down.
 
 ## 1.0.72 - 2026-12-01
 
