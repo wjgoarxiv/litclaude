@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A run's guard now lets the plugin's own helpers through that a skill asks for in the middle of a run: `litclaude-ai litgoal` (status, criteria, create-goals, record-evidence, checkpoint, steer, record-review-blockers, unknown), `litclaude-ai start-work-next`, and review-work's `node <plugin>/scripts/scaffold-plan.mjs --check <plan>`. They used to be parked as steps that only `lit approve x` could run. Only the plugin's own file or the bare name counts: a copy of the script elsewhere, `litgoal native-worker`, `--inputs` and `--reviewed` paths, `--root`, and any path outside the grants still park. The LIT card's `workflow-stage` marker already ran during a run and still does.
+
 ## 1.0.75 - 2026-12-02
 
 - start-work no longer tells the model to hold a push back. Its text said both "do not push" and "make the call so the guard parks it"; an unattended run followed the first and wrote `BLOCKED:` under the row without calling anything, so nothing was parked and the inbox listed nothing. The skill now says one thing, like the prompt hook and the guard: when a row calls for a push, publish, tag or version bump, make the call; the guard parks it as an irreversible step with its command and folder, the wrap-up inbox lists it, and the run goes on. `BLOCKED:` is for a row that stays blocked after a call came back parked.

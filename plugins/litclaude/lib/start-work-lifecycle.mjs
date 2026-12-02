@@ -1300,6 +1300,23 @@ const classifyReadOnlyGit = (command, cwd) => {
   return canonicalBashTargets(cwd, [cwd, ...paths], "read");
 };
 
+// Subcommands of `litclaude-ai litgoal` a run may use for its own goal state. Values of these flags are
+// stored text, never opened as paths.
+const LITGOAL_OWN_SUBCOMMANDS = new Set(["create-goals", "status", "criteria", "record-evidence", "checkpoint", "steer", "record-review-blockers", "unknown"]);
+const LITGOAL_TEXT_FLAGS = new Set(["--brief", "--note", "--text", "--source", "--probe", "--evidence", "--rationale", "--blocker", "--json"]);
+const isOwnLitgoalCall = (words) => {
+  if (!LITGOAL_OWN_SUBCOMMANDS.has(words[0])) return false;
+  for (let index = 1; index < words.length; index += 1) {
+    const word = words[index];
+    if (LITGOAL_TEXT_FLAGS.has(word) && words[index + 1] !== undefined && !words[index + 1].startsWith("--")) {
+      index += 1;
+    } else if (!PLAIN_ARG.test(word) || /^--(?:inputs|reviewed)/u.test(word)) {
+      return false;
+    }
+  }
+  return true;
+};
+
 const classifyBashWords = (words, cwd) => {
   const [head, ...args] = words;
   // A search passes only through the closed reader grammar, which knows which word is a file.
@@ -1337,6 +1354,14 @@ const classifyBashWords = (words, cwd) => {
     if (rest[0] === "workflow-stage" && rest.every((word) => !word.includes("/"))) {
       return movesLifecycle([cwd, ...cli], "write");
     }
+    // litgoal's own state: the CLI writes only under the project's .litclaude/litgoal. A word that
+    // could name a path (`--inputs`, `--reviewed`, a slash anywhere outside a stored-text value) or
+    // start a process (`native-worker`) is not part of this form.
+    if (rest[0] === "litgoal" && isOwnLitgoalCall(rest.slice(1))) return movesLifecycle([cwd, ...cli], "write");
+    // `start-work-next` prints the next unchecked row from the lifecycle state and writes nothing.
+    if (trusted && rest[0] === "start-work-next" && rest.slice(1).every((word) => PLAIN_ARG.test(word)) && !rest.includes("--root")) {
+      return canonicalBashTargets(cwd, [], "read");
+    }
     // lit-adhd's collector only reads records; its one write is this session's own next-step note
     // under .litclaude/adhd, so it is a read for the owner and for every other session.
     if (trusted && rest[0] === "rewind" && rest.slice(1).every((word) => PLAIN_ARG.test(word))) {
@@ -1358,6 +1383,12 @@ const classifyBashWords = (words, cwd) => {
   }
   if (head.text === "node" && args[0] && isOwnRewindScript(args[0].text, cwd) && args.slice(1).every(({ text }) => PLAIN_ARG.test(text))) {
     return canonicalBashTargets(cwd, [], "read");
+  }
+  // review-work's plan check: this plugin's own scaffold-plan.mjs in its `--check <plan>` form only,
+  // which reads the plan and prints. The plan is a read target under the grants.
+  if (head.text === "node" && args.length === 3 && isOwnPluginFile(args[0].text, cwd, ["scripts", "scaffold-plan.mjs"])
+    && args[1].text === "--check" && PLAIN_PATH_WORD.test(args[2].text)) {
+    return canonicalBashTargets(cwd, [args[2].text], "read");
   }
   if (head.text === "node") return classifyNodeScriptWords(args, cwd);
   return null;
@@ -1702,14 +1733,15 @@ const classifyToolAuthority = (root, input) => {
 const denial = (reason) => ({ decision: "deny", reason });
 
 // The bundled fallback of `litclaude-ai rewind`, inside this plugin only.
-const isOwnRewindScript = (path, cwd) => {
+const isOwnPluginFile = (path, cwd, segments) => {
   if (!PLUGIN_ROOT) return false;
   try {
-    return realpathSync(resolve(cwd, path)).normalize("NFC") === join(PLUGIN_ROOT, "skills", "lit-adhd", "scripts", "rewind.mjs");
+    return realpathSync(resolve(cwd, path)).normalize("NFC") === join(PLUGIN_ROOT, ...segments);
   } catch {
     return false;
   }
 };
+const isOwnRewindScript = (path, cwd) => isOwnPluginFile(path, cwd, ["skills", "lit-adhd", "scripts", "rewind.mjs"]);
 
 // A Bash shape the guard cannot verify is refused, not paused, so the refusal says what does run;
 // without it a session tried a script in the write-only temp folder and stopped. Forbidden actions

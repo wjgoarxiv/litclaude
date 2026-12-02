@@ -300,6 +300,61 @@ describe("Claude-native bounded-authority host hooks", () => {
     }
   });
 
+  it("lets the plugin's own mid-run helpers through by name or exact plugin path, and parks a copy elsewhere", () => {
+    const root = fixtureRoot();
+    const outside = fixtureRoot();
+    try {
+      initialize(root);
+      const pluginRoot = join(repoRoot, "plugins", "litclaude");
+      const pluginBin = join(pluginRoot, "bin", "litclaude-ai");
+      const scaffold = join(pluginRoot, "scripts", "scaffold-plan.mjs");
+      const copy = join(outside, "scaffold-plan.mjs");
+      writeFileSync(copy, "console.log('copy');\n");
+      let n = 0;
+      const run = (command) => {
+        n += 1;
+        return preTool(root, "Bash", { command }, { prompt_id: `prompt-own-${n}`, tool_use_id: `tool-own-${n}` });
+      };
+      for (const command of [
+        // the LIT card's stage marker (review-work step 2, lit-loop, lit-crucible)
+        "litclaude-ai workflow-stage main review",
+        `${pluginBin} workflow-stage main review --verdict scope=pass`,
+        `node ${pluginBin} workflow-stage loop SURFACE --n 2 --total 5`,
+        // the litgoal state the litgoal skill and lit-loop write
+        "litclaude-ai litgoal status --json",
+        "litclaude-ai litgoal criteria --json",
+        `litclaude-ai litgoal checkpoint --status active --note "step 2 of 5 done" --json`,
+        `litclaude-ai litgoal record-evidence --criterion criterion-1 --status pass --json '{"artifact":"evidence/a.txt","cleanup":"none"}'`,
+        `litclaude-ai litgoal unknown add --kind KU --text "which port" --probe "run the server and read its log" --critical --json`,
+        // start-work's own read-only continuation helper
+        "litclaude-ai start-work-next --session-id session-root --json",
+        // review-work step 6 and lit-plan: the plugin's own plan check
+        `node ${scaffold} --check plans/approved.md`,
+        `node "${scaffold}" --check plans/approved.md`,
+      ]) {
+        const result = run(command);
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout, "", `the plugin's own helper must run during a run: ${command}`);
+      }
+      for (const command of [
+        `litclaude-ai litgoal native-worker --condition "all tests pass" --mode bg --execute --json`,
+        `litclaude-ai litgoal record-evidence --criterion criterion-1 --inputs ${join(outside, "secret.txt")} --json`,
+        `litclaude-ai litgoal status ${outside}`,
+        "litclaude-ai litgoal status --json; rm -rf src",
+        `litclaude-ai start-work-next --session-id session-root --root ${outside} --json`,
+        `node ${scaffold} plan-slug`,
+        `node ${scaffold} --check ${join(outside, "plan.md")}`,
+        `node ${copy} --check plans/approved.md`,
+      ]) {
+        const output = parse(run(command));
+        assert.equal(output.hookSpecificOutput.permissionDecision, "deny", command);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   it("lets the lifecycle's own pause call through with an outside target, and the lifecycle still refuses a forbidden action", () => {
     const root = fixtureRoot();
     const outside = fixtureRoot();
