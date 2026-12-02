@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.76 - 2026-12-02
+
 - A run's guard now lets the plugin's own helpers through that a skill asks for in the middle of a run: `litclaude-ai litgoal` (status, criteria, create-goals, record-evidence, checkpoint, steer, record-review-blockers, unknown), `litclaude-ai start-work-next`, and review-work's `node <plugin>/scripts/scaffold-plan.mjs --check <plan>`. They used to be parked as steps that only `lit approve x` could run. Only the plugin's own file or the bare name counts: a copy of the script elsewhere, `litgoal native-worker`, `--inputs` and `--reviewed` paths, `--root`, and any path outside the grants still park. The LIT card's `workflow-stage` marker already ran during a run and still does.
 
 ## 1.0.75 - 2026-12-02
