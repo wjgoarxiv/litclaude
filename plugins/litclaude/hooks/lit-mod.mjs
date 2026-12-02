@@ -61,6 +61,15 @@ import {
 
 const PANE = "lit-evidence";
 const POLL_MS = 2000;
+// The 2 s tick refreshes every time only while something can move without an event (pollBusy). A quiet session refreshes
+// once per IDLE_POLL_MS (events still refresh at once), and after a slow refresh the next one waits SLOW_FACTOR times
+// as long, up to MAX_POLL_MS: on a slow filesystem (WSL `/mnt/c`) the reads alone used to fill every tick.
+export const IDLE_POLL_MS = 15_000;
+const MAX_POLL_MS = 30_000;
+const SLOW_FACTOR = 4;
+// The agent states that keep the busy rate: the same ones view.mjs watches for a stalled lane.
+const BUSY_AGENT = new Set(["running", "pending", "waiting"]);
+const EVENT_GRACE_MS = 10_000;
 const QUICK_REFRESH_MS = 250;
 const TABS = Object.freeze([
   { id: "goal", label: "goal", hotkey: "1" },
@@ -109,6 +118,10 @@ const createLive = (options) => ({
   exiting: false,
   clientFailed: false,
   refreshing: false,
+  // When the last refresh started and how long it took, on the session clock (pollDue).
+  refreshedAt: Number.NEGATIVE_INFINITY,
+  refreshCost: 0,
+  eventAt: Number.NEGATIVE_INFINITY,
   quickPending: false,
   paneOpen: false,
   evidenceTab: "goal",
@@ -546,6 +559,8 @@ function noteToolOutcome(live, e, outcome, now) {
 async function refresh($, live, options) {
   if (live.refreshing) return;
   live.refreshing = true;
+  const startedAt = await clockNow($);
+  if (Number.isFinite(startedAt)) live.refreshedAt = startedAt;
   try {
     const [cwd, sessionId] = await Promise.all([$.session.cwd(), $.session.id()]);
     const fresh = await readLitSnapshot(stateIo($), { cwd, sessionId, env: live.env });
@@ -580,16 +595,52 @@ async function refresh($, live, options) {
   } catch {
     // A failed read leaves the last good band in place; the next poll tries again.
   } finally {
+    const endedAt = Number.isFinite(startedAt) ? await clockNow($) : null;
+    live.refreshCost = Number.isFinite(endedAt) ? Math.max(0, endedAt - startedAt) : 0;
     live.refreshing = false;
   }
+}
+
+// The session clock, or null when the host's clock fails; the poll then refreshes as it always did.
+async function clockNow($) {
+  try {
+    const now = await $.clock.now();
+    return Number.isFinite(now) ? now : null;
+  } catch {
+    return null;
+  }
+}
+
+// Whether anything the card or the pane follows can move without an event of this session: the main loop working, a
+// subagent of its own, another session or herdr lane of the project running, the evidence pane open, or the grace
+// after an event (a Stop hook may write its state after the quick refresh read it).
+export function pollBusy(live, now) {
+  const running = (threads) => (threads ?? []).some((thread) => thread.state === "running");
+  return live.isWorking
+    || live.paneOpen
+    || now - live.eventAt < EVENT_GRACE_MS
+    || live.agents.some((agent) => BUSY_AGENT.has(agent.status))
+    || running(live.model?.threads?.others)
+    || running(live.model?.threads?.herdrLanes);
+}
+
+// Whether the 2 s tick should refresh now. A quiet session waits IDLE_POLL_MS (events still refresh at once); a slow
+// refresh stretches the wait either way.
+function pollDue(live, now) {
+  const busy = pollBusy(live, now);
+  const wait = Math.min(MAX_POLL_MS, Math.max(busy ? POLL_MS : IDLE_POLL_MS, SLOW_FACTOR * live.refreshCost));
+  // A tick may land a little early on the host's timer; a quarter tick of slack keeps the busy rate at every tick.
+  return now - live.refreshedAt >= wait - POLL_MS / 4;
 }
 
 function refreshSoon($, live, options) {
   if (live.quickPending) return;
   live.quickPending = true;
-  $.clock.after(QUICK_REFRESH_MS, () => {
+  $.clock.after(QUICK_REFRESH_MS, async () => {
     live.quickPending = false;
-    void refresh($, live, options);
+    const now = await clockNow($);
+    if (now !== null) live.eventAt = now;
+    await refresh($, live, options);
   });
 }
 
@@ -626,8 +677,9 @@ export const register = (on, options) => {
     live.lookSet = await setLook($, live);
     await $.command.register({ name: PANE, description: "Show LitClaude goal criteria, evidence, lanes and gates in a pane" });
     await refresh($, live, options);
-    $.clock.every(POLL_MS, () => {
-      void refresh($, live, options);
+    $.clock.every(POLL_MS, async () => {
+      const now = await clockNow($);
+      if (!Number.isFinite(now) || pollDue(live, now)) await refresh($, live, options);
     });
     return next(e);
   });
