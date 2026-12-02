@@ -650,6 +650,18 @@ describe("Claude hook runner", () => {
     assert.doesNotMatch(loop, /READY_TO_PASTE/u, "the mod sets a lit-loop goal; nothing is pasted");
   });
 
+  it("D-D: a goal objective that contains the word lit keeps the whole objective", () => {
+    const result = runHook("user-prompt-submit", {
+      hook_event_name: "UserPromptSubmit",
+      prompt: "litgoal set a goal: node hello.js prints hello lit. Record the goal and its check, then stop.",
+      cwd: root,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    assert.doesNotMatch(context, /objective is complete: [.\s]/u, "no objective that starts with punctuation");
+    assert.match(context, /objective is complete: set a goal: node hello\.js prints hello lit\./u);
+  });
+
   it("adds honest native-goal degraded guidance for goal-bearing routes", () => {
     for (const prompt of [
       "lit implement a long-running migration",

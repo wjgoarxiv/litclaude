@@ -94,7 +94,7 @@ when exactly one plan is open; with several, the hook lists them and starts
 nothing.
 
 Initialize and mutate durable work only through
-`litclaude-ai start-work <init|status|progress|pre-tool-use|pause|cancel|complete>`. The
+`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" start-work <init|status|progress|pre-tool-use|pause|cancel|complete>`. The
 runtime owns schema-3 `.litclaude/boulder.json`, the reconciled start-work
 ledger, monotonic revisions, active work/session checks, canonical roots,
 semantic action/root grants, idempotency, locking, and bounded compaction.
@@ -154,7 +154,7 @@ grants authority. Subagent lifecycle hooks bind root-session, child-lane, and
 Claude-owned worktree identity, and active lanes gate completion. A lane that
 stops inside a nested checkout still finalizes on the run it started in. A lane
 active for 30 minutes with no stop is named in the Stop continuation with its
-close command, `litclaude-ai start-work lane-finalize --work-id <id> --lane
+close command, `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" start-work lane-finalize --work-id <id> --lane
 <agent-id> --session-id <owner>`, which only the owner session may run, and only
 on a lane active for 30 minutes; nothing finalizes a lane silently. Allowed tool calls from the owner and its lanes count
 as activity (one state write a minute at most), so a busy run never looks idle

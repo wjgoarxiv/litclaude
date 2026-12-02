@@ -585,6 +585,20 @@ describe("F2 fix round 1", async () => {
     assert.deepEqual(parkedCommands(root).map(({ command }) => command), ["touch no-row.txt"], "a step with no row stays");
   }));
 
+  it("D-OC7: a step whose call names its row is parked under that row, not the first open one", withProject(["- [ ] 1. First", "- [ ] 2. Second", "- [ ] 3. Third"], (root) => {
+    assert.equal(init(root).status, 0);
+    const named = (command, description) => parse(runHook("pre-tool-use", root, {
+      session_id: "owner", prompt_id: "p", stop_hook_active: false, tool_use_id: `t-${command}`, tool_name: "Bash", tool_input: { command, description },
+    }));
+    named("touch for-row-three.txt", "Row 3: create the marker");
+    named("touch for-row-nine.txt", "Row 9: a row the plan does not have");
+    bash(root, "touch no-hint.txt");
+    const rows = Object.fromEntries(parkedCommands(root).map(({ command, row }) => [command, row]));
+    assert.equal(rows["touch for-row-three.txt"], "3. Third");
+    assert.equal(rows["touch for-row-nine.txt"], "1. First", "an unknown row number falls back to the next open row");
+    assert.equal(rows["touch no-hint.txt"], "1. First", "no hint falls back to the next open row");
+  }));
+
   it("round 2 N1: package scripts and runners are X, whatever their body says", withProject(undefined, (root) => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-n1-")));
     try {

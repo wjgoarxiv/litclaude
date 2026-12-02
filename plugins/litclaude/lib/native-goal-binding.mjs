@@ -64,7 +64,7 @@ export const buildNativeGoalBindingGuidance = ({ objective, activeGoal } = {}) =
   const activeObjective = activeGoalObjective(activeGoal);
   const activeStatus = typeof activeGoal?.status === "string" ? activeGoal.status.toLowerCase() : "";
 
-  if (!normalizedObjective) {
+  if (!/[\p{L}\p{N}]/u.test(normalizedObjective)) {
     return {
       status: "blocked-missing-objective",
       message: "Native goal binding attempt: BLOCKED: missing objective. Provide one outcome-shaped objective with checkable evidence; keep the durable `litgoal` ledger authoritative until Claude Code exposes a supported programmatic goal surface.",

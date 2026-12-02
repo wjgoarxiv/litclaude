@@ -147,7 +147,8 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.match(message, /^2\. \[X\] `git tag v10`$/mu);
     const afterProbe = context.split("\n\n")[1] ?? "";
     assert.ok(afterProbe.startsWith(lead), afterProbe);
-    assert.match(context, /Open your reply/u);
+    assert.doesNotMatch(context, /Open your reply/u, "D-GV2: the user already sees the summary as the hook message");
+    assert.match(context, /already sees this summary[^.]*do not repeat it/u);
   }));
 
   it("a failed step is reported as failed, taken off the list, and the ones after it as not run", withProject(undefined, (root) => {

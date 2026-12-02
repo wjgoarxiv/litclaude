@@ -265,8 +265,10 @@ When ready, tell the user to run `/litclaude:lit-plan` with the Lit Crucible pac
 as the planning input. Do not start implementation from this skill.
 
 Record the verdict for the LIT card's workflow map with
-`litclaude-ai workflow-stage main plan --verdict crucible=pass` for READY or
+`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" workflow-stage main plan --verdict crucible=pass` for READY or
 `--verdict crucible=fail` for BLOCKED; the packet stays the record of substance.
+`${CLAUDE_PLUGIN_ROOT}` is the plugin folder that holds this skill (the Bash tool leaves it unset, so
+write its absolute path when this file came from Read); a bare `litclaude-ai` on `PATH` can be an older global copy.
 
 ## Completion Checklist
 

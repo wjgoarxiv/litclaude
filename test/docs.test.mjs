@@ -1064,3 +1064,15 @@ test("ordinary skills cannot move output-channel declarations into lazy referenc
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+test("D-K: skills that run in any project do not name LitClaude's own test files as the command", async () => {
+  for (const skill of ["lit-code", "lit-loop", "debugging", "rules"]) {
+    const body = await text(`plugins/litclaude/skills/${skill}/SKILL.md`);
+    assert.doesNotMatch(body, /node --test test\/|`test\/hooks\.test\.mjs`/u, skill);
+  }
+});
+
+test("D-E: lit-plan says the consent binds only the grant lines and an empty set stores the empty-text digest", async () => {
+  const body = await text("plugins/litclaude/skills/lit-plan/SKILL.md");
+  assert.match(body, /consent binds only the `Run charter:` and `Scope roots:` lines[\s\S]{0,120}digest\s+of empty text/iu);
+});

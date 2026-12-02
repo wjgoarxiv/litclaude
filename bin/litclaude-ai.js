@@ -1658,7 +1658,8 @@ const printLspDiagnostics = (pluginPath, registry) => {
   process.stdout.write(`LITCLAUDE_LSP_SERVERS: ${litClaudeServers.join(", ") || "none"}\n`);
 
   for (const server of litClaudeServers) {
-    const command = config[server]?.command?.[0];
+    const declared = config[server]?.command;
+    const command = typeof declared === "string" ? declared : declared?.[0];
     if (command && !commandExists(command)) {
       process.stdout.write(`LITCLAUDE_LSP_WARNING: ${server} requires ${command}; use Skill(lsp-setup) to install and verify it, or remove that server from .lsp.json\n`);
     }

@@ -41,6 +41,14 @@ describe("native goal binding guidance", () => {
     assert.doesNotMatch(result.message, /automatically (submit|invoke|type)/iu);
   });
 
+  it("treats an objective with no letter or digit as missing", () => {
+    for (const objective of [".", " . ", "...", "-- ,"]) {
+      const result = buildNativeGoalBindingGuidance({ objective });
+      assert.equal(result.status, "blocked-missing-objective", objective);
+      assert.equal(result.command, undefined, objective);
+    }
+  });
+
   it("does not clobber a different active native goal without explicit replacement", () => {
     const result = buildNativeGoalBindingGuidance({
       objective: "ship native goal binding",

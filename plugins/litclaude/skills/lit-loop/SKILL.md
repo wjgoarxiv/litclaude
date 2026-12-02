@@ -297,8 +297,8 @@ The LIT card's workflow map follows the steps on its own: LitClaude's hooks move
 it to RED when a test file is written, GREEN when the code changes after that,
 VERIFY when the tests run and RECORD when `litgoal record-evidence` runs. For a
 step they cannot see (REVIEW, SURFACE, CLEAN), record it with
-`litclaude-ai workflow-stage loop <STEP> --n <criterion number> --total <criteria>`
-(for example `litclaude-ai workflow-stage loop SURFACE --n 2 --total 5`). The
+`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" workflow-stage loop <STEP> --n <criterion number> --total <criteria>`
+(the plugin's own bin by path, as `${CLAUDE_PLUGIN_ROOT}` above; a bare `litclaude-ai` on `PATH` can be an older global copy; for example `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" workflow-stage loop SURFACE --n 2 --total 5`). The
 record only moves the card; it is not evidence and never replaces the ledger entry.
 
 ## Adversarial Classes
@@ -429,8 +429,8 @@ measurements when relevant, dirty state preserved, cleanup receipt, and residual
 risk. The reader-facing answer projects only result, material risk, required
 action, and requested detail; technical or audit mode may expose the relevant
 internal fields. Avoid the vague phrase "all good". Prefer claims that can be replayed:
-`node --test test/skills.test.mjs` passed, `scan:legacy-tokens` passed, top-level
-skill corpus measured by whitespace tokens across `plugins/litclaude/skills/*/SKILL.md`,
+the project's own test command passed, the project's scanners passed, a measured count
+(for a skill corpus, whitespace tokens across the skill files),
 and no package publish, commit, tag, or version bump occurred. If any check was
 not run, say why and name the next command.
 

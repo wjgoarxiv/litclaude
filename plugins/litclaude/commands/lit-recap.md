@@ -84,10 +84,12 @@ in its recap view and start the reply with the one line
 
 Procedure:
 
-- Run `litclaude-ai rewind --recap [<session>] --lang <ko|en>` once, `ko` for a
-  Korean prompt or with no language cue, `en` with `--en` (or
-  `node <skill-root>/scripts/rewind.mjs` with the same flags when the bin is not
-  on PATH or rejects a flag). Pass a session id only when the user gave one.
+- Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" rewind --recap [<session>] --lang <ko|en>`
+  once, `ko` for a Korean prompt or with no language cue, `en` with `--en`
+  (`${CLAUDE_PLUGIN_ROOT}` is the plugin folder; the Bash tool leaves it unset,
+  so write its absolute path; a bare `litclaude-ai` on PATH can be an older
+  global copy, so it is not used here; or `node <skill-root>/scripts/rewind.mjs`
+  with the same flags when the bin rejects a flag). Pass a session id only when the user gave one.
 - Print the recap it draws, exactly as drawn: per-session cards with what each
   session was asked, what it did, what waits on the user and what is next.
 - The recap is read-only: no ledger writes, no litgoal or start-work calls, no

@@ -168,8 +168,8 @@ Post-edit output is conditional, not a fixed reminder. It names only what the ed
 
 ## Evidence
 
-Rules work is verified by hook tests and real hook invocation. For this repo,
-use `test/hooks.test.mjs` and a CLI invocation of
-`plugins/litclaude/bin/litclaude-hook.js` with concrete JSON input.
+Rules work is verified by hook tests and real hook invocation. Run the project's own
+hook tests, and invoke the hook entry point directly from the command line with
+concrete JSON input.
 
 <!-- LitClaude © 2026 wjgoarxiv · MIT · github.com/wjgoarxiv/litclaude · fp:427bda236421 -->

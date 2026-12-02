@@ -26,7 +26,7 @@ const documentedCommands = () => {
   ].filter((file) => existsSync(file));
   const found = new Map();
   for (const file of files) {
-    for (const match of readFileSync(file, "utf8").matchAll(/(?:^|`)litclaude-ai ([a-z][a-z-]*)([^`\n]*)/gmu)) {
+    for (const match of readFileSync(file, "utf8").matchAll(/(?:^|`)(?:"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/)?litclaude-ai"? ([a-z][a-z-]*)([^`\n]*)/gmu)) {
       if (!found.has(match[1])) found.set(match[1], { file, command: `litclaude-ai ${match[1]}${match[2]}`.trim() });
     }
   }
@@ -70,7 +70,7 @@ test("every documented litclaude-ai subcommand resolves through the plugin's bin
     }
     // lit-crucible's verdict line, exactly as documented, writes the session's workflow stack.
     const crucible = "litclaude-ai workflow-stage main plan --verdict crucible=pass";
-    assert.ok(readFileSync(join(pluginRoot, "skills", "lit-crucible", "SKILL.md"), "utf8").includes(`\`${crucible}\``));
+    assert.ok(readFileSync(join(pluginRoot, "skills", "lit-crucible", "SKILL.md"), "utf8").includes(`\`"\${CLAUDE_PLUGIN_ROOT}/bin/${crucible.replace("litclaude-ai ", 'litclaude-ai" ')}\``));
     const words = crucible.split(" ");
     const recorded = spawnSync(words[0], words.slice(1), { cwd: project, encoding: "utf8", env: pluginPathEnv() });
     assert.equal(recorded.status, 0, recorded.stderr);

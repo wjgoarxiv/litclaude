@@ -114,6 +114,8 @@ steps and are never part of a charter. `goal-propose.mjs` prints the charter as 
 its output (`Run charter: scope …; local commits on …` or `no commits`); put that line above the
 approval question unchanged, so the user sees what `yes` grants. The charter is recorded in the run
 state by the code that starts the work; never write it into `.litclaude/boulder.json` by hand.
+The consent binds only the `Run charter:` and `Scope roots:` lines: a plan with none stores the digest
+of empty text on purpose, and editing a row or the `## Done when` check after the question does not ask again.
 
 ## Planning Contract
 

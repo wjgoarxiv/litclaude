@@ -667,7 +667,7 @@ describe("Claude-native bounded-authority host hooks", () => {
       assert.equal(stop.status, 0, stop.stderr);
       const reason = parse(stop).reason;
       assert.match(reason, /agent-lane/u);
-      assert.match(reason, /litclaude-ai start-work lane-finalize --work-id work-1 --lane agent-lane --session-id session-root/u);
+      assert.match(reason, /"[^"]*\/plugins\/litclaude\/bin\/litclaude-ai" start-work lane-finalize --work-id work-1 --lane agent-lane --session-id session-root/u, "9.133: the plugin's own bin by path");
       assert.equal(laneStatus(root).lanes["agent-lane"].status, "active", "a stuck lane is never finalized silently");
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -119,7 +119,7 @@ describe("lit-adhd routes", () => {
     for (const name of ["lit-adhd", "lit-rewind"]) {
       const text = read(join(plugin, "commands", `${name}.md`));
       assert.match(text, /Skill\(lit-adhd\)/u, name);
-      assert.match(text, /litclaude-ai rewind --verdict/u, name);
+      assert.match(text, /"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/litclaude-ai" rewind --verdict/u, name);
       assert.match(text, /--brief --detail/u, name);
       assert.match(text, /--recap/u, name);
       assert.doesNotMatch(text, /^user-invocable: false$/mu, `${name} is a live alias, not a redirect`);

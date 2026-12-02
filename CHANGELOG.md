@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `litgoal set a goal: node hello.js prints hello lit. Record the goal...` no longer cuts the objective at the word `lit` inside it. The leading activation word now decides where the objective starts, leading punctuation is dropped, and an objective with no letter or digit never becomes a `/goal` line to paste.
+- A step parked during a run is filed under the row its call names (`Row 3: ...` in the Bash description) when that row is open, not always under the first open row, so `lit skip-row N` drops the right steps. A call that names no open row keeps the old rule (the next open row).
+- `litclaude-ai doctor` no longer prints `LITCLAUDE_LSP_WARNING: typescript requires t`. It read the first letter of the `.lsp.json` command string instead of the command, so the warning was wrong whether or not the server was installed; it now names `typescript-language-server`.
+- The reply to `lit approve` no longer tells the model to open with the summary the user already sees as the hook message, so the summary is not shown twice.
+- Skills and commands that run a plugin subcommand (litgoal, start-work, workflow-stage, agent-file, and the lit-adhd, lit-rewind and lit-recap `rewind` calls) now name the plugin's own bin by path (`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai"`), as do the lane-finalize and litgoal autoloop messages the hooks print. A bare `litclaude-ai` on `PATH` can be an older global copy that rejects newer flags; the guard already lets the path form through. The lit-adhd mode contract no longer sends the model to a bare `litclaude-ai rewind`.
+- lit-code, lit-loop, debugging and rules no longer give LitClaude's own `node --test test/...` files as the command to run in whatever project the user is in; they say the project's own test command. lit-plan says the approval consent binds only the `Run charter:` and `Scope roots:` lines, and a plan with none stores the digest of empty text on purpose.
+
 ## 1.0.76 - 2026-12-02
 
 - A run's guard now lets the plugin's own helpers through that a skill asks for in the middle of a run: `litclaude-ai litgoal` (status, criteria, create-goals, record-evidence, checkpoint, steer, record-review-blockers, unknown), `litclaude-ai start-work-next`, and review-work's `node <plugin>/scripts/scaffold-plan.mjs --check <plan>`. They used to be parked as steps that only `lit approve x` could run. Only the plugin's own file or the bare name counts: a copy of the script elsewhere, `litgoal native-worker`, `--inputs` and `--reviewed` paths, `--root`, and any path outside the grants still park. The LIT card's `workflow-stage` marker already ran during a run and still does.

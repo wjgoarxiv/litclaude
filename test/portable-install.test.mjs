@@ -701,6 +701,7 @@ describe("portable LitClaude install layout", () => {
 
       assert.equal(doctor.status, 0, doctor.stderr);
       assert.match(doctor.stdout, /LITCLAUDE_LSP_SERVERS: typescript/u);
+      assert.match(doctor.stdout, /LITCLAUDE_LSP_WARNING: typescript requires typescript-language-server;/u, "the command name, not its first letter");
       assert.match(doctor.stdout, /EXTERNAL_LSP_WARNING: rust-analyzer-lsp@claude-plugins-official requires rust-analyzer/u);
       assert.match(doctor.stdout, /EXTERNAL_LSP_WARNING: pyright-lsp@claude-plugins-official requires pyright-langserver/u);
       assert.match(doctor.stdout, /EXTERNAL_LSP_WARNING: gopls-lsp@claude-plugins-official requires gopls/u);

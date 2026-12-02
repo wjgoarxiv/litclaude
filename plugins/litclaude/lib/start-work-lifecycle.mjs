@@ -1239,6 +1239,9 @@ const classifyNodeScriptWords = (args, cwd) => {
   return canonicalBashTargets(cwd, [cwd, script.text, ...paths], "execute");
 };
 
+// The plugin's own bin by path, for commands this runtime tells the model to run: a bare `litclaude-ai`
+// on PATH can be an older global copy.
+const OWN_CLI = fileURLToPath(new URL("../bin/litclaude-ai", import.meta.url));
 const LITCLAUDE_CLI_NAMES = new Set(["litclaude-ai", "litclaude"]);
 const START_WORK_SELF_MOVES = new Set(["progress", "complete", "cancel", "lane-finalize"]);
 
@@ -2020,10 +2023,13 @@ const parkedCommandMessage = (boundary, work) => {
   const wayOut = boundary.irreversible ? "" : ` If an allowed form does the same job, use that now; the guard verifies ${BASH_WAY_OUT}`;
   return `LitClaude start-work run ${work.work_id} (${work.plan_name}) parked this command, so it did not run (${boundary.reason}): ${shown}. ${how} Parked; continue with the next row, and add a \`BLOCKED: <reason>\` line under a row that cannot finish without it. Do not stop to ask.${wayOut}`;
 };
-// The row a step is parked under: the plan's next open row at that moment, so `lit skip-row N` drops only its steps.
-const parkedRow = (work) => {
+// The row a step is parked under, so `lit skip-row N` drops only its steps: the open row the call's own
+// description names (`Row 3: ...`), else the plan's next open row at that moment.
+const parkedRow = (work, input = null) => {
   try {
-    const row = readPlanProgress(work.active_plan).next_task;
+    const named = /\brow\s+#?(\d{1,4})\b/iu.exec(typeof input?.tool_input?.description === "string" ? input.tool_input.description : "")?.[1];
+    const open = named ? parsePlanTaskRows(readCanonicalPlanText(work.active_plan)).find(({ checked, text }) => !checked && new RegExp(`^${named}\\.\\s`, "u").test(text)) : null;
+    const row = open ? open.text : readPlanProgress(work.active_plan).next_task;
     return row ? { row } : {};
   } catch {
     return {};
@@ -2072,7 +2078,7 @@ const parkCommand = (canonicalRoot, state, work, input, cwd, askedTier, reason, 
     ...(hold ? { hold_reason: hold } : {}),
     ...(messageFile ? { message_file: messageFile } : {}),
     ...(askedTier === "X" ? { irreversible: true } : {}),
-    ...parkedRow(work),
+    ...parkedRow(work, input),
     origin_session_id: input.session_id,
     origin_prompt_id: typeof input.prompt_id === "string" ? input.prompt_id : null,
     origin_tool_use_id: typeof input.tool_use_id === "string" ? input.tool_use_id : null,
@@ -2768,7 +2774,7 @@ const ownerToolDecision = (canonicalRoot, state, work, input) => {
     boundary_id: boundaryId,
     action: classified.action,
     root: targetRoot,
-    ...parkedRow(work),
+    ...parkedRow(work, input),
     origin_session_id: input.session_id,
     origin_prompt_id: originPromptId,
     origin_tool_use_id: typeof input.tool_use_id === "string" ? input.tool_use_id : null,
@@ -3273,7 +3279,7 @@ export const handleStartWorkStop = (root, input) => {
     if (decision !== "continue" && shownBefore && !(decision === "wrap-up" && refusedStores)) return { handled: false, output: null };
 
     const stuckNote = stuck.length
-      ? ` ${stuck.slice(0, 5).map(({ agent_id: id, agent_type: type }) => `Lane ${clipText(id)} (${clipText(type)}) has run 30+ min with no stop; if it is finished or gone, close it with \`litclaude-ai start-work lane-finalize --work-id ${work.work_id} --lane ${clipText(id)} --session-id ${input.session_id}\`.`).join(" ")}`
+      ? ` ${stuck.slice(0, 5).map(({ agent_id: id, agent_type: type }) => `Lane ${clipText(id)} (${clipText(type)}) has run 30+ min with no stop; if it is finished or gone, close it with \`"${OWN_CLI}" start-work lane-finalize --work-id ${work.work_id} --lane ${clipText(id)} --session-id ${input.session_id}\`.`).join(" ")}`
       : "";
     const parkedNote = parked.length
       ? ` Parked, not run: ${parked.slice(0, 5).map(inboxLine).join("; ")}${parked.length > 5 ? ` (+${parked.length - 5} more)` : ""}. Do not retry them; mark a row that cannot be done without one with a \`BLOCKED: <reason>\` line and carry on with the others. When nothing else is left, start your reply with \`WAITING-ON-USER:\` and stop.`

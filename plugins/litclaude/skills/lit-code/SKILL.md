@@ -617,7 +617,7 @@ Use this matrix to pick the narrowest meaningful checks:
 
 | Changed surface | Minimum automated check | User-facing or package probe |
 |---|---|---|
-| Skill markdown | `node --test test/skills.test.mjs` or the specific skill test | corpus count, command route, or scanner tied to the task |
+| Skill markdown | the project's own test command, or the specific skill test | corpus count, command route, or scanner tied to the task |
 | Command markdown | command/skills test plus scanner | prompt-hook or CLI route smoke when available |
 | Hook runtime | hook unit test with valid and malformed JSON | direct stdin smoke matching Claude Code event shape |
 | MCP helper | runtime test for request/response contract | CLI or MCP call with JSON evidence |

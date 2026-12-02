@@ -1212,7 +1212,7 @@ test("the prompt and Skill hooks push a stack frame, and each skill tells the mo
   }
   const skills = new URL("../plugins/litclaude/skills/", import.meta.url);
   for (const [skill, call] of [["review-work", "workflow-stage main review --verdict"], ["lit-loop", "workflow-stage loop"], ["lit-crucible", "workflow-stage main plan --verdict crucible="]]) {
-    assert.match(readFileSync(new URL(`${skill}/SKILL.md`, skills), "utf8"), new RegExp(`litclaude-ai ${call}`, "u"), skill);
+    assert.match(readFileSync(new URL(`${skill}/SKILL.md`, skills), "utf8"), new RegExp(`/bin/litclaude-ai" ${call}`, "u"), skill);
   }
 });
 

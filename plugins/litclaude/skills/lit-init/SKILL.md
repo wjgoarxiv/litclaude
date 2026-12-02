@@ -270,7 +270,9 @@ trim to the size limits, verify telegraphic style. Mark "review" completed.
 
 ## Phase 5 — LitFamily project block
 
-After the review, run `litclaude-ai agent-file project --dir <repo root>` once. It adds the short
+After the review, run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" agent-file project --dir <repo root>` once
+(`${CLAUDE_PLUGIN_ROOT}` is the plugin folder that holds this skill; the Bash tool leaves it unset, so write its
+absolute path when this file came from Read; a bare `litclaude-ai` on `PATH` can be an older global copy). It adds the short
 LitFamily project block (plans, handoff, approval and evidence conventions) between
 `<!-- litfamily:litclaude:start … -->` and `<!-- litfamily:litclaude:end -->` markers at the end of
 the root `AGENTS.md`, so the hand-written knowledge base above stays yours and the block is refreshed

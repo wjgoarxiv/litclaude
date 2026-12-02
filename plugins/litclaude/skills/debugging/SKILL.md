@@ -206,7 +206,7 @@ For LitClaude examples:
 - `printf ... | node plugins/litclaude/bin/litclaude-hook.js user-prompt-submit`
 - `npm exec --yes --package ./ -- litclaude-ai --dry-run install`
 - `CLAUDE_CONFIG_DIR=$(mktemp -d) node bin/litclaude-ai.js install`
-- `node --test test/hooks.test.mjs --test-name-pattern litwork`
+- the project's own test command, narrowed to one test name
 
 ## Root cause discipline
 

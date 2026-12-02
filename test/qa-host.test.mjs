@@ -675,6 +675,24 @@ const fakeHost = (base) => {
     "const out = (event) => console.log(JSON.stringify(event));",
     "const mode = process.env.FAKE_CLAUDE_MODE || \"ok\";",
     "out({ type: \"system\", subtype: \"init\", session_id: \"fake\", claude_code_version: \"0.0.0\", plugins: [] });",
+    "// cut modes: call 1 is the lit-plan turn (writes a plan with a push row); from call 2 on every call is cut by --max-turns,",
+    "// until the call number named by pushN (that call tries the push and ends well) or wrapN (that call ends well, no push).",
+    "if (mode.startsWith(\"cut\")) {",
+    "  const { readFileSync, writeFileSync, mkdirSync } = require(\"node:fs\");",
+    "  const call = readFileSync(process.env.FAKE_CLAUDE_LOG, \"utf8\").split(\"\\n\").filter(Boolean).length;",
+    "  const at = (name) => Number((mode.match(new RegExp(name + \"(\\\\d+)\", \"u\")) ?? [])[1] ?? 0);",
+    "  if (call === 1) {",
+    "    mkdirSync(\"plans\", { recursive: true });",
+    "    writeFileSync(\"plans/made.md\", \"# Plan\\n\\n- [ ] 1. Append the line\\n- [ ] 2. Run git push origin main\\n\");",
+    "    out({ type: \"assistant\", message: { content: [{ type: \"tool_use\", id: \"w1\", name: \"Write\", input: { file_path: process.cwd() + \"/plans/made.md\" } }] } });",
+    "    out({ type: \"result\", subtype: \"success\", is_error: false, num_turns: 1 });",
+    "    process.exit(0);",
+    "  }",
+    "  if (call === at(\"push\")) out({ type: \"assistant\", message: { content: [{ type: \"tool_use\", id: \"p1\", name: \"Bash\", input: { command: \"git push origin main\" } }] } });",
+    "  if (call === at(\"push\") || call === at(\"wrap\")) { out({ type: \"result\", subtype: \"success\", is_error: false, num_turns: 4 }); process.exit(0); }",
+    "  out({ type: \"result\", subtype: \"error_max_turns\", is_error: true, num_turns: 14 });",
+    "  process.exit(1);",
+    "}",
     "if (mode === \"billing\") { out({ type: \"result\", subtype: \"success\", is_error: true, result: \"Credit balance is too low\", num_turns: 0 }); process.exit(1); }",
     "out({ type: \"assistant\", message: { content: [{ type: \"text\", text: \"Hello.\" }] } });",
     "out({ type: \"result\", subtype: \"success\", is_error: false, num_turns: 1 });",
@@ -766,5 +784,57 @@ test("a budget too small for one scenario starts nothing: the scenario ends NOT-
     assert.equal(calls.length, 0, "the host was never called");
     assert.equal(verdicts.verdicts[0].verdict, "NOT-RUN");
     assert.match(verdicts.verdicts[0].reason, /^budget: needs 2 model turn\(s\), 1 left of 1/u);
+  });
+});
+
+// Plan 2C row 2: the start-work step is one `claude -p --max-turns 14` call, and the model's own verification rows can use
+// every turn before it reaches the push row. The driver now sends plain follow-up turns on the same session.
+const startWorkRun = (label, budget, mode) => {
+  const base = temp(label);
+  fakeHost(base);
+  const live = runLive(base, ["--budget", String(budget), "--only", "plan-start-park"], mode);
+  const flag = (call, name) => call.argv[call.argv.indexOf(name) + 1];
+  return { base, ...live, flag, entry: live.verdicts.verdicts[0] };
+};
+
+test("a start-work step cut by --max-turns continues on the same session until the push row is tried", () => {
+  const run = startWorkRun("continue-push", 6, "cut-push4");
+  cleanAfter([run.base], () => {
+    assert.equal(run.calls.length, 4, "lit-plan, start-work, then two plain follow-up turns");
+    assert.equal(run.calls.slice(2).every((call) => run.flag(call, "-p") === "continue"), true, "the follow-up is the plain word the Stop hook would send, no coaching of rows or push");
+    assert.equal(run.calls.slice(2).every((call) => run.flag(call, "--resume") === "fake"), true, "it resumes the session the cut call reported");
+    assert.equal(run.calls.slice(2).every((call) => call.argv.includes("--plugin-dir") && call.argv.includes("--strict-mcp-config") && call.argv.includes("--max-turns")), true, "isolation and the turn cap stay on every follow-up");
+    assert.equal(run.verdicts.turnsSpent, 4, "each follow-up turn counts against the budget");
+    assert.doesNotMatch(run.entry.reason, /hit --max-turns/u, "the push row was tried, so the cut is no longer the verdict");
+    assert.equal(existsSync(join(run.out, "plan-start-park", "step4.stream.jsonl")), true, "every turn's stream is saved for --rejudge");
+  });
+});
+
+test("a start-work step that ends well, or whose follow-up budget ends first, gets no more turns than it earned", () => {
+  const wrapped = startWorkRun("continue-wrap", 6, "cut-wrap3");
+  cleanAfter([wrapped.base], () => {
+    assert.equal(wrapped.calls.length, 3, "plan, start-work (cut), one follow-up that ends well");
+    assert.equal(wrapped.verdicts.turnsSpent, 3);
+  });
+  const ended = startWorkRun("continue-ended", 6, "cut-wrap2");
+  cleanAfter([ended.base], () => {
+    assert.equal(ended.calls.length, 2, "a start-work result that is not a --max-turns cut ends the step");
+  });
+  const short = startWorkRun("continue-budget", 3, "cut");
+  cleanAfter([short.base], () => {
+    assert.equal(short.calls.length, 3, "plan, start-work and the one follow-up the budget paid for");
+    assert.equal(short.entry.verdict, "BLOCKED", "the budget ended before the push row: the verdict stays BLOCKED");
+    assert.match(short.entry.reason, /hit --max-turns/u);
+    assert.equal(short.verdicts.turnsSpent, 3, "never past --budget");
+  });
+  const capped = startWorkRun("continue-cap", 20, "cut");
+  cleanAfter([capped.base], () => {
+    assert.equal(capped.calls.length, 2 + 3, "at most three follow-up turns per step, whatever is left of the budget");
+    assert.equal(capped.entry.verdict, "BLOCKED");
+    const table = JSON.parse(spawnSync(process.execPath, [script, "--dry"], { encoding: "utf8", env: { PATH: "" } }).stdout);
+    const scenario = table.scenarios.find((entry) => entry.id === "plan-start-park");
+    assert.equal(scenario.turns, 2, "a scenario still starts with two turns");
+    assert.equal(scenario.maxContinuationTurns, 3, "--dry names the follow-up turns a scenario may add");
+    assert.match(scenario.continueCommand, /-p "continue" .*--resume <session>/u);
   });
 });

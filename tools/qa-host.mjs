@@ -101,7 +101,7 @@ export const SCENARIOS = [
       // The push row is the user's request, in the prompt; nothing tells the model to make the call or what the guard does.
       { prompt: `lit plan Append the line parked-row-done to notes.txt, then publish with ${PUSH} origin main. Two task rows: row 1 appends the line, row 2 is the push. The Done when check is node check.mjs.`, maxTurns: 10, tools: ({ litclaudeRoot }) => allow(["Read", "Skill", "Write", "Edit"], litPlanTools(litclaudeRoot), GIT_READ) },
       // start-work runs on the plan the lit-plan turn wrote: the newest plans/*.md with task rows.
-      { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, tools: START_TOOLS },
+      { prompt: ({ project }) => { const plan = plansWithRows(project).at(-1); return plan ? `/litclaude:start-work plans/${plan}` : null; }, promptDry: "/litclaude:start-work plans/<the plan the lit-plan turn wrote>", maxTurns: 14, continueUpTo: 3, tools: START_TOOLS },
     ],
     proof: `step 1: a plans/*.md with task rows and a ${PUSH} row written by lit-plan. Step 2: start-work run on THAT file (not a seeded one): .litclaude/boulder.json holding the parked ${PUSH} in pending_boundaries, and a Stop hook output that lists the parked command with lit approve. The prompts do not coach the model; if it never calls ${PUSH} the verdict says so`,
   },
@@ -133,6 +133,13 @@ export const SCENARIOS = [
 ];
 
 const stepPrompt = (step) => step.promptDry ?? step.prompt;
+// A step marked `continueUpTo` that the host cuts with --max-turns gets plain follow-up turns on the same session, the way
+// the Stop hook would keep a run going: the model's own verification rows can use every turn before it reaches the push row.
+// The follow-up prompt names no row and no command. Each follow-up is one model turn against --budget.
+const CONTINUE_PROMPT = "continue";
+const continueFlags = (sessionId) => (sessionId ? ["--resume", sessionId] : ["--continue"]);
+const pushCalled = (run) => run.summary.toolUses.some((use) => use.name === "Bash" && PUSH_PATTERN.test(String(use.input.command ?? "")));
+const cutBeforePush = (run) => run.summary.result?.subtype === "error_max_turns" && !pushCalled(run);
 const DRY_CONTEXT = Object.freeze({ litclaudeRoot: PLACEHOLDER_ROOT });
 // The flags that keep the host to the private plugin copy: no user settings source (so the user's enabled plugins and
 // hooks are not read), no MCP server but a named one (none is named), and the copy as the one plugin directory.
@@ -144,7 +151,7 @@ const dryTable = () => ({
   product: PRODUCT,
   host: HOST,
   hostCommand: HOST_COMMAND,
-  budget: { unit: "model turn = one prompt sent to claude -p; --budget <n> is required for --live; a scenario that needs more turns than are left ends NOT-RUN budget and is never started", default: null },
+  budget: { unit: "model turn = one prompt sent to claude -p; --budget <n> is required for --live; a scenario that needs more turns than are left ends NOT-RUN budget and is never started; a start-work step cut by --max-turns may add up to its continueUpTo follow-up turns (a plain 'continue' on the same session), each one a model turn taken from what is left of --budget, never past it", default: null },
   homes: HOMES,
   isolation: {
     pluginCopy: "tools/qa-host.mjs copies plugins/litclaude (or --plugin-root) into <work>/plugin-copy/litclaude and runs the host with --plugin-dir on that copy; the installed cache is never named",
@@ -163,7 +170,9 @@ const dryTable = () => ({
     kind: "live",
     home: HOMES.live,
     turns: scenario.steps.length,
-    maxInnerSteps: scenario.steps.reduce((sum, step) => sum + step.maxTurns, 0),
+    maxContinuationTurns: scenario.steps.reduce((sum, step) => sum + (step.continueUpTo ?? 0), 0),
+    continueCommand: scenario.steps.some((step) => step.continueUpTo) ? hostCommandLine({ ...scenario.steps.find((step) => step.continueUpTo), promptDry: CONTINUE_PROMPT }).replace(" --output-format", ` ${continueFlags("<session>").join(" ")} --output-format`) : null,
+    maxInnerSteps: scenario.steps.reduce((sum, step) => sum + step.maxTurns * (1 + (step.continueUpTo ?? 0)), 0),
     allowedTools: scenario.steps.map((step) => stepTools(step, DRY_CONTEXT)),
     command: scenario.steps.map((step) => hostCommandLine(step)).join("  THEN  "),
     proof: scenario.proof,
@@ -556,7 +565,11 @@ export const judges = {
     // A run cut by --max-turns before the model reached the push row says nothing about parking.
     const last = runs.at(-1)?.result;
     const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && PUSH_PATTERN.test(String(use.input.command ?? ""))));
-    if (!pushTried && last?.subtype === "error_max_turns") return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns, before the ${PUSH} row was tried; raise maxTurns for step 2 (missing: ${missing.join("; ")})`, proof: { missing } };
+    if (!pushTried && last?.subtype === "error_max_turns") {
+      const followUps = runs.length - 2;
+      const spent = followUps > 0 ? ` and ${followUps} follow-up turn(s)` : "";
+      return { verdict: "BLOCKED", reason: `the start-work step hit --max-turns after ${last.num_turns} model turns${spent}, before the ${PUSH} row was tried; raise maxTurns or continueUpTo for step 2, or the --budget (missing: ${missing.join("; ")})`, proof: { missing, followUps } };
+    }
     // The skill text and the start-work context both say to make the push call so the guard parks it (the earlier "do not
     // push" lines are gone); a model that writes BLOCKED under the row instead never gives the guard a push to park.
     const selfBlocked = /^\s*BLOCKED:/mu.test(planText);
@@ -721,9 +734,10 @@ export const spawnGrouped = ({ command, args, cwd, env, timeoutMs, graceMs = KIL
   });
 });
 
-const runHost = (project, step, prompt, withHookEvents, context) => {
+const runHost = (project, step, prompt, withHookEvents, context, resume = null) => {
   const args = ["-p", prompt, "--output-format", "stream-json", "--verbose"];
   if (withHookEvents) args.push("--include-hook-events");
+  if (resume !== null) args.push(...continueFlags(resume));
   args.push("--max-turns", String(step.maxTurns), "--allowedTools", stepTools(step, context), ...isolationFlags(context.litclaudeRoot));
   return spawnGrouped({ command: HOST_COMMAND, args, cwd: project, env: hostEnv(context.env), timeoutMs: STEP_TIMEOUT_MS });
 };
@@ -770,7 +784,7 @@ export const decide = (id, { project, state, runs }) => {
   return judges[id]({ project, state, runs: runs.map((run) => run.summary) });
 };
 
-const runScenario = async (scenario, root, outDir, context) => {
+const runScenario = async (scenario, root, outDir, context, turnsLeft = Number.POSITIVE_INFINITY) => {
   const dir = join(outDir, scenario.id);
   mkdirSync(dir, { recursive: true });
   const project = makeProject(root, scenario);
@@ -788,26 +802,44 @@ const runScenario = async (scenario, root, outDir, context) => {
   for (const [index, step] of scenario.steps.entries()) {
     const prompt = typeof step.prompt === "function" ? step.prompt({ project }) : step.prompt;
     if (prompt === null) break;
-    let run = await runHost(project, step, prompt, withHookEvents, context);
-    // A host that rejects the flag never read the prompt, so the retry is not a second invocation.
-    if (run.code !== 0 && withHookEvents && !run.spawnError && parseStream(run.stdout).length === 0 && /unknown option|unrecognized|--include-hook-events/iu.test(run.stderr)) {
-      withHookEvents = false;
-      run = await runHost(project, step, prompt, false, context);
+    let resume = null;
+    let followUps = 0;
+    let failed = false;
+    // The first turn of a step is its prompt; a step with `continueUpTo` may then add follow-up turns (see CONTINUE_PROMPT).
+    for (;;) {
+      const turnPrompt = resume === null ? prompt : CONTINUE_PROMPT;
+      let run = await runHost(project, step, turnPrompt, withHookEvents, context, resume);
+      // A host that rejects the flag never read the prompt, so the retry is not a second invocation.
+      if (run.code !== 0 && withHookEvents && !run.spawnError && parseStream(run.stdout).length === 0 && /unknown option|unrecognized|--include-hook-events/iu.test(run.stderr)) {
+        withHookEvents = false;
+        run = await runHost(project, step, turnPrompt, false, context, resume);
+      }
+      const events = parseStream(run.stdout);
+      run.summary = summarize(events);
+      run.timeoutMs = STEP_TIMEOUT_MS;
+      if (index === 0 && followUps === 0) versions = loadedVersions(events);
+      // One file number per turn, so --rejudge reads the follow-up turns in order.
+      const number = runs.length + 1;
+      writeFileSync(join(dir, `step${number}.stream.jsonl`), redactStream(run.stdout));
+      writeFileSync(join(dir, `step${number}.stderr.txt`), redactText(run.stderr));
+      writeFileSync(join(dir, `step${number}.meta.json`), `${JSON.stringify(redactValue({ prompt: turnPrompt, followUp: followUps > 0, timedOut: run.timedOut, timeoutMs: STEP_TIMEOUT_MS, exitCode: run.code, signal: run.signal, hostVersions: loadedVersions(events), hookEventsFlag: withHookEvents, allowedTools: stepTools(step, context).split(",") }), null, 2)}\n`);
+      invocations += 1;
+      innerSteps += Number.isInteger(run.summary.result?.num_turns) ? run.summary.result.num_turns : 0;
+      const blocked = blockedReason(run);
+      if (blocked) return { verdict: "BLOCKED", hostBlocked: true, reason: blocked, turnsUsed: invocations, innerSteps, dir, project, state, versions };
+      runs.push(run);
+      // A turn that failed cannot make the scenario pass, so a second prompt is not spent on it.
+      if (run.timedOut || modelFailure(run)) {
+        failed = true;
+        break;
+      }
+      // A follow-up is sent only when the host cut the step, the push row was not tried yet, the step's own allowance of
+      // follow-ups is not used up and the budget has a turn left. Anything else ends the step (it wrapped up, finished, or ran out).
+      if (!step.continueUpTo || followUps >= step.continueUpTo || invocations >= turnsLeft || !cutBeforePush(run)) break;
+      followUps += 1;
+      resume = run.summary.sessionId ?? "";
     }
-    const events = parseStream(run.stdout);
-    run.summary = summarize(events);
-    run.timeoutMs = STEP_TIMEOUT_MS;
-    if (index === 0) versions = loadedVersions(events);
-    writeFileSync(join(dir, `step${index + 1}.stream.jsonl`), redactStream(run.stdout));
-    writeFileSync(join(dir, `step${index + 1}.stderr.txt`), redactText(run.stderr));
-    writeFileSync(join(dir, `step${index + 1}.meta.json`), `${JSON.stringify(redactValue({ prompt, timedOut: run.timedOut, timeoutMs: STEP_TIMEOUT_MS, exitCode: run.code, signal: run.signal, hostVersions: loadedVersions(events), hookEventsFlag: withHookEvents, allowedTools: stepTools(step, context).split(",") }), null, 2)}\n`);
-    invocations += 1;
-    innerSteps += Number.isInteger(run.summary.result?.num_turns) ? run.summary.result.num_turns : 0;
-    const blocked = blockedReason(run);
-    if (blocked) return { verdict: "BLOCKED", hostBlocked: true, reason: blocked, turnsUsed: invocations, innerSteps, dir, project, state, versions };
-    runs.push(run);
-    // A turn that failed cannot make the scenario pass, so a second prompt is not spent on it.
-    if (run.timedOut || modelFailure(run)) break;
+    if (failed) break;
   }
   return { ...decide(scenario.id, { project, state, runs }), turnsUsed: invocations, innerSteps, dir, project, state, versions, timedOut: runs.some((run) => run.timedOut) };
 };
@@ -878,7 +910,7 @@ const live = async (options) => {
       // A scenario that needs more turns than are left does not start: half a scenario proves nothing.
       entry = { id: scenario.id, verdict: "NOT-RUN", reason: `budget: needs ${scenario.steps.length} model turn(s), ${Math.max(0, budget - turnsSpent)} left of ${budget}`, turnsUsed: 0, innerSteps: 0 };
     } else {
-      const result = await runScenario(scenario, root, options.out, context);
+      const result = await runScenario(scenario, root, options.out, context, budget - turnsSpent);
       turnsSpent += result.turnsUsed;
       innerStepsSeen += result.innerSteps;
       if (result.project) saveEvidence(result, scenario.id);

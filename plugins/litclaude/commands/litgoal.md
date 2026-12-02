@@ -82,7 +82,7 @@ criterion needs a scenario, a real surface, and observable evidence before it is
 complete.
 
 Prefer the package CLI for durable local state:
-`litclaude-ai litgoal create-goals`, `status`, `criteria`,
+`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal create-goals`, `status`, `criteria`,
 `record-evidence` (with `--inputs` / `--reviewed` to bind a pass to file hashes), `checkpoint`,
 `steer`, `record-review-blockers`, and `unknown add|resolve|list` for the KK/KU/UK/UU register.
 The installed alias may also be invoked as:

@@ -5,12 +5,16 @@
 // than risk a runaway loop. State lives at `.litclaude/litgoal/autoloop.json`.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { requireStateDir, STATE_WRITE_FLAG } from "../project-state-root.mjs";
 import { appendLitgoalLedger } from "./ledger.mjs";
 import { litgoalGoalsPath, litgoalLedgerPath, litgoalLockDir, litgoalStateDir } from "./paths.mjs";
 import { reopenStaleCriteria } from "./freshness.mjs";
 import { readLitgoalState, withLitgoalLock, writeLitgoalState } from "./state.mjs";
 import { openCriticalUnknowns } from "./unknowns.mjs";
+
+// The plugin's own bin by path: a bare `litclaude-ai` on PATH can be an older global copy.
+const OWN_CLI = fileURLToPath(new URL("../../bin/litclaude-ai", import.meta.url));
 
 export const litgoalAutoloopPath = (cwd = process.cwd()) => join(litgoalStateDir(cwd), "autoloop.json");
 
@@ -184,8 +188,8 @@ export const evaluateAutoloop = ({ env = {}, state, autoloopState, now = Date.no
   const reason =
     `LitClaude litgoal still active: "${state.objective}". ${remaining.length} criterion(s) not yet pass, ` +
     `${critical.length} critical unknown(s) open:\n${list}\n` +
-    `Advance each: litclaude-ai litgoal record-evidence --criterion <id> --status pass --json '{"artifact":"..."}', ` +
-    `or close an unknown with litclaude-ai litgoal unknown resolve --id <id> --evidence "...". ` +
-    `Autoloop block ${nextCount}/${AUTOLOOP_MAX_BLOCKS}. Escape: litclaude-ai litgoal checkpoint --status blocked, or LITCLAUDE_GOAL_OFF=1.`;
+    `Advance each: "${OWN_CLI}" litgoal record-evidence --criterion <id> --status pass --json '{"artifact":"..."}', ` +
+    `or close an unknown with "${OWN_CLI}" litgoal unknown resolve --id <id> --evidence "...". ` +
+    `Autoloop block ${nextCount}/${AUTOLOOP_MAX_BLOCKS}. Escape: "${OWN_CLI}" litgoal checkpoint --status blocked, or LITCLAUDE_GOAL_OFF=1.`;
   return { action: "block", reason, nextCount, firstBlockAt };
 };

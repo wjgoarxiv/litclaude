@@ -640,8 +640,9 @@ take the lane's `verdict:` line when it reports, so keep those titles and the
 fixed schema. The card names the lanes `goal` (scope/diff), `quality`
 (package/payload), `security`, `qa` (tests/evidence) and `context`
 (real-surface/docs). When you run a lane yourself without a child agent, record
-it with `litclaude-ai workflow-stage main review --verdict <lane>=<pass|fail|pending>`
-(`BLOCKED` stays `pending`). The record only draws the card; the table above
+it with `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" workflow-stage main review --verdict <lane>=<pass|fail|pending>`
+(`BLOCKED` stays `pending`; the plugin's own bin by path, as `${CLAUDE_PLUGIN_ROOT}` above, since a bare
+`litclaude-ai` on `PATH` can be an older global copy). The record only draws the card; the table above
 stays the review's evidence.
 
 ## Aggregation Rules

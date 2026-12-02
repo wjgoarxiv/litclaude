@@ -202,7 +202,7 @@ const modeContracts = {
   "lit-loop": "Mode contract: lit-loop is a durable, evidence-driven execution loop. Define checkable success criteria before coding, use RED->GREEN tests, pair tests with real-surface evidence, checkpoint progress, and stop only when verified done or BLOCKED. A user-facing web interface built or changed in the loop goes to Skill(frontend-ui-ux), whose interface probe must pass before done.",
   "lit-plan": "Mode contract: lit-plan is planning-only. Do not edit files, run mutating commands, call start-work tooling, or implement. Explore read-only, produce an approval-gated plan, then tell the user to type `go` within 30 minutes, or `/litclaude:start-work plans/<slug>.md` for execution. Persistence is mandatory: the plan must be written to `plans/<slug>.md` via `node \"${CLAUDE_PLUGIN_ROOT}/scripts/scaffold-plan.mjs\" <slug>` (then fill its `- [ ] N.` task rows) before the turn ends; the Stop hook blocks a lit-plan turn that leaves no such file behind.",
   "lit-comprehend": "Mode contract: lit-comprehend builds one self-contained explainer artifact so a human can understand agent-written work, not just know its status. SCOPE GATE FIRST: activation is not permission to build. If the invocation names the file or commit set directly — a path, a git range, a branch, a PR — start immediately. Otherwise (a bare invocation, or a prose question) you had to infer the set, so state the proposed scope, its countable size, what you excluded, and the rough cost, offer a one-sentence answer instead when the request looks like it deserves one, and WAIT for the go-ahead before reading the tree. Derive that proposal cheaply from git status, git diff --stat, and the ledger. Once approved: read the real diff, files, ledger, and cited evidence artifacts before writing any explanation; anchor on what the user already knew and explain only the delta; order the walkthrough conceptually rather than by file; retain detailed verification internally and state a decision-changing risk once in the reply; and close with an interactive quiz that shows the reader where to slow down. Write the artifact OUTSIDE the repository worktree, never git add it, and run the bundled verifier before claiming it is done. Never explain code you did not read, describe behavior you did not observe, or say the artifact exists before it does.",
-  "lit-adhd": "Mode contract: lit-adhd is a READ-ONLY cross-session brief. Run `litclaude-ai rewind` once in the view the prompt asked for and print only what it draws: no ledger writes, no litgoal or start-work calls, no file edits, no transcript reads of your own. Missing records stay `unknown`; secrets stay `[redacted]`.",
+  "lit-adhd": "Mode contract: lit-adhd is a READ-ONLY cross-session brief. Run the collector the Procedure line names once, in the view the prompt asked for, and print only what it draws: no ledger writes, no litgoal or start-work calls, no file edits, no transcript reads of your own. Missing records stay `unknown`; secrets stay `[redacted]`.",
   "start-work": "Mode contract: start-work is execution-only for an approved plan. Natural-language activation cannot switch Claude Code agents, so this hook must hand off safely instead of pretending execution started.",
   "review-work": "Mode contract: review-work selects the mode from the reviewed artifact and names it on the first line of its report. Plan review (after lit-plan, before start-work): a draft plan gets a planning-only review of whether it is complete, ordered and verifiable, returns PASS | ITERATE | NEEDS-CONTEXT, and must not implement. Work review (after lit-loop or start-work): completed work uses the five-lane review of the diff, tests and evidence: goal/constraints, real-surface QA, code quality, security, and docs/package/context readiness; PASS requires evidence from every applicable lane. Auto-pick: a named PR, diff or branch, ticked plan rows or other work signals mean work review; a plan with no ticked rows and no diff means plan review; neither means ask which. `lit review plan` or `lit review work` forces the mode.",
   litresearch: "Mode contract: litresearch grounds material findings in sources and separates established facts from hypotheses in its internal journal, keeps route traces for search/query lanes, uses natural references when useful or requested, and mentions a decision-changing uncertainty once in the reply. If the user asks for read-only or no-write research, ask before writing local journal files and use transcript-only tracking unless they approve disk writes.",
@@ -541,11 +541,12 @@ const isDiagnosticLiteralPrompt = (prompt) =>
 
 const objectiveTail = (prompt) => {
   const raw = withoutCode(prompt);
-  const match = /\blit(?:work)?\b\s*(.*)$/isu.exec(raw);
+  // The leading activation word wins, so a later `lit` inside the objective (`prints hello lit.`) cannot cut it.
+  const match = /^\s*lit(?:goal|work)?\b\s*(.*)$/isu.exec(raw) ?? /\blit(?:work)?\b\s*(.*)$/isu.exec(raw);
   const tail = (match?.[1] ?? raw).replace(
     /^\s*(?:-loop|-plan|-hijack|loop|goal|plan|workflow|dynamic\s+workflow|work)\b\s*/iu,
     "",
-  );
+  ).replace(/^[\s.:,;!?-]+/u, "");
   // A request that ends with the word (`fix the redirect lit`) carries its objective before it.
   const objective = normalizeGoalObjective(match && !tail.trim() ? raw.slice(0, match.index) : tail);
   // `lit continue` and the other resume words carry on what exists; they name no new objective.
@@ -839,7 +840,7 @@ const invocationContext = (invoked, invocation) => {
     const leftToRun = remaining.filter(({ command, hold_reason: reason }) => command && !reason);
     const leftPaths = remaining.filter(({ command }) => !command);
     const parts = [
-      summary ? `${summary} Open your reply to the user with this summary, then say what ran.` : "",
+      summary ? `${summary} The user already sees this summary above your reply; do not repeat it, only say what ran.` : "",
       granted.length ? `The user approved the parked access: ${list(granted)}; retry the calls that needed it.` : "",
       shownFirst ? "No list of parked commands had been shown to the user yet, so LitClaude ran none: it showed the list now, and the user's next answer settles it." : "",
       replayed.length ? `LitClaude ran the listed parked commands in order, each in its own folder: ${ran}.${failed ? " The last one did not succeed, so the ones after it stay parked." : ""} Do not run them again.` : "",

@@ -117,7 +117,10 @@ Before the first edit:
 ## Schema-3 code-owned bounded-authority lifecycle
 
 The runtime, not model prose, owns lifecycle transitions. Use
-`litclaude-ai start-work init|status|progress|pause|cancel|complete`; state is
+`"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" start-work init|status|progress|pause|cancel|complete`
+(`${CLAUDE_PLUGIN_ROOT}` is the plugin folder that holds this skill; the Bash tool leaves it unset, so
+write its absolute path when this file came from Read; a bare `litclaude-ai` on `PATH` can be an
+older global copy, so no call here uses it); state is
 schema-3 `.litclaude/boulder.json` plus a reconciled
 `.litclaude/start-work/ledger.jsonl`. Every accepted mutation increments one
 monotonic revision under a nonce/PID-owned bounded lock. Idempotency keys replay the
@@ -433,7 +436,7 @@ acting. Treat prior green output as stale unless the artifact path still exists
 and includes the command plus STATUS line. Never revert dirty worktree changes
 you did not make.
 
-Use `litclaude-ai start-work-next --session-id <claude-session> --json` when you need a compact continuation
+Use `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" start-work-next --session-id <claude-session> --json` when you need a compact continuation
 directive from the current `.litclaude/boulder.json` state. It prints the active plan,
 ledger, worktree when known, and the next unchecked top-level checkbox without
 mutating state. If Claude Code later exposes a stable Stop/SubagentStop plugin

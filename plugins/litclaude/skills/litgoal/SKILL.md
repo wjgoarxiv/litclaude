@@ -99,17 +99,20 @@ or handoff to another agent. The core rule is strict: a goal is not complete
 until every success criterion has observable evidence from a real surface and a
 cleanup receipt.
 
-LitClaude ships a local runtime for this workflow. Use the package CLI as the
-source of durable state:
+LitClaude ships a local runtime for this workflow. Use the plugin's own CLI as the
+source of durable state. `${CLAUDE_PLUGIN_ROOT}` is the plugin folder that holds this
+`skills/litgoal/SKILL.md`; the Bash tool leaves it unset, so when this file came from Read
+instead of the Skill tool, write that folder's absolute path in its place. A bare
+`litclaude-ai` on `PATH` can be an older global copy, so every call below names the bin by path:
 
 ```sh
-litclaude-ai litgoal create-goals --brief "<brief>" --json
-litclaude-ai litgoal status --json
-litclaude-ai litgoal criteria --json
-litclaude-ai litgoal record-evidence --criterion <id> --status pass --json '{"artifact":"...","cleanup":"..."}'
-litclaude-ai litgoal checkpoint --status complete --note "<summary>" --json
-litclaude-ai litgoal steer --kind scope --note "<evidence-backed steering>" --json
-litclaude-ai litgoal record-review-blockers --blocker "<finding>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal create-goals --brief "<brief>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal status --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal criteria --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal record-evidence --criterion <id> --status pass --json '{"artifact":"...","cleanup":"..."}'
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status complete --note "<summary>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind scope --note "<evidence-backed steering>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal record-review-blockers --blocker "<finding>" --json
 ```
 
 The executable runtime lives in `plugins/litclaude/lib/litgoal/`. Runtime
@@ -164,8 +167,8 @@ When the user explicitly wants a separate native `/goal` worker rather than the
 current TUI session, use the package CLI launcher. It is dry-run by default:
 
 ```sh
-litclaude-ai litgoal native-worker --condition "<completion condition>" --json
-litclaude-ai litgoal native-worker --condition "<completion condition>" --mode bg --name litgoal-worker --execute --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal native-worker --condition "<completion condition>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal native-worker --condition "<completion condition>" --mode bg --name litgoal-worker --execute --json
 ```
 
 This starts a separate print/background Claude Code worker whose first prompt
@@ -185,7 +188,7 @@ plugin control**, driven by this ledger — so an autonomous completion loop can
 user typing `/goal`. Opt in per goal:
 
 ```bash
-litclaude-ai litgoal create-goals --brief "<objective>" --autoloop --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal create-goals --brief "<objective>" --autoloop --json
 ```
 
 This sets `autoloop: true` on the goal. On every Stop event the LitClaude Stop hook reads
@@ -200,7 +203,7 @@ Safety (the loop can never trap a session):
   8 blocks or 30 minutes (emits `continue:false`); if the counter can't be written, the hook
   fails safe and allows stopping.
 - **Escape hatches** — `LITCLAUDE_GOAL_OFF=1` (env kill switch), or
-  `litclaude-ai litgoal checkpoint --status blocked` / `--status complete` to end the loop.
+  `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status blocked` / `--status complete` to end the loop.
 - **Stale passes reopen first** — before deciding, the hook re-hashes every input a passing
   criterion was bound to (see Evidence Freshness); a changed or missing input turns that pass
   into `stale` and the loop keeps going instead of completing.
@@ -218,10 +221,10 @@ Do these steps before implementation edits:
 
 1. Read `HANDOFF.md`, the active plan, and `.litclaude/litgoal/ledger.jsonl` when
    they exist.
-2. Run `litclaude-ai litgoal status --json`.
+2. Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal status --json`.
 3. If no state exists for the current objective, run
-   `litclaude-ai litgoal create-goals --brief "<brief>" --json`.
-4. Run `litclaude-ai litgoal criteria --json` and inspect the criterion ids.
+   `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal create-goals --brief "<brief>" --json`.
+4. Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal criteria --json` and inspect the criterion ids.
 5. Refine the working checklist so each criterion has exact expected evidence
    and one Manual-QA channel.
 
@@ -269,7 +272,7 @@ instead of silently changing the plan.
 Use `record-evidence` for exactly one criterion result:
 
 ```sh
-litclaude-ai litgoal record-evidence \
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal record-evidence \
   --criterion criterion-1 \
   --status pass \
   --json '{"artifact":".litclaude/lit-loop/evidence/criterion-1.txt","manualQa":"tmux transcript","cleanup":"tmux kill-session ...; HAS_SESSION_STATUS:1","adversarial":["malformed_input","stale_state"]}'
@@ -286,7 +289,7 @@ A file that existed when a check ran is not proof that the check is still curren
 to the files it was observed on:
 
 ```sh
-litclaude-ai litgoal record-evidence --criterion criterion-1 --status pass \
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal record-evidence --criterion criterion-1 --status pass \
   --inputs dist/report.json,src/parser.mjs --reviewed docs/spec.md \
   --json '{"artifact":"dist/report.json"}'
 ```
@@ -305,10 +308,10 @@ completion is refused until fresh evidence is recorded.
 Reduce unknowns while the work runs, not only while it is planned:
 
 ```sh
-litclaude-ai litgoal unknown add --kind KK --text "<fact>" --source "<where it is stated>" --json
-litclaude-ai litgoal unknown add --kind KU --text "<question>" --probe "<command or check>" --critical --json
-litclaude-ai litgoal unknown resolve --id unknown-2 --evidence "<what answered it>" --json
-litclaude-ai litgoal unknown list --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal unknown add --kind KK --text "<fact>" --source "<where it is stated>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal unknown add --kind KU --text "<question>" --probe "<command or check>" --critical --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal unknown resolve --id unknown-2 --evidence "<what answered it>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal unknown list --json
 ```
 
 | Kind | Meaning | Required |
@@ -344,9 +347,9 @@ the selected Manual-QA channel for user-visible behavior.
 Use checkpoints for resumability:
 
 ```sh
-litclaude-ai litgoal checkpoint --status active --note "<progress>" --json
-litclaude-ai litgoal checkpoint --status blocked --note "<blocker>" --json
-litclaude-ai litgoal checkpoint --status complete --note "<evidence summary>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status active --note "<progress>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status blocked --note "<blocker>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status complete --note "<evidence summary>" --json
 ```
 
 The runtime must reject `--status complete` until every criterion in
@@ -359,11 +362,11 @@ is open. If completion is rejected, inspect
 Use `steer` only for evidence-backed changes in direction:
 
 ```sh
-litclaude-ai litgoal steer --kind scope --note "<what changed and why>" --json
-litclaude-ai litgoal steer --kind priority --note "<new order evidence>" --json
-litclaude-ai litgoal steer --kind blocker --note "<blocking evidence>" --json
-litclaude-ai litgoal steer --kind quality --note "<quality gate adjustment>" --json
-litclaude-ai litgoal steer --kind handoff --note "<handoff update>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind scope --note "<what changed and why>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind priority --note "<new order evidence>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind blocker --note "<blocking evidence>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind quality --note "<quality gate adjustment>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal steer --kind handoff --note "<handoff update>" --json
 ```
 
 Normal prose does not mutate durable state. Steering must explain the observed
@@ -374,7 +377,7 @@ controlled CLI error.
 
 Before final completion:
 
-1. All criteria are `pass` in `litclaude-ai litgoal criteria --json`.
+1. All criteria are `pass` in `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal criteria --json`.
 2. Targeted tests for changed behavior pass.
 3. The relevant full validation suite passes for the blast radius.
 4. Manual-QA artifacts exist for every user-facing criterion.
@@ -385,7 +388,7 @@ Before final completion:
 Only after this gate may you call:
 
 ```sh
-litclaude-ai litgoal checkpoint --status complete --note "<final evidence>" --json
+"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal checkpoint --status complete --note "<final evidence>" --json
 ```
 
 ## Recovery
@@ -393,8 +396,8 @@ litclaude-ai litgoal checkpoint --status complete --note "<final evidence>" --js
 When resuming:
 
 1. Read the handoff and ledger before doing new work.
-2. Run `litclaude-ai litgoal status --json`.
-3. Run `litclaude-ai litgoal criteria --json`.
+2. Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal status --json`.
+3. Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" litgoal criteria --json`.
 4. Reproduce the latest blocker or verify the latest pass before proceeding.
 5. Continue from the first pending or failed criterion.
 

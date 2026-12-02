@@ -89,9 +89,12 @@ collector's own next-step record under `.litclaude/adhd/`, which a following
 
 Procedure:
 
-- Run `litclaude-ai rewind --verdict --lang <ko|en>` once, `ko` for a Korean
-  prompt (or `node <skill-root>/scripts/rewind.mjs` with the same flags when the
-  bin is not on PATH or rejects a flag). For detail (`lit adhd 자세히`,
+- Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" rewind --verdict --lang <ko|en>`
+  once, `ko` for a Korean prompt (`${CLAUDE_PLUGIN_ROOT}` is the plugin folder;
+  the Bash tool leaves it unset, so write its absolute path; a bare
+  `litclaude-ai` on PATH can be an older global copy, so it is not used here; or
+  `node <skill-root>/scripts/rewind.mjs` with the same flags when the bin
+  rejects a flag). For detail (`lit adhd 자세히`,
   `lit adhd detail`) run `--brief --detail` instead; for the recap
   (`lit adhd recap [session]`) run `--recap [<session>]`. Add `--here`,
   `--since <7d|12h|30m>` or `--max <n>` only when the user asked.
