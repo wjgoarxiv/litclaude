@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.0.78 - 2026-12-02
+## 1.0.78 - 2026-12-03
 
 - `litgoal set a goal: node hello.js prints hello lit. Record the goal...` no longer cuts the objective at the word `lit` inside it. The leading activation word now decides where the objective starts, leading punctuation is dropped, and an objective with no letter or digit never becomes a `/goal` line to paste.
 - A step parked during a run is filed under the row its call names (`Row 3: ...` in the Bash description) when that row is open, not always under the first open row, so `lit skip-row N` drops the right steps. A call that names no open row keeps the old rule (the next open row).
