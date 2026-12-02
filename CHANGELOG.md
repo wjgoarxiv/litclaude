@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.77 - 2026-12-02
+
 - The LIT card no longer keeps a core busy while Claude sits idle. Its 2-second refresh re-read the state files and walked every folder up to `/` on every tick, even with nothing happening; on a slow filesystem such as WSL `/mnt/c` one idle session held about 70% of a core, and `band: "off"` did not stop it. The tick still runs every 2 seconds and refreshes every time while Claude works, a subagent runs, another session or herdr lane of the project runs, the `/lit-evidence` pane is open, or for ten seconds after any event. Otherwise a quiet session refreshes every 15 seconds; any prompt, tool call, subagent or task notification still refreshes at once. After a slow refresh the next one waits four times as long, up to 30 seconds. What the card shows is unchanged; a few idle-only changes (a background task's seconds, a done row leaving) can take up to 15 seconds to appear.
 
 ## 1.0.76 - 2026-12-02
