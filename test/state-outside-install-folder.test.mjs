@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 
 import { prepareStateDir } from "../plugins/litclaude/lib/project-state-root.mjs";
 import { readCaptureSettings } from "../plugins/litclaude/lib/wikify-knowledge.mjs";
+import { runScaffoldPlanCli } from "../plugins/litclaude/scripts/scaffold-plan.mjs";
+import { runTeamCli } from "../plugins/litclaude/skills/lit-team/scripts/team.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(repoRoot, "plugins", "litclaude", "bin", "litclaude-hook.js");
@@ -125,3 +127,44 @@ test("prepareStateDir refuses a state folder inside an install folder and create
 function folderOf(base) {
   return installFolders["a host cache version folder"](base);
 }
+
+// The two model-run scripts that create `.litclaude/` themselves must refuse inside an install folder.
+for (const [name, folder] of Object.entries(installFolders)) {
+  test(`lit-team init inside ${name} creates no .litclaude there`, () => {
+    const base = scratch();
+    const install = folder(base);
+    mkdirSync(install, { recursive: true });
+    writeFileSync(join(install, "package.json"), "{}\n");
+    const before = listing(base);
+    const out = [];
+    const err = [];
+    const io = { stdout: { write: (t) => out.push(t) }, stderr: { write: (t) => err.push(t) } };
+    assert.notEqual(runTeamCli(["init", "--name", "guarded"], io, install), 0, out.join(""));
+    assert.match(err.join(""), /inside the plugin install folder/u);
+    assert.deepEqual(listing(base), before);
+  });
+
+  test(`scaffold-plan inside ${name} creates no .litclaude or plan there`, async () => {
+    const base = scratch();
+    const install = folder(base);
+    mkdirSync(install, { recursive: true });
+    writeFileSync(join(install, "package.json"), "{}\n");
+    const before = listing(base);
+    await assert.rejects(
+      runScaffoldPlanCli(["node", "scaffold-plan.mjs", "guarded-plan", "--clear"], install),
+      /inside the plugin install folder/u,
+    );
+    assert.deepEqual(listing(base), before);
+  });
+}
+
+test("lit-team init and scaffold-plan still work in an ordinary project", async () => {
+  const base = scratch();
+  const project = join(base, "project");
+  mkdirSync(join(project, ".git"), { recursive: true });
+  const io = { stdout: { write: () => {} }, stderr: { write: () => {} } };
+  assert.equal(runTeamCli(["init", "--name", "ok"], io, project), 0);
+  assert.equal(await runScaffoldPlanCli(["node", "scaffold-plan.mjs", "ok-plan", "--clear"], project), 0);
+  assert.ok(listing(base).includes("project/.litclaude/teams"));
+  assert.ok(listing(base).includes("project/.litclaude/drafts"));
+});

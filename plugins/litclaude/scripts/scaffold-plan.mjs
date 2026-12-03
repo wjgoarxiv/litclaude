@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { MATRIX_COLUMNS, ORCHESTRATION_PARTS, SINGLE_LANE_LINE, checkPlanOrchestration } from "../lib/plan-orchestration.mjs";
 import { describeScopePath, uncoveredScopePaths } from "../lib/plan-scope-roots.mjs";
 import { parsePlanTaskRows, planLinesOutsideFences } from "../lib/plan-task-rows.mjs";
-import { ensureStateDirIgnored, resolveProjectStateRoot } from "../lib/project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "../lib/project-state-root.mjs";
 import { readRegularStable, samePathIdentity } from "../lib/secure-path-read.mjs";
 
 /** Canonical plan section headers, in order. */
@@ -897,6 +897,7 @@ export async function scaffold(cwd, { slug, intent, reset = false, force = false
   try {
     const draftRel = join(DRAFT_ROOT, "drafts", `${slug}.md`);
     const draftTarget = resolveSafePlanPath(cwd, draftRel);
+    if (insideInstallFolder(draftTarget)) throw new Error("refused: plan state path is inside the plugin install folder");
     const pairLockPath = join(dirname(draftTarget), `${slug}.pair.lock`);
     const { workspaceRoot } = inspectWorkspaceDirectory(cwd);
     assertContainedPath(workspaceRoot, dirname(pairLockPath), `refused: path escapes the workspace root: ${pairLockPath}`);

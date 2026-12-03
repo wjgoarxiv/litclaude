@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A session started inside LitClaude's own install folder (a Claude Code cache version, the compatibility copy under `~/.litclaude/litclaude-ai/<version>`, or the folder `CLAUDE_PLUGIN_ROOT` names) no longer writes `.litclaude/` there. A `.litclaude/` with liveness and workflow-stack records inside a cache version made the installed tree differ from its receipt, so `litclaude-ai update` stopped with `INSTALL_OWNERSHIP_CONFLICT` on that folder. Install, update and uninstall now also treat a `.litclaude/` that holds only a `.gitignore`, `liveness/*.json` and `workflow-stack/*.json` as LitClaude's own run state: they skip it, and a same-version reinstall removes it. Any other file there, a nested folder, a symlink, or a `.litclaude` that is not a folder still stops the command.
+- A session started inside LitClaude's own install folder (a Claude Code cache version, the compatibility copy under `~/.litclaude/litclaude-ai/<version>`, the marketplace copy under `~/.litclaude/marketplaces/litclaude-ai`, or the folder `CLAUDE_PLUGIN_ROOT` names) no longer writes `.litclaude/` there. `lit-team` and `scaffold-plan` refuse to create their state in those folders too. A `.litclaude/` with liveness and workflow-stack records inside a cache version made the installed tree differ from its receipt, so `litclaude-ai update` stopped with `INSTALL_OWNERSHIP_CONFLICT` on that folder. Install, update and uninstall now also treat a `.litclaude/` that holds only a `.gitignore`, `liveness/*.json` and `workflow-stack/*.json` as LitClaude's own run state: they skip it, and a same-version reinstall removes it. Any other file there, a nested folder, a symlink, or a `.litclaude` that is not a folder still stops the command.
 
 ## 1.0.78 - 2026-12-03
 

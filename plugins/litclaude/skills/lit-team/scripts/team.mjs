@@ -38,7 +38,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { acquireOwnerLock, OwnerLockError, releaseOwnerLock } from "../../../lib/owner-lock.mjs";
-import { ensureStateDirIgnored, resolveProjectStateRoot } from "../../../lib/project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "../../../lib/project-state-root.mjs";
 import { pathIdentity, samePathIdentity } from "../../../lib/secure-path-read.mjs";
 
 const MIN_MEMBERS = 2;
@@ -89,6 +89,7 @@ const isSameOrChildPath = (parentPath, childPath) => {
 
 const safeDirectory = (cwd, components, { create }) => {
   const root = resolveProjectStateRoot(cwd);
+  if (create && insideInstallFolder(root)) throw new TeamError("team state path is inside the plugin install folder", 65);
   const rootStats = lstatSync(root);
   if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) throw new TeamError("workspace root is not a safe directory", 65);
   const realRoot = realpathSync.native(root);
