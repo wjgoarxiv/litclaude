@@ -837,6 +837,25 @@ again." once. The answers follow one per line under "Answer with one of:". A rep
 steps, so a step parked after the list was drawn, or one past the first 8 of its tier, stays parked for the
 next list. Whatever is still parked after an answer is listed again.
 
+A full list refuses only a call that would have been parked. Plain reads, `node -v` and `node --version`, the
+plugin's own `scaffold-plan.mjs --check <plan>` and `goal-propose.mjs plans/<slug>.md`, and the run's own
+`start-work status|progress|cancel|complete` (and `pause` by the bare `litclaude-ai` name) run whatever the
+list holds, so a finished run can be closed by hand. `goal-propose.mjs` may run the plan's `## Done when` check
+once, so it is an execute and passes only for a plan inside the project whose check would itself run under the
+guard now; a plan whose check would park (`node ../x.js`, `npm run release`) keeps the call parked. It also
+records the goal question, which the user's next whole-prompt `yes` answers, as it does outside a run.
+`scaffold-plan.mjs <slug>` (it writes a new plan) stays parked.
+
+A `&&` chain of plain reads (`git status`, `git branch`, `git rev-parse`, `git remote get-url <name>`, an `echo`
+label) with exactly one `git ls-remote [--heads|--tags|--refs|-q|--exit-code] <remote name>` is the check a push row
+opens with. It parks as a [B] step (not an outward [X] one, so it does not hold a finished run open), and the park
+reply tells the model to go on with the next step of the row. The whole text is proved when it is parked and again
+before `lit approve` replays it, so the replay runs nothing beyond it; a URL, `ext::`, `--upload-pack`, `-c`, a
+second operand, a second `ls-remote`, a fetch, a push or any other step keeps the [X] verdict.
+
+`start-work complete` (and `progress`, `pause`, `cancel`) names every missing flag in one error and, with an
+active run, the work id, session id and revision it would accept.
+
 Trust boundary: anything that can type into the user's own Claude Code prompt is treated as the user, the
 same trust Claude Code's own permission prompts have, so no message tells another session or a pane tool to
 answer a run's inbox, and `lit approve x` counts only as the exact whole prompt. Relayed teammate messages

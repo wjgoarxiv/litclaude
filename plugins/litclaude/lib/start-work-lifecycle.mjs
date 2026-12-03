@@ -975,6 +975,17 @@ export const readStartWorkStatus = (root) => {
   });
 };
 
+/** What a lifecycle mutation would accept right now (`{ workId, sessionId, revision }`), or null with no active work. */
+export const acceptedStartWorkMutation = (root) => {
+  try {
+    const state = readState(canonicalDirectory(root, "cwd root"), { optional: true });
+    const work = state?.active_work_id ? state.works[state.active_work_id] : null;
+    return work?.status === "active" ? { workId: work.work_id, sessionId: work.active_session_id, revision: work.revision } : null;
+  } catch {
+    return null;
+  }
+};
+
 const activeWorkForSession = (state, sessionId) => {
   if (!state?.active_work_id) return null;
   const work = state.works[state.active_work_id];
@@ -1393,8 +1404,40 @@ const classifyBashWords = (words, cwd) => {
     && args[1].text === "--check" && PLAIN_PATH_WORD.test(args[2].text)) {
     return canonicalBashTargets(cwd, [args[2].text], "read");
   }
+  if (head.text === "node" && args.length === 1 && (args[0].text === "-v" || args[0].text === "--version")) {
+    return canonicalBashTargets(cwd, [], "read");
+  }
+  const planTool = head.text === "node" ? classifyOwnPlanTool(args, cwd) : null;
+  if (planTool) return planTool;
   if (head.text === "node") return classifyNodeScriptWords(args, cwd);
   return null;
+};
+
+// This plugin's own `goal-propose.mjs <plan.md>`, in that plain form, so a plan's goal question can be asked
+// while a run is on and whatever its parked list holds. It reads the plan, writes the goal question under
+// .litclaude/goal and may run the plan's Done-when check once, so it is an execute (or test) of the plan, the
+// project and everything that check touches, and it passes only when the plan inside the project exists and its
+// check would itself run now under the guard in this same context; any other plan keeps the old verdict (parked).
+// `--loop` and free text meet the strict checks. scaffold-plan's slug form (it writes a new plan) stays parked;
+// only its `--check` form is let through above.
+const classifyOwnPlanTool = (args, cwd) => {
+  const [script, ...rest] = args;
+  if (!script || !isOwnPluginFile(script.text, cwd, ["scripts", "goal-propose.mjs"])) return null;
+  if (rest.length !== 1 || !PLAIN_PATH_WORD.test(rest[0].text) || rest[0].text.startsWith("+")) return null;
+  const targets = canonicalBashTargets(cwd, [cwd, rest[0].text], "execute");
+  if (targets.denied) return null;
+  const [project, plan] = targets.targetRoots;
+  if (!rootCovers(project, plan)) return null;
+  let done;
+  try {
+    done = parseDoneWhen(readCanonicalPlanText(plan));
+  } catch {
+    return null;
+  }
+  if (!done.ok) return targets;
+  const check = classifyBash(done.check, cwd);
+  if (check.denied || check.chain || check.control || !["execute", "test"].includes(check.action) || sensitiveDenial(check)) return null;
+  return { ...targets, action: check.action, targetRoots: [...targets.targetRoots, ...(check.targetRoots ?? [check.targetRoot])] };
 };
 
 // A plain path word: no quote, expansion, glob, operator or leading dash.
@@ -1967,8 +2010,44 @@ const runsAlone = (work, segment, here) => {
     return false;
   }
 };
+// A `&&` chain of plain reads (git status, branch, rev-parse, remote get-url, an echo label) with exactly one
+// `git ls-remote [--heads|--tags|--refs|-q|--exit-code] <remote name>`: the check a push row opens with. It only
+// prints, so it parks as [B] and the run goes on to the push; the whole text is proved here, so what `lit approve`
+// replays is nothing beyond it. A URL, `ext::`, `--upload-pack`, `-c`, a second operand, a second ls-remote, a fetch
+// or any other step is not one, and the chain keeps its [X] verdict.
+const LS_REMOTE_FLAGS = new Set(["--heads", "--tags", "--refs", "-q", "--exit-code"]);
+const REMOTE_NAME = /^[A-Za-z0-9][\w.-]*$/u;
+const READ_CHAIN_STEPS = [
+  (words) => words[1] === "status" && words.slice(2).every((word) => /^(?:--porcelain(?:=v[12])?|-s|-sb|-b|--short|--branch)$/u.test(word)),
+  (words) => words[1] === "branch" && words.slice(2).every((word) => /^(?:--show-current|-a|-r|-v|-vv|--list|--no-color)$/u.test(word)),
+  (words) => words[1] === "rev-parse" && words.length > 2 && words.slice(2).every((word) => /^(?:--(?:abbrev-ref|short|show-toplevel|is-inside-work-tree|symbolic-full-name|verify)|[A-Za-z0-9][\w./^~@-]*)$/u.test(word)),
+  (words) => words[1] === "remote" && words[2] === "get-url" && words.length === 4 && REMOTE_NAME.test(words[3]),
+];
+const MAX_READ_CHAIN = 8;
+const lsRemoteChain = (command) => {
+  const segments = String(command).trim().split(/[ \t]+&&[ \t]+/u);
+  if (segments.length > MAX_READ_CHAIN) return false;
+  let lsRemotes = 0;
+  for (const segment of segments) {
+    const words = shellWords(segment)?.map(({ text }) => text);
+    if (!words) return false;
+    if (words[0] === "echo") {
+      if (words.length !== 2 || /^-[neE]+$/u.test(words[1]) || !/^[\w .:-]{1,60}$/u.test(words[1])) return false;
+    } else if (words[0] === "git" && words[1] === "ls-remote") {
+      const operands = words.slice(2).filter((word) => !word.startsWith("-"));
+      if (!words.slice(2).filter((word) => word.startsWith("-")).every((flag) => LS_REMOTE_FLAGS.has(flag))) return false;
+      if (operands.length !== 1 || !REMOTE_NAME.test(operands[0])) return false;
+      lsRemotes += 1;
+    } else if (words[0] !== "git" || !READ_CHAIN_STEPS.some((step) => step(words))) {
+      return false;
+    }
+  }
+  return lsRemotes === 1;
+};
+
 const localReversibleTier = (command, cwd, projectRoot, work) => {
   if (forbiddenShellCommand(command)) return "X";
+  if (lsRemoteChain(command)) return "B";
   let here = cwd;
   for (const segment of command.trim().split(/[ \t]+&&[ \t]+/u)) {
     const words = shellWords(segment)?.map(({ text }) => text);
@@ -2017,6 +2096,8 @@ const parkedCommandMessage = (boundary, work) => {
   if (boundary.hits >= 3) return `LitClaude start-work: ${shown} is already parked (asked ${boundary.hits} times); do not retry it. Parked; continue with the next row.`;
   const how = boundary.hold_reason
     ? `It is held (${boundary.hold_reason}), so it is never replayed; the user sees it in the list when the run wraps up.`
+    : boundary.tier === "B" && lsRemoteChain(boundary.command)
+      ? "It reads the remote's refs, so the guard does not run it here; it is parked as a [B] step that `lit approve` runs. Go on with the next step of the row (for example the push, which the guard parks on its own); do not wait for this one and do not stop."
     : boundary.tier === "X"
       ? "It is not a known local, reversible step (it may be irreversible or reach outside this machine), so it runs only when the user types `lit approve x` after seeing it in the list."
       : "When the run wraps up the user sees it in full, and `lit approve` runs the listed local steps in order, each in its own folder.";
@@ -3060,6 +3141,7 @@ const hasPipe = (command) => {
 };
 const outwardStep = (boundary, projectRoot) => {
   if (boundary.kind !== "command") return false;
+  if (!boundary.irreversible && boundary.tier === "B" && lsRemoteChain(boundary.command)) return false;
   const parts = shellSegments(boundary.command) ?? [boundary.command];
   const residues = parts.map(readResidue);
   const named = residues.filter((residue) => residue === null).length;

@@ -1,5 +1,6 @@
 import { resolveProjectStateRoot } from "./project-state-root.mjs";
 import {
+  acceptedStartWorkMutation,
   cancelStartWork,
   completeStartWork,
   finalizeStartWorkLane,
@@ -56,12 +57,28 @@ const integer = (args, flag) => {
   return Number.parseInt(raw, 10);
 };
 
-const commonMutation = (args) => ({
-  workId: required(args, "--work-id"),
-  sessionId: required(args, "--session-id"),
-  expectedRevision: integer(args, "--expected-revision"),
-  idempotencyKey: required(args, "--idempotency-key"),
-});
+const MUTATION_FLAGS = ["--work-id", "--session-id", "--expected-revision", "--idempotency-key"];
+
+// Every flag the command still lacks, in one error, with the values the active run would accept now.
+const assertFlagsPresent = (root, args, flags) => {
+  const missing = flags.filter((flag) => value(args, flag) === undefined);
+  if (!missing.length) return;
+  const accepted = acceptedStartWorkMutation(root);
+  const hint = accepted
+    ? `; the active run accepts --work-id ${accepted.workId} --session-id ${accepted.sessionId} --expected-revision ${accepted.revision}, with any new --idempotency-key`
+    : "";
+  throw new StartWorkCliError(`missing ${missing.join(", ")}${hint}`);
+};
+
+const commonMutation = (root, args, extraFlags = []) => {
+  assertFlagsPresent(root, args, [...MUTATION_FLAGS, ...extraFlags]);
+  return {
+    workId: required(args, "--work-id"),
+    sessionId: required(args, "--session-id"),
+    expectedRevision: integer(args, "--expected-revision"),
+    idempotencyKey: required(args, "--idempotency-key"),
+  };
+};
 
 const optionsByCommand = {
   init: new Set(["--plan", "--work-id", "--session-id", "--worktree", "--authority-root", "--grant", "--idempotency-key", "--root", "--json"]),
@@ -103,7 +120,7 @@ const execute = (root, command, args) => {
     case "status":
       return readStartWorkStatus(root);
     case "progress":
-      return recordStartWorkProgress(root, commonMutation(args));
+      return recordStartWorkProgress(root, commonMutation(root, args));
     case "pre-tool-use": {
       let input;
       try {
@@ -115,14 +132,14 @@ const execute = (root, command, args) => {
     }
     case "pause":
       return pauseStartWork(root, {
-        ...commonMutation(args),
+        ...commonMutation(root, args, ["--action", "--target-root"]),
         action: required(args, "--action"),
         targetRoot: required(args, "--target-root"),
       });
     case "cancel":
-      return cancelStartWork(root, commonMutation(args));
+      return cancelStartWork(root, commonMutation(root, args));
     case "complete":
-      return completeStartWork(root, commonMutation(args));
+      return completeStartWork(root, commonMutation(root, args));
     case "lane-finalize":
       return finalizeStartWorkLane(root, {
         workId: required(args, "--work-id"),
