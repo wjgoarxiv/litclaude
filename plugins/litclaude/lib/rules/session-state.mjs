@@ -23,7 +23,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { acquireOwnerLock, OwnerLockError, releaseOwnerLock } from "../owner-lock.mjs";
 import { POST_COMPACT_REINJECTION_BUDGET } from "./constants.mjs";
 import { pathIdentity, samePathIdentity } from "../secure-path-read.mjs";
-import { ensureStateDirIgnored, resolveProjectStateRoot } from "../project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "../project-state-root.mjs";
 
 const MAX_TRACKED_KEYS = 500;
 const MAX_STATE_BYTES = 256 * 1024;
@@ -46,6 +46,7 @@ const safeStateDirectory = (projectRoot, { create }) => {
   const root = resolveProjectStateRoot(projectRoot);
   const rootStats = lstatSync(root);
   if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) throw new Error("unsafe project root");
+  if (create && insideInstallFolder(root)) throw new Error("state directory inside the plugin install folder");
   const realRoot = realpathSync.native(root);
   let current = root;
   for (const component of [".litclaude", "rules"]) {

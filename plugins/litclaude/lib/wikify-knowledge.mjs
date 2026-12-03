@@ -25,7 +25,7 @@ import {
 } from "./secure-path-read.mjs";
 import { decodeStrictUtf8, parseStrictJson } from "./strict-json.mjs";
 import { containsSecret, URI_USERINFO_PATTERN } from "./secret-shapes.mjs";
-import { ensureStateDirIgnored, resolveProjectStateRoot } from "./project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "./project-state-root.mjs";
 
 const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
 const MAX_TEXT_BYTES = 512;
@@ -135,6 +135,7 @@ const ensurePrivateDirectory = (path) => {
     }
     return;
   }
+  if (insideInstallFolder(path)) throw new WikifyKnowledgeError("knowledge state path is inside the plugin install folder", 65);
   mkdirSync(path, { mode: 0o700 });
 };
 

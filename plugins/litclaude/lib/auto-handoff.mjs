@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 import { latestUsageTokens } from "./cache-measurement.mjs";
 import { COMPACT_FLAG, COMPACT_REMINDER, COMPACT_SELF_NOTE, MAX_HANDOFF_BYTES, hasMarker, resolveCompactSwitch, safeId } from "./mod/compact.mjs";
-import { ensureStateDirIgnored } from "./project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder } from "./project-state-root.mjs";
 
 export const AUTO_HANDOFF_FLAG = "LITCLAUDE_AUTO_HANDOFF";
 export const AUTO_HANDOFF_PERCENT = "LITCLAUDE_AUTO_HANDOFF_PERCENT";
@@ -59,6 +59,7 @@ const stateDirectory = (stateRoot, { create = false } = {}) => {
       stat = lstatSync(directory);
     } catch (error) {
       if (error?.code !== "ENOENT" || !create) throw error;
+      if (insideInstallFolder(directory)) throw new Error("state folder inside the plugin install folder");
       try {
         mkdirSync(directory, { mode: 0o700 });
       } catch (mkdirError) {

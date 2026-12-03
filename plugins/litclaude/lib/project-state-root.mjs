@@ -1,5 +1,6 @@
 import { closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { findProjectRoot } from "./rules/project-root.mjs";
 
@@ -53,15 +54,36 @@ export const ensureStateDirIgnored = (pathInsideState) => {
   }
 };
 
+const pluginRootOfThisCopy = fileURLToPath(new URL("..", import.meta.url));
+const insideFolder = (target, folder) => target === folder || target.startsWith(`${folder}${sep}`);
+
+// True for a path inside LitClaude's own install folders: a host cache version
+// (`.../plugins/cache/<marketplace>/litclaude/<version>`), the compatibility copy
+// (`.../.litclaude/litclaude-ai/<version>`), the marketplace copy (`.../.litclaude/marketplaces/litclaude-ai`), or the folder this running copy or CLAUDE_PLUGIN_ROOT names.
+// State written there makes the installed tree differ from its receipt and blocks the next update.
+export const insideInstallFolder = (path, env = process.env) => {
+  const target = resolve(path);
+  const parts = target.split(sep);
+  for (let i = 0; i < parts.length; i += 1) {
+    if (parts[i] === "plugins" && parts[i + 1] === "cache" && parts[i + 3] === "litclaude" && parts.length > i + 4) return true;
+    if (parts[i] === PROJECT_STATE_DIR && parts[i + 1] === "litclaude-ai" && /^\d+\.\d+\.\d+/u.test(parts[i + 2] ?? "")) return true;
+    if (parts[i] === PROJECT_STATE_DIR && parts[i + 1] === "marketplaces" && parts[i + 2] === "litclaude-ai") return true;
+  }
+  const roots = [pluginRootOfThisCopy, env.CLAUDE_PLUGIN_ROOT].filter((root) => typeof root === "string" && root !== "");
+  return roots.some((root) => insideFolder(target, resolve(root)));
+};
+
 // Creates `dir` inside a project's state folder one level at a time and returns false, creating
 // nothing more, when `.litclaude` or any folder below it is a symlink or not a folder: a cloned
 // repository can carry such a link, and following it would write LitClaude state anywhere the user
-// can write. Every state writer calls this before writing and gives up on false.
+// can write. It also returns false inside LitClaude's own install folders. Every state writer calls
+// this before writing and gives up on false.
 export const prepareStateDir = (dir) => {
   const target = resolve(dir);
   const parts = target.split(sep);
   const at = parts.indexOf(PROJECT_STATE_DIR);
   if (at <= 0) return false;
+  if (insideInstallFolder(target)) return false;
   try {
     mkdirSync(parts.slice(0, at).join(sep) || sep, { recursive: true });
     let current = parts.slice(0, at).join(sep) || sep;

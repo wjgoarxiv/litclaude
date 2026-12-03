@@ -473,6 +473,69 @@ test("a .in_use folder holding anything but pid-named entries is still foreign s
   assert.match(result.stderr + result.stdout, /INSTALL_OWNERSHIP_CONFLICT/u);
 });
 
+// A session whose folder sat inside the plugin cache once left LitClaude's own run state there (a `.gitignore`,
+// `liveness/` and `workflow-stack/` records), and `update` stopped on it (backlog 9.143). That state is LitClaude's
+// own, not hand-added files: it does not block, and a same-version reinstall removes it with the old tree.
+const seedOwnState = (dir) => {
+  mkdirSync(join(dir, ".litclaude", "liveness"), { recursive: true });
+  mkdirSync(join(dir, ".litclaude", "workflow-stack"), { recursive: true });
+  writeFileSync(join(dir, ".litclaude", ".gitignore"), "# Created by LitClaude: local session state, not for commits.\n*\n");
+  writeFileSync(join(dir, ".litclaude", "liveness", "s-1.json"), "{\"version\":1}\n");
+  writeFileSync(join(dir, ".litclaude", "workflow-stack", "s-1.json"), "{\"version\":1}\n");
+};
+
+test("LitClaude's own run state inside an installed cache folder does not stop install or update (9.143)", (t) => {
+  const f = fixture(t);
+  pass(f.run("install"));
+  seedOwnState(f.plugin);
+  const { nextBin, nextVersion } = newerCandidate(f);
+  pass(f.run("install", nextBin));
+  assert.equal(readlinkSync(join(f.lit, "current")), join(f.lit, "litclaude-ai", nextVersion));
+  assert.equal(existsSync(join(f.claude, "plugins/cache/litclaude-ai/litclaude", nextVersion, ".litclaude")), false, "the new tree carries none");
+  pass(f.run("uninstall", nextBin));
+});
+
+test("a same-version reinstall removes LitClaude's own run state from the cache folder", (t) => {
+  const f = fixture(t);
+  pass(f.run("install"));
+  seedOwnState(f.plugin);
+  pass(f.run("install"));
+  assert.equal(existsSync(join(f.plugin, ".litclaude")), false);
+});
+
+test("a hand-added file next to or inside the run state in a cache folder still stops install", (t) => {
+  for (const [label, add] of Object.entries({
+    "a file beside .litclaude": (dir) => writeFileSync(join(dir, "notes.txt"), "mine"),
+    "a file in .litclaude": (dir) => writeFileSync(join(dir, ".litclaude", "notes.txt"), "mine"),
+    "a file in liveness": (dir) => writeFileSync(join(dir, ".litclaude", "liveness", "notes.txt"), "mine"),
+    "a folder in workflow-stack": (dir) => mkdirSync(join(dir, ".litclaude", "workflow-stack", "sub")),
+    "another folder in .litclaude": (dir) => mkdirSync(join(dir, ".litclaude", "rules")),
+    "a symlink in liveness": (dir) => symlinkSync(join(dir, "package.json"), join(dir, ".litclaude", "liveness", "link.json")),
+  })) {
+    const f = fixture(t);
+    pass(f.run("install"));
+    seedOwnState(f.plugin);
+    add(f.plugin);
+    const result = f.run("install");
+    assert.notEqual(result.status, 0, `${label} must still stop the install`);
+    assert.match(result.stderr + result.stdout, /INSTALL_OWNERSHIP_CONFLICT/u);
+  }
+});
+
+test("a .litclaude that is a file or a symlink in a cache folder is still foreign state", (t) => {
+  for (const make of [
+    (dir) => writeFileSync(join(dir, ".litclaude"), "not a folder"),
+    (dir) => symlinkSync(dir, join(dir, ".litclaude")),
+  ]) {
+    const f = fixture(t);
+    pass(f.run("install"));
+    make(f.plugin);
+    const result = f.run("install");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr + result.stdout, /INSTALL_OWNERSHIP_CONFLICT/u);
+  }
+});
+
 // Python writes bytecode next to the scripts it runs. That cache is generated, never user data, so it must
 // not turn an installed plugin into foreign state. lit-humanizer's office-text extractor is the Python script used
 // here (the scientific-visualization scripts these tests used left with the figures family).

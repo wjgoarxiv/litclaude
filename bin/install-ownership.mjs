@@ -29,6 +29,21 @@ const isBytecodeCache = (name, value) => (value.isDirectory() && name === "__pyc
 // never remove it. Any other name inside it, or a symlink, is still reported.
 const isHostUseMarker = (path, name, value) => name === hostUseMarker && value.isDirectory()
   && readdirSync(path, { withFileTypes: true }).every((entry) => /^\d+$/u.test(entry.name) && (entry.isDirectory() || entry.isFile()));
+// A session whose folder sat inside a cache version used to leave LitClaude's own run state there:
+// `.litclaude/` holding only a `.gitignore`, `liveness/` and `workflow-stack/` records (backlog 9.143).
+// That state is LitClaude's, so ownership checks skip it and a reinstall clears it. Any other entry,
+// a symlink, or a nested folder keeps the whole `.litclaude` foreign.
+const isOwnRunState = (path, name, value) => {
+  if (name !== ".litclaude" || !value.isDirectory()) return false;
+  const regular = (file) => { const s = lstatSync(file); return s.isFile() && s.nlink === 1; };
+  return readdirSync(path).every((entry) => {
+    const next = join(path, entry);
+    if (entry === ".gitignore") return regular(next);
+    if (entry !== "liveness" && entry !== "workflow-stack") return false;
+    const folder = lstatSync(next);
+    return folder.isDirectory() && readdirSync(next).every((record) => /\.json(\.\d+\.tmp)?$/u.test(record) && regular(join(next, record)));
+  });
+};
 const conflict = (path, detail = "") => { throw new Error(`INSTALL_OWNERSHIP_CONFLICT: ${path}; use a compatible CLI or preserve this modified, foreign, or unsupported state before retrying${detail ? `. ${detail}` : ""}`); };
 const stat = (path) => {
   try { return lstatSync(path); } catch (error) { if (error.code === "ENOENT") return null; throw error; }
@@ -55,7 +70,7 @@ function treeHash(root) {
       if (!prefix && name === receiptName) continue;
       const next = join(path, name), rel = prefix ? `${prefix}/${name}` : name, value = lstatSync(next);
       if (isBytecodeCache(name, value)) continue;
-      if (!prefix && isHostUseMarker(next, name, value)) continue;
+      if (!prefix && (isHostUseMarker(next, name, value) || isOwnRunState(next, name, value))) continue;
       if (value.isDirectory()) { entries.push([rel, "directory"]); walk(next, rel); }
       else if (value.isFile() && value.nlink === 1) entries.push([rel, "file", createHash("sha256").update(readFileSync(next)).digest("hex")]);
       else conflict(next);
@@ -75,7 +90,7 @@ function detailedTree(root, { receipt = false } = {}) {
       rows.push([prefix, "directory", value.mode & 0o777]);
       for (const name of readdirSync(path).sort()) {
         if (!prefix && !receipt && name === receiptName) continue;
-        if (!prefix && isHostUseMarker(join(path, name), name, lstatSync(join(path, name)))) continue;
+        if (!prefix && [isHostUseMarker, isOwnRunState].some((skip) => skip(join(path, name), name, lstatSync(join(path, name))))) continue;
         walk(join(path, name), prefix ? `${prefix}/${name}` : name);
       }
       return;
