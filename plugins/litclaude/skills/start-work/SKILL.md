@@ -167,7 +167,8 @@ Nothing the guard refuses is a dead end. A Bash command it cannot verify is
 parked with its exact text and folder; the tool result says "parked; continue
 with the next row", and so do you: carry on with the plan's other tasks, and
 mark a task that cannot be done without it with a `BLOCKED: <reason>` line
-under its row. Do not stop to ask, and do not retry a parked command. When only
+under its row. Do not stop to ask, and do not retry a parked command. Run the
+row's own command as it stands; do not wrap it in extra check chains. When only
 parked or blocked rows remain, the Stop hook ends the turn with one inbox for
 the user.
 

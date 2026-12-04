@@ -325,3 +325,111 @@ describe("9.154 D10 a read-only remote check parks as [B], never as an outward [
     assert.equal(parked(root).length, 0);
   }));
 });
+
+// Backlog 9.158 (a), D10: the live line a model wrote for a push row, with an exit-code label after each read part.
+// `; echo "<word label>:$?"` (`$?` the only `$`, nothing after the closing quote) on a read part classifies like the clean
+// `&&` chain; every other `;` or `$` keeps its verdict.
+describe("9.158 D10 a read chain may end each read part in an exit-code label", () => {
+  const LABELLED = "git status && git remote get-url origin; echo \"origin_exit:$?\" && git ls-remote origin; echo \"ls_remote_exit:$?\"";
+  const BASE = "git status && git remote get-url origin && git ls-remote origin";
+  const stored = (root, command) => (readWork(root).pending_boundaries ?? []).find((step) => step.kind === "command" && step.command === command);
+
+  it("the live labelled chain parks as [B], replayable, and the reply says to go on and to run the row's own command", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    const reply = bash(root, LABELLED);
+    assert.equal(decisionOf(reply), "deny");
+    const step = stored(root, LABELLED);
+    assert.equal(step?.tier, "B", reasonOf(reply));
+    assert.equal(step.hold_reason, undefined, "a held step is never replayed");
+    assert.match(reasonOf(reply), /go on with the next step of the row/iu);
+    assert.match(reasonOf(reply), /do not wrap it in extra check chains/iu);
+  }));
+
+  it("a label after one read part parks like the clean chain", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    const wrong = [
+      `${BASE}; echo "after:$?"`,
+      "git status; echo \"s:$?\" && git ls-remote origin",
+      "git ls-remote --heads origin; echo \"heads_exit:$?\"",
+    ].filter((command) => {
+      bash(root, command);
+      return stored(root, command)?.tier !== "B" || stored(root, command).hold_reason;
+    });
+    assert.deepEqual(wrong, []);
+  }));
+
+  it("controls: any other `;` or `$`, a label on a non-read part and a push stay as before", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    const wrong = [
+      "a; rm x",
+      "echo $HOME",
+      "git status; rm x",
+      `${BASE}; rm x`,
+      `${BASE}; echo "x:$(rm y)"`,
+      `${BASE}; echo "x:\`rm y\`"`,
+      `${BASE}; echo "$(rm y):$?"`,
+      `${BASE}; echo "$HOME:$?"`,
+      `${BASE}; echo "x:\${?}"`,
+      `${BASE}; echo "x:$?x"`,
+      `${BASE}; echo "x:$? "`,
+      `${BASE}; echo "x y:$?"`,
+      `${BASE}; echo 'x:$?'`,
+      `${BASE}; echo -e "x:$?"`,
+      `${BASE}; echo "x:$?" > out.txt`,
+      `${BASE}; echo "x:$?"; rm x`,
+      `${BASE}; echo "a:$?"; echo "b:$?"`,
+      `${BASE}; ; echo "x:$?"`,
+      "echo \"x:$?\" && git ls-remote origin",
+      "; echo \"x:$?\" && git ls-remote origin",
+      "git status && git fetch origin; echo \"x:$?\" && git ls-remote origin",
+      "touch a1.txt; echo \"x:$?\" && git ls-remote origin",
+      "git status && git ls-remote origin; echo \"x:$?\" && git ls-remote origin",
+      "git status; git ls-remote origin",
+      `${BASE}; echo "x:$?"`,
+      `${BASE}; echo "x:$?"`,
+      `${BASE} ; echo "x:$?"`,
+      `${BASE};\necho "x:$?"`,
+      `${BASE}\n; echo "x:$?"`,
+      `${BASE}; echo "x:$?"\n`,
+      `${BASE}; echo "x:$?"\nrm x`,
+      `${BASE}; echo "x\n:$?"`,
+      `${BASE}; echo "x:$?" `,
+    ].filter((command) => {
+      const reply = bash(root, command);
+      const step = stored(root, command);
+      return decisionOf(reply) !== "deny" || (step && step.tier === "B" && !step.hold_reason);
+    });
+    assert.deepEqual(wrong, []);
+  }));
+
+  it("a push stays [X] with or without the label", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    const wrong = [
+      "git push origin main; echo \"push_exit:$?\"",
+      "git status && git push origin main; echo \"push_exit:$?\" && git ls-remote origin",
+      `${BASE}; echo "x:$?" && git push origin main`,
+    ].filter((command) => {
+      const reply = bash(root, command);
+      return decisionOf(reply) !== "deny" || stored(root, command)?.tier !== "X";
+    });
+    assert.deepEqual(wrong, []);
+  }));
+
+  it("lit approve runs the labelled chain once and the list is empty after", withProject(BLOCKED_ROWS, (root) => {
+    init(root);
+    const remote = join(dirname(root), "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", remote]);
+    execFileSync("git", ["remote", "add", "origin", remote], { cwd: root });
+    bash(root, LABELLED);
+    assert.equal(stored(root, LABELLED)?.tier, "B");
+    stopOnce(root, "stop-1");
+    const reply = parse(runHook("user-prompt-submit", root, { session_id: "owner", prompt_id: "u-1", prompt: "lit approve" }));
+    assert.match((reply?.systemMessage ?? "").split("\n")[0], /ran 1 of 1 listed \[B\] steps?/u, reply?.systemMessage);
+    assert.equal((readWork(root).pending_boundaries ?? []).filter(({ kind }) => kind === "command").length, 0);
+  }));
+
+  it("the park reply of any command tells the model to run the row's own command", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    assert.match(reasonOf(bash(root, "git push origin main")), /Run the row's own command as it stands; do not wrap it in extra check chains\./u);
+  }));
+});

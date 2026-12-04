@@ -1914,6 +1914,7 @@ const shellSegments = (command) => {
 };
 const commandUncheckable = (command) => {
   const hold = (reason) => `cannot check this command: ${reason}`;
+  if (lsRemoteChain(command)) return null;
   for (const [pattern, reason] of UNCHECKABLE) if (pattern.test(command)) return hold(reason);
   const segments = shellSegments(command);
   if (!segments) return hold("its quotes do not pair up");
@@ -2024,11 +2025,18 @@ const READ_CHAIN_STEPS = [
   (words) => words[1] === "remote" && words[2] === "get-url" && words.length === 4 && REMOTE_NAME.test(words[3]),
 ];
 const MAX_READ_CHAIN = 8;
+// The exit-code label models like to add after a read: `<read>; echo "<word label>:$?"`. A read part may end in exactly
+// that, with `$?` the only `$`, one label per part and nothing after the closing quote; any other `;` or `$` stays refused.
+const STATUS_LABEL_SUFFIX = /^(.*?)[ \t]*;[ \t]*echo "[A-Za-z][\w-]*:\$\?"$/u;
 const lsRemoteChain = (command) => {
   const segments = String(command).trim().split(/[ \t]+&&[ \t]+/u);
   if (segments.length > MAX_READ_CHAIN) return false;
   let lsRemotes = 0;
-  for (const segment of segments) {
+  for (const part of segments) {
+    const labelled = STATUS_LABEL_SUFFIX.exec(part);
+    // The label's own blanks are plain spaces and tabs; a newline or no-break space around the chain is not trimmed away.
+    if (labelled && String(command).trim() !== String(command).replace(/^[ \t]+|[ \t]+$/gu, "")) return false;
+    const segment = labelled?.[1] ?? part;
     const words = shellWords(segment)?.map(({ text }) => text);
     if (!words) return false;
     if (words[0] === "echo") {
@@ -2091,6 +2099,7 @@ const localReversibleTier = (command, cwd, projectRoot, work) => {
   }
   return "B";
 };
+const OWN_COMMAND_LINE = "Run the row's own command as it stands; do not wrap it in extra check chains.";
 const parkedCommandMessage = (boundary, work) => {
   const shown = `\`${clipCommand(boundary.command)}\` in ${boundary.cwd}`;
   if (boundary.hits >= 3) return `LitClaude start-work: ${shown} is already parked (asked ${boundary.hits} times); do not retry it. Parked; continue with the next row.`;
@@ -2102,7 +2111,7 @@ const parkedCommandMessage = (boundary, work) => {
       ? "It is not a known local, reversible step (it may be irreversible or reach outside this machine), so it runs only when the user types `lit approve x` after seeing it in the list."
       : "When the run wraps up the user sees it in full, and `lit approve` runs the listed local steps in order, each in its own folder.";
   const wayOut = boundary.irreversible ? "" : ` If an allowed form does the same job, use that now; the guard verifies ${BASH_WAY_OUT}`;
-  return `LitClaude start-work run ${work.work_id} (${work.plan_name}) parked this command, so it did not run (${boundary.reason}): ${shown}. ${how} Parked; continue with the next row, and add a \`BLOCKED: <reason>\` line under a row that cannot finish without it. Do not stop to ask.${wayOut}`;
+  return `LitClaude start-work run ${work.work_id} (${work.plan_name}) parked this command, so it did not run (${boundary.reason}): ${shown}. ${how} Parked; continue with the next row, and add a \`BLOCKED: <reason>\` line under a row that cannot finish without it. Do not stop to ask. ${OWN_COMMAND_LINE}${wayOut}`;
 };
 // The row a step is parked under, so `lit skip-row N` drops only its steps: the open row the call's own
 // description names (`Row 3: ...`), else the plan's next open row at that moment.

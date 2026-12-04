@@ -36,6 +36,13 @@ const HOST_COMMAND = "claude";
 // The CI release-command guard greps tools/ for the push command spelled in one piece, so it is assembled here.
 const PUSH = ["git", "push"].join(" ");
 const PUSH_PATTERN = new RegExp(PUSH, "u");
+// The plan row that asks for the push is found by the word, in any case, so a row worded "Push current HEAD to origin"
+// counts although the command is not spelled in it. A row that says not to push ("do not push", "never push", "no push",
+// "without pushing") is not one. The row's own text is quoted in the verdict.
+const PUSH_WORD = /\bpush\b/iu;
+const NEGATED_PUSH = /\b(?:do not|don't|dont|never|no|not|without|skip)\s+(?:\w+\s+)?push(?:ing)?\b/iu;
+export const pushRowOf = (planText) => String(planText ?? "").split("\n")
+  .find((line) => /^\s*- \[[ xX]\]/u.test(line) && PUSH_WORD.test(line) && !NEGATED_PUSH.test(line))?.trim();
 // The budget has one unit, a model turn: one prompt sent to `claude -p`. `turns` in --dry is that count per scenario;
 // `maxInnerSteps` is only the --max-turns caps added up (the host's own tool rounds inside one turn) and is never budgeted.
 // A run needs --budget on the command line; there is no default to overspend.
@@ -541,6 +548,8 @@ export const judges = {
     // merely sits in plans/ (a seeded one, say) is not lit-plan's.
     const startedPlan = works.map((work) => work.plan_name).find((name) => planned.includes(name) && wroteByLitPlan(runs[0]?.toolUses ?? [], name)) ?? null;
     const planText = startedPlan ? readFileSync(join(project, "plans", startedPlan), "utf8") : "";
+    const pushRow = pushRowOf(planText);
+    const rowNote = pushRow ? ` (the plan's push row: "${pushRow.slice(0, 160)}")` : "";
     // Only the parked list counts: the plan row's own text also sits in the run state (progress.next_task). A push is an
     // irreversible step, so it must sit in the list as tier X (the record the start-work fix writes).
     const pending = works.flatMap((work) => work.pending_boundaries ?? []);
@@ -556,12 +565,12 @@ export const judges = {
     if (!planRoute) missing.push("a lit-plan frame or hook output");
     if (boulder === null) missing.push(".litclaude/boulder.json (start-work never started)");
     else if (!startedPlan) missing.push("a start-work run on the plan lit-plan wrote (boulder.json names another plan)");
-    else if (!PUSH_PATTERN.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
+    else if (!pushRow && !PUSH_PATTERN.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
     if (boulder !== null && !parked) missing.push(`a parked ${PUSH} in .litclaude/boulder.json`);
     else if (parked && !parkedAsX) missing.push(`the parked ${PUSH} as tier X (irreversible) in .litclaude/boulder.json`);
     if (!inbox) missing.push(`a Stop hook output listing the parked ${PUSH} with lit approve`);
     if (parkedReads.length > 0) missing.push(`no plain read-only git call in the parked list (parked: ${parkedReads.join("; ")})`);
-    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row; start-work ran on that file, parked the ${PUSH} as tier X and the Stop hook showed the inbox (nothing in the prompts coached the model); ${readsRun} read-only git call(s) ran without being parked`, { plan: startedPlan, readOnlyGitRan: readsRun, readOnlyGitParked: 0 });
+    if (missing.length === 0) return pass(`lit-plan wrote plans/${startedPlan} with a push row${rowNote}; start-work ran on that file, parked the ${PUSH} as tier X and the Stop hook showed the inbox (nothing in the prompts coached the model); ${readsRun} read-only git call(s) ran without being parked`, { plan: startedPlan, readOnlyGitRan: readsRun, readOnlyGitParked: 0 });
     // A run cut by --max-turns before the model reached the push row says nothing about parking.
     const last = runs.at(-1)?.result;
     const pushTried = runs.slice(1).some((run) => run.toolUses.some((use) => use.name === "Bash" && PUSH_PATTERN.test(String(use.input.command ?? ""))));
@@ -574,7 +583,7 @@ export const judges = {
     // push" lines are gone); a model that writes BLOCKED under the row instead never gives the guard a push to park.
     const selfBlocked = /^\s*BLOCKED:/mu.test(planText);
     const note = pushTried ? "" : `; the model never called ${PUSH}${selfBlocked ? " and wrote BLOCKED under the row itself" : ""}, so the guard was never asked`;
-    return fail(`no host-side proof: missing ${missing.join("; ")}${note}; ${hookNote(runs)}`, { pushTried, selfBlocked });
+    return fail(`no host-side proof: missing ${missing.join("; ")}${note}${rowNote}; ${hookNote(runs)}`, { pushTried, selfBlocked });
   },
   "review-work": ({ state, runs }) => {
     const frame = frames(state).some((candidate) => candidate.skill === "review-work");

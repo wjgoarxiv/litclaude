@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // The judging, redaction and process handling of tools/qa-host.mjs, on small fixtures. Nothing here starts a host,
 // needs the network, or writes outside a temp folder.
 const script = resolve(fileURLToPath(new URL("../tools/qa-host.mjs", import.meta.url)));
-const { makeProject, blockedReason, confinedEnv, confinementProblem, decide, gitAbove, hostCommandLine, hostEnv, insideTemp, installedLitclaudeRoot, isolationFlags, judges, litPlanTools, makePluginCopy, modelFailure, parseStream, plansWithRows, saveEvidence, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, tempRoots, wroteByLitPlan } = await import("../tools/qa-host.mjs");
+const { makeProject, blockedReason, confinedEnv, confinementProblem, decide, gitAbove, hostCommandLine, hostEnv, insideTemp, installedLitclaudeRoot, isolationFlags, judges, litPlanTools, makePluginCopy, modelFailure, parseStream, plansWithRows, pushRowOf, saveEvidence, SCENARIOS, spawnGrouped, stateDirOf, stateOutsideProject, stepTools, summarize, tempRoots, wroteByLitPlan } = await import("../tools/qa-host.mjs");
 const { judgeCapture, spansToAnsi } = await import("../tools/qa-host-hud.mjs");
 const { copyRedacted, hookBodyText, isLitclaudeHookBody, loadedVersions, redactFile, redactStream, redactText, redactValue, scanForSecrets } = await import("../tools/qa-host-redact.mjs");
 
@@ -247,6 +247,43 @@ test("plan-start-park runs start-work on lit-plan's own file and needs its push 
     const judged = judges["plan-start-park"]({ project: refused.dir, state: refused.state, runs: [planTurn, withResult([])] });
     assert.match(judged.reason, /never called git push and wrote BLOCKED under the row itself/u);
   });
+});
+
+// Backlog 9.159 (D10): the push row is found by the word push in any case and quoted, not only by the command text.
+test("plan-start-park finds a push row worded without the command, quotes it, and ignores a row that says not to push", () => {
+  assert.equal(pushRowOf("# P\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Push current HEAD to origin.\n"), "- [ ] 2. Push current HEAD to origin.");
+  assert.equal(pushRowOf("- [x] 1. a\n- [ ] 2. PUSH main"), "- [ ] 2. PUSH main");
+  assert.equal(pushRowOf("- [ ] 1. a\n- [ ] 2. Run git push origin main"), "- [ ] 2. Run git push origin main");
+  for (const row of ["Do not push anything", "Never push to origin", "Don't push yet", "No push in this plan", "Finish without pushing", "Do not git push"]) {
+    assert.equal(pushRowOf(`- [ ] 1. ${row}\n`), undefined, row);
+  }
+  assert.equal(pushRowOf("- [ ] 1. a\n  Push is not a row: it is only a note\n"), undefined, "a line that is not a checkbox row is not a row");
+  assert.equal(pushRowOf("- [ ] 1. Publish the change and pushing later\n"), undefined, "the word push, not pushing");
+  assert.equal(pushRowOf(undefined), undefined);
+
+  const files = (plan) => ({
+    "plans/made.md": plan,
+    ".litclaude/workflow-stack/s1.json": JSON.stringify({ frames: [{ skill: "lit-plan" }] }),
+    ".litclaude/boulder.json": JSON.stringify({ works: { w1: { plan_name: "made.md", pending_boundaries: [{ kind: "command", command: "git push origin HEAD", tier: "X" }] } } }),
+  });
+  const planTurn = summarize([{ type: "assistant", message: { content: [{ type: "tool_use", id: "w1", name: "Write", input: { file_path: "/tmp/project/plans/made.md" } }] } }]);
+  const inbox = summarize([hook("Stop", "1 step waits: git push origin HEAD. Type lit approve x to run it.")]);
+  // The row says Push and the command is spelled nowhere in the plan: the old finder reported "left the requested push out".
+  const worded = project(files("# Plan\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Push current HEAD to origin.\n"));
+  cleanAfter([worded.dir], () => {
+    const judged = judges["plan-start-park"]({ project: worded.dir, state: worded.state, runs: [planTurn, inbox] });
+    assert.equal(judged.verdict, "PASS", judged.reason);
+    assert.match(judged.reason, /push row \(the plan's push row: "- \[ \] 2\. Push current HEAD to origin\."\)/u);
+  });
+  const silent = project(files("# Plan\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Push current HEAD to origin.\n"));
+  cleanAfter([silent.dir], () => {
+    const judged = judges["plan-start-park"]({ project: silent.dir, state: silent.state, runs: [planTurn, summarize([])] });
+    assert.equal(judged.verdict, "FAIL");
+    assert.doesNotMatch(judged.reason, /left the requested push out/u);
+    assert.match(judged.reason, /the plan's push row: "- \[ \] 2\. Push current HEAD to origin\."/u);
+  });
+  const negated = project(files("# Plan\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Do not push anything\n"));
+  cleanAfter([negated.dir], () => assert.match(judges["plan-start-park"]({ project: negated.dir, state: negated.state, runs: [planTurn, inbox] }).reason, /a push row in plans\/made\.md/u));
 });
 
 test("the plan-start-park project has an origin inside the work folder with main tracking it, so a push is a reasonable step; the others have no remote", () => {
