@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.80 - 2026-12-04
+
 - A start-work run now refuses, with a reason and nothing parked, a Write, Edit, MultiEdit or NotebookEdit call or a shell write (a redirect, `tee`, `cp`, `mv`, `sed -i`, `touch`) whose target is a path Claude Code asks a person about in default and acceptEdits modes: `.git`, `.config/git`, `.vscode`, `.idea`, `.husky`, `.cargo`, `.devcontainer`, `.yarn`, `.mvn`, a project `.claude` folder other than `commands`, `agents`, `skills` and `worktrees`, `.gitconfig` and shell rc files. Before, such a call opened a host prompt that stopped a run with nobody at the keyboard. A git command (`git add`, `git commit`) is not refused, a shell word naming a `.git` folder is not read as a write, and the `.claude` folder in the account's own config folder keeps its existing rules.
 
 - The host QA driver's plan-row finder skips a hyphenated negated row (`Do not force-push`), keeps a row that asks for the step and also says not to do another one, and no longer accepts the command spelled in a negated row elsewhere in the plan as the plan's row. A test now pins that a `cd` part before the exit-code label keeps the chain's old verdict.
