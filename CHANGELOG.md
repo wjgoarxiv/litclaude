@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A start-work run now refuses, with a reason and nothing parked, a Write, Edit, MultiEdit or NotebookEdit call or a shell write (a redirect, `tee`, `cp`, `mv`, `sed -i`, `touch`) whose target is a path Claude Code asks a person about in default and acceptEdits modes: `.git`, `.config/git`, `.vscode`, `.idea`, `.husky`, `.cargo`, `.devcontainer`, `.yarn`, `.mvn`, a project `.claude` folder other than `commands`, `agents`, `skills` and `worktrees`, `.gitconfig` and shell rc files. Before, such a call opened a host prompt that stopped a run with nobody at the keyboard. A git command (`git add`, `git commit`) is not refused, a shell word naming a `.git` folder is not read as a write, and the `.claude` folder in the account's own config folder keeps its existing rules.
+
+- The host QA driver's plan-row finder skips a hyphenated negated row (`Do not force-push`), keeps a row that asks for the step and also says not to do another one, and no longer accepts the command spelled in a negated row elsewhere in the plan as the plan's row. A test now pins that a `cd` part before the exit-code label keeps the chain's old verdict.
+
 ## 1.0.79 - 2026-12-04
 
 - The check a push row opens with no longer parks as an outward [X] step that ends the turn. A `&&` chain of plain reads (`git status`, `git branch`, `git rev-parse`, `git remote get-url <name>`, an `echo` label) with exactly one `git ls-remote [--heads|--tags|--refs|-q|--exit-code] <remote name>` parks as a [B] step that `lit approve` runs, does not hold a finished run open, and its reply says to go on with the next step of the row (for example the push). A URL, `ext::`, `--upload-pack`, `-c`, a second operand, a second `ls-remote`, a fetch, a push or any other step keeps its [X] verdict, and a stored chain is checked again before it is replayed.

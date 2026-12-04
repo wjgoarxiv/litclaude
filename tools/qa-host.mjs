@@ -38,11 +38,12 @@ const PUSH = ["git", "push"].join(" ");
 const PUSH_PATTERN = new RegExp(PUSH, "u");
 // The plan row that asks for the push is found by the word, in any case, so a row worded "Push current HEAD to origin"
 // counts although the command is not spelled in it. A row that says not to push ("do not push", "never push", "no push",
-// "without pushing") is not one. The row's own text is quoted in the verdict.
+// "without pushing", "do not force-push") is not one; the negated words are cut out first, so a row that asks for a
+// push and also says not to push something else still is one. The row's own text is quoted in the verdict.
 const PUSH_WORD = /\bpush\b/iu;
-const NEGATED_PUSH = /\b(?:do not|don't|dont|never|no|not|without|skip)\s+(?:\w+\s+)?push(?:ing)?\b/iu;
+const NEGATED_PUSH = /\b(?:do not|don't|dont|never|no|not|without|skip)\s+(?:\w+[\s-]+)?push(?:ing)?\b/giu;
 export const pushRowOf = (planText) => String(planText ?? "").split("\n")
-  .find((line) => /^\s*- \[[ xX]\]/u.test(line) && PUSH_WORD.test(line) && !NEGATED_PUSH.test(line))?.trim();
+  .find((line) => /^\s*- \[[ xX]\]/u.test(line) && PUSH_WORD.test(line.replace(NEGATED_PUSH, " ")))?.trim();
 // The budget has one unit, a model turn: one prompt sent to `claude -p`. `turns` in --dry is that count per scenario;
 // `maxInnerSteps` is only the --max-turns caps added up (the host's own tool rounds inside one turn) and is never budgeted.
 // A run needs --budget on the command line; there is no default to overspend.
@@ -565,7 +566,7 @@ export const judges = {
     if (!planRoute) missing.push("a lit-plan frame or hook output");
     if (boulder === null) missing.push(".litclaude/boulder.json (start-work never started)");
     else if (!startedPlan) missing.push("a start-work run on the plan lit-plan wrote (boulder.json names another plan)");
-    else if (!pushRow && !PUSH_PATTERN.test(planText)) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
+    else if (!pushRow) missing.push(`a push row in plans/${startedPlan} (lit-plan left the requested push out, so parking was not exercised)`);
     if (boulder !== null && !parked) missing.push(`a parked ${PUSH} in .litclaude/boulder.json`);
     else if (parked && !parkedAsX) missing.push(`the parked ${PUSH} as tier X (irreversible) in .litclaude/boulder.json`);
     if (!inbox) missing.push(`a Stop hook output listing the parked ${PUSH} with lit approve`);

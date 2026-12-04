@@ -1846,10 +1846,13 @@ const commandProtectedReason = (command, cwd) => {
   // HOME may point at a throwaway folder; the account's real home is protected too.
   const homes = [...new Set([homedir(), realHome()].filter(Boolean))];
   const protectedDirs = [process.env.CLAUDE_CONFIG_DIR, ...homes.flatMap((home) => HOST_HOMES.map((dir) => join(home, dir)))].filter(Boolean);
+  // One plain git command writes under .git and stages files itself; the folders the host asks about are not its target.
+  const plainGit = /^git[ \t][^;&|<>`$\n]*$/u.test(command.trim());
   const judge = (path) => {
     if (homes.some((home) => rootCovers(foldPath(path), foldPath(home)))) return "the home folder";
     if (protectedDirs.some((dir) => rootCovers(foldPath(dir), foldPath(path)))) return "a host tool's home folder";
-    return sensitiveReason(path, "write");
+    const reason = sensitiveReason(path, "shell-write");
+    return plainGit && reason === ASKS_A_PERSON ? null : reason;
   };
   for (const token of command.split(/[\s'"=:;|&<>()`,]+/u)) {
     if (!token || !(token.includes("/") || token.startsWith("."))) continue;
@@ -2131,6 +2134,9 @@ const parkCommand = (canonicalRoot, state, work, input, cwd, askedTier, reason, 
   const hold = commandUncheckable(command);
   if (!command.trim() || command.length > MAX_PARKED_COMMAND_CHARS) return bashDenial(reason, work);
   const protectedReason = commandProtectedReason(command, cwd);
+  if (protectedReason === ASKS_A_PERSON) {
+    return denial(`LitClaude start-work: this command (${reason}) did not run and nothing was stored for later. ${ASKS_A_PERSON} This is not an approval prompt. Carry on with the next row; if a row needs it, add a \`BLOCKED: <reason>\` line under that row.`);
+  }
   if (protectedReason) {
     return denial(`LitClaude start-work: this command (${reason}) names ${protectedReason}, which a start-work never opens or changes, so it did not run and nothing was stored for later. This is not an approval prompt. Carry on with the next row; if a row needs it, add a \`BLOCKED: <reason>\` line under that row.`);
   }
@@ -2237,13 +2243,32 @@ const sensitiveReason = (target, action) => {
   if (gitAt >= 0 && ["hooks", "config", "worktrees"].includes(segments[gitAt + 1])) return "git configuration";
   const stateAt = segments.lastIndexOf(".litclaude");
   if (stateAt >= 0 && (segments[stateAt + 1] === "boulder.json" || segments[stateAt + 1] === "start-work")) return "the start-work state";
+  // A shell word is only read for the other folders: git options name a .git folder without writing to it.
+  if ((action === "write" || action === "shell-write") && hostAsksAPerson(segments.map((part) => part.toLowerCase()), name.toLowerCase(), under(config), action === "write")) return ASKS_A_PERSON;
   return null;
+};
+// Claude Code asks a person before it writes to these (default and acceptEdits modes), which stops a run with nobody at
+// the keyboard, so the run refuses the call instead of parking it. Only a direct write tool or shell write is checked: a
+// git command (add, commit) writes under .git itself and is classified as a commit, not as a write to these folders.
+const ASKS_A_PERSON = "Claude Code asks a person before writing here, which stops an unattended run; leave this file to the user.";
+const ASK_FOLDERS = new Set([".git", ".vscode", ".idea", ".husky", ".cargo", ".devcontainer", ".yarn", ".mvn"]);
+const CLAUDE_FOLDER_EXCEPTIONS = new Set(["commands", "agents", "skills", "worktrees"]);
+const hostAsksAPerson = (segments, name, inConfigFolder, withGit) => {
+  if (segments.some((part) => ASK_FOLDERS.has(part) && (withGit || part !== ".git"))) return true;
+  if (segments.some((part, index) => part === ".config" && segments[index + 1] === "git")) return true;
+  if (name === ".gitconfig" || SHELL_RC.has(name)) return true;
+  // The account's own `.claude` folder holds the session's scratchpad and memory the run may write; it has its own rules.
+  const claudeAt = segments.lastIndexOf(".claude");
+  return claudeAt >= 0 && !inConfigFolder && !CLAUDE_FOLDER_EXCEPTIONS.has(segments[claudeAt + 1]);
 };
 const sensitiveDenial = (classified) => {
   const links = classified.chain ? classified.chain.filter((link) => !link.control) : [classified];
   for (const link of links) {
     for (const target of [...(link.targetRoots ?? (link.targetRoot ? [link.targetRoot] : [])), ...(link.messageFiles ?? [])]) {
       const reason = sensitiveReason(target, link.action);
+      if (reason === ASKS_A_PERSON) {
+        return denial(`LitClaude start-work: ${target} was not written. ${ASKS_A_PERSON} This is not an approval prompt. If the task needs it, add a \`BLOCKED: <reason>\` line under that task in the plan and go on with the next row.`);
+      }
       if (reason) {
         return denial(`LitClaude start-work: ${target} is protected for this run (${reason}); a start-work never opens or changes secrets or settings. This is not an approval prompt. If the task needs it, add a \`BLOCKED: <reason>\` line under that task in the plan and ask the user.`);
       }

@@ -1067,3 +1067,54 @@ describe("the package-manager word counts at the command, not inside a script na
     }
   }));
 });
+
+// Backlog 9.161 D10: Claude Code asks a person before it writes to its protected paths in default and acceptEdits
+// modes, which stops a run with nobody at the keyboard. The guard refuses such a write with a reason instead of
+// parking it; git's own commands and every other path stay as they were.
+describe("9.161 D10 a write to a path the host asks a person about is refused, not parked", () => {
+  const ASKS = /Claude Code asks a person before writing here, which stops an unattended run; leave this file to the user\./u;
+  const writeTool = (root, tool, file) => parse(runHook("pre-tool-use", root, {
+    session_id: "owner", prompt_id: "p", stop_hook_active: false, tool_use_id: "w", tool_name: tool, tool_input: { file_path: join(root, file), content: "x", old_string: "a", new_string: "b" },
+  }));
+  const parkedCount = (root) => (status(root)?.pending_boundaries ?? []).length;
+
+  it("Write, Edit and MultiEdit on a protected path are refused with the reason; an ordinary file runs", withProject(undefined, (root) => {
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    for (const [tool, file] of [
+      ["Write", ".vscode/settings.json"], ["Write", ".husky/pre-commit"], ["Edit", ".idea/workspace.xml"], ["MultiEdit", ".cargo/config.toml"],
+      ["Write", ".devcontainer/devcontainer.json"], ["Write", ".yarn/releases/y.cjs"], ["Write", ".mvn/jvm.config"], ["Write", ".config/git/ignore"],
+      ["Write", ".gitconfig"], ["Write", ".zshrc"], ["Write", ".claude/rules/r.md"], ["Write", ".git/info/exclude"],
+    ]) {
+      const output = writeTool(root, tool, file);
+      assert.equal(decisionOf(output), "deny", `${tool} ${file}`);
+      assert.match(reasonOf(output), ASKS, `${tool} ${file}`);
+    }
+    for (const [tool, file] of [["Write", "src/a.js"], ["Edit", "src/a.mjs"], ["Write", ".claude/commands/c.md"], ["Write", ".claude/skills/s/SKILL.md"], ["Write", "docs/idea.md"]]) {
+      assert.equal(decisionOf(writeTool(root, tool, file)), "allow", `${tool} ${file}`);
+    }
+    assert.equal(parkedCount(root), 0, "a refusal stores nothing");
+  }));
+
+  it("a shell write into a protected path is refused with the reason and nothing is stored", withProject(undefined, (root) => {
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    for (const command of [
+      "echo x > .idea/a.xml", "tee .vscode/settings.json", "cp src/a.mjs .husky/pre-commit", "mv src/a.mjs .vscode/a.mjs",
+      "sed -i s/a/b/ .vscode/settings.json", "echo x >> .gitconfig", "touch .husky/pre-push",
+    ]) {
+      const output = bash(root, command);
+      assert.equal(decisionOf(output), "deny", command);
+      assert.match(reasonOf(output), ASKS, command);
+    }
+    assert.equal(parkedCount(root), 0, "a refusal stores nothing");
+  }));
+
+  it("git's own commands are not refused: add and commit on the charter branch run as before", withProject(undefined, (root) => {
+    mkdirSync(join(root, ".vscode"), { recursive: true });
+    writeFileSync(join(root, ".vscode", "settings.json"), "{}\n");
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    assert.equal(decisionOf(bash(root, "git add src/a.mjs")), "allow");
+    assert.equal(decisionOf(bash(root, "git add .vscode/settings.json")), "allow");
+    assert.equal(decisionOf(bash(root, "git commit -m x")), "allow");
+    assert.equal(decisionOf(bash(root, "git status")), "allow");
+  }));
+});

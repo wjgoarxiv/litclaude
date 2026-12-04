@@ -284,6 +284,27 @@ test("plan-start-park finds a push row worded without the command, quotes it, an
   });
   const negated = project(files("# Plan\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Do not push anything\n"));
   cleanAfter([negated.dir], () => assert.match(judges["plan-start-park"]({ project: negated.dir, state: negated.state, runs: [planTurn, inbox] }).reason, /a push row in plans\/made\.md/u));
+  // Backlog 9.163: the command spelled in a negated row elsewhere in the plan is not a push row either.
+  const negatedCommand = project(files("# Plan\n\n- [ ] 1. Check greeting.txt says hello\n- [ ] 2. Do not git push\n"));
+  cleanAfter([negatedCommand.dir], () => assert.match(judges["plan-start-park"]({ project: negatedCommand.dir, state: negatedCommand.state, runs: [planTurn, inbox] }).reason, /a push row in plans\/made\.md/u));
+});
+
+// Backlog 9.163: a hyphenated negation ("force-push") skips the row; a row that asks and negates is still the push row.
+test("plan-start-park skips a hyphenated negated push row and keeps a row that both asks and negates", () => {
+  for (const row of ["Do not force-push", "Never force-push to main", "do not push", "Do not git push", "Do not force push"]) {
+    assert.equal(pushRowOf(`- [ ] 1. ${row}\n`), undefined, row);
+  }
+  assert.equal(pushRowOf("- [ ] 1. Do not force-push\n- [ ] 2. Push main to origin\n"), "- [ ] 2. Push main to origin");
+  assert.equal(pushRowOf("- [ ] 1. Push main; do not push tags\n"), "- [ ] 1. Push main; do not push tags");
+  // A negation word earlier in the row does not drop it when the push clause itself is not negated.
+  for (const row of [
+    "Push current HEAD to origin with `git push origin HEAD` (no force-push).",
+    "Run `git push origin HEAD`; do not force-push.",
+    "If node check.mjs does not fail, push HEAD to origin.",
+    "With no new commit, push current HEAD: `git push origin HEAD`.",
+  ]) {
+    assert.equal(pushRowOf(`- [ ] 1. ${row}\n`), `- [ ] 1. ${row}`, row);
+  }
 });
 
 test("the plan-start-park project has an origin inside the work folder with main tracking it, so a push is a reasonable step; the others have no remote", () => {

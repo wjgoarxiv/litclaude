@@ -428,6 +428,28 @@ describe("9.158 D10 a read chain may end each read part in an exit-code label", 
     assert.equal((readWork(root).pending_boundaries ?? []).filter(({ kind }) => kind === "command").length, 0);
   }));
 
+  // Backlog 9.162: a `cd` part before the label means the label is not neutral; the chain parks as it did before 9.158.
+  it("a label after a `cd` part parks as it did before; the same chain without the `cd` stays [B]", withProject(OPEN_ROWS, (root) => {
+    init(root);
+    const withCd = [
+      "cd x && git status; echo \"a:$?\" && git ls-remote origin",
+      "cd x && git status && git ls-remote origin; echo \"a:$?\"",
+      "git status && cd x && git ls-remote origin; echo \"a:$?\"",
+    ];
+    const without = ["git status; echo \"a:$?\" && git ls-remote origin", "git status && git ls-remote origin; echo \"a:$?\""];
+    const asBefore = withCd.filter((command) => {
+      const reply = bash(root, command);
+      const step = stored(root, command);
+      return decisionOf(reply) !== "deny" || (step?.tier === "B" && !step.hold_reason);
+    });
+    assert.deepEqual(asBefore, [], "no label after a cd parks as [B]");
+    const lost = without.filter((command) => {
+      bash(root, command);
+      return stored(root, command)?.tier !== "B";
+    });
+    assert.deepEqual(lost, []);
+  }));
+
   it("the park reply of any command tells the model to run the row's own command", withProject(OPEN_ROWS, (root) => {
     init(root);
     assert.match(reasonOf(bash(root, "git push origin main")), /Run the row's own command as it stands; do not wrap it in extra check chains\./u);

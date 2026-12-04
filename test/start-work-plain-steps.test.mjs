@@ -72,17 +72,21 @@ describe("review F2 to F4: file steps stay inside the project and off protected 
   it("F2: a copy or move to or from a protected folder is X, and so is a recursive copy of a tree holding one", withProject((root) => {
     lay(root);
     const cases = [
-      "cp -r staged .claude",
       "cp -r staged .litclaude/old",
       "mv .litclaude old",
-      "mv staged .Claude",
-      "cp a.txt .claude/x.txt",
       "cp -r staged2 copy2",
       "cp -r staged2 plain-name",
     ];
     for (const command of cases) bash(root, command);
     const wrong = cases.filter((command) => tierOf(root, command) !== "X");
     assert.deepEqual(wrong, [], "each of these must be parked as X");
+    // 9.161 D10: a project `.claude` folder is one Claude Code asks a person about, so the guard refuses the step and stores nothing.
+    for (const command of ["cp -r staged .claude", "mv staged .Claude", "cp a.txt .claude/x.txt"]) {
+      const output = bash(root, command);
+      assert.equal(decisionOf(output), "deny", command);
+      assert.match(reasonOf(output), /asks a person before writing here/u, command);
+      assert.equal(tierOf(root, command), undefined, `${command} is not stored`);
+    }
   }));
 
   it("F2: an ordinary recursive copy and a plain move stay local (tier B)", withProject((root) => {
