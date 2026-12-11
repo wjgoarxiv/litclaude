@@ -1,7 +1,7 @@
 [
   {
     "find": "description: \"Evidence-driven build loop; the default for `lit <task>`.\"",
-    "with": "description: \"Evidence-driven build loop. Use when a message starts with `lit` (lit <task>) or asks to build, fix or finish something with proof that it works.\""
+    "with": "description: \"Evidence-driven build loop. Use when a message starts with the word `lit` or asks to build, fix or finish something with proof that it works.\""
   },
   {
     "find": "Stop with `BLOCKED:` on missing inputs, contradictory state or an unavailable native Claude Code surface.",

@@ -152,6 +152,18 @@ describe("LitClaude App edition", () => {
     assert.deepEqual(offenders, []);
   });
 
+  it("keeps angle brackets out of every frontmatter description (the app upload refuses XML tags)", () => {
+    const offenders = [];
+    for (const dir of ["skills", "commands", "agents"].filter((name) => existsSync(join(out, name)))) {
+      for (const file of walk(join(out, dir)).filter((path) => path.endsWith(".md"))) {
+        const front = readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---/);
+        const description = front?.[1].match(/^description:([\s\S]*?)(?=^\S[^:\n]*:|$(?![\s\S]))/m)?.[1] ?? "";
+        if (/[<>]/.test(description)) offenders.push(relative(out, file));
+      }
+    }
+    assert.deepEqual(offenders, []);
+  });
+
   it("builds the same bytes twice, and the committed copy is that build", () => {
     const second = join(temp, "second");
     assert.equal(build(second).status, 0);

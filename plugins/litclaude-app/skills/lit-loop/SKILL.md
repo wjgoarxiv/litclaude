@@ -1,6 +1,6 @@
 ---
 name: lit-loop
-description: "Evidence-driven build loop. Use when a message starts with `lit` (lit <task>) or asks to build, fix or finish something with proof that it works."
+description: "Evidence-driven build loop. Use when a message starts with the word `lit` or asks to build, fix or finish something with proof that it works."
 ---
 
 ## Boundaries
