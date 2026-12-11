@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// Builds plugins/litclaude-app, the LitClaude App edition for the Claude app (chat), Cowork and Duet, from
+// plugins/litclaude. Those surfaces load skills, commands and agents and nothing else, so the edition carries only the
+// items tools/app-edition.json allows, with app-edition/overrides/<path> replacing a file whose source text depends on
+// hooks or the CLI, plus its own manifest, READMEs, privacy note, licence and icon.
+//   node tools/build-app-edition.mjs [--out <dir>]   write the edition (default plugins/litclaude-app)
+//   node tools/build-app-edition.mjs --list          print the allowlisted sets as JSON
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const source = join(root, "plugins", "litclaude");
+const editionDir = join(root, "app-edition");
+const allow = JSON.parse(readFileSync(join(root, "tools", "app-edition.json"), "utf8"));
+
+const args = process.argv.slice(2);
+if (args.includes("--list")) {
+  const { skills, commands, agents } = allow;
+  process.stdout.write(`${JSON.stringify({ skills, commands, agents }, null, 2)}\n`);
+  process.exit(0);
+}
+const outFlag = args.indexOf("--out");
+const out = resolve(outFlag >= 0 ? args[outFlag + 1] : join(root, "plugins", "litclaude-app"));
+
+const walk = (dir) =>
+  readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+const write = (path, data) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, data);
+};
+const dropped = new Set(allow.drop ?? []);
+
+rmSync(out, { recursive: true, force: true });
+for (const skill of allow.skills) {
+  for (const file of walk(join(source, "skills", skill))) {
+    const rel = relative(source, file);
+    if (!dropped.has(rel)) write(join(out, rel), readFileSync(file));
+  }
+}
+for (const command of allow.commands) cpSync(join(source, "commands", `${command}.md`), join(out, "commands", `${command}.md`));
+for (const agent of allow.agents) cpSync(join(source, "agents", `${agent}.md`), join(out, "agents", `${agent}.md`));
+
+// A patch file app-edition/patches/<path>.json edits one shipped file. Each step either replaces the lines from the one
+// starting with `from` up to (not including) the next line starting with `to`, or replaces the text `find`; `with` is
+// the new text. Every anchor must match exactly once, so a change in the source fails the build instead of shipping a
+// half-patched file.
+const patches = join(editionDir, "patches");
+if (existsSync(patches)) {
+  for (const file of walk(patches)) {
+    const rel = relative(patches, file).replace(/\.json$/u, "");
+    const target = join(out, rel);
+    if (!existsSync(target)) throw new Error(`patch for a file that does not ship: ${rel}`);
+    let text = readFileSync(target, "utf8");
+    for (const step of JSON.parse(readFileSync(file, "utf8"))) {
+      const fail = (why) => {
+        throw new Error(`${rel}: ${why}: ${JSON.stringify(step.find ?? step.from).slice(0, 80)}`);
+      };
+      if (step.find !== undefined) {
+        if (text.split(step.find).length !== 2) fail("find must match exactly once");
+        text = text.replace(step.find, () => step.with);
+        continue;
+      }
+      const lines = text.split("\n");
+      const starts = lines.flatMap((line, index) => (line.startsWith(step.from) ? [index] : []));
+      if (starts.length !== 1) fail(`from matched ${starts.length} lines`);
+      const end = lines.findIndex((line, index) => index > starts[0] && line.startsWith(step.to));
+      if (end < 0) fail("to not found after from");
+      const insert = step.with === "" ? [] : step.with.replace(/\n$/u, "").split("\n");
+      lines.splice(starts[0], end - starts[0], ...insert);
+      text = lines.join("\n");
+    }
+    writeFileSync(target, text);
+  }
+}
+
+const overrides = join(editionDir, "overrides");
+if (existsSync(overrides)) {
+  for (const file of walk(overrides)) {
+    const rel = relative(overrides, file);
+    const [kind, name] = rel.split("/");
+    const listed = kind === "skills" ? allow.skills.includes(name) : allow[kind]?.includes(name.replace(/\.md$/u, ""));
+    if (!listed) throw new Error(`override for an item that does not ship: ${rel}`);
+    write(join(out, rel), readFileSync(file));
+  }
+}
+
+// Skills and agents are addressed by plugin name (`/litclaude:lit-plan`, `litclaude:quality-reviewer`); the edition's
+// plugin is `litclaude-app`, so every such address is renamed to match.
+for (const kind of ["skills", "commands", "agents"]) {
+  const dir = join(out, kind);
+  if (!existsSync(dir)) continue;
+  for (const file of walk(dir).filter((path) => path.endsWith(".md"))) {
+    const text = readFileSync(file, "utf8");
+    const renamed = text.replace(/\blitclaude:(?=[a-z])/gu, "litclaude-app:");
+    if (renamed !== text) writeFileSync(file, renamed);
+  }
+}
+
+// One line per shipped skill for the READMEs, from each SKILL.md's own description.
+const describe = (skill) => {
+  const text = readFileSync(join(out, "skills", skill, "SKILL.md"), "utf8");
+  const match = /^description:\s*(.+)$/mu.exec(text);
+  const line = (match?.[1] ?? "").replace(/^["']|["']$/gu, "").trim();
+  return `- \`${skill}\`: ${line.split(/(?<=\.)\s/u)[0]}`;
+};
+const skillList = allow.skills.map(describe).join("\n");
+for (const name of ["README.md", "README_ko-KR.md", "PRIVACY.md"]) {
+  write(join(out, name), readFileSync(join(editionDir, name), "utf8").replaceAll("{{SKILLS}}", skillList));
+}
+cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
+cpSync(join(root, "docs", "assets", "litclaude-clay-icon.png"), join(out, "icon.png"));
+
+const core = JSON.parse(readFileSync(join(source, ".claude-plugin", "plugin.json"), "utf8"));
+const repo = "https://github.com/wjgoarxiv/litclaude";
+const manifest = {
+  name: "litclaude-app",
+  displayName: "LitClaude App",
+  description:
+    "LitClaude's planning, review, research, debugging and writing workflows as skills for the Claude app and Cowork.",
+  version: core.version,
+  author: core.author,
+  homepage: core.homepage,
+  repository: core.repository,
+  license: core.license,
+  keywords: ["planning", "review", "research", "debugging", "writing", "workflow"],
+  icon: "./icon.png",
+  documentationUrl: `${repo}/blob/main/plugins/litclaude-app/README.md`,
+  supportUrl: `${repo}/issues`,
+  privacyPolicyUrl: `${repo}/blob/main/plugins/litclaude-app/PRIVACY.md`,
+};
+write(join(out, ".claude-plugin", "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`);

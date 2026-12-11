@@ -1,0 +1,22 @@
+[
+  {
+    "find": "The LitClaude maximum-saturation research orchestrator, built only on Claude Code surfaces.",
+    "with": "The LitClaude maximum-saturation research orchestrator."
+  },
+  {
+    "find": "The guaranteed runtime surface is the JS-only direct public URL reader via MCP `public_source_read` or CLI `litclaude public-read <url> --json`, plus prompt/command guidance. `WebSearch`/`WebFetch`, Dynamic `Workflow`, host `/deep-research`, browsing, and `litclaude:` namespaced subagents are host-dependent surfaces that must be capability-checked and gracefully replaced by the guaranteed reader, direct searches/fetches when available, or ordinary `Task` lanes when unavailable. Rich `strong`/`weak`/`suspect` retrieval labels are agent-level guidance layered on top of the reader JSON, not a guaranteed runtime surface.",
+    "with": "Web search and web fetch are the retrieval surfaces; parallel helper agents, a research tool and browsing are host-dependent and must be capability-checked, with the work run one lane after another when they are missing. Rich `strong`/`weak`/`suspect` retrieval labels are agent-level guidance, not a runtime surface."
+  },
+  {
+    "find": "   otherwise fall back to direct `WebSearch`/`WebFetch`, the guaranteed runtime\n   surface `public_source_read` / `litclaude public-read`, and ordinary `Task`\n   lanes.",
+    "with": "   otherwise fall back to direct `WebSearch`/`WebFetch` and ordinary `Task`\n   lanes, or to lanes you run yourself one after another."
+  },
+  {
+    "find": "1. **Runtime reader first for direct URLs.** When the source is a concrete public\n   `http(s)` URL and the MCP surface is available, call MCP `public_source_read`;\n   from shell/CLI probes use `litclaude public-read <url> --json`. Treat its JSON\n   result as the canonical route evidence: `status`, `stopReason`, metadata,\n   content text, machine-readable `contentSafety` flags, `evidence[]`, `fetchAttempts`, `fetchVerdict`,\n   `routeTrace.untriedRoutes`, and the starter `claimGraph`. It is JS-only and\n   intentionally does not use credentials, private networks, browser automation,\n   or Python helpers.",
+    "with": "1. **Fetch direct URLs first.** When the source is a concrete public `http(s)`\n   URL, fetch it and check that the body supports the claim; an HTTP 200 alone is\n   not evidence. Record what you tried, what came back and what you did not try.\n   Never use credentials, private networks or someone else's session."
+  },
+  {
+    "find": "| Direct public URL read | MCP `public_source_read`, or CLI `litclaude public-read <url> --json` |\n",
+    "with": "| Direct public URL read | `WebFetch`, with the body checked against the claim |\n"
+  }
+]

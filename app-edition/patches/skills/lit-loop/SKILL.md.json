@@ -1,0 +1,56 @@
+[
+  {
+    "find": "description: \"Evidence-driven build loop; the default for `lit <task>`.\"",
+    "with": "description: \"Evidence-driven build loop. Use when a message starts with `lit` (lit <task>) or asks to build, fix or finish something with proof that it works.\""
+  },
+  {
+    "find": "Stop with `BLOCKED:` on missing inputs, contradictory state or an unavailable native Claude Code surface.",
+    "with": "Stop with `BLOCKED:` on missing inputs or contradictory state."
+  },
+  {
+    "find": "Use this skill when the user asks for `lit`, `litwork`, `$lit-loop`, or an\nevidence-bound implementation loop. It is the Claude Code port of LitClaude\nLitwork/Litgoal discipline.",
+    "with": "Use this skill when a message starts with `lit`, or asks for an evidence-bound\nimplementation loop. It is LitClaude's build discipline: say what done means,\nprove it fails, make it pass, check the real thing, and report only what you saw.\nWhen you take the skill up, start the reply with `🔥 **LIT IGNITED** 🔥` once."
+  },
+  {
+    "from": "## Repeating `lit` in one session",
+    "to": "## Role",
+    "with": "## Repeating `lit` in one session\n\nA later `lit ...` in the same conversation carries on under this contract: do not\nreload this file or restart the work. `lit plan ...` switches to `lit-plan`. A bare\n`lit` or `lit continue` carries on whatever is open. `lit new ...` starts fresh.\n"
+  },
+  {
+    "find": "sufficient: every done claim needs the matching real Claude Code/package/user\nsurface artifact, not just a green suite.",
+    "with": "sufficient: every done claim needs the matching real surface artifact (the\nrunning program, the rendered page, the produced file), not just a green suite."
+  },
+  {
+    "from": "## Native Goal + Dynamic Workflow",
+    "to": "## Subagent Assignment Contract",
+    "with": "## Long work\n\nKeep the success criteria and their status in one short ledger the user can see\n(a checklist in the reply, or a file when a project folder is open), so the work\nsurvives an interruption. When the task is broad or parallel and this session can\nrun helper agents, split it into independent lanes; otherwise run the lanes one\nafter another. Never claim a capability this session does not show.\n"
+  },
+  {
+    "find": "When Claude Code subagents or Dynamic workflow lanes are available, delegate",
+    "with": "When helper agents are available, delegate"
+  },
+  {
+    "from": "- HTTP: `curl -i <url>` with status, headers, and body captured.",
+    "to": "Tests are the floor. Manual QA is the ceiling.",
+    "with": "- Command: run the program or script and capture its real output.\n- HTTP: `curl -i <url>` with status, headers, and body captured.\n- Browser: drive the real page, capture action log and screenshot.\n- File: open the produced document, image or archive and check what is inside.\n- When the session cannot run the check, name the check and hand it to the user.\n"
+  },
+  {
+    "find": "or release-facing. The LIT card names these steps PIN, RED, GREEN, VERIFY, SURFACE, REVIEW, CLEAN and RECORD.",
+    "with": "or release-facing. The steps are PIN, RED, GREEN, VERIFY, SURFACE, REVIEW, CLEAN and RECORD."
+  },
+  {
+    "from": "When a criterion materially changes a browser, image or terminal interface and `visual-qa`",
+    "to": "## Adversarial Classes",
+    "with": "When a criterion changes a user-facing interface, look at it at more than one size\nand keep the screenshots as evidence; a CLI, library or backend-only criterion needs\nno screenshot.\n\n"
+  },
+  {
+    "from": "### Offer a check-back (opt-in)",
+    "to": "## Prompt-Injection and No-Trace Safety",
+    "with": "## Surface awareness\n\nName each surface the work touches (files, commands, services, pages) as used, not\nneeded, unavailable or out of scope, and never claim a capability you did not\nobserve.\n\nWhen running with a dirty worktree, record both the desired mutation boundary and\nthe files already dirty. Do not clean them, stage them, format them, or let a\nbulk command rewrite them. If an existing dirty file blocks a test, stop and ask\nor work around it with a narrower command. The loop's evidence is stronger when\nit proves preservation: pre-status, post-status, and changed-file list limited to\nthe approved files.\n\n"
+  },
+  {
+    "from": "No-trace safety means the loop should not carry source-origin residue into",
+    "to": "## Durable DoneClaim Shape",
+    "with": "No-trace safety means the loop should not carry source-origin residue into\ntracked product files: do not import identifiers, slogans or route names from\nanother tool family. If a phrase is only there because it was seen somewhere else,\nrewrite it in the project's own terms or omit it.\n\n"
+  }
+]

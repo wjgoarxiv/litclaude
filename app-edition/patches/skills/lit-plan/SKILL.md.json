@@ -1,0 +1,55 @@
+[
+  {
+    "find": "Stop with `BLOCKED:` on missing inputs, contradictory state or an unavailable native Claude Code surface.",
+    "with": "Stop with `BLOCKED:` on missing inputs or contradictory state."
+  },
+  {
+    "from": "You are a planner, not an implementer. Explore first, resolve discoverable",
+    "to": "## Planning Contract",
+    "with": "You are a planner, not an implementer. Explore first, resolve discoverable\nfacts, and write one execution-ready plan. The plan should let a fresh session\n(here, in Cowork, or in Claude Code) execute without re-solving the architecture.\n\nThis skill is **planning-only**. You must not implement, must not edit files for\nproduct changes, and must not run mutating commands. When a project folder is open\n(Cowork), save the plan as `plans/<slug>.md` in it; in a chat without a folder, give\nthe plan as one Markdown document in the reply (or as a file the user can download).\nClose with one step: ask the user to approve the plan as written, steer it, or stop.\nApproval means the user (or a later session) carries out the rows in order; this\nskill never starts that work on its own.\n\nA plan that needs access outside the project names each folder on a line such as\n`Scope roots: <path> (read)`, and a plan whose rows commit names, per repository,\n`Run charter: commit on <branch> in <repo>` (the branch the work happens on, never\n`main` unless the user asked). Push, tag, publish and version bumps stay the user's\nown steps and are never part of a plan's grant.\n\n"
+  },
+  {
+    "from": "## Mandatory Draft Generator",
+    "to": "## Approval Gate",
+    "with": "## Writing the plan file\n\nBuild the plan from the canonical sections below, in their order. Write it once,\nwhole; when a session resumes after an interruption, read the saved plan first and\nextend it rather than writing a second copy.\n\n"
+  },
+  {
+    "find": "confirm (or steer) before I finalize.` Narrow exception: a start-work or\n`--bootstrap` invocation meant to begin execution immediately may proceed\nwithout waiting only when the brief is unambiguous, Trivial tier, and\nexploration found no conflicts; log the skip explicitly.",
+    "with": "confirm (or steer) before I finalize.` Narrow exception: when the user asked to\nplan and start at once, proceed without waiting only when the brief is unambiguous,\nTrivial tier, and exploration found no conflicts; say that you skipped the gate."
+  },
+  {
+    "from": "## Native Goal + Dynamic Workflow",
+    "to": "## Subagent Assignment Contract",
+    "with": "## Done when\n\nEnd the plan with a `## Done when` block: one line `check: \\`<command>\\``, a\ntest command that exits 0 only when the work is done (`npm test`,\n`node --test …`, `pytest`, `make check`, `bash scripts/<check>.sh`). No judgment\nwords (\"works\", \"looks good\", \"잘 동작\"), never a push or publish. When the work\nhas no command to run (a document, a decision), write the observable that proves\nit instead, one line.\n\nFor broad, risky or parallel work, say which rows can run at the same time and\nwhich must wait, so whoever executes the plan can split it safely.\n\n"
+  },
+  {
+    "find": "comes back. Parallel work is then safe, and nobody waits on a silent helper. `scaffold-plan.mjs --check`\nenforces this section, so write it in the shapes below.",
+    "with": "comes back. Parallel work is then safe, and nobody waits on a silent helper. Write it in the shapes\nbelow."
+  },
+  {
+    "find": "`Orchestration: single lane` (the scaffold already holds it) and nothing more.",
+    "with": "`Orchestration: single lane` and nothing more."
+  },
+  {
+    "from": "## Pre-Handoff Structural Self-Check",
+    "to": "## High-Accuracy Review Gate",
+    "with": "## Pre-Handoff Structural Self-Check\n\nBefore handing the plan over, check it by eye: every canonical section present and\nin order; each task row at column zero as `- [ ] N. <title>`; a final-verifier row;\nno duplicate todo numbers; every implementation row carries `What to do`,\n`References`, `Acceptance criteria`, `QA scenarios` and `Commit:`; a plan that\ndelegates has its dependency matrix and `## Orchestration`; and no `<fill ...>`\nplaceholder is left. Fix what is missing before you hand it off.\n\n"
+  },
+  {
+    "from": "## LitClaude-Specific Planning Surfaces",
+    "to": "## Minimum-First Plan Calibration",
+    "with": "## Capability-Gated Surfaces\n\nPlans must distinguish desired behaviour from observed capability. When a row relies\non a tool the executing session may lack (parallel agents, a worktree, a browser, a\nlocal command), include the fallback the executor uses without it, and make the\nacceptance criterion \"fallback reported honestly and evidence kept\" rather than a\nclaim the session cannot prove. If the approved slice restricts edits to one folder,\nthe plan must not require writing elsewhere.\n\n"
+  },
+  {
+    "find": "Measurable criteria let start-work run without redesigning the task.",
+    "with": "Measurable criteria let the executor run without redesigning the task."
+  },
+  {
+    "find": "Before handing the plan to `/start-work`, run a self-review in five questions:",
+    "with": "Before handing the plan over, run a self-review in five questions:"
+  },
+  {
+    "find": "End the plan with a `DoneClaim` that defines exactly what `/start-work` must\nreturn",
+    "with": "End the plan with a `DoneClaim` that defines exactly what the executor must\nreturn"
+  }
+]

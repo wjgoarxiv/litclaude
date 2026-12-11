@@ -1,0 +1,18 @@
+[
+  {
+    "find": "make it a block finding, and the pre-write guard refuses the write with this advice.",
+    "with": "make it a block finding: rewrite the block before you hand it over."
+  },
+  {
+    "find": " The plugin hook checks changed text before writes and rechecks newly created supported documents after the tool completes.",
+    "with": " When the session can run Node, run the detector on the draft yourself; otherwise apply the same rules by reading."
+  },
+  {
+    "find": "needs a deliberate rewrite before the hook allows a supported reader-facing write.",
+    "with": "needs a deliberate rewrite before the text goes to the reader."
+  },
+  {
+    "find": "If an extractor is missing, a file is unreadable, or the check times out, the guard allows the operation and shows one short note that the check did not run.",
+    "with": "If an extractor is missing, a file is unreadable, or the check times out, say once that the check did not run and carry on."
+  }
+]

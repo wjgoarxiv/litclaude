@@ -1,0 +1,16 @@
+[
+  {
+    "from": "For LitClaude examples:",
+    "to": "- the project's own test command, narrowed to one test name",
+    "with": "For example:\n\n- one CLI invocation with fixed input and its captured output\n- one HTTP request with status, headers and body captured"
+  },
+  {
+    "from": "## Common LitClaude failure classes",
+    "to": "- `npm publish` requires OTP and fails with `EOTP`.",
+    "with": "## Common failure classes\n"
+  },
+  {
+    "find": "- Claude Code exposes `/goal` as a slash command but not model-facing tools.\n",
+    "with": ""
+  }
+]

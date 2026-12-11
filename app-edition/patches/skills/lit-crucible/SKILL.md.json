@@ -1,0 +1,11 @@
+[
+  {
+    "find": "- A complete approved plan already exists and the user wants `/start-work` or\n  `/litclaude:start-work` execution.",
+    "with": "- A complete approved plan already exists and the user wants it carried out."
+  },
+  {
+    "from": "Record the verdict for the LIT card's workflow map with",
+    "to": "## Completion Checklist",
+    "with": ""
+  }
+]

@@ -1,0 +1,6 @@
+[
+  {
+    "find": "- Change plugin keys such as `litclaude@litclaude-ai` silently.\n",
+    "with": "- Change plugin, package or config keys silently.\n"
+  }
+]

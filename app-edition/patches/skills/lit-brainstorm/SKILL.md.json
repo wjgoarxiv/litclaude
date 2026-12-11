@@ -1,0 +1,14 @@
+[
+  {
+    "find": "| hook-injected | UserPromptSubmit routed `lit brainstorm`, `lit ideation`, `lit idea` or the bare skill name here. | The hook injects guidance only; it ran no tool and no slash command. |\n",
+    "with": "| prompt words | The message starts with `lit brainstorm`, `lit ideation`, `lit idea` or names the skill. | Take the skill up yourself; nothing ran before you. |\n"
+  },
+  {
+    "find": "leading word. The route hook injects this skill's mode contract and a pointer to the installed\n`SKILL.md`; it runs no tool, so the first real action is yours. A repeat of the same route in one\nsession continues under this contract instead of reloading it.",
+    "with": "leading word. A repeat of the same words in one conversation continues under this contract\ninstead of reloading it."
+  },
+  {
+    "find": "next command to run. A prompt hook cannot launch another skill for the user, so say the command and\nwait;",
+    "with": "next command to run. Starting the next skill is the user's call, so say the command and\nwait;"
+  }
+]

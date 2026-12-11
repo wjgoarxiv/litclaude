@@ -1,0 +1,6 @@
+[
+  {
+    "find": "A prompt hook cannot start the next skill\nfor the user, so say the command and wait.",
+    "with": "Starting the next skill is the user's\ncall, so say the command and wait."
+  }
+]

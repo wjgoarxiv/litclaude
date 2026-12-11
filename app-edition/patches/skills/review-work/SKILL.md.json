@@ -1,0 +1,33 @@
+[
+  {
+    "find": "Pick the mode from what exists, not from the wording of the request. The prompt hook\nmay add a `Review-mode signals:` line with the tick state of the latest plan; read the\ndiff yourself.",
+    "with": "Pick the mode from what exists, not from the wording of the request; read the plan's\nticked rows and the diff yourself."
+  },
+  {
+    "find": "`$review-work work`, or the same words after `/litclaude:review-work`. The hook then\nadds `Review mode forced by the user: plan review.` (or `work review.`). A forced mode\nwins over auto-pick.",
+    "with": "`$review-work work`, or \"review the plan\" / \"review the work\" in plain words. A forced\nmode wins over auto-pick."
+  },
+  {
+    "find": "6. **Orchestration** — the plan says who runs each row. Run\n   `node \"${CLAUDE_PLUGIN_ROOT}/scripts/scaffold-plan.mjs\" --check <plan>` and\n   read its `orchestration:` lines first; then read what a checker cannot judge.\n",
+    "with": "6. **Orchestration** — the plan says who runs each row. Read its dependency\n   matrix and `## Orchestration` section.\n"
+  },
+  {
+    "from": "The LIT card's workflow map follows the lanes on its own: LitClaude's hooks",
+    "to": "## Aggregation Rules",
+    "with": ""
+  },
+  {
+    "from": "## LitClaude Review Surfaces",
+    "to": "## Prompt and Skill Review",
+    "with": ""
+  },
+  {
+    "find": "the command file or prompt hook. A package claim",
+    "with": "the command file. A package claim"
+  },
+  {
+    "from": "## Review of Native Goal, Workflow, and Worktree Claims",
+    "to": "## Quantitative Corpus and Prose Reviews",
+    "with": "## Review of Capability Claims\n\nReview claims about host features (goals, workflows, worktrees, agent teams,\nconnectors) with a strict capability lens. If a changed file says a workflow ran,\nask for the host evidence that the tool was available and accepted the request. If\nit says a worktree was used, check that the change was allowed and cleaned up or\nintentionally preserved. Approve wording that reports a missing capability once and\ngives the user the next step; reject wording that hides it or claims completion\nwithout evidence.\n\n"
+  }
+]

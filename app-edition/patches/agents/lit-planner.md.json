@@ -1,0 +1,6 @@
+[
+  {
+    "find": "mutating commands, and do not start execution. After approval, hand off through\n`/start-work` or `/litclaude:start-work`.",
+    "with": "mutating commands, and do not start execution. After approval, hand the plan back\nto the user or the parent session to carry out."
+  }
+]

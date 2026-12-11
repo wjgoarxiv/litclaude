@@ -1,0 +1,6 @@
+[
+  {
+    "find": "principle instead of copying the tool name. For example, a goal tool becomes\nLitClaude's own native-goal pipeline (lit-plan's consent question, then `/goal`\nset by the mod); workflow isolation uses `Workflow`, `EnterWorktree`, or an explicit\n`claude --worktree ...` operator path when that is the available Claude surface.",
+    "with": "principle instead of copying the tool name. For example, a goal tool becomes a\nwritten success check the user approves, and workflow isolation becomes a separate\nbranch or folder when the session has one."
+  }
+]
