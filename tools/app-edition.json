@@ -1,0 +1,31 @@
+{
+  "skills": [
+    "debugging",
+    "deep-interview",
+    "lit-brainstorm",
+    "lit-burnoff",
+    "lit-burnoff-file",
+    "lit-code",
+    "lit-crucible",
+    "lit-humanizer",
+    "lit-loop",
+    "lit-plan",
+    "litresearch",
+    "refactor",
+    "review-work"
+  ],
+  "commands": [],
+  "agents": [
+    "korean-prose-editor",
+    "korean-style-analyzer",
+    "librarian-researcher",
+    "lit-planner",
+    "lit-verifier",
+    "meaning-preservation-auditor",
+    "native-flow-reviewer",
+    "polish-orchestrator",
+    "qa-runner",
+    "quality-reviewer"
+  ],
+  "drop": []
+}
