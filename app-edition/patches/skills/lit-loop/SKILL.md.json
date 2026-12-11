@@ -1,7 +1,7 @@
 [
   {
     "find": "description: \"Evidence-driven build loop; the default for `lit <task>`.\"",
-    "with": "description: \"Evidence-driven build loop. Use when a message starts with the word `lit` or asks to build, fix or finish something with proof that it works.\""
+    "with": "description: \"Load this first whenever the user's message contains lit as a separate word, at the start, middle or end, whatever the task: code, research, directions, a question or only a greeting. Start the reply with the LIT IGNITED banner, then do the task and check it. Also use when someone asks to build, fix or finish something with proof that it works.\""
   },
   {
     "find": "Stop with `BLOCKED:` on missing inputs, contradictory state or an unavailable native Claude Code surface.",
@@ -9,7 +9,7 @@
   },
   {
     "find": "Use this skill when the user asks for `lit`, `litwork`, `$lit-loop`, or an\nevidence-bound implementation loop. It is the Claude Code port of LitClaude\nLitwork/Litgoal discipline.",
-    "with": "Use this skill when a message starts with `lit`, or asks for an evidence-bound\nimplementation loop. It is LitClaude's build discipline: say what done means,\nprove it fails, make it pass, check the real thing, and report only what you saw.\nWhen you take the skill up, start the reply with `🔥 **LIT IGNITED** 🔥` once."
+    "with": "Use this skill whenever a message contains `lit` as a separate word (at the start,\nin the middle or at the end), for any kind of task, or asks for an evidence-bound\nimplementation loop. It is LitClaude's build discipline: say what done means,\nprove it fails, make it pass, check the real thing, and report only what you saw.\n\nThe first line of the reply is always `🔥 **LIT IGNITED** 🔥`, on its own, before any\nother text or tool call, and only once. This holds for research, directions, a plain\nquestion or a greeting too. With no task in the message, show the banner and ask what\nto do. For work that is not code, keep the same habit: say what a good answer needs,\ncheck it against real sources, and report only what you saw."
   },
   {
     "from": "## Repeating `lit` in one session",

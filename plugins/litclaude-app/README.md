@@ -28,7 +28,7 @@ Type `lit` at the start of a message, or name a skill ("use lit-plan"), to start
 - `lit-code`: Strict test-first code with typed boundaries, when asked.
 - `lit-crucible`: Pressure-test a plan for risks; no implementation.
 - `lit-humanizer`: Make a draft read in the writer’s own voice.
-- `lit-loop`: Evidence-driven build loop.
+- `lit-loop`: Load this first whenever the user's message contains lit as a separate word, at the start, middle or end, whatever the task: code, research, directions, a question or only a greeting.
 - `lit-plan`: Plan before code: ordered steps, files, tests and checks.
 - `litresearch`: Multi-source research with references.
 - `refactor`: Restructure code without behaviour change.

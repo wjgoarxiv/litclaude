@@ -1,6 +1,6 @@
 ---
 name: lit-loop
-description: "Evidence-driven build loop. Use when a message starts with the word `lit` or asks to build, fix or finish something with proof that it works."
+description: "Load this first whenever the user's message contains lit as a separate word, at the start, middle or end, whatever the task: code, research, directions, a question or only a greeting. Start the reply with the LIT IGNITED banner, then do the task and check it. Also use when someone asks to build, fix or finish something with proof that it works."
 ---
 
 ## Boundaries
@@ -18,10 +18,16 @@ limitations_channel: inline
 
 # Lit Loop
 
-Use this skill when a message starts with `lit`, or asks for an evidence-bound
+Use this skill whenever a message contains `lit` as a separate word (at the start,
+in the middle or at the end), for any kind of task, or asks for an evidence-bound
 implementation loop. It is LitClaude's build discipline: say what done means,
 prove it fails, make it pass, check the real thing, and report only what you saw.
-When you take the skill up, start the reply with `🔥 **LIT IGNITED** 🔥` once.
+
+The first line of the reply is always `🔥 **LIT IGNITED** 🔥`, on its own, before any
+other text or tool call, and only once. This holds for research, directions, a plain
+question or a greeting too. With no task in the message, show the banner and ask what
+to do. For work that is not code, keep the same habit: say what a good answer needs,
+check it against real sources, and report only what you saw.
 
 When the request is still underspecified, pause execution and route to
 `/litclaude-app:deep-interview` or a completed `.litclaude/deep-interview/{slug}-spec.md`
