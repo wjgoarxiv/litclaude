@@ -344,6 +344,15 @@ Claude 설정을 건드리게 두기 전에, 설치 프로그램이 어디에 �
 
 두 경로로 모두 켜면 hook이 두 번 실행되니 두 방법 중 하나만 고르세요. [npm 설치와 마켓플레이스 중 고르기](./docs/migration.md#scoped-npm-migration)
 
+### Claude 앱이나 Duet에서
+
+Claude 앱(데스크톱과 웹)과 Duet에는 hook, 상태 줄, 명령줄이 없습니다. 그래서 따로 만든 `litclaude-app`을 씁니다.
+같은 스킬을 채팅에서 돌아가는 부분만 남겨 묶은 판입니다. 릴리스 페이지에서 `litclaude-app` zip을 받은 뒤
+Customize > Plugins > Upload plugin에서 고르면 됩니다. 올리고 나면 Duet 목록에도 나타납니다.
+
+메시지 어디에든 `lit`을 넣으면 답이 LIT 배너로 시작하고, Claude가 일을 한 뒤 결과를 확인합니다.
+오래 혼자 도는 작업(start-work, litgoal, lit-team)은 Claude Code에서만 됩니다.
+
 ### 코딩 에이전트에게 설치 맡기기
 
 아래 프롬프트를 코딩 에이전트에 붙여 넣으면 에이전트가 환경을 확인하고, 무엇이 바뀌는지 보여 준 뒤, 사용자가 승인해야 설치를 시작합니다.

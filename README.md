@@ -381,6 +381,16 @@ LitFamily marketplace:
 Pick one of the two routes, because enabling the plugin both ways loads its hooks twice.
 [Choosing between the npm and marketplace routes](./docs/migration.md#scoped-npm-migration).
 
+### In the Claude app or Duet
+
+The Claude app (desktop and web) and Duet have no hooks, status line or command line, so they get a separate
+build, `litclaude-app`: the same skills, cut down to the parts that work in a chat. Download the `litclaude-app`
+zip from the releases page, then open Customize > Plugins > Upload plugin and choose it. Duet lists the plugin
+once it is uploaded.
+
+Put `lit` anywhere in a message and the reply starts with the LIT banner; then Claude does the task and checks it.
+Long autonomous runs (start-work, litgoal, lit-team) need Claude Code and stay there.
+
 ### Hand the install to a coding agent
 
 Paste the prompt below into a coding agent. The agent checks your setup, shows you what would change and waits
