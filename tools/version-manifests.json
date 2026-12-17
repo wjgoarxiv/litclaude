@@ -57,6 +57,13 @@
       "why": "The generated Claude app edition reports the same release; npm run build:app-edition rewrites it from the core manifest."
     },
     {
+      "path": "plugins/litclaude-app/hooks/lib/skill-plan.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Generated copy of the core skill-plan code comment naming the release whose always-on diet removed the catalog line; not a release pin."
+    },
+    {
       "path": "plugins/litclaude-app/skills/lit-code/references/typescript/backend-hono.md",
       "kind": "compatibility",
       "version": "1.0.0",
