@@ -51,6 +51,19 @@
       "why": "This package manifest is the source of truth that the lockstep guard reads."
     },
     {
+      "path": "plugins/litclaude-app/.claude-plugin/plugin.json",
+      "kind": "derived",
+      "occurrences": 1,
+      "why": "The generated Claude app edition reports the same release; npm run build:app-edition rewrites it from the core manifest."
+    },
+    {
+      "path": "plugins/litclaude-app/skills/lit-code/references/typescript/backend-hono.md",
+      "kind": "compatibility",
+      "version": "1.0.0",
+      "occurrences": 3,
+      "why": "Generated copy of the core Hono reference; same frozen example versions."
+    },
+    {
       "path": "plugins/litclaude/.claude-plugin/plugin.json",
       "kind": "pinned",
       "occurrences": 1,
