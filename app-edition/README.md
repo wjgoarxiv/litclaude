@@ -4,10 +4,24 @@ LitClaude App brings LitClaude's working habits to the Claude app and to Cowork.
 review of a change, a research pass with sources, a debugging session that starts from evidence, or a rewrite of a
 draft in your own voice, and Claude follows the same written workflow each time instead of improvising one.
 
-It is the same set of skills that ships in the LitClaude plugin for Claude Code, cut down to the parts that work in a
-chat. The Claude Code plugin also runs hooks, a status card, a start-work guard and a command-line helper on your own
-machine; the Claude app and Cowork have no place for those, so this edition leaves them out and its skills never
-depend on them. Long autonomous runs (start-work, litgoal, lit-team) stay in Claude Code for the same reason.
+It carries LitClaude's core skills, copied whole from the Claude Code plugin. Each one opens with a short "In the
+Claude app" note that says how it behaves in chat, Duet and Cowork. Planning, plan runs (start-work), goal ledgers
+(litgoal), teams (lit-team), handoffs and recaps all work here, in a form that fits a conversation. The Claude Code
+plugin also has a start-work guard, a status card, automatic handoffs and a command-line helper on your own machine;
+the app has no place for those, and [NOT-PORTED.md](NOT-PORTED.md) lists what is left out and why.
+
+## Where it works
+
+- **Chat and Duet:** skills load from their descriptions or the `/` menu. Plugin hooks and agents do not run there,
+  so a task that would use helpers is done step by step in the conversation.
+- **Cowork:** skills, agents and two small hooks run. One hook routes a `lit` message to its skill; the other adds a
+  short note when a session starts. Both read only your message and write nothing.
+
+## The lit words
+
+Start a message with `lit` and a word to pick a workflow: `lit plan`, `lit review`, `lit brainstorm`, `lit debug`,
+`lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit recap` and more. The full table is in
+the lit-loop skill. Any other `lit` task runs lit-loop, the evidence-driven build loop.
 
 ## Install
 
@@ -17,6 +31,9 @@ depend on them. Long autonomous runs (start-work, litgoal, lit-team) stay in Cla
   contains every skill listed here.
 
 Type `lit` at the start of a message, or name a skill ("use lit-plan"), to start one.
+
+Note: chat and Duet need Code execution and file creation turned on (Settings > Capabilities) for skills that run a
+bundled script.
 
 ## Skills
 

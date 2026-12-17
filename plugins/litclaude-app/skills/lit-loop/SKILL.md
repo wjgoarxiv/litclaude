@@ -1,7 +1,14 @@
 ---
 name: lit-loop
-description: "Load this first whenever the user's message contains lit as a separate word, at the start, middle or end, whatever the task: code, research, directions, a question or only a greeting. Start the reply with the LIT IGNITED banner, then do the task and check it. Also use when someone asks to build, fix or finish something with proof that it works."
+description: "Evidence-driven build loop for lit followed by a task. Use when no other lit word fits (lit plan, lit review, lit brainstorm and the rest load their own skills), or when someone asks to build, fix or finish something with proof that it works. Say what done means, prove it fails, make it pass, check the real thing."
 ---
+
+## In the Claude app
+
+This skill takes `lit` followed by a task when no other lit word fits. The table in the section "Lit words in the app" below sends every other lit word to its own skill.
+
+- Chat and Duet: write the success criteria as a short checklist in the reply and update it as you go. Show the output of each passing check before you say a criterion is met.- Cowork: the Cowork route hook adds a routing note to each lit message, and the checklist can live in a file in the project folder. Helper agents can take independent slices of broad work.
+- Not here: Claude Code's status card, goal lines, start-work guard, check-back timers and worktree isolation. Name any surface you did not use, and keep to what you saw.
 
 ## Boundaries
 
@@ -18,16 +25,16 @@ limitations_channel: inline
 
 # Lit Loop
 
-Use this skill whenever a message contains `lit` as a separate word (at the start,
-in the middle or at the end), for any kind of task, or asks for an evidence-bound
-implementation loop. It is LitClaude's build discipline: say what done means,
-prove it fails, make it pass, check the real thing, and report only what you saw.
+Use this skill when the message says `lit` followed by a task and no other lit word in
+the table below fits, or when the user asks for an evidence-bound implementation loop.
+It is LitClaude's build discipline: say what done means, prove it fails, make it pass,
+check the real thing, and report only what you saw.
 
-The first line of the reply is always `🔥 **LIT IGNITED** 🔥`, on its own, before any
-other text or tool call, and only once. This holds for research, directions, a plain
-question or a greeting too. With no task in the message, show the banner and ask what
-to do. For work that is not code, keep the same habit: say what a good answer needs,
-check it against real sources, and report only what you saw.
+When this skill loads for a lit message, the first line of the reply is
+`🔥 **LIT IGNITED** 🔥`, on its own, before any other text or tool call, and only once.
+With no task in the message, show the banner and ask what to do. For work that is not
+code, keep the same habit: say what a good answer needs, check it against real sources,
+and report only what you saw.
 
 When the request is still underspecified, pause execution and route to
 `/litclaude-app:deep-interview` or a completed `.litclaude/deep-interview/{slug}-spec.md`
@@ -39,6 +46,52 @@ boundaries, or acceptance criteria.
 A later `lit ...` in the same conversation carries on under this contract: do not
 reload this file or restart the work. `lit plan ...` switches to `lit-plan`. A bare
 `lit` or `lit continue` carries on whatever is open. `lit new ...` starts fresh.
+
+## Lit words in the app
+
+The word after `lit` picks the skill. Read the table from the top: the first row whose
+word starts the text after `lit` wins. When a row matches, load that skill instead of
+continuing here (the Skill column gives its name) and do the work under its rules.
+
+| Words | Skill |
+| --- | --- |
+| `lit handoff` | `litclaude-app:lit-handoff` |
+| `lit recap`, `lit 어디까지` | `litclaude-app:lit-adhd` |
+| `lit comprehend`, `lit explain` | `litclaude-app:lit-comprehend` |
+| `lit init` | `litclaude-app:lit-init` |
+| `lit burnoff-file` | `litclaude-app:lit-burnoff-file` |
+| `lit burnoff` | `litclaude-app:lit-burnoff` |
+| `lit crucible`, `lit red team`, `lit 압박 테스트` | `litclaude-app:lit-crucible` |
+| `litresearch`, `lit research`, `lit 조사` | `litclaude-app:litresearch` |
+| `lit team` | `litclaude-app:lit-team` |
+| `lit ultra-brainstorm` | `litclaude-app:ultra-brainstorm` |
+| `lit brainstorm`, `lit ideas`, `lit 브레인스토밍`, `lit 아이디어` | `litclaude-app:lit-brainstorm` |
+| `lit hijack`, `lit 하이재킹` | `litclaude-app:lit-hijack` |
+| `lit interview`, `lit deep interview`, `lit 인터뷰` | `litclaude-app:deep-interview` |
+| `lit review plan`, `lit plan review`, `lit 계획 리뷰` | `litclaude-app:review-work` |
+| `lit review`, `lit 리뷰` | `litclaude-app:review-work` |
+| `lit debug`, `lit 디버깅` | `litclaude-app:debugging` |
+| `lit start work` | `litclaude-app:start-work` |
+| `lit goal`, `lit 목표` | `litclaude-app:litgoal` |
+| `lit plan`, `lit 계획` | `litclaude-app:lit-plan` |
+| `lit structural search`, `lit ast-grep` | `litclaude-app:structural-search` |
+| `lit refactor`, `lit 리팩터링` | `litclaude-app:refactor` |
+| `lit code`, `lit tdd` | `litclaude-app:lit-code` |
+| `lit autoresearch` | `litclaude-app:autoresearch` |
+| `lit conference` | `litclaude-app:autoconference` |
+| `lit comments`, `lit 주석` | `litclaude-app:comment-checker` |
+| `lit commit`, `lit 커밋` | `litclaude-app:lit-commit` |
+| `lit humanize`, `lit 자연스럽게` | `litclaude-app:lit-humanizer` |
+| `litwork` | `litclaude-app:litwork` |
+
+Anything else after `lit` stays here, and so does `lit` with a task and no other word.
+
+These skills are not in this app: `browser-drive`, `frontend-ui-ux`, `lit-diagram-drawer`,
+`lit-docx`, `lit-pptx`, `lit-schematic`, `lit-scientific-visualization`,
+`lit-typographic-motion`, `lit-xlsx`, `lsp`, `lsp-setup`, `readme-studio`, `rules`,
+`visual-qa` and `wikify`. When the user asks for one, say once that it is not in this app
+and carry on with this skill's own steps for the task.
+
 ## Role
 
 Deliver the user's objective end-to-end. Convert the objective into explicit
