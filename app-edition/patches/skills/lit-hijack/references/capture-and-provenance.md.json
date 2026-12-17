@@ -1,0 +1,6 @@
+[
+  {
+    "find": "LitClaude's public reader (`litclaude public-read <url> --json`)",
+    "with": "a plain fetch of the page text with the sandbox's own tools"
+  }
+]

@@ -1,0 +1,6 @@
+[
+  {
+    "find": "- the prompt hook's routes and mode contract, when it has a natural-language route;\n",
+    "with": "- the host's routing surface (a skill description, a command or a route table), when the capability has a natural-language route;\n"
+  }
+]

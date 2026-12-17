@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Root-cause a failure, fix, verify. 디버깅.\"",
+    "with": "description: \"Root-cause a failure, fix, verify. Use when the message says lit debug or lit 디버깅, or a failure needs its root cause found. 디버깅.\""
+  },
+  {
     "from": "For LitClaude examples:",
     "to": "- the project's own test command, narrowed to one test name",
     "with": "For example:\n\n- one CLI invocation with fixed input and its captured output\n- one HTTP request with status, headers and body captured"

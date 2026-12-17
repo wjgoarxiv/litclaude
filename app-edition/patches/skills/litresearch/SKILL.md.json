@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Multi-source research. 조사해줘.\"",
+    "with": "description: \"Multi-source research. Use when the message says litresearch, lit research or lit 조사, or asks for a cited answer from many sources. 조사해줘.\""
+  },
+  {
     "find": "The LitClaude maximum-saturation research orchestrator, built only on Claude Code surfaces.",
     "with": "The LitClaude maximum-saturation research orchestrator."
   },

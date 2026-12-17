@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Pressure-test a plan's risks.\"",
+    "with": "description: \"Pressure-test a plan's risks. Use when the message says lit crucible, lit red team or lit 압박 테스트, or a brief needs its weak points found before planning.\""
+  },
+  {
     "find": "- A complete approved plan already exists and the user wants `/start-work` or\n  `/litclaude:start-work` execution.",
     "with": "- A complete approved plan already exists and the user wants it carried out."
   },

@@ -1,0 +1,19 @@
+[
+  {
+    "find": "description: \"Prune noisy code comments. 주석 정리.\"\n",
+    "with": "description: \"Prune noisy code comments. Use when the message says lit comments. 주석 정리.\"\n"
+  },
+  {
+    "from": "## LitClaude-Specific Checks",
+    "to": "## Review Flow",
+    "with": "## Checks for tool and plugin code\n\n- Comments about file paths and settings writes must match the actual paths.\n- Comments about an approval step must not imply something runs silently.\n- Comments about `--dry-run` must distinguish inspection from final proof.\n- Comments about package contents must match the package manifest.\n- Comments in tests should explain policy assertions, not every regex.\n\n"
+  },
+  {
+    "find": "1. Search changed files for comments.",
+    "with": "1. Search the changed files for comments (the pasted code, or the changed files in the folder)."
+  },
+  {
+    "find": "5. Run tests touching the changed files.",
+    "with": "5. Run tests touching the changed files when the sandbox or folder has them, and show the output."
+  }
+]

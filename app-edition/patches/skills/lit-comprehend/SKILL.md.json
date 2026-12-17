@@ -1,0 +1,38 @@
+[
+  {
+    "find": "description: \"Explain agent-written work with a quiz.\"\n",
+    "with": "description: \"Explain agent-written work with a quiz. Use when the message says lit comprehend or lit explain.\"\n"
+  },
+  {
+    "find": "- Durable session state: `.litclaude/litgoal/goals.json`, `.litclaude/litgoal/ledger.jsonl`, `.litclaude/litgoal/brief.md`, `.litclaude/start-work/ledger.jsonl`, and `evidence/` paths those files reference.\n",
+    "with": "- What the conversation built: the files shared in it, any plan or goal ledger posted in it, and the test or tool output it shows. In Cowork, also the shared folder: `git diff`, `git log` and `git status` when it is a repository, plus plan and handoff files.\n"
+  },
+  {
+    "from": "- **A session** (default when durable state exists)",
+    "to": "- **A range**",
+    "with": "- **A session** (default): everything this conversation produced, from its first request on. Bound the work by the conversation itself, never by a guess.\n"
+  },
+  {
+    "from": "- The objective in `goals.json` is, verbatim",
+    "to": "Write the artifact's second section",
+    "with": "- The user's first message in this conversation is, verbatim, what they asked for. They know that much.\n- Any plan, brief or goal ledger posted here, or found in the folder, records the shape they agreed to.\n- The earliest turn where the work was still clear to them marks the last time they had a clear picture.\n- The conversation shows what they were told along the way, and what they were never told, which is where the gap almost always lives.\n\n"
+  },
+  {
+    "from": "3. `goals.json`, `ledger.jsonl`, `brief.md`",
+    "to": "5. Enough surrounding code",
+    "with": "3. Any plan, goal ledger or notes in the conversation or the folder: intent and recorded evidence.\n4. Every artifact those notes cite, such as test output, QA captures and reports. A recorded `pass` is a claim; the artifact is the evidence.\n"
+  },
+  {
+    "from": "Path: `~/.litclaude/lit-comprehend/",
+    "to": "Structure it as one long scrolling page",
+    "with": "Path: in chat, write it in the code sandbox as `lit-comprehend-YYYY-MM-DD-<slug>.html` and hand it over as a download in the reply. In Cowork, write it where the user names, or in a folder outside the repository tree, never among tracked files. The date prefix keeps files time-sorted and the slug, taken from the scope, lets the reader find it again. Honor an explicit user-supplied path when given.\n\n"
+  },
+  {
+    "find": "Run the bundled verifier and repair everything it finds:",
+    "with": "Run the bundled verifier from this skill's own folder (paths are relative to this SKILL.md) and repair everything it finds:"
+  },
+  {
+    "find": "node \"$SKILL_DIR/scripts/verify-explainer.mjs\" <artifact-path> --repo .",
+    "with": "node scripts/verify-explainer.mjs <artifact-path> --repo <folder holding the files the explainer quotes>"
+  }
+]

@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Review a diff, branch or plan. 리뷰해줘.\"",
+    "with": "description: \"Review a diff, branch or plan. Use when the message says lit review plan, lit plan review, lit review or lit 리뷰, or asks to check a plan or finished work. 리뷰해줘.\""
+  },
+  {
     "find": "Pick the mode from what exists, not from the wording of the request. The prompt hook\nmay add a `Review-mode signals:` line with the tick state of the latest plan; read the\ndiff yourself.",
     "with": "Pick the mode from what exists, not from the wording of the request; read the plan's\nticked rows and the diff yourself."
   },

@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Plan before code: steps, files, tests. 계획 세워줘.\"",
+    "with": "description: \"Plan before code: steps, files, tests. Use when the message says lit plan or lit 계획, or asks for a plan before any work starts. 계획 세워줘.\""
+  },
+  {
     "find": "Stop with `BLOCKED:` on missing inputs, contradictory state or an unavailable native Claude Code surface.",
     "with": "Stop with `BLOCKED:` on missing inputs or contradictory state."
   },

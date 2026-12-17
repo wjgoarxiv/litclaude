@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Make a draft read in the writer's voice. 자연스럽게.\"",
+    "with": "description: \"Make a draft read in the writer's voice. Use when the message says lit humanize or lit 자연스럽게, or a draft reads like generated text. 자연스럽게.\""
+  },
+  {
     "find": "make it a block finding, and the pre-write guard refuses the write with this advice.",
     "with": "make it a block finding: rewrite the block before you hand it over."
   },

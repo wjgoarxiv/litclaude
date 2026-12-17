@@ -1,0 +1,31 @@
+[
+  {
+    "find": "description: \"Syntax-aware search and rewrite (ast-grep).\"\n",
+    "with": "description: \"Syntax-aware search and rewrite (ast-grep). Use when the message says lit structural search or asks to find a code shape.\"\n"
+  },
+  {
+    "find": "**Use `Skill(lsp)` instead** for semantic questions",
+    "with": "**Read the code, or use a language server where the host has one,** for semantic questions"
+  },
+  {
+    "find": "This is the same honest-capability-probe discipline\n`Skill(lsp-setup)` uses for language servers: probe, report, never assume, never auto-install.",
+    "with": "Probe, report, never assume, and never install without the user's yes."
+  },
+  {
+    "find": "- Do **not** install anything. If the user wants the capability, tell them what to install and\n  let them decide.",
+    "with": "- Do **not** install anything without asking. If the user says yes, install ast-grep in the code sandbox\n  (for example `npm install -g @ast-grep/cli`; it lasts one conversation) and run the probe again."
+  },
+  {
+    "find": "- Do not install a structural engine, or any dependency, without explicit user authorization.\n",
+    "with": "- Do not install a structural engine, or any dependency, without the user's yes in this conversation.\n"
+  },
+  {
+    "find": "| A type, symbol, or call graph | `Skill(lsp)` |",
+    "with": "| A type, symbol, or call graph | Read the code, or a language server |"
+  },
+  {
+    "from": "## How this skill is reached",
+    "to": "## Stop rules",
+    "with": "## How this skill is reached\n\nBy name, with `lit structural search` or `lit ast-grep`, or when the user asks to find or rewrite a code shape: a search verb (find, locate, search, rewrite, replace, migrate, codemod) together with a syntax-shape object (call sites, declarations, import statements, function or method signatures, a syntax tree, the AST). The object decides it. \"Find the login handler\" is a plain search; \"find every call site\" is a shape query.\n\n**Ask a language server WHO and WHAT; ask a structural engine WHAT SHAPE.** Callers, call graphs, references to a symbol and every usage of a name are symbol resolution. A tree matcher cannot do that and will over-match on same-named symbols, so answer those by reading the code and say that the answer is a reading.\n\n"
+  }
+]

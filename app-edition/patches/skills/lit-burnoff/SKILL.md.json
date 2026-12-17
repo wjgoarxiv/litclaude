@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Remove AI code bloat across files, tests kept.\"",
+    "with": "description: \"Remove AI code bloat across files, tests kept. Use when the message says lit burnoff, or a branch or set of files carries padded, generic code.\""
+  },
+  {
     "from": "For LitClaude specifically, watch these hotspots:",
     "to": "### Phase 2: Lock behavior FIRST",
     "with": ""

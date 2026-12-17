@@ -1,0 +1,29 @@
+[
+  {
+    "find": "description: \"Port published know-how into your skill, clean-room.\"\n",
+    "with": "description: \"Port published know-how into your skill, clean-room. Use when the message says lit hijack and names sources.\"\n"
+  },
+  {
+    "find": "argument-hint: \"<urls or files> [into <target path or new skill name>]\"\n",
+    "with": "argument-hint: \"urls or files [into target path or new skill name]\"\n"
+  },
+  {
+    "find": "| hook-injected | UserPromptSubmit routed `lit hijack`, `lit hijacking`, `lit 하이재킹`, `lit 하이잭` or the skill name here. | The hook injects guidance only; the first tool call is yours. |\n",
+    "with": "| routed | The message says `lit hijack`, `lit hijacking`, `lit 하이재킹` or `lit 하이잭`, or names this skill. | The skill loads from its description. Nothing runs before you, so the first tool call is yours. |\n"
+  },
+  {
+    "from": "## How to start it in Claude Code",
+    "to": "Scale the run to the ask:",
+    "with": "## How to start it in the Claude app\n\n```text\nlit hijack https://x.com/<author>/status/<id> into my-skill\nlit hijack these five posts and two PDFs; find what my motion skill lacks\nlit hijack https://github.com/<owner>/<repo> into a new skill named <name>\nlit 하이재킹 이 글의 기법을 내 스킬에\n```\n\nThe route words are `hijack` and `hijacking` (and `하이재킹`, `하이잭`) directly after `lit`, or the skill name `lit-hijack`. \"lit debug the session hijack\" stays with debugging, because the route word has to sit directly after `lit`. A port is a long run, so say once at the start that it takes several turns and where the run folder lives.\n\n"
+  },
+  {
+    "from": "Run the bundled helper by absolute path.",
+    "to": "```text",
+    "with": "Run the bundled helper from the folder that holds this `SKILL.md`. `SKILL_ROOT` is that folder, and the helper is `scripts/hijack.mjs` below it. It needs node and git in the code sandbox, `pdftotext` for PDFs, and public network access to capture a URL. When the sandbox has no network or no node, the user pastes the source text or uploads the files, and you work through the same phases by hand and say that the gates were checked by hand.\n\n"
+  },
+  {
+    "from": "3. **Same prompt, both arms, more than once.**",
+    "to": "4. **Save the outputs and the markers.**",
+    "with": "3. **Same prompt, both arms, more than once.** Choose a held-out prompt that the spec never used as an example. For a skill target in the app, load the old skill text in one fresh conversation (or Cowork task) and the new one in another, give both the same prompt, and save both outputs. Run each arm at least twice when output varies. For a code target, run its tests and its real command on both revisions in the sandbox."
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "find": "description: \"Commits and git history. 커밋해줘.\"\n",
+    "with": "description: \"Commits and git history. Use when the message says lit commit. 커밋해줘.\"\n"
+  },
+  {
+    "find": "The LitClaude git-history specialist for Claude Code.",
+    "with": "The git-history specialist."
+  },
+  {
+    "find": "`git diff`, plugin\n  validation, doctor output, version lockstep, and pack/payload checks where\n  applicable.",
+    "with": "`git diff` and the\n  project's own validation, version and packaging checks where applicable."
+  }
+]

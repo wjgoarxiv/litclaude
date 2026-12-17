@@ -43,5 +43,12 @@
     "qa-runner",
     "quality-reviewer"
   ],
-  "drop": []
+  "drop": [
+    "skills/lit-adhd/references/card-examples.md",
+    "skills/lit-adhd/references/status-taxonomy.md",
+    "skills/lit-adhd/scripts/rewind.mjs",
+    "skills/lit-team/scripts/team.mjs",
+    "skills/ultra-brainstorm/references/workflow-script.md",
+    "skills/ultra-brainstorm/scripts/estimate.mjs"
+  ]
 }

@@ -1,0 +1,22 @@
+[
+  {
+    "find": "description: \"Discipline for a routed `lit` task.\"\n",
+    "with": "description: \"Discipline for a routed lit task: failing-first proof, a check on the real surface, cleanup. Use when the message starts with litwork.\"\n"
+  },
+  {
+    "find": "they must, isolate them with `EnterWorktree` (or\n`claude --worktree <short-name> --tmux`).",
+    "with": "they must, give each its own scratch folder and its own copy of the files, or run them one after another."
+  },
+  {
+    "find": "- Browser work goes through `Skill(visual-qa)`: project-local Playwright first,\n  then the explicitly user-enabled Claude Chrome capability, with its finite\n  tier, immutable evidence, and blocker contract. Interface changes also pull in\n  `Skill(frontend-ui-ux)`.",
+    "with": "- Browser work goes through whatever browser or page-rendering tool this host exposes, such as a\n  rendered preview in the code sandbox or a Cowork browser tool. Keep the evidence (a screenshot or an\n  action log) and say which tool produced it. This edition ships no separate browser skill."
+  },
+  {
+    "find": "capture a browser-rendered terminal screenshot through `Skill(visual-qa)`.",
+    "with": "capture a browser-rendered terminal screenshot with the host's browser tool."
+  },
+  {
+    "find": "configured language server through `Skill(lsp)`; when no server is configured\n  for the extension, `Skill(lsp-setup)` says so honestly instead of pretending.",
+    "with": "language server when the host exposes one; when none is available for the file\n  type, say so honestly and read the code instead of pretending."
+  }
+]

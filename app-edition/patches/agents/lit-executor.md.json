@@ -1,0 +1,7 @@
+[
+  {
+    "from": "The code-owned start-work lifecycle",
+    "to": "<!-- LitClaude ©",
+    "with": "In the Claude app nothing checks your calls for you, so the assignment is your whole authority. Act only on the files and actions its SCOPE line names, keep to your own scratch folder, and read no secrets, settings or credential files. If a step would reach beyond SCOPE (a push, a publish, a tag, a version bump, a registry write, a settings change, an outside message, or any folder the assignment does not name), do not run it. Carry on with the other steps, write `BLOCKED: <reason>` under the row, and report it to the parent. Never commit or push by hand unless the assignment says so and the parent confirms that the user said yes in this conversation.\n\nWhen the parent starts several executors, each one finishes by showing its VERIFY output, and the parent reads it before ticking the row.\n\n"
+  }
+]

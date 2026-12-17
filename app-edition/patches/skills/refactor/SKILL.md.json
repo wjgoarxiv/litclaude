@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Restructure code, behaviour kept. 리팩터링.\"",
+    "with": "description: \"Restructure code, behaviour kept. Use when the message says lit refactor or lit 리팩터링, or code needs a new shape with the same behaviour. 리팩터링.\""
+  },
+  {
     "find": "- Change plugin keys such as `litclaude@litclaude-ai` silently.\n",
     "with": "- Change plugin, package or config keys silently.\n"
   }

@@ -1,5 +1,9 @@
 [
   {
+    "find": "description: \"Brainstorm and score options.\"",
+    "with": "description: \"Brainstorm and score options. Use when the message says lit brainstorm, lit ideas, lit 브레인스토밍 or lit 아이디어, or asks for ideas or names to choose between.\""
+  },
+  {
     "find": "| hook-injected | UserPromptSubmit routed `lit brainstorm`, `lit ideation`, `lit idea` or the bare skill name here. | The hook injects guidance only; it ran no tool and no slash command. |\n",
     "with": "| prompt words | The message starts with `lit brainstorm`, `lit ideation`, `lit idea` or names the skill. | Take the skill up yourself; nothing ran before you. |\n"
   },

@@ -1,0 +1,6 @@
+[
+  {
+    "find": "description: \"Remove AI code smells from a SINGLE file. 이 파일 슬롭 제거.\"",
+    "with": "description: \"Remove AI code smells from a SINGLE file. Use when the message says lit burnoff-file, or one named file needs its padded code cleaned. 이 파일 슬롭 제거.\""
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "find": "description: \"Map a repo, write a short AGENTS.md.\"\n",
+    "with": "description: \"Map a repo, write a short AGENTS.md. Use when the message says lit init.\"\n"
+  },
+  {
+    "find": "# Lit Init — hierarchical AGENTS.md generator (Claude Code)\n",
+    "with": "# Lit Init — hierarchical AGENTS.md generator\n"
+  },
+  {
+    "from": "Generate hierarchical `AGENTS.md` files",
+    "to": "## Usage",
+    "with": "Generate hierarchical `AGENTS.md` files: a root knowledge base plus complexity-scored subdirectory files. This is the LitClaude onboarding skill, written for the Claude app: it reads the project with file tools and shell commands, and writes the files after the user agrees.\n\n"
+  },
+  {
+    "from": "## Workflow (high level)",
+    "to": "## Phase 2",
+    "with": "## Workflow (high level)\n\n1. **Discovery and analysis**: read the structure, entry points, config, test and CI setup, and any existing AGENTS.md or CLAUDE.md.\n2. **Score and decide**: choose AGENTS.md locations from the findings.\n3. **Generate**: root first, then subdirectories one after another.\n4. **Review**: deduplicate, trim, validate.\n\nKeep a four-line checklist in the reply and tick each phase as it finishes.\n\n## Phase 1 — Discovery and analysis\n\n### Explore in lanes\n\nWork through these lanes one at a time. In Cowork, with a callable Agent tool and a large project, a lane can go to its own read-only agent; read its final message before scoring.\n\n- **Structure**: predict standard patterns for the detected language; report deviations only.\n- **Entry points**: find main and entry files; report non-standard organization.\n- **Conventions**: find config files (`.eslintrc`, `pyproject.toml`, `.editorconfig`, ...); report project-specific rules.\n- **Anti-patterns**: find `DO NOT` / `NEVER` / `ALWAYS` / `DEPRECATED` markers; list forbidden patterns.\n- **Build and CI**: find `.github/workflows`, `Makefile`, `Taskfile`; report non-standard patterns.\n- **Tests**: find test configs and structure; report unique conventions.\n\nScale the effort to the project. A small project needs only the first three lanes; more files, deeper directories, several languages or a monorepo earn the rest and a deeper read of each package.\n\n### Local analysis\n\n**1. Shell structural analysis**\n```bash\n# Directory depth distribution\nfind . -type d -not -path '*/.*' -not -path '*/node_modules/*' -not -path '*/dist/*' -not -path '*/build/*' | awk -F/ '{print NF-1}' | sort -n | uniq -c\n# Files per directory (top 30)\nfind . -type f -not -path '*/.*' -not -path '*/node_modules/*' | sed 's|/[^/]*$||' | sort | uniq -c | sort -rn | head -30\n# Existing knowledge bases\nfind . -type f \\( -name \"AGENTS.md\" -o -name \"CLAUDE.md\" \\) -not -path '*/node_modules/*' 2>/dev/null\n```\n\n**2. Read existing AGENTS.md**: for each file found, read it and extract key insights, conventions and anti-patterns into an EXISTING map. With `--create-new`, read ALL existing files first (keeps their context), THEN ask before deleting, THEN regenerate.\n\n**3. Code map**: no language server runs here, so list entry points and exported names by reading the files. When the question is a code construct rather than a spelling (\"which modules call this factory\", \"where are the exported classes\"), use `Skill(structural-search)`; it probes for an engine and says so honestly when there is none.\n\nMerge the shell, reading, existing-file and lane findings. Mark \"discovery\" completed.\n\n"
+  },
+  {
+    "find": "| Symbol density | 2× | >30 symbols | LSP |",
+    "with": "| Symbol density | 2× | >30 symbols | reading |"
+  },
+  {
+    "find": "| Export count | 2× | >10 exports | LSP |",
+    "with": "| Export count | 2× | >10 exports | reading |"
+  },
+  {
+    "find": "| Reference centrality | 3× | >20 refs | LSP |",
+    "with": "| Reference centrality | 3× | >20 refs | reading |"
+  },
+  {
+    "find": "{from LSP — skip if unavailable or project <10 files}",
+    "with": "{entry points and key exports — skip if project <10 files}"
+  },
+  {
+    "from": "Generate each non-root location in parallel",
+    "to": "## Phase 4",
+    "with": "Generate each non-root location one after another. Give each a short brief of its own: `TASK:` (write this directory's AGENTS.md), `DELIVERABLE` (the file), `SCOPE` (this directory only), and `VERIFY` (30–80 lines, never repeats parent content; sections: OVERVIEW 1 line, STRUCTURE if >5 subdirs, WHERE TO LOOK, CONVENTIONS if different, ANTI-PATTERNS). In Cowork, with a callable Agent tool, one agent per location works as well. Mark \"generate\" completed.\n\n"
+  },
+  {
+    "from": "## Phase 5",
+    "to": "## Final report",
+    "with": ""
+  },
+  {
+    "find": "LitFamily block: {AGENT_FILE lines from `agent-file project`}\n",
+    "with": ""
+  },
+  {
+    "find": "- **Static agent count** — vary explore subagents by project size/depth (see the scaling table).\n",
+    "with": "- **Static depth**: vary how deep you explore by project size and directory depth.\n"
+  },
+  {
+    "find": "- **Sequential execution** — run explore + LSP concurrently; generate subdirectories in parallel.\n",
+    "with": "- **Writing before agreement**: show the candidate table and the plan, and write files only after the user says yes.\n"
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "from": "One line per lens",
+    "to": "1. Inversion",
+    "with": "One line per lens, taken in this order. Pass `i` uses lens `i`, so a run of 8 uses the first 8. Keep the list at 32 or more and keep each line a question that can be acted on alone.\n\n"
+  }
+]
