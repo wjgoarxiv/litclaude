@@ -20,7 +20,8 @@ note that says how it behaves on each surface.
   because the app gives plugins no storage of their own.
 - **Hooks in chat and Duet.** Chat and Duet ignore plugin hooks. Routing there comes from each skill's description and
   lit-loop's table of `lit` words. Cowork runs the edition's two small hooks (routing and a session note); they read
-  only your message and write nothing.
+  only your message and write nothing. `hooks/lib` is an unchanged copy of the Claude Code matcher; its functions that
+  read settings or write files are never called by these hooks.
 - **The command-line helper, slash commands and the language-server setup.** There is no `bin/` in the app, so
   nothing here calls one.
 
@@ -48,4 +49,5 @@ When you type one of their `lit` words here, lit-loop takes the task and says th
 LitClaude App은 Claude 앱, Duet, Cowork용입니다. start-work 가드, 자동 handoff, 상태 줄과 LIT 카드, 완료 전
 증거 검사, 명령줄 도우미는 Claude Code에만 있습니다. 여기서는 같은 규칙을 스킬 문구로 따르고, 대신 막아 주는
 장치는 없습니다. 채팅과 Duet은 훅을 무시하고, Cowork만 이 판의 작은 훅 두 개(라우팅, 세션 안내)를 돌립니다.
+`hooks/lib`는 Claude Code 매처를 그대로 복사한 것이고, 그 안의 설정 읽기·파일 쓰기 함수는 이 훅들이 부르지 않습니다.
 빠진 스킬은 위 목록에 있습니다.

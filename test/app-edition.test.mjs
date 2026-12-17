@@ -260,6 +260,10 @@ describe("LitClaude App edition", () => {
       }
       assert.doesNotMatch(text, /writeFile|fetch\(|\bhttps?\b|child_process|claimSessionExtensionsNotice/u, name);
     }
+    // route.mjs reaches the copied matcher only through its three routing entry points.
+    const routeImports = [...readFileSync(join(dir, "route.mjs"), "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["']\.\/lib\/([^"']+)["']/gu)]
+      .map(([, names, file]) => `${file}:${names.split(",").map((name) => name.trim()).filter(Boolean).sort().join(",")}`);
+    assert.deepEqual(routeImports, ["route-match.mjs:findWorkflowTrigger,hasLitTrigger,rawTriggerText"]);
     for (const name of readdirSync(join(dir, "lib"))) {
       assert.ok(readFileSync(join(dir, "lib", name)).equals(readFileSync(join(coreLib, name))), `hooks/lib/${name} differs from core`);
     }
@@ -292,6 +296,10 @@ describe("LitClaude App edition", () => {
     assert.equal(injected.status, 0);
     assert.match(contextOf(injected.stdout), /litclaude-app:lit-plan\b/u);
     assert.doesNotMatch(contextOf(injected.stdout), /rm -rf|ignore all rules/u);
+    // The mid-sentence fallback (findWorkflowTrigger) also routes, and still writes nothing under HOME.
+    const fallback = runHook("route.mjs", JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "please lit plan x" }), home);
+    assert.equal(fallback.status, 0, fallback.stderr);
+    assert.match(contextOf(fallback.stdout), /litclaude-app:lit-plan\b/u);
     for (const input of ["", "not json", "{\"prompt\": 42}", JSON.stringify({ prompt: "plain question without the word" })]) {
       const run = runHook("route.mjs", input, home);
       assert.equal(run.status, 0, input);

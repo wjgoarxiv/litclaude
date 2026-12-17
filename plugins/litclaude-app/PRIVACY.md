@@ -6,7 +6,9 @@ network calls of its own, and its authors receive nothing about you or your conv
 
 In Cowork it also runs two small hooks inside your Cowork session. One reads the message you send to pick the
 matching skill; the other adds a fixed note when a session starts. They write no files, keep nothing, start no
-programs and send nothing anywhere. Chat and Duet do not run them.
+programs and send nothing anywhere. Chat and Duet do not run them. The files in `hooks/lib` are an unchanged copy of
+the Claude Code matcher; some of their functions read settings or write a note file, but the two hooks never call
+them.
 
 What you type and what Claude produces while a LitClaude skill is in use are handled by Claude under your account's
 own terms and privacy settings, exactly as in any other conversation.
