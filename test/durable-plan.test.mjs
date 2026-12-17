@@ -144,6 +144,30 @@ describe("durable plan finder", () => {
     }
   });
 
+  it("does not announce another, newer plan to a session that is running one", () => {
+    const root = mkdtempSync(join(tmpdir(), "litclaude-durable-plan-running-"));
+    try {
+      writeFileSync(join(root, "package.json"), "{}\n");
+      mkdirSync(join(root, "plans"), { recursive: true });
+      writeFileSync(join(root, "plans", "running.md"), completePlan("running"));
+      const start = () => {
+        const result = runHook("session-start", { hook_event_name: "SessionStart", source: "compact", cwd: root, session_id: "session-run" });
+        assert.equal(result.status, 0, result.stderr);
+        return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      };
+      const invoked = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd: root, session_id: "session-run", prompt_id: "p1", prompt: "/litclaude:start-work plans/running.md" });
+      assert.equal(invoked.status, 0, invoked.stderr);
+      assert.match(invoked.stdout, /LitClaude started start-work/u);
+      assert.match(start(), /Durable plan: plans\/running\.md/u, "the running plan itself is still named");
+      const other = join(root, "plans", "other.md");
+      writeFileSync(other, completePlan("other"));
+      utimesSync(other, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+      assert.doesNotMatch(start(), /plans\/other\.md/u);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("names a plan across SessionStart and start-work without creating lifecycle state", () => {
     const root = mkdtempSync(join(tmpdir(), "litclaude-durable-plan-hook-"));
     try {

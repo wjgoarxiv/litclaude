@@ -22,15 +22,16 @@ describe("LitClaude G20 model-routing boundary", () => {
     const docs = readFileSync(docsPath, "utf8");
     const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
     assert.match(docs, /G20 slice 9/u);
-    assert.match(docs, /gpt-6-astra.*xhigh/iu);
+    assert.match(docs, /gpt-6\.3-astra.*xhigh/iu);
+    assert.match(docs, /`gpt-6\.2-astra` and `gpt-6-astra` stay accepted/iu);
     assert.match(docs, /gpt-6-luna.*max/iu);
     assert.match(docs, /previous-generation `gpt-5\.6-sol` and `gpt-5\.6-luna` ids remain accepted/iu);
     assert.match(docs, /legacy policy-only guard blocks `gpt-5\.6-luna` plus `xhigh`/iu);
     assert.deepEqual(guard.APPROVED_MODEL_ROUTES, {
-      lead: { model: "gpt-6-astra", effort: "xhigh" },
+      lead: { model: "gpt-6.3-astra", effort: "xhigh" },
       "ordinary-worker": { model: "gpt-6-luna", effort: "max" },
-      momus: { model: "gpt-6-astra", effort: "xhigh" },
-      "litwork-reviewer": { model: "gpt-6-astra", effort: "xhigh" },
+      momus: { model: "gpt-6.3-astra", effort: "xhigh" },
+      "litwork-reviewer": { model: "gpt-6.3-astra", effort: "xhigh" },
     });
     assert.equal(packageJson.scripts["check:model-routing"], "node tools/check-model-routing.mjs");
     assert.equal(packageJson.files.includes("tools/check-model-routing.mjs"), true);

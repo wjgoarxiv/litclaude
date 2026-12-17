@@ -80,22 +80,22 @@ describe("ordinary read-only commands during a run", () => {
   });
 
   it("name the run in a Bash refusal", () => {
-    const { reason } = bash(root, "node -e 1");
+    const { reason } = bash(root, "node -e 1 \"$(id)\"");
     assert.match(reason, /start-work run p-[\w-]+|start-work run [\w-]+/u);
     assert.match(reason, /p\.md/u);
-    assert.match(reason, /one plain command per Bash call/u);
+    assert.match(reason, /plain commands joined by/u);
   });
 
   const refused = () => [
     // Redirects, substitution and expansion.
-    "cat src/a.txt > out.txt", "cat src/a.txt 2> err.txt", "cat src/a.txt >/dev/null/../x", "cat src/a.txt 2>/dev/nullx", "cat < src/a.txt", "cat <(id)", "grep \"$(id)\" src/a.txt", "cat \"${HOME}/x\"", "cat $'src/a.txt'", "cat ~/x", "cat *.txt", "cat src/{a,b}.txt", "ls \"src/*\"", "cat =ls", "cat ^x",
+    "cat src/a.txt >/dev/null/../x", "cat src/a.txt 2>/dev/nullx", "cat <(id)", "grep \"$(id)\" src/a.txt", "cat \"${HOME}/x\"", "cat $'src/a.txt'", "cat ~/x", "cat src/{a,b}.txt", "ls \"src/*\"", "cat =ls", "cat ^x",
     // Chains and newlines.
-    "cat src/a.txt; id", "cat src/a.txt || id", "cat src/a.txt & id", "cat src/a.txt |& sh", "cat src/a.txt | sh", "cat src/a.txt | tee out", "cat src/a.txt | xargs rm", "cat src/a.txt\nrm -rf src", "cat src/a.txt\r\nrm -rf src", "grep \"a\nb\" src/a.txt", "cat\u00a0src/a.txt", "cat src/a.txt\u2028id", "cat src/a.txt \\\n/etc/hosts", "grep x src/a.txt&&id",
+    "cat src/a.txt & id", "cat src/a.txt |& sh", "cat src/a.txt | sh", "cat src/a.txt | tee out", "cat src/a.txt | xargs rm", "cat src/a.txt\nrm -rf .git", "cat src/a.txt\r\nrm -rf src", "grep \"a\nb\" src/a.txt", "cat\u00a0src/a.txt", "cat src/a.txt\u2028id", "cat src/a.txt \\\n/etc/hosts",
     // Names that are not the plain tool.
-    "\\cat src/a.txt", "./cat src/a.txt", "PAGER=id git log", "env X=1 cat src/a.txt", "command cat src/a.txt", "sudo cat src/a.txt", "alias cat=rm", "xargs cat", "eval cat src/a.txt",
+    "\\cat src/a.txt", "./cat src/a.txt", "PAGER=id git log", "env -i cat src/a.txt", "command cat src/a.txt", "sudo cat src/a.txt", "alias cat=rm", "xargs cat", "eval cat src/a.txt",
     // find, sed, awk, sort and friends with a side effect.
     "find . -delete", "find . -exec rm {} +", "find . -execdir id \\;", "find . -ok id \\;", "find . -fprint out", "find . -fprintf out x", "find . -fls out", "find -L link-dir -name x", "find -files0-from x", "find -f /etc -name x", "find src -newer /etc/hosts", "find . -name x -o -delete",
-    "sed -i s/a/b/ src/a.txt", "sed -n -i p src/a.txt", "sed -ni p src/a.txt", "sed --in-place s/a/b/ src/a.txt", "sed -i.bak s/a/b/ src/a.txt", "sed -n 'w out' src/a.txt", "sed 's/a/b/w out' src/a.txt", "sed 's/a/id/e' src/a.txt", "sed 1e src/a.txt", "sed -n 'r /etc/hosts' src/a.txt", "sed -f x src/a.txt", "sed -n '1,5p;w out' src/a.txt", "sed -n -e p -e 'w out' src/a.txt", "sed -n '/a/w out' src/a.txt", "sed -n 's,a,b,w out' src/a.txt", "sed -n '/[/]w out;/p' src/a.txt", "sed -n '/[[:a:]/p;s]/w out;/p' src/a.txt",
+    "sed -i 's/a/b/w out' src/a.txt", "sed -n -i p src/a.txt", "sed -ni p src/a.txt", "sed --in-place s/a/b/ /etc/hosts", "sed -i.bak '1r /etc/hosts' src/a.txt", "sed -n 'w out' src/a.txt", "sed 's/a/b/w out' src/a.txt", "sed 's/a/id/e' src/a.txt", "sed 1e src/a.txt", "sed -n 'r /etc/hosts' src/a.txt", "sed -f x src/a.txt", "sed -n '1,5p;w out' src/a.txt", "sed -n -e p -e 'w out' src/a.txt", "sed -n '/a/w out' src/a.txt", "sed -n 's,a,b,w out' src/a.txt", "sed -n '/[/]w out;/p' src/a.txt", "sed -n '/[[:a:]/p;s]/w out;/p' src/a.txt",
     "awk 'BEGIN{system(\"id\")}' src/a.txt", "awk '{print > \"out\"}' src/a.txt", "awk '{print | \"sh\"}' src/a.txt", "awk '{printf \"x\" > \"out\"}' src/a.txt", "awk 'BEGIN{\"id\" | getline x}'", "awk -f x.awk src/a.txt", "awk -i inplace 1 src/a.txt", "awk '@load \"filefuncs\"' src/a.txt", "awk 'BEGIN{print ENVIRON[\"HOME\"]}'", "awk 'BEGIN{ARGV[1]=\"/etc/passwd\";ARGC=2}{print}'", "awk 'BEGIN{@f()}' src/a.txt", "awk '{print \"}\" > \"out\"}' src/a.txt", "awk -v x=1 -f y src/a.txt", "awk -o out 1 src/a.txt",
     "sort -o out src/a.txt", "sort -oout src/a.txt", "sort --outp=out src/a.txt", "sort -uo out src/a.txt", "sort --compress-program=id src/a.txt", "sort -T /tmp src/a.txt", "sort --files0-from=x", "sort src/a.txt -o src/b.txt", "uniq src/a.txt out.txt", "xxd -r src/a.txt out", "xxd src/a.txt out", "tree -o out src", "file -C -m x", "file -f list", "diff -X /etc/hosts src src", "diff --to-file=/etc/hosts src/a.txt", "diff -l src/a.txt src/b.txt", "wc --files0-from=list", "du --files0-from=list", "shasum -c sums",
     "tail -f src/a.txt", "tail -F src/a.txt", "tail --pid=1 src/a.txt", "tail --follow src/a.txt",
@@ -104,8 +104,8 @@ describe("ordinary read-only commands during a run", () => {
     // git with a program, an output file, a write verb or another repository.
     `git -C ${outside} status`, "git -C .. status", "git -C / log", "git -C . -C / log", "git -c core.pager=id log", "git --exec-path=/tmp status", "git --git-dir=/tmp/x status", "git -p log", "git diff --ext-diff", "git diff --ext", "git log --textcon", "git diff --output=x", "git diff --outpu=x", "git diff --output x", "git diff --no-index src/a.txt /etc/hosts", "git branch new", "git branch -D main", "git ls-files -X/etc/hosts -o", "git blame --contents /etc/hosts src/a.txt", "git grep -O id", "git rev-parse --git-path /etc", "git add src/a.txt", "git add -A", "git stash", "git commit -m x", "git push", "git config user.name x", "git reset --hard", "git fetch", "git lg", "git remote -v update",
     // Inline code and shells, PowerShell included.
-    "python3 -c \"print(1)\"", "node -e 1", "node --version --require x", "perl -e 1", "bash -c id", "powershell -Command Remove-Item x", "pwsh -c id", "cmd /c del x", "Remove-Item src/a.txt", "Get-Content src/a.txt | Set-Content x", "Invoke-Expression id", "tee out", "cp src/a.txt src/z", "echo x > y",
-    "test -f $(id)", "which node; id",
+    "python3 -c \"print(1)\" /etc/hosts", "node -e 1 /etc/hosts", "node --version --require x", "perl -e 1", "bash -c id", "powershell -Command Remove-Item x", "pwsh -c id", "cmd /c del x", "Remove-Item src/a.txt", "Get-Content src/a.txt | Set-Content x", "Invoke-Expression id", "tee out",
+    "test -f $(id)",
     // Words the real tool reads another way: xxd takes one flag per word, BSD tools stop at the first operand.
     "xxd -ps src/a.txt src/b.txt", "xxd -ps src/a.txt .litclaude/boulder.json", "cd keys && xxd -ps server.pem", "xxd src/a.txt -p", "cat src/a.txt | xxd -ps out",
     "sed w/tmp/victim -ep src/a.txt", "sed r.env -ep src/a.txt", "sed wout --expression=p src/a.txt", "sed p src/a.txt -n", "uniq src/a.txt -c", "awk 1 -vx=1 src/a.txt",
@@ -115,28 +115,35 @@ describe("ordinary read-only commands during a run", () => {
     "tree -Io x plans/p.md", "tree -Po x .litclaude/boulder.json", "tree -Ix src",
     // A search whose flags hide a file operand, or whose words the shell would expand.
     "grep -ee .env", "grep -eroote /etc/passwd", "grep -e K -drecurse /etc", "rg -e K -rA .env", "rg -e K -gA /etc/hosts", "rg -e K -tmake /etc/hosts", "grep --reg=. .env", "grep --reg . .env", "rg --files /etc",
-    "grep {e,.env}", "grep {.,/etc/hosts}", "rg {--pre=./x.sh,y}", "rg [$HOME", "grep x $HOME", "ls -l$IFS/etc", "ls -{a,/etc}", "cat src/a.txt | grep -r K", "cat src/a.txt | rg --files",
+    "grep {e,.env}", "grep {.,/etc/hosts}", "rg {--pre=./x.sh,y}", "rg [$HOME", "grep x $HOME", "ls -l$IFS/etc", "ls -{a,/etc}",
     "git branch --unset-upstream", "git branch -umain", "git branch --edit-description", "GIT diff --ext-diff",
     // A `cd` in a pipe or under env leaves the shell where it was.
-    "cd src | head -1 && cat ../../outside/secret.txt", "cd src | head -1 && cat ../.env", "cd \"src\" | head -1 && cat a.txt", "env -u X cd src && mkdir -p ../x", "env -u X cd src && cat a.txt", "cd src 2>&1 | head -1 && cat a.txt",
-    "egrep --context 1 .env", "/usr/bin/grep --context 1 .env", "cat src/a.txt | grep -3 KEY", "git log -p -- ::.env", "git log -p -- :.env", "git diff -- :/:.env", "cd deep-link && cd .\\. && cat ../src/a.txt", "cd src && cd +1 && cat a.txt", "cd +1", "tree -Lx 2 src",
+    "cd src | head -1 && cat ../../outside/secret.txt", "cd src | head -1 && cat ../.env", "cd \"src\" | head -1 && cat a.txt", "env -u X cd src && mkdir -p ../x", "cd src 2>&1 | head -1 && cat a.txt",
+    "egrep --context 1 .env", "/usr/bin/grep --context 1 .env", "git log -p -- ::.env", "git log -p -- :.env", "git diff -- :/:.env", "cd deep-link && cd .\\. && cat ../src/a.txt", "cd src && cd +1 && cat a.txt", "cd +1", "tree -Lx 2 src",
     // git grep: a pattern comes before the first `--`, flags come before it, and nothing opens a pager or a file list.
     "git grep -- K .env", "git grep -n -- K .env", "git grep x -O vim", "git grep pat -n src", "git grep -nOvim x", "git grep -nO x", "git grep -O vim x", "git grep -Ovim x", "git grep --open-files-in-pager=id x", "git grep --open x",
     "git grep --no-index x /etc", "git grep --no-ind -e x -- /etc/hosts", "git grep -f /etc/hosts", "git grep -f/etc/hosts", "git grep --textc x", "git grep --recurse-submodules x", "git grep --untracked x", "git grep -C /etc x",
     "git grep -e K :/.env", "git grep K ::.env", "git grep -e K :^x", "git grep x -- ':(top).env'", "git grep x -- :/.env", "git grep x -- '*.mjs'", "git grep -e -- x",
-    "git -c core.pager=id grep x", "git -C . -C / grep x", "git grep x; id", "git grep $(id)", "git grep x > out", "git grep x | sh", "git grep",
+    "git -c core.pager=id grep x", "git -C . -C / grep x", "git grep $(id)", "git grep x | sh", "git grep",
     // gh: a method, a body, a host or an output file turns a read into something else.
     "gh api -X POST repos/o/r/issues", "gh api -XGET repos/o/r", "gh api --method GET repos/o/r", "gh api --method=DELETE repos/o/r", "gh api -f a=b repos/o/r", "gh api -fa=b repos/o/r", "gh api --field=a=b repos/o/r", "gh api --raw-field a=b repos/o/r",
     "gh api --input=/etc/hosts repos/o/r", "gh api --input - repos/o/r", "gh api -H 'X-HTTP-Method-Override: DELETE' repos/o/r", "gh api --hostname evil.example repos/o/r", "gh api --paginate repos/o/r", "gh api --template '{{.}}' repos/o/r", "gh api -i repos/o/r",
     "gh api https://evil.example/x", "gh api //evil/x", "gh api /repos/o/r", "gh api graphql", "gh api user", "gh api repos/o/r/../../../user", "gh api repos/o/r/%2e%2e/user", "gh api 'repos/{owner}/{repo}'", "gh api repos/o/r repos/o/s",
     "gh api repos/o/r --jq env", "gh api repos/o/r --jq '$ENV'", "gh api repos/o/r --jq '\"\\(env.GH_TOKEN)\"'", "gh api repos/o/r --jq '$__loc__'", "gh api repos/o/r --jq input_filename", "gh api repos/o/r --jq",
-    "GH_HOST=evil.example gh api repos/o/r", "gh api repos/o/r --jq .x > out", "gh api repos/o/r | sh",
+    "GH_HOST=evil.example gh api repos/o/r", "gh api repos/o/r | sh",
     "gh auth token", "gh auth status -t", "gh config get x", "gh alias set x y", "gh extension exec x", "gh repo clone o/r", "gh pr create", "gh pr merge 1", "gh pr checkout 1", "gh pr comment 1 -b x", "gh run list", "gh run rerun 1", "gh run download 1", "gh run watch 1", "gh secret list",
     "gh pr view 1 --web", "gh pr view 1 -w", "gh pr list -w", "gh pr list --web", "gh run view 1 -w", "gh pr view 1 --comments", "gh pr list -R evil.example/o/r", "gh pr view 1 --repo=evil.example/o/r", "gh pr view https://evil.example/o/r/pull/1", "gh pr list --template x", "gh --repo o/r pr view",
     "gh pr list -R ../..", "gh pr list -R ./.", "gh pr view 1 --repo=../..", "gh run view 1 -R ./x", "gh run view 1 -R x/..",
     // Forms this fix leaves as they were.
-    "ps -Ao pid,command", "claude plugin validate src", "zsh src/reset.mjs",
+    // v1.1.0 row 28: a shell runs a script file in the project like `node <script>`; a missing one stays refused.
+    "claude plugin validate src", "zsh src/missing.sh",
   ];
+
+  // v1.1.0 row 25: these now run by design. Every command in the line only reads, an output goes to a new
+  // file inside the project, a copy lands on a new path, or `ps` lists processes.
+  it("row 25: run the lines whose every command reads or lands on a new path", () => {
+    assert.deepEqual(["cat src/a.txt > out.txt","cat src/a.txt 2> err.txt","cat < src/a.txt","cat *.txt","cat src/a.txt; id","cat src/a.txt || id","grep x src/a.txt&&id","cp src/a.txt src/z","echo x > y","which node; id","cat src/a.txt | grep -r K","cat src/a.txt | rg --files","cat src/a.txt | grep -3 KEY","env -u X cd src && cat a.txt","git grep x; id","git grep x > out","gh api repos/o/r --jq .x > out","ps -Ao pid,command"].filter((command) => bash(root, command).decision === "deny"), []);
+  });
 
   it("leave every form with a side effect refused", () => {
     assert.deepEqual(refused().filter((command) => bash(root, command).decision !== "deny"), []);
@@ -210,10 +217,11 @@ describe("git grep and gh stay inside the grants and never open secrets", () => 
     for (const command of ["rg -n hello src --glob='*.txt'", "rg -n hello src --iglob '*.TXT'", "rg -n hello src --glob '!*.md'", "rg -n hello src --glob=\"*.txt\"", "grep -rn hello src --include='*.txt' --exclude-dir='x*'"]) {
       assert.equal(bash(root, command).decision, "allow-normal", command);
     }
+    // v1.1.0 row 25: an unquoted glob that matches nothing reaches the tool as the same word, so it runs too.
     for (const command of ["rg -n hello src --glob=*.txt", "grep -rn hello src --include=*.txt"]) {
-      assert.equal(bash(root, command).decision, "deny", command);
+      assert.equal(bash(root, command).decision, "allow-normal", command);
     }
-    assert.equal(stored(root).some((boundary) => boundary.command.includes("hello")), false, "an unquoted glob is answered, never stored");
+    assert.equal(stored(root).some((boundary) => boundary.command.includes("hello")), false, "nothing is stored");
   }));
 });
 
@@ -239,10 +247,12 @@ describe("a read the guard cannot run is answered, not stored", () => {
     return decided.reason;
   };
   const answerCases = (root, extra = {}) => {
+    // v1.1.0 row 25: a plain unquoted glob now runs as it stands; a zsh form (`!`) still gets the quoted answer.
+    for (const command of ["grep -rn hello src --include=*.txt", "rg -n hello src -g *.txt"]) {
+      assert.equal(bashIn(root, root, command, extra).decision, "allow-normal", command);
+    }
     const hinted = [
-      ["grep -rn hello src --include=*.txt", "grep -rn hello src --include='*.txt'"],
       ["rg -n hello src --glob !*.md", "rg -n hello src --glob '!*.md'"],
-      ["rg -n hello src -g *.txt", "rg -n hello src -g '*.txt'"],
     ];
     for (const [command, quoted] of hinted) {
       assert.ok(quotedAnswer(root, command, extra).includes(`\`${quoted}\``), command);
@@ -255,10 +265,9 @@ describe("a read the guard cannot run is answered, not stored", () => {
   it("quotes the glob and stores nothing", () => withRun((root) => answerCases(root)));
   it("does the same for a lane that shares the owner's session", () => withRun((root) => answerCases(root, { agent_id: "lane-1" })));
 
-  it("still gives the answer when the pattern names a forbidden word, and says nothing of shape", () => withRun((root) => {
-    const reason = quotedAnswer(root, "grep -rn \"git push\" src --include=*.txt");
-    assert.ok(reason.includes("`grep -rn \"git push\" src --include='*.txt'`"));
-    assert.doesNotMatch(reason, /only for its shape/u);
+  // Plan row 22 (9.186 a): a pattern that only names a forbidden word is data, so the search runs like any other.
+  it("runs a search whose pattern names a forbidden word, and stores nothing", () => withRun((root) => {
+    assert.equal(bash(root, "grep -rn \"git push\" src --include=*.txt").decision, "allow-normal");
     assert.equal(stored(root).length, 0);
   }));
 
@@ -266,22 +275,21 @@ describe("a read the guard cannot run is answered, not stored", () => {
     const pluginRoot = realpathSync(fileURLToPath(new URL("../plugins/litclaude", import.meta.url)));
     for (const command of [
       "grep -rn x /etc --include=*.txt", "grep -rn x .env --include=*.txt", "grep -rn x src --include=*.{js,mjs}", "rg -f /etc/hosts x --glob *.md",
-      `grep -rn "${"a".repeat(620)}" src --include=*.txt`, "find . -name *.txt",
     ]) {
       const decided = bash(root, command);
       assert.equal(decided.decision, "deny", command);
       assert.equal(decided.reason.includes("Run `"), false, command.slice(0, 80));
     }
-    for (const command of ["grep -rn x /etc --include=*.txt", `grep -rn "${"a".repeat(620)}" src --include=*.txt`]) {
-      assert.match(bash(root, command).reason, /nothing was parked/u, command.slice(0, 80));
-    }
+    assert.match(bash(root, "grep -rn x /etc --include=*.txt").reason, /nothing was parked/u);
     assert.equal(stored(root).some((boundary) => boundary.command.includes(".env")), false, "a secret is refused, never stored");
-    for (const command of ["grep -rn x src --include=*.txt; id", "grep -rn x src --include=$(id)", "grep -rn x src --include=*.txt > out", "grep -rn x src --include=*.{js,mjs}", "find . -name *.txt"]) {
+    for (const command of ["grep -rn x src --include=$(id)", "grep -rn x src --include=*.{js,mjs}"]) {
       assert.equal(bash(root, command).decision, "deny", command);
       assert.ok(stored(root).some((boundary) => boundary.command === command), `still parked: ${command}`);
     }
-    const reason = quotedAnswer(root, `grep -rn lit ${pluginRoot}/skills --include=*.md`);
-    assert.ok(reason.includes(`\`grep -rn lit ${pluginRoot}/skills --include='*.md'\``), "the plugin's own files are a read the run may do");
+    // v1.1.0 row 25: each command in these only reads, or writes a new file inside the project.
+    for (const command of ["grep -rn x src --include=*.txt; id", "grep -rn x src --include=*.txt > out", "find . -name *.txt", `grep -rn lit ${pluginRoot}/skills --include=*.md`, `grep -rn "${"a".repeat(620)}" src --include=*.txt`]) {
+      assert.equal(bash(root, command).decision, "allow-normal", command);
+    }
   }));
 
   it("refuses a read outside the grants with the Scope roots hint and stores nothing", () => withRun((root) => {
@@ -295,8 +303,11 @@ describe("a read the guard cannot run is answered, not stored", () => {
   }));
 
   it("keeps parking what is not a read", () => withRun((root) => {
-    for (const command of ["git grep -n x", "gh pr view 1"]) assert.equal(bash(root, command).decision, "allow-normal", `the read beside them runs: ${command}`);
-    for (const command of ["git tag v1", "gh api -X POST repos/o/r/issues", "git grep -O vim x", "grep \"$(id)\" src/a.txt", "ps -Ao pid,command", "zsh src/reset.mjs"]) {
+    // v1.1.0 row 25: `ps` lists processes and runs as a read.
+    for (const command of ["git grep -n x", "gh pr view 1", "ps -Ao pid,command"]) assert.equal(bash(root, command).decision, "allow-normal", `the read beside them runs: ${command}`);
+    // v1.1.0 row 28: `zsh <script file in the project>` runs like `node <script>`; a missing file still parks.
+    assert.equal(bash(root, "zsh src/reset.mjs").decision, "allow-normal", "a project script runs");
+    for (const command of ["git tag v1", "gh api -X POST repos/o/r/issues", "git grep -O vim x", "grep \"$(id)\" src/a.txt", "zsh src/missing.sh"]) {
       assert.equal(bash(root, command).decision, "deny", command);
       assert.ok(stored(root).some((boundary) => boundary.command === command), `parked: ${command}`);
     }

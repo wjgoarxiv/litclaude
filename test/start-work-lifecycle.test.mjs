@@ -582,7 +582,8 @@ describe("schema-3 bounded-authority start-work lifecycle", () => {
     try {
       const target = join(root, "target-transcript.txt");
       const link = join(root, "linked-transcript.txt");
-      writeFileSync(target, "Context compacted after long thread.");
+      const boundary = JSON.stringify({ type: "system", subtype: "compact_boundary", content: "Conversation compacted" });
+      writeFileSync(target, `${boundary}\n`);
       symlinkSync(target, link);
 
       const linked = runHook("session-start", root, { transcript_path: link, session_id: "session-1" });
@@ -590,7 +591,7 @@ describe("schema-3 bounded-authority start-work lifecycle", () => {
       assert.doesNotMatch(parse(linked).hookSpecificOutput.additionalContext, /context pressure detected/iu);
 
       const oversized = join(root, "oversized-transcript.txt");
-      writeFileSync(oversized, `${"x".repeat(300_000)}context compacted`);
+      writeFileSync(oversized, `${boundary}\n${"x".repeat(300_000)}\n`);
       const large = runHook("session-start", root, { transcript_path: oversized, session_id: "session-1" });
       assert.equal(large.status, 0, large.stderr);
       assert.doesNotMatch(parse(large).hookSpecificOutput.additionalContext, /context pressure detected/iu);

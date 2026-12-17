@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const commandPath = join(root, "plugins", "litclaude", "commands", "lit-comprehend.md");
@@ -82,7 +86,7 @@ describe("lit-comprehend explainer artifact skill", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(stripAnsi(parsed.systemMessage ?? ""), /comprehend/u, `${prompt} should activate lit-comprehend`);
       const context = parsed.hookSpecificOutput.additionalContext;
       assert.match(context, /\/litclaude:lit-comprehend/u, `${prompt} should reference the command route`);
@@ -118,7 +122,7 @@ describe("lit-comprehend explainer artifact skill", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined, `${prompt} should not activate`);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
     }
@@ -219,7 +223,7 @@ describe("lit-comprehend explainer artifact skill", () => {
       const artifact = join(temp, "2026-08-01-fixture.html");
       writeFileSync(artifact, goodArtifact(quotedPath, quotedLine));
       const result = runVerifier(artifact, fixtureRepo);
-      const report = JSON.parse(result.stdout);
+      const report = parseHookOutput(result.stdout);
       assert.deepEqual(report.failures, [], `conforming artifact must pass: ${result.stdout}`);
       assert.equal(report.verdict, "PASS");
       assert.equal(result.status, 0);
@@ -283,7 +287,7 @@ describe("lit-comprehend explainer artifact skill", () => {
         const artifact = join(temp, `2026-08-01-${label.replace(/\s+/gu, "-")}.html`);
         writeFileSync(artifact, body);
         const result = runVerifier(artifact, root);
-        const report = JSON.parse(result.stdout);
+        const report = parseHookOutput(result.stdout);
         assert.equal(report.verdict, "FAIL", `${label} must fail the verifier`);
         assert.notEqual(result.status, 0, `${label} must exit nonzero`);
         assert.ok(
@@ -334,7 +338,7 @@ describe("lit-comprehend explainer artifact skill", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const systemMessage = stripAnsi(parsed.systemMessage ?? "");
       assert.match(
         systemMessage,
@@ -362,7 +366,7 @@ describe("lit-comprehend explainer artifact skill", () => {
         prompt: "comprehend",
         cwd: root,
       });
-      return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     })();
 
     for (const [label, text] of [["skill", skill], ["command", command], ["hook context", hookContext]]) {

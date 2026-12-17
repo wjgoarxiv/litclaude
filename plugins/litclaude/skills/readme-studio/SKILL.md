@@ -1,13 +1,11 @@
 ---
 name: readme-studio
-description: "Moved: readme-studio builds factual project READMEs with inspected covers, outlined typography and local motion, and now ships as the `video-covers` plugin of the wjgoarxiv-skills marketplace. Use for 'write a README with a cover', 'redo the README'; README 커버 만들어줘, 공개 전에 README 정리. Loads Skill(video-covers:readme-studio) when installed; otherwise gives the install line. Not for a one-line README fix or a landing page (frontend-ui-ux)."
+description: "READMEs with covers. README 커버."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: readme-studio
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
@@ -22,7 +20,7 @@ The UserPromptSubmit hook still routes a prompt that starts with `readme-studio`
 Quoted, fenced, mid-sentence and near-miss mentions stay inert. An ordinary README edit with no skill name is plain
 editing work and never reaches this stub.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
@@ -30,7 +28,7 @@ editing work and never reaches this stub.
 | caller | The user directly, or a lit workflow (lit-loop, litwork, start-work) that reached a README cover step |
 | skills list | Whether `video-covers:readme-studio` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
@@ -38,7 +36,7 @@ editing work and never reaches this stub.
 | missing, direct request | the user asked for a README build, a cover or a review | Tell the user what moved and give the install lines; write nothing |
 | missing, lit workflow | a lit workflow reached a README cover step | Mark that step blocked on the missing skill, keep plain text edits the plan already approved, give the install lines once |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `video-covers:readme-studio` is there, load
    `Skill(video-covers:readme-studio)` now and follow it for the whole README: its fact check, its interview, its
@@ -58,12 +56,12 @@ In either mode, also check, reading only, whether `~/.claude/skills/readme-studi
 Such a folder competes with `video-covers:readme-studio`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the moved skill's own outputs. Missing, direct request: one short reply with the install lines, and no
 file. Missing, lit workflow: one blocked line in the workflow's report.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -75,18 +73,18 @@ the user, not an error report, and it names no internal paths beyond the install
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the video-covers plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to
 it, and that the hook's context carries none of the old README procedure.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never build a cover, outline type or render a preview by any other means because the real skill is missing.
 - Never invent facts, badges or screenshots for a README.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing cover-source.json or readme-facts.json by hand as if the studio were still here.
 - Quoting the old interview, cover rules or renderer choices from memory as if this stub still held them.

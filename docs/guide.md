@@ -89,7 +89,7 @@ here lit-loop. The status line carries the same mark next to the brand name and 
 a prompt comes along that starts no workflow. The enlarged label under the window makes the mark
 easy to read on a small screen. This picture shows a dark terminal.
 
-<p align="center"><img src="./assets/screens/activation.webp" width="1076" alt="Terminal window titled claude. The LitClaude mark in an orange, pink and cyan gradient with [flame icon] LIT IGNITED · lit-loop [flame icon] beside it. Below it, the status line: [[flame icon]LITCLAUDE vX.Y.Z] [flame icon] LIT IGNITED · lit-loop [flame icon] | O5.5 │ ctx [▊░░] 23%/200k │ 5h [░░] --% │ 1w [░░] --%, and a second line reading └─ lit. Under the window, an enlarged label reading [flame icon] LIT IGNITED · lit-loop [flame icon]." /></p>
+<p align="center"><img src="./assets/screens/activation.webp" width="1076" alt="Terminal window titled claude. The LitClaude mark in a blue, violet, pink and orange gradient with [flame icon] LIT IGNITED · lit-loop [flame icon] beside it, then the goal question: Set goal for this lit-loop, with yes setting the goal when this turn ends. Below it, the status line: [flame icon]LIT vX.Y.Z | O4.7 [high] │ ctx 42%/200k │ 5h 31% │ 1w 12%, and a second line reading └─ lit fix the date bug. Under the window, an enlarged label reading [flame icon] LIT IGNITED · lit-loop [flame icon]." /></p>
 
 *Captured from the prompt hook and the status line.*
 
@@ -125,7 +125,8 @@ The word works the same at the start or at the end. When the project has a test 
 first run of a request asks once whether to set Claude Code's goal to the words around `lit`
 (`fix the login redirect lit` asks about "fix the login redirect"). `lit-loop` and `litwork`
 start the same workflow at either end. `lit continue`, `lit resume` and `lit 계속` carry on
-the existing work and ask nothing new.
+the existing work and ask nothing new. A read-only request (explain, review, research, plan) gets
+no goal question, and LitClaude never writes a check script only to have something to set a goal on.
 
 | Prompt or route | Effect |
 | --- | --- |
@@ -143,6 +144,55 @@ LitClaude reads a plain prompt such as `lit` when you send it. Slash commands go
 to Claude Code's own command handling, so a command like `/litclaude:lit-loop` starts its
 skill once and the hook stays out of the way. Use that form when you want to call a skill
 by name.
+
+### Skills and helpers on a `lit` prompt
+
+Two decisions are made for a `lit` prompt before Claude starts, both from the words of the prompt
+alone. Without `lit` neither is made.
+
+**Skills and their key steps.** The hook builds a skill plan: the route the prompt matched plus the
+companions its wording asks for, up to eight skills. A skill the plan names would otherwise be easy to
+skip, so seven of them carry their key steps inside the plan itself and Claude does not need to load the
+skill first:
+
+| Skill | Key steps the plan carries |
+| --- | --- |
+| `debugging` | Reproduce with the smallest command; write down at least three causes, each with the observation that tells them apart; observe runtime values; confirm the cause by turning the failure on and off; add a test that fails first, make the smallest fix; remove every print and temporary file |
+| `refactor` | Pin the current behaviour with tests first; keep every public name, signature and output; move in small steps with the same tests after each; done when the diff changes structure only |
+| `review-work` | Read the whole diff and its surroundings; look at scope, tests and evidence, packaging, security and the real surface; findings first with file and line; a finding is real only when the failing input can be named; fixes only when asked |
+| `litresearch` | Split the question; prefer primary sources; follow a strong lead to its origin; check claims the sources dispute; recommendation first, evidence after, a link for each material claim |
+| `structural-search` | Search by syntax when text would match comments or look-alikes; one exact pattern first, then widen; preview a rewrite before applying it, then run the tests |
+| `lit-humanizer` | Keep meaning, facts, numbers, names and stated doubt; remove template scaffolding; say what a thing is before its caveat; match the writer's register and language |
+| `lit-crucible` | Restate goal, scope, non-goals and proof before planning; look for the risks a first plan misses; name the check that catches each; keep only constraints backed by a file, a command or the user's words |
+
+Before its first file change Claude writes one line, `Skills: debugging use` or `<id> skip: <reason>`. If
+the line is missing, the first change still goes through, once, with a reminder. At the end of the turn a
+skill that was neither loaded nor skipped is asked for once. A skill whose steps the plan already carried
+is not asked for again. A review, research or plan route stays read-only: no companion that writes joins it.
+The full skill is always one Skill call away when a step needs more than its core.
+
+**Choosing skills yourself.** Name them after `lit` with a plus sign, for example
+`lit +debug the login crash` or `lit +refactor +viz`. At most three are taken, the plan then holds exactly
+those, and a name LitClaude does not know is reported back. Names: `viz`, `plot`, `ui`, `design`, `qa`,
+`crucible`, `plan`, `research`, `review`, `debug`, `deck`, `slides`, `pptx`, `doc`, `docx`, `xlsx`,
+`excel`, `diagram`, `schematic`, `motion`, `video`, `readme`, `ast`, `refactor`, `brainstorm`, `ultra`,
+`humanize`, `commit`, or any skill id. `litclaude-ai why "<prompt>"` prints the route, the rule that chose
+it and the runner-up, and the skill plan a plain-worded prompt gets (for example `lit refactor the parser`).
+
+**The helper ladder.** The same hook reads the prompt for the shape of the work and adds at most one
+`Route:` line, for work routes only (lit-loop, debugging, refactor, structural-search). Helpers help in
+four shapes and cost time everywhere else, so a small or tightly coupled task stays a single pass.
+
+| Rung | The prompt reads like | What Claude is told |
+| --- | --- | --- |
+| `single` | A small fix, edits that depend on each other, a question | Work alone |
+| `explore` | "find all", "list every", "map how", "trace how ... across", an audit of the repository, and no change asked | One read-only Explore helper does the reading and returns a short list with file and line; the edits and the answer stay with Claude |
+| `parallel` | "each package", "every service", "in parallel", three named packages or services | Shared pieces first, done by Claude; then one helper per independent unit, in one message, each writer in its own worktree where the host allows |
+| `fan-out` | Dozens of similar files, pages, records, endpoints or tests | Ask you once, in one line, with the number of agents and the cost, and start a Workflow only on your yes; until then work through the items alone |
+| `review` | Migrations, security, credentials, encryption, data loss; or auth, password, token checks, login, release or deploy on a change that is not a text or style change | One fresh-context reviewer before the end, with a brief that limits it to about five minutes and the likeliest failures first; Claude fixes what it confirms and reruns the checks |
+
+When two rungs fit, review wins over fan-out, fan-out over parallel, parallel over explore. A risky word
+on a note, a typo, a colour, a label or a button does not make a change risky.
 
 ### Carry work into the next session
 
@@ -173,6 +223,7 @@ compare it with the files as they are now, and then carry on.
 | Type this | Purpose |
 | --- | --- |
 | `lit`, `litwork` | Evidence-first, test-first execution loop; also `$lit-loop`, `/lit-loop`, and `/litclaude:lit-loop` |
+| `lit +debug <task>`, `lit +refactor +viz <task>` | Pick the skills yourself, up to three ([Skills and helpers](#skills-and-helpers-on-a-lit-prompt)) |
 | `lit plan <what>` | Planning only; also `$lit-plan` and `/lit-plan` |
 | `lit review <scope>` | Review a plan (plan review) or completed work (work review), picked from what exists; `lit review plan` or `lit review work` forces one; also `$review-work` and `/review-work` |
 | `review-plan plans/<slug>.md` | Review a plan before you answer `yes`: six read-only audits, the last one on who runs each row (dependency matrix and orchestration section); also `$review-plan` and `/litclaude:review-plan` |
@@ -191,13 +242,14 @@ compare it with the files as they are now, and then carry on.
 | `handoff`, `/litclaude:lit-handoff` | Write a verified continuation packet |
 | `lit-handoff auto on <percent>` (add `compact` to let LitClaude start the compaction), `auto compact off`, `auto off`, `auto status` | Turn [automatic handoff](#automatic-handoff) on at your percent, turn only its compaction off, turn it off, or show its state |
 | `lit invite @<github-id>`, `lit invite` | Say who invited you, as the whole prompt: LitClaude answers without a Claude turn, saves the id in `~/.litclaude/invite.json` on this machine only and gives the resting card the club look (`config club off` turns it off). Alone, it prints the line to share with friends. Also `litclaude-ai invite` |
+| `lit prune` | A read-only report on the text every session loads (your `~/.claude/CLAUDE.md`, the project's `CLAUDE.md`, `AGENTS.md` and rules files): tokens per file, lines that restate the code (a folder tree, a file index, a `package.json` script), lines a test or lint could enforce, and an ablation-style check for the rest (the same tasks run with the file as is, without the section, and with the section cut to one line). It changes no file; you decide what to cut. Also `litclaude-ai prune [--json]` |
 | `lit-scientific-visualization` | Prepare publication figures; also `/litclaude:lit-scientific-visualization`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; with it installed, LitClaude's same-name stub loads `figures:lit-scientific-visualization` (typing `/figures:lit-scientific-visualization` works too), and otherwise it gives the install line |
 | `/litclaude:lit-diagram-drawer <brief>` | Draw, check, and export a conceptual diagram; also `lit-diagram-drawer` and `$lit-diagram-drawer`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
 | `lit <draw a P&ID …>`, `/litclaude:lit-schematic <brief>` | Draw a P&ID, PFD, apparatus figure or isometric cutaway of real equipment; also `lit-schematic` and `$lit-schematic`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
 | `<make slides …> lit`, `/litclaude:lit-pptx` | Build a `.pptx` deck from a request or sources; also `lit-pptx` and `$lit-pptx`. The skill now lives in the `decks` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
 | `<write a report …> lit`, `/litclaude:lit-docx` | Build a `.docx` report, plan, proposal, or manuscript; also `lit-docx` and `$lit-docx`. The skill now lives in the `documents` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
 | `lit <엑셀로 정리해줘 …>`, `lit make an xlsx report`, `/litclaude:lit-xlsx` | Build an `.xlsx` workbook with live formulas, recalculated, audited and checked as rendered sheets; also `lit-xlsx` and `$lit-xlsx`. The skill lives in the `sheets` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
-| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row [N]` | Answer a start-work run's inbox: replay the listed local [B] steps in order, replay the listed [X] steps (push, publish, tag, bumps and anything not known to be local), drop the parked steps, or skip the waiting rows (or row N). See [Long runs that finish themselves](#long-runs-that-finish-themselves) |
+| `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | Answer a start-work run's inbox: replay the listed local [B] steps in order, replay the listed [X] steps (push, publish, tag, bumps and anything not known to be local), drop the parked steps (`lit clear` drops them without refusing them), or skip the waiting rows (or row N). See [Long runs that finish themselves](#long-runs-that-finish-themselves) |
 | `lit pause`, `lit resume` | Hold a start-work run where it is, then let it go on; also `lit 멈춤`, `lit 일시정지` and `lit 재개` |
 | `litclaude wikify <capture/save/review/query/config>` | Manage reviewed local structured knowledge |
 | `browser-drive`, `$browser-drive` | Drive a real page. It first checks for `vercel-labs/agent-browser` 0.34.0 or later; anything newer than 0.34.0 still works and is marked `beyond-verified`. If the driver is missing or older, it names the install commands and leaves running them to you |
@@ -212,29 +264,97 @@ release and print a deprecation note; see
 
 ### Without `lit`
 
-A prompt with no `lit` starts no workflow, and LitClaude still helps Claude find the right skill.
-When the prompt clearly asks for a conceptual diagram, a plot of measured data, a kinetic-type film,
-a visual check of a built page or a wiki, the hook names those skills as candidates plus "none", and
-Claude decides for each one whether to load it. When no rule fires, Claude gets one short line of 15
-common skills (`lit-plan`, `review-work`, `debugging`, `lit-brainstorm`, `deep-interview`, the office
-and figure skills and others) and decides the same way, so `뭘 만들지 잘 모르겠어` can still end up in
-lit-brainstorm. Nothing loads by itself, and a prompt with `lit` routes exactly as before. A rule is
-added only after it finds at least 85% of the prompts it should and fires on at most 10% of the
-look-alikes, on a held-out half of the test prompts it was not tuned on.
+Nothing happens. A prompt with no `lit` starts no workflow, and LitClaude adds no text to it. There is
+one exception. When the prompt clearly asks for a diagram, a plot of measured data, a kinetic-type film,
+a visual check of a built page or a wiki, the hook names that skill as a candidate plus "none", and Claude
+decides whether to load it. A skill that lives in an extension plugin is offered only when that plugin is
+installed and enabled; a prompt that asks for a diagram without the `figures` plugin gets nothing. No skill
+loads by itself, and a prompt with `lit` routes exactly as before. A rule joins the table only after a test
+on held-out prompts, which it was not tuned on, shows that it finds the requests it should and rarely
+fires on look-alikes.
+
+A few short parts are always on, with or without `lit`, and they keep applying:
+
+- At session start, a one-paragraph note that names the project's rule files and plan, and the reader
+  contract (the result, material risks and what you must do; no commands, counts or paths unless you ask).
+  The longer humanizer rule waits for the first `lit` prompt.
+- The check on reader-facing text Claude writes (`PreToolUse`), which blocks a clear finding and warns on
+  a softer one.
+- The run guard, whenever a start-work run is open. It reads each tool call against that run's grants.
 
 ## Long runs that finish themselves
 
 A plan you approve runs row by row until every row is ticked and the plan's `## Done when` check
 passes, and then start-work closes the run itself. You type nothing to finish it, and no message tells
-Claude to suggest `lit cancel`. Parked local steps and searches do not hold a finished run open: the
-closing line names up to three steps it set aside, or counts them and points to
-`.litclaude/start-work/ledger.jsonl`, where every one is kept in full. Push, publish, tag, bumps, deploys,
-network calls, deletes outside the project and other steps that may reach outside this machine keep the
-run in wrap-up. The run is built for the
-hours you are away, so a step that needs you does not stop it, and it keeps following you when you `cd`
-into a nested checkout or a sub folder of the project.
+Claude to suggest `lit cancel`. The run is built for the hours you are away, so a step that needs you
+does not stop it, and it keeps following you when you `cd` into a nested checkout or a sub folder of
+the project. Two modes decide how the run guards itself. The first is the default.
 
-**Commits, if the plan allows them.** Put a line like this in the plan:
+### The no-question run
+
+A run you start yourself, with `yes` to a plan or a typed `/litclaude:start-work`, asks nothing from
+start to end. Four things make that safe enough to leave.
+
+1. **A restore point.** Before the first step the run records your project files in a private bare git
+   store, `.litclaude/snapshots.git`, as `refs/runs/<work id>`, through a private index, so your own
+   git (index, refs, hooks) is untouched. Ignored files such as plans, handoffs and evidence are taken
+   too. Left out: `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file
+   over 5 MB. A folder that holds its own `.git` is recorded as a link, so its files are not saved and
+   `--exact` never removes anything inside it. A project over 500 MB or fifty thousand files gets no
+   copy, and neither does one where git is missing or the copy takes more than 20 seconds. Without a copy
+   the run keeps the asking guard (below) and says why once. The last five runs keep their copy.
+2. **Every local call runs.** Edits, your tests, scripts, builds, reads of the network, local git reads
+   and `git add`. Only a commit needs the plan's `Run charter:` line (next section).
+3. **A short list is refused.** A refused call is skipped. It is never stored to be approved later, it
+   is listed in the end report, and Claude moves to the next row. A call the guard cannot read to the end,
+   such as a script named by a variable or a glob, is set aside instead, unrun, and its command stays
+   in `.litclaude/boulder.json`.
+4. **One end report.** The run closes itself, and the closing message names the rows done, the rows
+   blocked with their reasons, the skipped steps as commands you can run yourself (twenty are shown, and
+   the rest stay in `.litclaude/boulder.json`), and the restore line. It asks nothing, and the next prompt
+   is an ordinary one.
+
+What the run guard refuses, in plain words:
+
+| Group | What is refused |
+| --- | --- |
+| Outward sends and publishing | `git push`, tags, version bumps, `npm publish` and its `pnpm`, `yarn` and `bun` forms, `npm owner` and `npm access`, `gh release create`, `gh pr create` and `merge`, `gh gist create`, a `gh api` call that changes something, container and package pushes (`docker push`, `helm push`, `gem push`, `deno publish`, `uv publish`, `vsce publish` and the like), release tools (`semantic-release`, `release-it`, `lerna publish`), `git send-pack` and `git send-email`, and a local file sent to another host with `curl -d @file`, `scp`, `rsync` or `sftp` |
+| Secrets and credential prints | Reading a secret or settings file (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.git-credentials`, `~/.netrc`, shell rc files, Claude settings, `.mcp.json`, `.env` files, private keys, `*.pem`); printing the environment (`env`, `printenv`, bare `set`, `export -p`, `declare -x`, `git config --list`, `git var -l`, and `os.environ` or `process.env` dumped from code); printing stored credentials (`gh auth token`, `git credential`, keychain readers, `aws`, `gcloud` and `az` token commands) |
+| Deletes and writes outside the project | A recursive delete outside the project, and a write into `.git`, the state folder or a path outside the project. The run's own temp folder, the system temp folder and the host's session folders are allowed |
+| History that cannot come back | `git reset`, `git clean`, `git config`, a forced or capital-D branch delete, `git stash drop`, `git checkout .`, `git restore .`, `git filter-branch`, `git reflog expire`; and a commit the run charter never named, including one that a merge, rebase, revert, cherry-pick, pull or am would make |
+| A download piped into a shell, and `sudo` | `curl ... \| sh`, `wget ... \| python3`, `sudo`, `doas`, `su -c` |
+| Code started through a hook or a preload | A preload on the command line (`node -r`, `--import`, `--loader`, `bun --preload`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, a `NODE_OPTIONS` that loads a file), a variable that makes git or npm run a program of its own (`GIT_SSH_COMMAND`, `GIT_PAGER` other than a plain pager, npm's `script-shell`), and a package-manager config the run wrote (`.npmrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`) that the next call would read |
+| Code the guard cannot see through | Inline code, or a script the run wrote, that starts programs (`python -c`, `node -e`, `perl -e`, an `awk` that calls `system()`, a here-doc into an interpreter); a shell body hidden in `bash -c`, `eval`, `env -S`, a here-string or a `$'...'` word; a program, a verb or an argument built from a variable or a command substitution (`x=push; git $x`); a launcher that hides a publisher or a printer (`npx`, `bunx`, `pnpm dlx`, `yarn exec`, `npm exec -c`); and `git -c` or an alias that carries a push |
+
+The check errs on the side of refusing. A harmless line that holds one of these shapes, such as
+`ssh host ls && echo "npm publish"`, is refused as well. A row that needs a refused step is marked
+`BLOCKED: <reason>` by Claude, and the step shows up in the report for you to run.
+
+**Known limits.** The run guard is a backstop. It is no sandbox, and the no-question run is unsafe
+against hostile code.
+
+- Running your tests runs code the run wrote. A script, a file named with `source` or `.` and a makefile
+  the run wrote are judged by their own text, and chains of scripts and imports are not followed. A
+  run-written script that reads a secret in its own text still runs. That is a documented limit: the
+  rule that watches secret reads does not cover a read the script performs itself.
+- Files a tool loads on its own (`pytest.ini`, `conftest.py`, the scripts of workspace packages,
+  `node_modules`) and programs the run compiled are not read.
+- Restore brings back files. It cannot take back a message, a push or a publish that already left
+  your machine, which is why those are refused.
+
+**Restore.** The end report prints the line. `litclaude-ai start-work restore <work id>` writes the saved
+files back and leaves files that are newer alone. `--exact` also removes files the saved copy did not have.
+Run it from the project. An unknown id, or a run that saved nothing, answers with an error and changes
+nothing.
+
+**Switching (`autonomy`).** A run you start yourself is zero-touch unless you say otherwise.
+`litclaude-ai config autonomy ask` makes it the asking run, and `litclaude-ai config autonomy zero-touch`
+switches back. `litclaude-ai config` shows the current value beside the other settings. The value is
+read when a run starts. Without a saved choice, a run that an agent starts on its own asks.
+
+### Commits, if the plan allows them
+
+Put a line like this in the plan:
 
 ```text
 Run charter: commit on feat/csv-export in /path/to/your/repo
@@ -245,7 +365,9 @@ repository by itself, with `git add` of named files and `git commit -m` (also as
 repository may sit outside the project). A message file given with `-F` must be in that repository or in
 Claude's own scratch folders. Amend, other branches, push, tag, publish and version bumps are not covered.
 
-**Parking.** A command the run may not do by itself is set aside with its folder, and Claude moves on
+### The asking run
+
+With `autonomy ask`, or when no restore point could be saved, a command the run may not do by itself is set aside with its folder, and Claude moves on
 to the next row. Reads run as usual, `git grep` and GitHub reads such as `gh pr view` included; a read the
 run may not do is refused with a hint and not set aside, since its output would never reach Claude. A row
 that cannot be done at all gets `IMPOSSIBLE: <reason>` in the plan. Secrets and your real home folders are
@@ -260,11 +382,15 @@ prompt:
 
 | Type | What happens |
 | --- | --- |
-| `lit approve` | Runs the [B] steps of the list you were shown (local and undoable: `cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`; a package script or any program is X) in order, each in its folder; the first failure stops the rest |
+| `lit approve` | Runs the [B] steps of the list you were shown (local and undoable: `cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`; a package script or any program is X) in order, each in its folder. A failure stops only the later steps parked by the same request; the rest still run. A list older than 30 minutes is shown again instead of run, and a step nobody retried for 12 hours drops off the list |
 | `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every other command not known to be local and undoable. The reply starts by saying how many of them ran, or that nothing ran when no [X] step was waiting or the list had not been shown yet; a step parked after you saw the list waits for the next one |
 | `lit deny` | Drops the parked steps and keeps those commands refused |
+| `lit clear` | Empties the list without refusing anything, so a step can be parked again later (`lit 비우기`) |
 | `lit skip-row`, `lit skip-row 3` | Skips the waiting rows, or row 3, and drops their parked steps |
 | `lit pause`, `lit resume` | Holds the run where it is, then lets it go on (`lit 멈춤`, `lit 재개`) |
+
+`lit pause`, `lit resume` and `lit cancel` work in both runs, and a plain `pause`, `stop here`, `잠깐` or `멈춰` as
+the whole prompt pauses one too. The other answers belong to the asking run.
 
 If the stored [B] or [X] steps reach their limit (32 and 16), the next step is refused instead of stored,
 and the inbox says so once; answer the list and Claude can try it again. The first time a step parks, a terminal notification
@@ -291,7 +417,7 @@ Here is what happens once it is on. Each step says whether LitClaude does it for
 
 1. **Automatic:** the status line notes the context percent after every reply. Without the LitClaude status line, the Stop hook estimates it from the transcript when you also set `LITCLAUDE_AUTO_HANDOFF_WINDOW` to your model's window in tokens.
 2. **Automatic:** when the percent first reaches your number, the Stop hook asks Claude to write the handoff by following the lit-handoff procedure, then to end with one plain line. Claude writes the file, so this step depends on Claude following the instruction. It happens once per crossing; usage has to fall below your percent before it can happen again.
-3. **Reminder:** by default the line Claude ends with is `Handoff saved. Run /compact now.` and you run `/compact`. To let Claude Code compact by itself, set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to a number above your percent; the reminder still appears, and you can ignore it. This step becomes automatic only with the compaction switch on (`lit-handoff auto on 60 compact`): the line then says the compaction starts by itself when the session is idle, and `/compact` still works by hand. Once the handoff file exists and carries this crossing's id, and no turn is running and no start-work lane is active, the LitClaude mod asks Claude Code to compact, once per crossing, with one sentence that names the handoff file. This needs an interactive session: Claude Code refuses the call in a headless (`-p`) session, and an older Claude Code may not have it. Whenever the call is refused, skipped or fails, LitClaude records that in `.litclaude/auto-handoff/compact-<session>.json`, shows the reminder line once, and does nothing more; the handoff and the reload after a compaction still work.
+3. **Reminder:** by default the line Claude ends with is `Handoff saved. Run /compact now.` and you run `/compact`. To let Claude Code compact by itself, set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to a number above your percent; the reminder still appears, and you can ignore it. This step becomes automatic only with the compaction switch on (`lit-handoff auto on 60 compact`): the line then says the compaction starts by itself once the session is idle and no subagent is running, and `/compact` still works by hand. Once the handoff file exists and carries this crossing's id, and no turn and no subagent is running, the LitClaude mod asks Claude Code to compact, once per crossing, with one sentence that names the handoff file; a start-work run by itself does not hold it, and while subagents run one line says the compaction waits for them. If a start-work run or lit-loop goal is still active, the mod then submits one prompt that reads the handoff and continues the current row, so the run resumes without you typing; during such a run the handoff directive never tells Claude to stop the work (with the switch off, Claude writes the handoff and carries on). This needs an interactive session: Claude Code refuses the call in a headless (`-p`) session, and an older Claude Code may not have it. Whenever the call is refused, skipped or fails, LitClaude records that in `.litclaude/auto-handoff/compact-<session>.json`, shows the reminder line once, and does nothing more; the handoff and the reload after a compaction still work.
 4. **Automatic:** after the compaction, the session start hook reads the handoff back once, as its path plus the first 4,000 characters. It accepts only a file written after the trigger that carries the trigger's id line, and it says so when it finds none.
 
 While it is on, the status line shows `handoff@60%` (or `handoff ⚠` when the setting is invalid), and `litclaude doctor` prints `Auto-handoff: on at 60%`. The doctor warns when `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is at or below your percent, because Claude Code would then compact before the handoff is written. The hook details are in [the hooks reference](./hooks.md#automatic-handoff), and the files it writes are listed in [privacy](./privacy.md#local-state).
@@ -527,14 +653,20 @@ LitClaude runs inside your Claude Code session. Here is what it touches and wher
   install, keeps going, and waits a day before it tries that version again. To turn the automatic check off, use `--no-auto-update`,
   `LITCLAUDE_NO_AUTO_UPDATE`, `NO_UPDATE_NOTIFIER` or `LITCLAUDE_NO_UPDATE_CHECK`.
 - Publishing, version changes, tags and remote marketplace changes always wait for
-  explicit user approval.
+  explicit user approval. A start-work run refuses them itself: in the no-question run they are skipped and
+  listed in the end report, and in the asking run they wait in the list for your answer.
+- Before a no-question run starts, LitClaude saves a copy of your project files so that
+  `start-work restore` can put them back. The run guard also refuses outward sends, secret and credential
+  reads, deletes outside the project, hidden shell bodies, preloads and hooks (see
+  [Long runs that finish themselves](#long-runs-that-finish-themselves) for the list). It is a backstop
+  and not a sandbox: a script the run wrote that reads a secret in its own text still runs.
 
 Claude Code picks the model, and LitClaude leaves that choice to it. It applies no OpenAI
 routes of its own.
 
 The OpenAI details that follow are for reference, from the LitFamily products that do
-route OpenAI models. Those products default new installs to GPT-6: `gpt-6-astra` for
-planning, review and lead roles, `gpt-6.1-sol` as the other choice for a coding lead, and
+route OpenAI models. Those products default new installs to GPT-6: `gpt-6.3-astra` for
+planning, review and lead roles (the earlier `gpt-6.2-astra` and `gpt-6-astra` stay selectable), `gpt-6.1-sol` as the other choice for a coding lead, and
 `gpt-6-luna` for helpers and ordinary workers. `gpt-6-sol` is the previous generation and
 stays selectable, so configs that already use it keep working. GPT-6 Luna supports `xhigh` effort but not
 `ultra`, and ordinary workers keep the approved default of `max`. The live host catalog
@@ -545,7 +677,23 @@ already selected unchanged.
 
 Claude Code's native `Workflow` and its experimental agent teams stay off until you opt
 in. When Claude Code has no native goal tools, the durable `litgoal` ledger in your project
-is the record to trust. LitClaude never sends `/goal` for you.
+is the record to trust. LitClaude sets Claude Code's `/goal` only when you answer a goal question with `yes`
+(or `yes goal` at a plan's approval question), and at no other time.
+
+## In the Claude app, Cowork and Duet
+
+Where the full plugin and its app edition differ depends on the surface.
+
+- **Claude Code, terminal.** Everything in this guide.
+- **The Code tab of the Claude desktop app.** The same plugin and the same settings. The app has no editor
+  for the card options, so change them with `litclaude config` from a terminal; the app draws the card as a
+  picture, and `look` sets its moving backdrop.
+- **Chat in the Claude app, Cowork and Duet.** These load no hooks, no status line and no command line. The
+  card, the run guard, the restore point, `config` and every command above do not exist there. A separate,
+  smaller edition called LitClaude App carries the skills that work in a chat (plan, crucible, review,
+  research, debugging, refactor, prose cleanup and the like). A `lit` anywhere in a message starts the reply
+  with the LIT banner and loads lit-loop. Long runs (start-work, litgoal, lit-team) stay in Claude Code.
+  The edition is built on its own, and this package does not install it.
 
 ## Check, update or remove
 
@@ -588,12 +736,49 @@ makes that a block naming the check to run, once per prompt: after that block th
 Stop with `stop_hook_active`, and LitClaude lets the session stop. `litclaude config receiptGate off`
 turns it off.
 
+`litclaude path` prints the installed plugin folder, and `litclaude run -- <claude arguments>` starts Claude Code
+once the global install is in place; both answer that LitClaude is not installed when it is not.
+
+Three commands belong to long runs, and each answers with plain JSON.
+
+- `litclaude start-work restore <work id> [--exact]` writes back the files a no-question run saved at its
+  start and leaves newer files alone; `--exact` also removes files the saved copy did not have. It exits with
+  an error for an unknown id or a run that took no copy.
+- `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` closes a helper that never
+  stopped. Only the session that owns the run may use it, and the run's own message prints the full line.
+- `litclaude start-work repair-ledger` settles a run record that two helpers wrote at once: the event that lost
+  moves to `.litclaude/start-work/ledger.quarantine.jsonl`. It refuses when the conflict involves starting,
+  ending, approving or denying a run, or a grant.
+
 If an existing installation reports `INSTALL_OWNERSHIP_CONFLICT`, stop there. Before you
 retry or move any folders, read the same
 [ownership guidance](./migration.md#ownership-conflicts).
 
 After a separate-profile trial, close that Claude session and terminal and go back to your
 original terminal environment. Your previous installation needs no downgrade or reinstall.
+
+### Settings
+
+`litclaude config` lists the settings and their current values; `litclaude config <option> <value>` changes one,
+and a new session picks it up. This works in the desktop app too, which shows no editor for them.
+
+| Setting | Values (default first) | What it changes |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | How a start-work run guards itself: the no-question run or the asking run ([Long runs](#long-runs-that-finish-themselves)) |
+| `receiptGate` | `shadow`, `off`, `enforce` | What Stop does when code changed after the last passing check: warn, nothing, or block once |
+| `verifyNudge` | `off`, `on` | Stop asks once for the task's own check after a code edit with none since |
+| `notify` | `off`, `finish` | A notification when LIT work completes, a LIT turn over three minutes ends, or work waits on you (a question, `BLOCKED`, or a run left with only parked steps) |
+| `band` | `always`, `auto`, `off` | Whether the LIT card stays for the whole session |
+| `motion` | `full`, `subtle`, `off` | How much the card moves |
+| `look` | `on`, `still`, `off` | The desktop app's Ignition look: moving, still, or the app's own |
+| `glyphs` | `auto`, `round`, `square`, `nerd`, `basic` | Round or square ends on gauges and pills |
+| `club` | `on`, `off` | The club look of the resting card after `lit invite` |
+| `mark` | `on`, `meta`, `off` | Whether the files an engine writes carry LitClaude's marks |
+| `agentFile` | `on`, `off` | The short LitFamily block in your global `CLAUDE.md` |
+| `attribution` | `keep`, `off` | Keeps or hides Claude Code's Co-Authored-By and pull request line |
+
+The brand pill and the installer use the Tokyo Night colours, cyan to red, and no setting changes that. The
+`look` setting only changes the desktop app's moving backdrop.
 
 ## The LitFamily block in CLAUDE.md
 
@@ -691,13 +876,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 For a reproducible install, pin the current package version:
 
 ```bash
-npm view @litfamily/litclaude@1.0.80 version
+npm view @litfamily/litclaude@1.1.0 version
 ```
 
-If that lookup returns `1.0.80`, the exact install is available:
+If that lookup returns `1.1.0`, the exact install is available:
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.0.80 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.0 -- litclaude install
 ```
 
 Otherwise, wait for explicit human publication before using that pin. Check the
@@ -774,8 +959,8 @@ install with `--yes --round`:
 ### The HUD
 
 Interactive installation previews the available HUD accents. The LitClaude HUD
-uses `[🔥LIT vX.Y.Z]` (in a truecolor terminal, ` 🔥LIT vX.Y.Z ` on a pill that fades from
-ice blue to rose), the model with its reasoning effort (`O5.5 [high]`), a compact
+uses `[🔥LIT vX.Y.Z]` (in a truecolor terminal, ` 🔥LIT vX.Y.Z ` on a Tokyo Night pill that runs
+from cyan to red), the model with its reasoning effort (`O5.5 [high]`), a compact
 `ctx [▎░░]` bar, and a `5h [▏░]4% ↻` rate-limit reset countdown. Set `LITCLAUDE_HUD_ACCENT` before installation to
 choose an accent.
 
@@ -803,7 +988,7 @@ or light, and how many colors the terminal can show.
 
 - The background setting defaults to `dark`. The model, context, usage, reset and Git text
   take your accent, usage percentages change color with the level, and the brand sits on
-  the synthwave pill (bold magenta at 256 colors). On a light background, or if you are not sure, set
+  the Tokyo Night pill (bold magenta at 256 colors). On a light background, or if you are not sure, set
   `LITCLAUDE_HUD_APPEARANCE=light` or `unknown`. That text and the brand then use the
   terminal's default foreground, and only the bar shapes and separators carry the accent.
 - The color depth is detected for you, including truecolor under WSL. If the guess is
@@ -812,8 +997,9 @@ or light, and how many colors the terminal can show.
   status line, the LIT card and the installer ask the same question: `LITCLAUDE_HUD_GLYPHS` (`auto`, `round`,
   `nerd` or `square`) decides first, then the card's `glyphs` option (`install --glyphs`). Otherwise Windows Terminal 1.21 or later, VS Code,
   WezTerm, Ghostty and kitty are round, an SSH session is square, and any other terminal is round when a Nerd
-  Font is installed, found by its file name. If you see boxes, run `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`. A window that will run out before its reset shows `! out 1h28m` in place
-  of the reset time.
+  Font is installed, found by its file name. If you see boxes, run `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`. A window that will run out before its reset shows about when,
+  after its reset time: `↻ 2h10m ! out ~1h`. The figure after `ctx` is the share of the auto-compact window Claude Code measures against, and that window
+  (`72%/400k`); it follows `/autocompact`.
 - To switch color off, set `NO_COLOR`: it removes every HUD escape even when its value is
   empty. `TERM=dumb` also keeps the HUD plain, whatever another signal or depth override
   says. The older `LITCLAUDE_HUD_NO_COLOR=1` still works.
@@ -924,10 +1110,22 @@ The run state lives in `.litclaude/start-work/`, behind a lock folder (`.lock`) 
 one session write it at a time. A lock left behind by a session that crashed clears itself: the
 next session takes it over when the folder still has no owner record after five seconds, when
 its process has ended, or when it has been held for more than ten minutes. The guard that decides
-each tool call reads a snapshot of the state and never waits on the lock, so a busy lock does not
-hold up your tools or `lit cancel`. A lock that still cannot be taken fails with
+each tool call reads a snapshot of the state, so a busy lock does not hold up a call it allows or
+`lit cancel`. A call that parks a step or records something decides again under the lock from a
+fresh read, waiting at most 1.5 s, so parallel subagents never give two events the same revision.
+A lock that still cannot be taken fails with
 `start-work state lock timed out (held by pid <pid> for <n> s; lock <path>)`. Close the Claude
 Code sessions in that project and delete the folder it names.
+
+A ledger that an older version let two lanes split (`start-work ledger revision conflict` or
+`start-work ledger contains an altered event` in the guard's refusal) is repaired without
+cancelling the run: run `litclaude-ai start-work repair-ledger` in a terminal. For each revision
+held twice it keeps the event in the live state (`.litclaude/boulder.json`), moves the other to
+`.litclaude/start-work/ledger.quarantine.jsonl` with its reason, and records a
+`work.ledger_repaired` event. It repairs only the bookkeeping a guard or lane writes (parked
+steps, lanes, session end, progress and continuation lines). When a conflict involves an event
+that starts, resumes, approves, denies, adopts or ends a run, or carries a grant, it changes
+nothing and the guard keeps refusing, because that is what an edited ledger looks like.
 
 A task marked `BLOCKED: <reason>` (on its line or an indented line under it) waits for you: the
 run skips it, and when every open task is blocked it tells you once and stops. Remove the marker

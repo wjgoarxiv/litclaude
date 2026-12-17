@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { runTeamCli } from "../plugins/litclaude/skills/lit-team/scripts/team.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const teamPath = join(root, "plugins", "litclaude", "skills", "lit-team", "scripts", "team.mjs");
@@ -201,7 +205,7 @@ describe("lit-team route", () => {
       input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
     });
     assert.equal(result.status, 0, result.stderr);
-    const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     return {
       body: /<litclaude-skill-body name="([a-z-]+)">/u.exec(context)?.[1] ?? null,
       context,
@@ -241,11 +245,12 @@ describe("lit-team as orchestrator (S3)", () => {
       input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
     });
     assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
   };
 
   it("opens with the purpose line the user reads first", () => {
-    assert.match(skill, /description: "lit-team: Type lit team <goal>; this session becomes the orchestrator and runs the team for you\./u);
+    // 1.1.0 keeps the listed description short; the purpose line lives in the body.
+    assert.match(skill, /description: "Split a goal into parallel members and merge\./u);
     assert.match(skill, /\nType `lit team <goal>`; this session becomes the orchestrator and runs the team for you\./u);
   });
 
@@ -280,6 +285,6 @@ describe("lit-team launches members for small slices too", () => {
     assert.match(skill, /Typing `lit team` is the user's request for a team/u);
     assert.match(skill, /decline only below two/u);
     const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], { cwd: root, encoding: "utf8", env: { ...process.env, CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "" }, input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "lit team write three short guides", cwd: root }) });
-    assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /never do the slices yourself/u);
+    assert.match(parseHookOutput(result.stdout).hookSpecificOutput.additionalContext, /never do the slices yourself/u);
   });
 });

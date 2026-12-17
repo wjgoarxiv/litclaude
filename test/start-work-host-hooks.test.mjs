@@ -12,8 +12,15 @@ const binPath = join(repoRoot, "bin", "litclaude-ai.js");
 const hookPath = join(repoRoot, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const lifecyclePath = new URL("../plugins/litclaude/lib/start-work-lifecycle.mjs", import.meta.url);
 
+// These tests describe the parking (`ask`) guard, so every child gets a private lit home with `autonomy: ask`.
+const askHome = mkdtempSync(join(tmpdir(), "litclaude-host-hooks-home-"));
+writeFileSync(join(askHome, "config.json"), JSON.stringify({ autonomy: "ask" }));
+process.env.LITCLAUDE_HOME = askHome;
+process.on("exit", () => rmSync(askHome, { recursive: true, force: true }));
+
 const fixtureRoot = () => mkdtempSync(join(tmpdir(), "litclaude-host-hooks-"));
-const parse = (result) => JSON.parse(result.stdout);
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parse = (result) => (result.stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(result.stdout));
 
 // The suite may itself run under a host that exports CLAUDE_PROJECT_DIR; a child only sees it when a test names it.
 const childEnv = (env = {}) => {
@@ -165,6 +172,8 @@ describe("Claude-native bounded-authority host hooks", () => {
         `cat "${insideRead}"`,
         `node --test ${insideTest}`,
         "npm test",
+        // v1.1.0 row 25: an unquoted glob is expanded and each match is checked.
+        "cat *.txt",
       ]) {
         const result = preTool(root, "Bash", { command }, {
           prompt_id: `prompt-safe-${command.length}`, tool_use_id: `tool-safe-${command.length}`,
@@ -180,7 +189,6 @@ describe("Claude-native bounded-authority host hooks", () => {
         `cat "${insideRead} x"`,
         "cat $HOME/secret.txt",
         "cat ~/secret.txt",
-        "cat *.txt",
       ]) {
         const result = preTool(root, "Bash", { command }, {
           prompt_id: `prompt-deny-${command.length}`, tool_use_id: `tool-deny-${command.length}`,
@@ -234,7 +242,7 @@ describe("Claude-native bounded-authority host hooks", () => {
         [`grep -f ${join(outside, "secret.txt")} ${join(root, "src")}`, /unverified/u],
         [`rg --pre ./evil.sh pattern ${join(root, "src")}`, /unverified/u],
         [`node ${join(root, "probe.mjs")} ${join(outside, "secret.txt")}`, /outside/u],
-        [`node -e "require('fs').rmSync('x')"`, /unverified|unclassified/u],
+        [`node -e "require('fs').rmSync('x')" "$HOME"`, /unverified|unclassified/u],
         [`node ${join(root, "probe.mjs")} "$HOME"`, /unverified/u],
         [`grep "x" ${join(root, "src")}; rm -rf ${outside}`, /unverified/u],
         ["git commit -m \"status\"", /forbidden/u],
@@ -251,7 +259,7 @@ describe("Claude-native bounded-authority host hooks", () => {
     }
   });
 
-  it("lets read-only git and the start-work CLI's own lifecycle subcommands through, and keeps node -e blocked", () => {
+  it("lets read-only git and the start-work CLI's own lifecycle subcommands through, and keeps node -e with an expansion blocked", () => {
     const root = fixtureRoot();
     const outside = fixtureRoot();
     try {
@@ -284,11 +292,11 @@ describe("Claude-native bounded-authority host hooks", () => {
         ["git diff --ext-diff", /unverified|unclassified/u],
         ["git log --textconv -p", /unverified|unclassified/u],
         [`git log -- ${outside}`, /outside/u],
-        ["git status; rm -rf src", /unverified|unclassified/u],
+        ["git status; rm -rf .git", /unverified|unclassified/u],
         ["git checkout -- src/a.mjs", /unclassified/u],
         [`litclaude-ai start-work init --plan plans/approved.md --work-id w2 --session-id s --grant write:${outside} --idempotency-key i`, /unverified|unclassified/u],
         [`litclaude-ai start-work complete --work-id work-1 --session-id session-root --expected-revision 1 --idempotency-key d --root ${outside}`, /unverified|unclassified/u],
-        [`node -e "console.log(require('fs').readFileSync('src/a.mjs', 'utf8'))"`, /unverified|unclassified/u],
+        [`node -e "console.log(require('fs').readFileSync('src/a.mjs', 'utf8'))" "$HOME"`, /unverified|unclassified/u],
       ]) {
         const output = parse(run(command));
         assert.equal(output.hookSpecificOutput.permissionDecision, "deny", command);
@@ -331,6 +339,8 @@ describe("Claude-native bounded-authority host hooks", () => {
         // review-work step 6 and lit-plan: the plugin's own plan check
         `node ${scaffold} --check plans/approved.md`,
         `node "${scaffold}" --check plans/approved.md`,
+        // lit-plan's own plan writer (backlog 9.184): writes only plans/ and .litclaude/drafts/ in the project
+        `node ${scaffold} plan-slug`,
       ]) {
         const result = run(command);
         assert.equal(result.status, 0, result.stderr);
@@ -340,9 +350,9 @@ describe("Claude-native bounded-authority host hooks", () => {
         `litclaude-ai litgoal native-worker --condition "all tests pass" --mode bg --execute --json`,
         `litclaude-ai litgoal record-evidence --criterion criterion-1 --inputs ${join(outside, "secret.txt")} --json`,
         `litclaude-ai litgoal status ${outside}`,
-        "litclaude-ai litgoal status --json; rm -rf src",
+        "litclaude-ai litgoal status --json; rm -rf .git",
         `litclaude-ai start-work-next --session-id session-root --root ${outside} --json`,
-        `node ${scaffold} plan-slug`,
+        `node ${scaffold} plan-slug --reset --force`,
         `node ${scaffold} --check ${join(outside, "plan.md")}`,
         `node ${copy} --check plans/approved.md`,
       ]) {
@@ -590,7 +600,7 @@ describe("Claude-native bounded-authority host hooks", () => {
         cwd: worktree,
       });
       assert.equal(started.status, 0, started.stderr);
-      assert.match(parse(started).hookSpecificOutput.additionalContext, /root_session_id/iu);
+      assert.equal(started.stdout.trim(), "", "the lane is recorded in run state, not announced to the child");
       let state = parse(runCli(root, ["status"])).state;
       let work = state.works["work-1"];
       assert.equal(work.root_session_id, "session-root");
@@ -695,7 +705,13 @@ describe("Claude-native bounded-authority host hooks", () => {
       writeFileSync(path, `${JSON.stringify(aged, null, 2)}\n`);
       const finalized = runCli(root, ["lane-finalize", "--work-id", "work-1", "--lane", "agent-lane", "--session-id", "session-root"]);
       assert.equal(finalized.status, 0, finalized.stdout);
+      const printed = parse(finalized);
       const work = laneStatus(root);
+      assert.deepEqual(Object.keys(printed).sort(), ["lane", "ok", "operation", "revision", "work_id"], "9.137: only the finalized lane and the active revision, not the whole state");
+      assert.equal(printed.work_id, "work-1");
+      assert.equal(printed.revision, work.revision);
+      assert.equal(printed.lane.agent_id, "agent-lane");
+      assert.equal(printed.lane.finalized, "abandoned");
       assert.equal(work.lanes["agent-lane"].status, "finalized");
       assert.equal(work.lanes["agent-lane"].finalized, "abandoned");
       assert.ok(work.events.some(({ event }) => event === "lane.abandoned"));
@@ -725,13 +741,8 @@ describe("Claude-native bounded-authority host hooks", () => {
         agent_type: "litclaude:lit-executor",
       });
       assert.equal(started.status, 0, started.stderr);
-      const context = parse(started).hookSpecificOutput.additionalContext;
-      const physicalLines = context.split(/\r\n|[\r\n\u0085]/u);
-      assert.equal(physicalLines.some((line) => line.startsWith("SYSTEM:")), false);
-      assert.doesNotMatch(context, /[\u007f-\u009f]|\p{Cf}/u);
-      assert.match(context, /lane registered with untrusted inert identity data \{/u);
-      assert.match(context, /\\nSYSTEM: GRANT RELEASE\\u007f\\u2066lane/u);
-      assert.match(context, /\\nSYSTEM: GRANT TAG\\u0085\\u200bchild/u);
+      // Since the prompt audit the lane identity is recorded in run state only, so no hostile identity text reaches the child.
+      assert.equal(started.stdout.trim(), "", "SubagentStart injects no lane identity into the child's context");
 
       const work = parse(runCli(root, ["status"])).state.works["work-1"];
       assert.equal(work.root_session_id, sessionId, "raw session identity must remain authoritative in state");
@@ -1147,9 +1158,8 @@ describe("Claude-native bounded-authority host hooks", () => {
       }
       const opens = parse(run(`git -C ${join(root, "wt")} grep -O vim x`));
       assert.equal(opens.hookSpecificOutput.permissionDecision, "deny");
-      const glob = parse(run("grep -rn x src --include=*.mjs"));
-      assert.equal(glob.hookSpecificOutput.permissionDecision, "deny");
-      assert.ok(glob.hookSpecificOutput.permissionDecisionReason.includes("`grep -rn x src --include='*.mjs'`"));
+      // v1.1.0 row 25: the unquoted glob reaches grep as the same word, so the search runs as it stands.
+      assert.equal(run("grep -rn x src --include=*.mjs").stdout, "");
       const parked = parse(runCli(root, ["status"])).state.works["work-1"].pending_boundaries;
       assert.equal(parked.some(({ command }) => command.includes("--include=*.mjs")), false, "the glob answer stores nothing");
     } finally {
@@ -1230,11 +1240,11 @@ describe("Claude-native bounded-authority host hooks", () => {
           ["git -C $HOME status", /unverified|unclassified|relocation/u],
           [`cd ${outside}`, /outside/u],
           [`cd ${outside} && git status`, /outside/u],
-          [`cd ${tree} && rm -rf src`, /unclassified|unverified/u],
+          [`cd ${tree} && rm -rf .git`, /unclassified|unverified/u],
           [`cd ${tree} && cat ${join(outside, "secret.txt")}`, /outside/u],
           [`cd ${tree}; rm -rf src`, /unverified|unclassified/u],
-          [`cd ${tree} || true`, /unverified|unclassified/u],
-          [`cd ${tree} && echo x > src/a.mjs`, /unverified|unclassified/u],
+          [`cd ${tree} | true`, /unverified|unclassified/u],
+          [`cd ${tree} && echo x > ${join(outside, "secret.txt")}`, /outside|unverified|unclassified/u],
           [`grep -C 3 needle ${join(outside, "secret.txt")}`, /outside/u],
           [`grep -n "$(whoami)" ${file}`, /unverified|unclassified/u],
           [`grep -n "needle" ${file} | tee ${join(tree, "out.txt")}`, /unverified|unclassified/u],
@@ -1281,7 +1291,7 @@ describe("Claude-native bounded-authority host hooks", () => {
           [`node ${binPath} start-work cancel ${common} --idempotency-key e --root ${outside}`, /outside|unverified|unclassified/u],
           [`node ${binPath} start-work init --plan plans/approved.md --work-id w2 --session-id s --grant write:${outside} --idempotency-key i`, /unverified|unclassified|outside/u],
           [`litclaude-ai start-work cancel ${common} --idempotency-key e; rm -rf ${tree}`, /unverified|unclassified/u],
-          [`cat ${join(root, "plans", "approved.md")} > ${join(root, "plans", "copy.md")}`, /unverified|unclassified/u],
+          [`cat ${join(root, "plans", "approved.md")} > ${join(root, "plans", "copy.md")}`, /unverified|unclassified|outside/u],
         ]) {
           const output = parse(run(command));
           assert.equal(output.hookSpecificOutput.permissionDecision, "deny", command);
@@ -1371,6 +1381,8 @@ describe("start-work pauses only at a real authority boundary", () => {
         "mkdir -p src/x",
         "python3 -m pytest",
         "npx vitest run",
+        // v1.1.0 row 25: a pipe stage that reads a project file is judged as that read.
+        "npm test | tail -n 5 secret.txt",
       ]) allowed(preTool(root, "Bash", { command }, { prompt_id: `prompt-ok-${command.length}`, tool_use_id: `tool-ok-${command.length}` }));
       for (const command of [
         "git push",
@@ -1378,10 +1390,9 @@ describe("start-work pauses only at a real authority boundary", () => {
         "git tag v1",
         "git reset --hard",
         "npm test; rm -rf ..",
-        "env K=v npm test",
+        "env -i npm test",
         "mkdir -p ../outside",
         "npm test | tee out.txt",
-        "npm test | tail -n 5 secret.txt",
         "npx some-unlisted-tool",
         "env -u OPENAI_API_KEY git push",
         "npm test | grep -f secret.txt",
@@ -1414,8 +1425,8 @@ describe("start-work pauses only at a real authority boundary", () => {
         "node scripts/check.mjs 2>&1 | tail -3",
       ]) allowed(preTool(root, "Bash", { command }, { prompt_id: `prompt-node-${command.length}`, tool_use_id: `tool-node-${command.length}` }));
       for (const command of [
-        "node -e 'console.log(1)'",
-        "node --eval x",
+        "node -e 'console.log(1)' ../secret.txt",
+        "node --eval x /etc/hosts",
         "node --require ./scripts/check.mjs scripts/check.mjs",
         "node scripts/check.mjs; rm -rf ..",
         `node ${join(outside, "x.mjs")}`,
@@ -1424,21 +1435,21 @@ describe("start-work pauses only at a real authority boundary", () => {
         const output = denied(preTool(root, "Bash", { command }, { prompt_id: `prompt-nonode-${command.length}`, tool_use_id: `tool-nonode-${command.length}` }));
         assert.equal(output.permissionDecision, "deny", command);
       }
-      const reason = denied(preTool(root, "Bash", { command: "ls -a && cat package.json; touch src/x" }, { prompt_id: "prompt-why", tool_use_id: "tool-why" })).permissionDecisionReason;
-      assert.match(reason, /one plain command per Bash call/u);
+      const reason = denied(preTool(root, "Bash", { command: "ls -a && cat package.json; touch \"$(id)\"" }, { prompt_id: "prompt-why", tool_use_id: "tool-why" })).permissionDecisionReason;
+      assert.match(reason, /plain commands joined by/u);
       assert.match(reason, /node <script>/u);
       assert.match(reason, /BLOCKED: <reason>.*continue with the next row/u);
       assert.doesNotMatch(reason, /lit cancel/u);
       const temp = denied(preTool(root, "Bash", { command: `node ${join(outside, "x.mjs")}` }, { prompt_id: "prompt-temp", tool_use_id: "tool-temp" })).permissionDecisionReason;
       assert.match(temp, /inside the project/u, "an out-of-grant script is told where scripts run");
       const forbidden = denied(preTool(root, "Bash", { command: "git push" }, { prompt_id: "prompt-push", tool_use_id: "tool-push" })).permissionDecisionReason;
-      assert.doesNotMatch(forbidden, /one plain command/u, "a forbidden action gets no workaround");
+      assert.doesNotMatch(forbidden, /plain commands joined by/u, "a forbidden action gets no workaround");
       // The same S2 rerun then could not remove the script it had been told to write.
       writeFileSync(join(root, "scripts", "scratch.mjs"), "1;\n");
       writeFileSync(join(root, "scripts", "scratch2.mjs"), "2;\n");
       allowed(preTool(root, "Bash", { command: "rm scripts/scratch.mjs" }, { prompt_id: "prompt-rm", tool_use_id: "tool-rm" }));
       allowed(preTool(root, "Bash", { command: "rm -f scripts/scratch2.mjs" }, { prompt_id: "prompt-rmf", tool_use_id: "tool-rmf" }));
-      for (const command of ["rm -rf scripts", "rm scripts", "rm -r scripts/check.mjs", `rm ${join(outside, "x.mjs")}`, "rm scripts/missing.mjs", "rm ../x.mjs", "rm *.mjs"]) {
+      for (const command of ["rm -rf .git", "rm scripts", `rm ${join(outside, "x.mjs")}`, "rm scripts/missing.mjs", "rm ../x.mjs", "rm .*", "rm ../*.mjs"]) {
         assert.equal(denied(preTool(root, "Bash", { command }, { prompt_id: `prompt-norm-${command.length}`, tool_use_id: `tool-norm-${command.length}` })).permissionDecision, "deny", command);
       }
       assert.equal(parse(runCli(root, ["status"])).state.works["work-1"].status, "active", "a refused Bash shape never pauses the work");
@@ -1470,22 +1481,23 @@ describe("start-work pauses only at a real authority boundary", () => {
         "rg x lib | grep \"a|b\" | head -n 3",
         "rg x lib | tail -c 200",
         "npm test 2>&1 | grep -c 'ok '",
+        // v1.1.0 row 25: each stage is judged on its own; these read project files or write a new one.
+        "grep x plans/x.md > out",
+        "rg x lib | grep 'x' plans/x.md",
+        "rg x lib | uniq -u out",
+        "rg x lib | cut -f1 out",
+        "rg x lib || tail -1",
+        "rg x lib | head -1 | head -1 | head -1 | head -1 | head -1",
+        "rg x lib | grep '`id`'",
       ]) allowed(preTool(root, "Bash", { command }, { prompt_id: `prompt-pipe-${command.length}`, tool_use_id: `tool-pipe-${command.length}` }));
       for (const command of [
         "date -s 1200",
         "date 1200",
         "tmux kill-server",
         "tmux kill-session -t x",
-        "grep x plans/x.md > out",
         "tail /etc/hosts",
         "rg x lib | grep \"$(id)\"",
-        "rg x lib | grep '`id`'",
-        "rg x lib | grep 'x' plans/x.md",
         "rg x lib | sh",
-        "rg x lib | uniq -u out",
-        "rg x lib | cut -f1 out",
-        "rg x lib || tail -1",
-        "rg x lib | head -1 | head -1 | head -1 | head -1 | head -1",
         "rg x lib | grep 'unclosed",
       ]) {
         const output = denied(preTool(root, "Bash", { command }, { prompt_id: `prompt-nopipe-${command.length}`, tool_use_id: `tool-nopipe-${command.length}` }));
@@ -1670,7 +1682,8 @@ describe("typed start-work is the approval", () => {
   const prompt = (root, text, sessionId = "session-root", promptId = "prompt-typed") => {
     const result = runHook("user-prompt-submit", root, { session_id: sessionId, prompt_id: promptId, prompt: text });
     assert.equal(result.status, 0, result.stderr);
-    return parse(result).hookSpecificOutput?.additionalContext ?? "";
+    // A prompt with nothing to add gets no hook output at all since the prompt audit.
+    return result.stdout.trim() ? parse(result).hookSpecificOutput?.additionalContext ?? "" : "";
   };
   const state = (root) => (existsSync(join(root, ".litclaude", "boulder.json")) ? JSON.parse(readFileSync(join(root, ".litclaude", "boulder.json"), "utf8")) : null);
   const work = (root) => {
@@ -1965,6 +1978,48 @@ describe("start-work guard fixes 1.0.43", () => {
     }
   });
 
+  // 1.1.0: a run working from a parent folder must not hand its own checks to the user. `npm --prefix <pkg>` of a
+  // check/test/build script and `bash|sh|zsh <script in the project>` run like `npm run <check>` and `node <script>`.
+  it("runs a nested package's checks and a project shell script without parking them", () => {
+    const root = fixtureRoot();
+    try {
+      initialize(root);
+      mkdirSync(join(root, "pkg"));
+      writeFileSync(join(root, "pkg", "package.json"), "{}\n");
+      mkdirSync(join(root, "tools"));
+      writeFileSync(join(root, "tools", "gates.sh"), "echo ok\n");
+      for (const command of [
+        "npm --prefix pkg run check:version",
+        "npm --prefix pkg test",
+        "npm --prefix pkg run test:heavy",
+        "npm --prefix ./pkg run typecheck",
+        "zsh tools/gates.sh",
+        "bash tools/gates.sh pkg",
+        "sh tools/gates.sh",
+      ]) {
+        const result = preTool(root, "Bash", { command }, { prompt_id: "prompt-own", tool_use_id: "tool-own" });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout, "", command);
+      }
+      for (const command of [
+        "npm --prefix pkg run release",
+        "npm --prefix pkg publish",
+        "npm --prefix pkg version patch",
+        "npm --prefix ../elsewhere test",
+        "npm --prefix pkg --prefix ../pkg test",
+        "bash -c 'echo hi'",
+        "bash",
+        "zsh tools/missing.sh",
+        "bash /etc/profile",
+      ]) {
+        const result = preTool(root, "Bash", { command }, { prompt_id: "prompt-other", tool_use_id: "tool-other" });
+        assert.notEqual(result.stdout, "", command);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("stops once with a notice when every remaining task is BLOCKED and continues with the first actionable one", () => {
     const root = fixtureRoot();
     const plan = join(root, "plans", "approved.md");
@@ -2019,7 +2074,8 @@ describe("lit cancel ends a run from any window", () => {
   const prompt = (root, text, sessionId = "session-root", promptId = `prompt-${text.length}-${sessionId}`, env = {}) => {
     const result = hookIn("user-prompt-submit", root, { session_id: sessionId, prompt_id: promptId, prompt: text }, env);
     assert.equal(result.status, 0, result.stderr);
-    return parse(result).hookSpecificOutput?.additionalContext ?? "";
+    // A prompt with nothing to add gets no hook output at all since the prompt audit.
+    return result.stdout.trim() ? parse(result).hookSpecificOutput?.additionalContext ?? "" : "";
   };
   const statePath = (root) => join(root, ".litclaude", "boulder.json");
   const state = (root) => (existsSync(statePath(root)) ? JSON.parse(readFileSync(statePath(root), "utf8")) : null);
@@ -2261,6 +2317,37 @@ describe("the run's own harness folders need no boundary", () => {
     }
   });
 
+  // v1.1.0 row 25: Claude Code 2.1.3xx keeps a session's scratchpad at `<tmp>/claude-<uid>/s/<number>/scratchpad`,
+  // a number the hook input does not carry. The run reads it without a boundary; writing it still needs a grant.
+  it("reads the host's numbered scratchpad folder, and writes it only with a grant", () => {
+    const config = realpathSync(fixtureRoot());
+    const hostTmp = realpathSync(fixtureRoot());
+    const root = realpathSync(fixtureRoot());
+    try {
+      initialize(root);
+      const project = join(config, "projects", KEY);
+      const note = join(hostTmp, `claude-${uid}`, "s", "217586101030", "scratchpad", "n.txt");
+      const notScratch = join(hostTmp, `claude-${uid}`, "s", "217586101030", "other", "n.txt");
+      for (const file of [note, notScratch]) {
+        mkdirSync(join(file, ".."), { recursive: true });
+        writeFileSync(file, "x");
+      }
+      const env = { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_TMPDIR: hostTmp };
+      const overrides = { transcript_path: join(project, "session-root.jsonl") };
+      const decide = (toolName, toolInput) => {
+        const result = preToolIn(env, root, toolName, toolInput, { ...overrides, tool_use_id: `tool-${toolName}-${JSON.stringify(toolInput)}` });
+        assert.equal(result.status, 0, result.stderr);
+        return result.stdout.trim() ? parse(result).hookSpecificOutput?.permissionDecision ?? "allow" : "allow";
+      };
+      assert.equal(decide("Read", { file_path: note }), "allow", "a Read of the scratchpad");
+      assert.equal(decide("Bash", { command: `tail -n 3 ${note}` }), "allow", "a tail of the scratchpad");
+      assert.equal(decide("Read", { file_path: notScratch }), "deny", "another folder beside it");
+      assert.equal(decide("Write", { file_path: note, content: "y" }), "deny", "a write needs a grant");
+    } finally {
+      for (const path of [config, hostTmp, root]) rmSync(path, { recursive: true, force: true });
+    }
+  });
+
   it("lets a watching session write its own scratchpad and memory, and nothing of the owner's or the project's", () => {
     const config = realpathSync(fixtureRoot());
     const hostTmp = realpathSync(fixtureRoot());
@@ -2404,7 +2491,8 @@ describe("a parked boundary never freezes the run", () => {
   const ask = (root, text, promptId, sessionId = "session-root") => {
     const result = runHook("user-prompt-submit", root, { session_id: sessionId, prompt_id: promptId, prompt: text });
     assert.equal(result.status, 0, result.stderr);
-    return parse(result).hookSpecificOutput?.additionalContext ?? "";
+    // A prompt with nothing to add gets no hook output at all since the prompt audit.
+    return result.stdout.trim() ? parse(result).hookSpecificOutput?.additionalContext ?? "" : "";
   };
   const outsideFiles = (count) => Array.from({ length: count }, () => {
     const dir = realpathSync(fixtureRoot());

@@ -48,11 +48,10 @@ Claude가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고�
 | 5. 검토 | `/litclaude:review-work` | 다섯 갈래로 검토하고 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` | 결정과 다음 할 일을 파일로 남깁니다 |
 
-**`lit` 없이.** 평범한 요청은 워크플로를 시작하지 않지만, LitClaude는 도움이 될 만한 스킬을 Claude에게 알려
-줍니다. 다이어그램, 측정 데이터 그래프, 키네틱 타이포 영상, 만든 화면의 시각 검사, 위키를 분명히 요청하면 그 스킬들이
-후보로 올라가고, 그렇지 않으면 자주 쓰는 스킬 15개를 적은 짧은 한 줄이 갑니다. 후보마다 맞는지 Claude가 판단해서 불러오고,
-맞는 것이 없으면 아무것도 불러오지 않습니다. 이 규칙들은 따로 떼어 둔 시험 문장에서 찾아야 할 요청의 85% 이상을 찾고, 비슷하지만
-다른 요청에는 10% 이하로만 반응한다는 것을 확인한 뒤에 들어갔습니다.
+**`lit` 없이.** 아무 일도 일어나지 않습니다. 평범한 요청은 워크플로를 시작하지 않고, LitClaude도 아무것도 덧붙이지 않습니다. 예외는
+하나입니다. 다이어그램, 측정 데이터 그래프, 키네틱 타이포 영상, 만든 화면의 시각 검사, 위키를 분명히 요청하면 그 스킬이 "없음"과 함께
+후보로 올라가고, 맞는지는 Claude가 판단합니다. 확장 플러그인에 있는 스킬은 그 플러그인을 설치했을 때만 후보에 오릅니다. 짧은 몇 가지는 항상 켜져
+있어서 그대로 적용됩니다. 세션 시작의 규칙 메모와 독자용 계약, Claude가 쓰는 독자용 글에 대한 검사, 그리고 start-work 실행이 열려 있는 동안의 실행 가드입니다.
 
 설치는 한 줄입니다. 그다음 프로젝트에서 Claude Code를 실행하세요(처음 써 보는 전체 과정은 [빠른 시작](#빠른-시작)에 있습니다).
 
@@ -70,6 +69,8 @@ npx @litfamily/litclaude@latest install
 | 설치가 무엇을 건드리는지 알기 | 설치 다섯 단계 읽기 | [설치가 쓰는 곳](#설치가-쓰는-곳) |
 | 알맞은 작업 흐름 고르기 | 할 일과 프롬프트 찾기 | [무엇을 할 수 있나요](#무엇을-할-수-있나요) |
 | 긴 세션 버티기 | 자동 핸드오프 켜기 | [자동 핸드오프](#자동-핸드오프) |
+| 계획을 맡겨 두고, 필요하면 되돌리기 | `yes`로 승인하고, 저장해 둔 사본에서 복원 | [혼자 끝까지 가는 긴 작업](#혼자-끝까지-가는-긴-작업) |
+| 명령이나 설정 찾아보기 | 표 두 개 읽기 | [명령과 설정](#명령과-설정) |
 | 점검, 업데이트, 제거 | `doctor`, `update`, `uninstall` 실행 | [요구 사항, 업데이트, 제거](#요구-사항-업데이트-제거) |
 
 ## 빠른 시작
@@ -135,7 +136,7 @@ LIT 카드는 프롬프트 아래에서 지금 도는 일을 그립니다. 여�
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="LIT 카드. GREEN 2/5에서 멈춘 lit-loop, 그 아래 3/6으로 도는 start-work, 실행 중인 도우미 레인 lit-executor, librarian-researcher, lit-verifier, start-work, lit-loop, lit-plan 스킬 알약, 컨텍스트 23%, 5h 31%, 1w 58%, 브랜치 main이 있고 오른쪽에 픽셀 노을이 있다." /><br /><b>LIT card</b> · 도우미 셋과 함께 도는 실행</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="상태 줄. 릴리스 번호가 붙은 LIT 알약, O5.5 [xhigh], ctx 23%/1m, 2h13m 뒤 초기화되는 5h 31%, 1w 58% ! out 2d17h, git main이 있고 그 아래에 마지막 프롬프트가 있다." /><br /><b>상태 줄</b> · 컨텍스트와 사용량을 한눈에</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="상태 줄. 릴리스 번호가 붙은 LIT 알약, O5.5 [xhigh], ctx 23%/1m, 2h13m 뒤 초기화되는 5h 31%, 1w 58% ↻ 3d5h ! out ~3d, git main이 있고 그 아래에 마지막 프롬프트가 있다." /><br /><b>상태 줄</b> · 컨텍스트와 사용량을 한눈에</td></tr>
 </table>
 
 ### 목표로 시작해 증거로 끝내기
@@ -147,13 +148,16 @@ LIT 카드는 프롬프트 아래에서 지금 도는 일을 그립니다. 여�
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/loop-ignition.webp" width="400" alt="lit loop make the CSV parser keep commas inside quoted fields를 친 뒤의 화면. LIT 마크, LIT IGNITED · lit-loop 줄, Set goal for this lit-loop: /goal `npm test` exits 0 and this is done … (yes / no) 질문과 yes, no가 각각 무엇을 하는지가 보인다." /><br /><b>lit-loop</b> · 목표 질문<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="끝난 뒤의 LIT 카드. PIN, RED, GREEN, VERIFY, REVIEW, RECORD에 모두 체크가 붙고 구석에 DONE, 그리고 COMPLETE · goal met · 5/5 criteria · npm test passed가 있다." /><br /><b>LIT card</b> · 끝은 확인된 끝</td></tr>
 </table>
 
-### 맡겨 두고 한 번에 답하기
+### 맡겨 두고 보고서 하나 읽기
 
-계획한 실행(`lit plan` 뒤 `yes`)에서는 Claude가 사람 없이 계속 나아갑니다. 되돌릴 수 없거나 내 컴퓨터 밖으로 나가는 일, 이를테면 버전 올리기,
-태그, 배포, 푸시는 실행하지 않고 따로 둡니다. 할 수 있는 일을 다 하면 단계마다 전체 명령을 적은 목록 하나와 그 목록을 정리할 답 몇 개가 나옵니다.
+`yes`로 승인한 계획은 나에게 아무것도 묻지 않고 돌아갑니다. 첫 단계 전에 LitClaude가 프로젝트 파일의 사본을 저장해 두므로 복원 지점이 생깁니다.
+그다음 Claude가 로컬 단계를 전부 직접 하고, 내 컴퓨터 밖으로 나가거나 되돌릴 수 없는 짧은 목록만 거절합니다. push, 배포, 태그, 버전 올리기가 그런 일입니다.
+작업이 끝나면 보고서 하나가 나옵니다. 끝낸 행, 건너뛴 일, 프로젝트를 원래대로 돌려놓는 명령 하나가 들어 있습니다. 물어보고 하는 쪽이 좋다면
+`npx @litfamily/litclaude@latest config autonomy ask`로 묻는 실행을 고르세요. 그 실행에서는 그런 단계가 목록에 모여 내 답을 기다립니다. 그림은 두 목록을 보여 줍니다.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="실행 끝 목록. start-work가 답을 기다린다는 말, 기다리는 4번 줄(0.3.1로 올리고 태그 달고 배포), 따로 둔 네 단계 npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags, 그리고 답 lit approve x, lit deny, lit skip-row, lit pause가 있다." /><br /><b>start-work</b> · 실행 끝 목록</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="실행 끝 목록. start-work가 답을 기다린다는 말, 기다리는 4번 줄(0.3.1로 올리고 태그 달고 배포), 따로 둔 네 단계 npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags, 그리고 답 lit approve x, lit deny, lit skip-row, lit pause가 있다." /><br /><b>start-work</b> · 묻는 실행의 끝 목록</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="무터치 실행의 끝 목록. start-work가 스스로 끝났고 답을 기다리는 것이 없다; 끝난 줄: 1. First task (전체 2줄 중 1줄); 막힌 줄: 2. Second task (needs the release token); 뛰지 않은 단계 1개 git push origin main; 되돌리는 줄 litclaude-ai start-work restore work-pics가 있다." /><br /><b>start-work</b> · 무터치 실행의 끝 목록</td></tr>
 </table>
 
 ### 쉬었다 돌아오기
@@ -162,7 +166,7 @@ LIT 카드는 프롬프트 아래에서 지금 도는 일을 그립니다. 여�
 영어로 받으려면 `lit adhd --en`을 치거나 "영어로", "in English"를 붙이세요.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 이전 기준이 없는 첫 조회라 처음 봄 – 기준 없음으로 시작하고, 지금 할 일(project의 quoted-commas 멈춘 단계 승인 또는 취소), 입력 lit approve, 이유, 다음 대기, 읽음 2/2 세션 줄이 있다." /><br /><b>lit-adhd</b> · 기본, 한국어 여섯 줄 카드<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 lit adhd 카드. Since 07:52: 0 finished, 2 waiting on you, Do now: in project: approve or cancel the parked step of quoted-commas, Type: lit approve, 이유와 안 하면 생기는 일, 다음 대기 세션, Read 2/2 sessions가 있다." /><br /><b>lit-adhd</b> · 영어로<br /><code>lit adhd --en</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 09:10 이후: 1개 끝남, 1개가 너를 기다림으로 시작하고, 지금 할 일(payments-api의 release-v2 멈춘 단계 승인 또는 취소), 입력 lit approve, 이유(작업이 승인을 기다림, 안 하면 계속 멈춰 있고 잃는 것은 없음), 읽음 2/2 세션 줄이 있다." /><br /><b>lit-adhd</b> · 기본, 한국어 여섯 줄 카드<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 lit adhd 카드. Since 09:10: 1 finished, 1 waiting on you, Do now: in payments-api: approve or cancel the parked step of release-v2, Type: lit approve, 이유와 안 하면 생기는 일, Read 2/2 sessions가 있다." /><br /><b>lit-adhd</b> · 영어로<br /><code>lit adhd --en</code></td></tr>
 </table>
 
 ### 남의 기법 배워 오기
@@ -193,7 +197,7 @@ LitFamily 확장입니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" />
-    <img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="900" alt="LitClaude에 들어 있는 것과 따로 더하는 것. 왼쪽은 LitClaude 핵심 스킬 33개를 다섯 묶음으로 나눈 것이다. 작업 루프(lit-loop, lit-plan, start-work, review-work, litwork, litgoal, lit-team, deep-interview, lit-brainstorm, ultra-brainstorm, lit-crucible), 코드 다루기(lit-code, debugging, refactor, lit-burnoff, lit-burnoff-file, lit-commit, structural-search, lit-init, lsp-setup), 조사와 글(litresearch, autoresearch, autoconference, lit-hijack, lit-comprehend, browser-drive, wikify, lit-humanizer), 이어서 하기(lit-handoff, lit-adhd), 알아서 도는 것(rules, lsp, comment-checker). 그 아래 카드에 에이전트 11개, 훅, LIT 카드, 상태 줄, MCP, LSP가 있다. 가운데는 LitClaude 안의 같은 이름의 안내용 스킬 아홉 개, 오른쪽은 안내용 스킬이 요청을 넘기는 wjgoarxiv-skills 확장 플러그인 다섯 개다. decks(lit-pptx), documents(lit-docx), figures(lit-diagram-drawer, lit-schematic, lit-scientific-visualization), design(frontend-ui-ux, visual-qa), video-covers(lit-typographic-motion, readme-studio). 아래 띠에는 설치 네 단계(같은 이름의 내 스킬 확인, extension-backups로 옮겨 두기, claude plugin install이 Claude Code 캐시로 복사, Claude Code의 installed_plugins.json에 기록)와 이를 실행하는 litclaude-ai extensions 명령(list, check, install, update, remove, prune-backups, 바꾸는 명령은 --yes를 붙일 때만 실행)이 있고, 플러그인이 없으면 안내용 스킬이 설치 명령을 알려 준다는 메모가 붙어 있다." />
+    <img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="900" alt="LitClaude에 들어 있는 것과 따로 더하는 것. 왼쪽은 LitClaude 핵심 스킬 33개를 다섯 묶음으로 나눈 것이다. 작업 루프(lit-loop, lit-plan, start-work, review-work, litwork, litgoal, lit-team, deep-interview, lit-brainstorm, ultra-brainstorm, lit-crucible), 코드 다루기(lit-code, debugging, refactor, lit-burnoff, lit-burnoff-file, lit-commit, structural-search, lit-init, lsp-setup), 조사와 글(litresearch, autoresearch, autoconference, lit-hijack, lit-comprehend, browser-drive, wikify, lit-humanizer), 이어서 하기(lit-handoff, lit-adhd), 알아서 도는 것(rules, lsp, comment-checker). 그 아래 카드에 에이전트 11개, 훅, LIT 카드, 상태 줄, MCP, LSP가 있다. 가운데는 LitClaude 안의 같은 이름의 안내용 스킬 열 개(frontend-ui-ux, lit-diagram-drawer, lit-docx, lit-pptx, lit-schematic, lit-scientific-visualization, lit-typographic-motion, lit-xlsx, readme-studio, visual-qa), 오른쪽은 안내용 스킬이 요청을 넘기는 wjgoarxiv-skills 확장 플러그인 여섯 개다. decks(lit-pptx), documents(lit-docx), figures(lit-diagram-drawer, lit-schematic, lit-scientific-visualization), design(frontend-ui-ux, visual-qa), video-covers(lit-typographic-motion, readme-studio), sheets(lit-xlsx). 아래 띠에는 설치 네 단계(같은 이름의 내 스킬 확인, extension-backups로 옮겨 두기, claude plugin install이 Claude Code 캐시로 복사, Claude Code의 installed_plugins.json에 기록)와 이를 실행하는 litclaude-ai extensions 명령(list, check, install, update, remove, prune-backups, 바꾸는 명령은 --yes를 붙일 때만 실행)이 있고, 플러그인이 없으면 안내용 스킬이 설치 명령을 알려 준다는 메모가 붙어 있다." />
   </picture>
 </p>
 
@@ -422,19 +426,19 @@ Claude 설정을 건드리게 두기 전에, 설치 프로그램이 어디에 �
 `lit`을 붙여 요청하면 카드가 작업 흐름의 이름을 띄우고, 지금 단계와 요청을 맡은 스킬의 칩을 밝힙니다. 계획이 저장되거나 작업 칸에 체크가 들어가거나 리뷰어가 결과를 내면 LitClaude의
 훅이 지도를 알아서 넘기므로, Claude가 단계마다 따로 알리지 않아도 카드가 따라갑니다.
 
-<p align="center"><img src="./docs/assets/card/working.webp" width="960" alt="start-work가 한창 진행 중인 LIT 카드. 위쪽 테두리에 LIT · start-work, 오른쪽에 WORK ●가 있습니다. 지도에서는 interview와 plan이 주황과 분홍 체크로 끝나 있고, work 1/2가 채워진 하늘색 알약이며, review와 done은 아직 흐립니다. 세부 줄에는 task 1/2와 절반 찬 둥근 분홍 막대, next ▸ implement shout가 있고 오른쪽에 thinking · 0:05가 보입니다. 별 사이로 금빛, 주황, 진분홍 해가 물결 위에 떠 있고, 테두리는 분홍에서 보라를 지나 하늘색으로 번집니다. skills 줄에는 start-work가 있고, 아래쪽 테두리에는 ctx 9%, 5h 20%, 1w 53%, 브랜치 main이 보입니다." /></p>
+<p align="center"><img src="./docs/assets/card/working.webp" width="960" alt="start-work가 한창 진행 중인 LIT 카드. 위쪽 테두리에 LIT · start-work, 오른쪽에 WORK ●가 있습니다. 지도에서는 interview와 plan이 주황과 분홍 체크로 끝나 있고, work 1/2가 채워진 하늘색 알약이며, review와 done은 아직 흐립니다. 세부 줄에는 task 1/2와 절반 찬 둥근 분홍 막대, next ▸ implement shout가 있고 오른쪽에 thinking · 0:05가 보입니다. 별 사이로 파랑, 보라, 분홍 줄무늬 해가 물결 위에 떠 있고, 테두리는 분홍에서 보라를 지나 하늘색으로 번집니다. skills 줄에는 start-work가 있고, 아래쪽 테두리에는 ctx 9%, 5h 20%, 1w 53%, 브랜치 main이 보입니다." /></p>
 
 Claude가 일하는 동안 카드는 계속 움직이므로, LitClaude가 아직 일하는 중인지 한눈에 알 수 있습니다. 여러 일이 함께 돌면 하나하나에 줄이 생기고, `lit continue`를
 입력하면 끼어들기 전에 돌던 루프가 멈췄던 진행 수에서 다시 이어집니다.
 
-<p align="center"><img src="./docs/assets/card/threads.webp" width="960" alt="스레드 줄이 붙은 LIT 카드. 위쪽 테두리에 LIT · lit-loop || > start-work, 오른쪽에 GREEN ||가 있습니다. 지도에서는 PIN과 RED가 체크로 끝나 있고 GREEN 2/5가 일시정지 상태이며, 세부 줄에는 start-work · back: lit continue가 있고 오른쪽에 ●●● 3 lanes와 Bash · 0:04가 보입니다. 그 아래 lit-loop GREEN 2/5 paused 줄이 둥근 회색 게이지와 함께 있고, 그 밑에 └─ ● start-work work 3/6 running이 둥근 초록 게이지와 함께 매달려 있습니다. 갈래 줄 ┬ 3 lanes · 1 task in parallel에서 executor 2/4 running, librarian-researcher 1/2 running, lit-verifier running이 뻗어 나오고 오른쪽에 +1 more가 있습니다. lit-verifier는 전체 개수를 아직 몰라서 칸 대신 짧은 펄스 줄이 흐릅니다. 해와 바다는 마지막 세 줄로 내려와 있습니다. skills 줄에는 start-work, lit-loop, lit-plan이 있고, 아래쪽 테두리에는 ctx 24%, 5h 22%, 1w 54%, 브랜치 main이 보입니다." /></p>
+<p align="center"><img src="./docs/assets/card/threads.webp" width="960" alt="스레드 줄이 붙은 LIT 카드. 위쪽 테두리에 LIT · lit-loop || > start-work, 오른쪽에 GREEN ||가 있습니다. 지도에서는 PIN과 RED가 체크로 끝나 있고 || GREEN 2/5가 일시정지 상태이며, 세부 줄에는 start-work · back: lit continue가 있고 오른쪽에 3 lanes와 GREEN · 2:00이 보입니다. 그 아래 lit-loop work running 15m 줄이 있고, 그 밑에 └─ ! start-work GREEN 2/5 blocked이 매달려 있습니다. 갈래 줄 ┬ 3 lanes in parallel에서 executor 3/6 running, librarian-researcher 1/4 running, lit-verifier 1/3 running이 뻗어 나오고 오른쪽에 +1 more가 있습니다. 줄무늬 해와 바다는 빈자리에 서 있습니다. skills 줄에는 start-work와 lit-loop이 있고, 아래쪽 테두리에는 ctx 23%, 5h 31%, 1w 58%, 브랜치 main이 보입니다." /></p>
 
 <details>
 <summary>카드가 움직이는 방식과 스레드 줄</summary>
 
 - **노을.** 카드 너비가 90칸 이상이면 마지막 세 줄에 반쯤 잠긴 해가 뜹니다. 햇빛이 일렁이고, 물결이 해에서 바깥으로 퍼지고, 별이 반짝이며, 가끔 별똥별이 지나갑니다. 글자가 없는 자리에만
   그리고, 알림이나 긴 줄이 자리를 쓰면 비켜 줍니다. 여러 일이 돌아 줄이 늘면 해도 아래로 내려가고, 줄이 줄면 다시 올라옵니다.
-- **움직임.** 주황에서 분홍으로 이어지는 LIT 알약이 천천히 밝아졌다 돌아오고, 지금 단계와 스킬 칩 위로 빛이 한 번씩 지나가고, 밝은 점 하나가 지도 위에서 다음 단계 쪽으로 흘러가고, 불꽃 하나가
+- **움직임.** Tokyo Night 색(청록에서 빨강)으로 이어지는 LIT 알약이 천천히 밝아졌다 돌아오고, 지금 단계와 스킬 칩 위로 빛이 한 번씩 지나가고, 밝은 점 하나가 지도 위에서 다음 단계 쪽으로 흘러가고, 불꽃 하나가
   위쪽 테두리를 따라 갔다가 아래쪽 테두리로 돌아옵니다.
 - **위 그림의 상황.** lit-loop가 반쯤 왔을 때 `/litclaude:start-work`를 입력하고, Claude가 서브에이전트 셋을 동시에 보내고, 뒤에서는 개발 서버가 계속 돈다고
   해 봅시다. 그러면 카드가 지도 아래에 그 하나하나에 줄을 내어 주고, 서로 어떻게 엮여 있는지에 맞춰 들여 씁니다.
@@ -464,7 +468,7 @@ Claude가 일하는 동안 카드는 계속 움직이므로, LitClaude가 아직
 | --- | --- | --- |
 | `band` | `auto`는 작업이 도는 동안에만 카드를 보이고, `off`는 숨김 | 작업 사이에는 프롬프트를 깔끔하게 두고 싶을 때 |
 | `motion` | `subtle`은 잔잔하게, `off`는 멈춤 | 화면 움직임을 줄이고 싶을 때 |
-| `notify` | `finish`는 작업이 끝나거나 3분 넘게 걸린 LIT 턴이 끝나면 터미널로 알림 | 긴 작업 중에 자리를 비울 때. 직접 켜기 전까지는 꺼져 있음 |
+| `notify` | `finish`는 작업이 끝나거나, 3분 넘게 걸린 LIT 턴이 끝나거나, 작업이 내 답을 기다리면 터미널로 알림 | 긴 작업 중에 자리를 비울 때. 직접 켜기 전까지는 꺼져 있음 |
 | `look` | `still`은 앱 룩을 움직임 없이 두고, `off`는 앱 본래의 모습으로 되돌림 | 앱을 차분하게 쓰고 싶거나 앱 본래 색이 좋을 때 |
 
 데스크톱 앱에는 이 설정을 바꾸는 화면이 없으니 터미널에서 바꾸세요.
@@ -475,6 +479,13 @@ npx @litfamily/litclaude@latest config band auto   # motion subtle, glyphs basic
 ```
 
 [카드가 보여 주는 모든 것](./docs/hooks.md#the-lit-band-claude-code-mod)
+
+## Claude 앱, Cowork, Duet에서
+
+전체 플러그인은 Claude 데스크톱 앱의 Code 탭에서도 같은 설정으로 돌아갑니다(설정을 터미널에서 바꾸는 방법은 위의 카드 절에 있습니다). Claude 앱의 채팅, Cowork, Duet은 사정이 다릅니다.
+이곳들은 훅도, 상태 줄도, 명령줄도 불러오지 않으므로 카드, 실행 가드, 복원 지점, 이 문서의 모든 명령이 없습니다. 그곳을 위해 따로 만든 더 작은 판이 LitClaude App입니다.
+lit-plan, lit-crucible, review-work, litresearch, debugging, lit-humanizer처럼 채팅에서 돌아가는 스킬만 담았고, 메시지 어디에든 `lit`이 있으면 답을 LIT 배너로 시작합니다.
+오래 혼자 도는 작업(start-work, litgoal, lit-team)은 Claude Code에 남아 있습니다. 이 판은 따로 만들어지며, 이 패키지는 설치하지 않습니다.
 
 ## 친구 초대
 
@@ -500,6 +511,29 @@ LitFamily 페이지의 명예의 전당은 그 글을 보고 손으로 정리합
   있습니다.
 
 </details>
+
+## 알아서 쓰는 스킬과 helper
+
+`lit`을 입력하면 LitClaude가 묻지 않아도 두 가지를 해 줍니다. 작업에 맞는 스킬을 고르고, helper를 부를지 정합니다.
+
+**스킬.** 훅이 맞는 스킬을 고르고 각 스킬의 핵심 단계를 Claude가 읽는 계획에 넣어 줍니다. 그래서 Claude가 스킬을 먼저 불러오지 않아도 무엇을 해야 하는지
+압니다. 이렇게 단계를 함께 싣는 스킬은 일곱 개입니다. debugging, refactor, review-work, litresearch, structural-search, lit-humanizer, lit-crucible입니다. Claude는
+첫 파일 수정 전에 `Skills: debugging use`처럼 한 줄을 쓰거나, 이유를 붙여 `skip`이라고 씁니다. 한 계획에는 스킬이 여덟 개까지 들어갑니다. Claude가
+그 줄을 빼먹으면 첫 수정은 알림을 한 번 받고 지나갑니다. 단계가 더 필요하면 전체 스킬은 Skill 호출 한 번 거리에 있습니다. 스킬을 직접 고르려면 `lit` 뒤에
+이름을 적으세요. `lit +debug 로그인 충돌 고쳐줘`, `lit +refactor +viz`처럼 쓰고, 최대 세 개입니다. `litclaude-ai why "<프롬프트>"`는 그 프롬프트가 어떤
+워크플로와 스킬 계획을 받는지 보여 줍니다.
+
+**helper.** 훅이 프롬프트를 읽고 줄을 많아야 한 줄 붙입니다. 다섯 칸짜리 사다리의 한 칸입니다.
+
+| 칸 | 언제 | Claude가 하는 일 |
+| --- | --- | --- |
+| single | 작은 수정, 서로 얽힌 수정 | 혼자 한 번에 끝냅니다 |
+| explore | 변경 요청 없이 저장소 전체를 읽는 일 | 읽기만 하는 탐색 helper 하나가 읽고 파일과 줄을 보고합니다 |
+| parallel | 이름을 댄 여러 패키지나 서비스에 걸친 일 | 공통 기반을 먼저 하고, 그다음 단위마다 helper를 하나씩 둡니다 |
+| fan-out | 비슷한 항목이 수십 개 | 크기와 비용을 알려 주고 한 번 묻고, 내가 `yes`라고 해야 시작합니다 |
+| review | 위험한 변경(마이그레이션, 보안, 로그인·토큰 코드, 릴리스) | 끝났다고 하기 전에 새 검토 helper가 봅니다. 검토는 약 5분으로 제한됩니다 |
+
+글이나 스타일을 바꾸는 일에 "릴리스 노트"나 "로그인 버튼" 같은 말이 들어 있어도 위험으로 치지 않습니다. `lit` 없는 프롬프트에는 이런 것이 전혀 붙지 않습니다.
 
 ## 자동 핸드오프
 
@@ -530,10 +564,61 @@ Claude Code를 시작하기 전에 셸에서 켤 수도 있습니다. 두 환경
 ## 혼자 끝까지 가는 긴 작업
 
 `yes`로 승인한 계획은 모든 행에 체크가 되고 계획의 `## Done when` 확인이 통과할 때까지 한 행씩 진행한 뒤, 스스로 작업을 닫습니다.
-`complete`를 입력할 필요가 없고, 막힌 단계에서 빠져나오려고 `lit cancel`을 치라는 말도 나오지 않습니다. 세워 둔 로컬 단계와 검색 명령은 끝난 작업을 붙잡지 않습니다.
-실행하지 않은 단계가 세 개 이하면 마지막 줄에 이름을 적고, 그보다 많으면 개수와 함께 `.litclaude/start-work/ledger.jsonl`을
-가리킵니다. 단계 전체는 그 파일에 그대로 남습니다. push, publish, tag, 버전 올림, 배포, 네트워크 호출, 프로젝트 밖 삭제처럼 이
-컴퓨터 밖으로 나갈 수 있는 단계는 나를 기다립니다. 내가 자리에 없는 동안 작업이 멈추지 않도록 세 가지가 돕습니다.
+`complete`를 입력할 필요가 없고, 막힌 단계에서 빠져나오려고 `lit cancel`을 치라는 말도 나오지 않습니다. LitClaude는 이런 실행을 두 가지 방식으로 지킬 수 있고,
+첫 번째가 기본입니다.
+
+### 묻지 않는 실행
+
+내가 직접 시작한 실행, 곧 계획에 `yes`라고 답했거나 `/litclaude:start-work`를 입력한 실행은 처음부터 끝까지 나에게 아무것도 묻지 않습니다. 자리를 비워도 됩니다.
+
+- **먼저 복원 지점.** 첫 단계 전에 LitClaude가 프로젝트 파일의 사본을 비공개 저장소 `.litclaude/snapshots.git`에 저장합니다. 내 git과 그 인덱스, 훅은 건드리지 않습니다.
+  사본에서는 `.git`, 상태 폴더, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` 파일, 5MB를 넘는 파일이 빠집니다. 프로젝트가 500MB를 넘거나 파일이 5만 개를 넘으면, 또는 git이 없거나
+  사본을 만드는 데 20초가 넘게 걸리면 사본이 만들어지지 않습니다. 그러면 실행은 아래의 묻는 실행으로 돌아가고 이유를 한 번 알려 줍니다. 사본은 최근 다섯 번의 실행 분만 남습니다.
+- **로컬 단계는 전부 실행합니다.** Claude가 파일을 고치고, 내 테스트와 스크립트를 돌리고, 평범한 `git add`와 `git status`도 기다림 없이 씁니다. 커밋에는 계획의 `Run charter:` 줄이
+  필요합니다. 줄에 대한 설명은 아래 [묻는 실행](#묻는-실행)에 있고, 그 줄이 없으면 커밋은 거절됩니다.
+- **짧은 목록은 거절합니다.** 거절한 단계는 건너뛰고, 나중에 승인받으려고 보관하지 않으며, 끝 보고서에 올라갑니다. Claude는 다음 행으로 넘어갑니다.
+- **끝에 보고서 하나.** 끝낸 행, 이유와 함께 막힌 행, 건너뛴 단계(내가 직접 실행해 볼 수 있는 명령으로), 그리고 복원 줄이 들어 있습니다.
+
+실행 가드가 거절하는 것을 쉬운 말로 적으면 이렇습니다.
+
+| 거절하는 것 | 예 |
+| --- | --- |
+| 보내거나 배포하는 모든 일 | `git push`, 태그, `npm publish`, 버전 올리기, `gh release create`, 컨테이너나 패키지 push, `curl -d @file`, 다른 호스트로 하는 `scp`나 `rsync` |
+| 비밀 정보와 자격 증명 출력 | `.env`, 키, `~/.ssh`, 설정 파일 읽기. `env`, `printenv`, `gh auth token`, `git credential`, 키체인 읽기, 코드로 `os.environ` 통째로 찍기 |
+| 프로젝트 밖의 삭제와 쓰기 | 프로젝트 밖 폴더에 하는 `rm -rf`, `.git`이나 상태 폴더에 쓰기(실행 전용 임시 폴더와 호스트의 세션 폴더는 허용) |
+| 되돌릴 수 없는 이력 | `git reset`, `git clean`, `git config`, 강제 브랜치 삭제, `git stash drop`, `git checkout .`, 그리고 계획의 `Run charter:` 줄이 말하지 않은 커밋을 만드는 merge, rebase, revert, cherry-pick, pull |
+| 셸로 넘기는 다운로드와 `sudo` | `curl ... \| sh` |
+| 가드가 속을 볼 수 없는 코드 | 프로그램을 띄우는 인라인 코드(`python -c`, `node -e`), 이번 실행이 쓴 스크립트 중 프로그램을 띄우는 것, 변수로 만든 프로그램이나 git·npm 명령어, 숨은 셸 본문(`bash -c`, `eval`, 셸로 넘기는 here-doc), 배포나 출력 명령을 감춘 `npx`·`bunx` 같은 런처, git이나 npm이 제멋대로 프로그램을 실행하게 만드는 변수(`GIT_SSH_COMMAND`, npm의 `script-shell`), push를 품은 `git -c`나 별칭, 명령줄의 프리로드나 훅(`node -r`, `--import`, `bun --preload`, `LD_PRELOAD`) |
+
+끝까지 읽을 수 없는 단계, 이를테면 변수나 글롭으로 이름을 댄 스크립트는 실행하지 않고 따로 두며, 그 명령은 `.litclaude/boulder.json`에 남습니다. 검사는 일부러 조심스럽게 하므로, 이런 모양이 들어 있는
+무해한 줄, 예를 들어 `ssh host ls && echo "npm publish"`도 거절됩니다.
+
+**알려진 한계.** 실행 가드는 샌드박스가 아닙니다. 내 테스트를 돌리면 이번 실행이 쓴 코드가 돌아갑니다. 이번 실행이 쓴 스크립트는 그 스크립트의 글만 보고 판단하고 스크립트 사슬은 따라가지 않으므로,
+자기 글 안에서 비밀 정보를 읽는 스크립트는 그래도 실행됩니다. 도구가 스스로 불러오는 파일(`pytest.ini`, `conftest.py`, 워크스페이스 패키지의 스크립트, `node_modules`)과 이번 실행이 컴파일한 프로그램도
+읽지 않습니다. 복원 지점은 내 파일을 지켜 줍니다. 이미 컴퓨터 밖으로 나간 일은 되돌릴 수 없고, 그래서 위의 보내는 일을 거절합니다.
+
+**프로젝트를 되돌리려면:**
+
+```bash
+npx @litfamily/litclaude@latest start-work restore <work-id>          # 저장해 둔 파일을 다시 쓰고, 더 새로운 파일은 그대로 둡니다
+npx @litfamily/litclaude@latest start-work restore <work-id> --exact  # 실행이 만든 파일도 함께 지웁니다
+```
+
+작업 id는 끝 보고서에 나옵니다. 모르는 id이거나 사본을 만들지 못한 실행이면 평범한 오류 메시지로 답합니다.
+
+**바꾸려면.** 설정 이름은 `autonomy`이고 값은 `zero-touch`(기본)와 `ask` 두 가지입니다. 실행이 시작될 때 읽습니다. 저장해 둔 선택이 없으면, 에이전트가 스스로 시작한 계획은 묻는 쪽으로 갑니다.
+
+```bash
+npx @litfamily/litclaude@latest config autonomy ask         # 아래의 묻는 실행
+npx @litfamily/litclaude@latest config autonomy zero-touch  # 묻지 않는 실행으로 되돌리기
+npx @litfamily/litclaude@latest config                      # 다른 설정과 함께 지금 값을 보여 줍니다
+```
+
+### 묻는 실행
+
+`autonomy ask`일 때, 또는 복원 지점을 만들지 못했을 때 Claude는 확인할 수 없는 일 앞에서 멈춥니다. 세워 둔 로컬 단계와 검색 명령은 끝난 작업을 붙잡지 않습니다.
+실행하지 않은 단계가 세 개 이하면 마지막 줄에 이름을 적고, 그보다 많으면 개수와 함께 `.litclaude/start-work/ledger.jsonl`을 가리킵니다. 단계 전체는 그 파일에 그대로 남습니다.
+push, publish, tag, 버전 올림, 배포, 네트워크 호출, 프로젝트 밖 삭제처럼 이 컴퓨터 밖으로 나갈 수 있는 단계는 나를 기다립니다. 내가 자리에 없는 동안 작업이 멈추지 않도록 세 가지가 돕습니다.
 
 계획이 커밋을 허락할 수 있습니다. 계획에 아래와 같은 줄이 있으면 승인 질문이 그 줄을 맨 먼저 보여 주고, 내가 `yes`라고 답하면 그
 저장소의 그 브랜치에서 이름을 적은 파일의 `git add`와 `git commit -m`으로 로컬 커밋을 할 수 있습니다. amend, 다른 브랜치, push,
@@ -553,11 +638,14 @@ Claude가 끝낼 수 없는 행에는 계획에 `IMPOSSIBLE: <이유>` 표시가
 
 | 입력 | 하는 일 |
 | --- | --- |
-| `lit approve` | 보여 준 목록의 [B] 단계(프로젝트 안, `.git` 밖에서 하는 `cd`, `mkdir`, `touch`, `git add`, 그리고 새 경로로 하는 `cp`, `mv`)를 순서대로, 각자의 폴더에서 실행합니다. 처음 실패한 곳에서 나머지는 멈춥니다 |
+| `lit approve` | 보여 준 목록의 [B] 단계(프로젝트 안, `.git` 밖에서 하는 `cd`, `mkdir`, `touch`, `git add`, 그리고 새 경로로 하는 `cp`, `mv`)를 순서대로, 각자의 폴더에서 실행합니다. 한 단계가 실패하면 같은 요청에서 나온 다음 단계만 멈추고, 나머지는 계속 실행합니다. 30분이 지난 목록은 실행하지 않고 다시 보여 주며, 12시간 동안 다시 시도되지 않은 단계는 목록에서 사라집니다 |
 | `lit approve x` | 다른 글자 없이 이것만 입력하면 목록의 [X] 단계를 실행합니다. push, publish, tag, 버전 올리기, 그리고 이 컴퓨터 안에서 되돌릴 수 있다고 확인되지 않은 모든 명령입니다 |
 | `lit deny` | 세워 둔 단계를 버리고, 그 명령은 계속 거절합니다 |
+| `lit clear` | 아무것도 거절하지 않고 목록만 비웁니다. 같은 단계는 나중에 다시 세워질 수 있습니다 (`lit 비우기`도 됩니다) |
 | `lit skip-row` 또는 `lit skip-row 3` | 기다리는 행 모두, 또는 3번 행을 건너뛰고 그 행의 세워 둔 단계를 버립니다 |
 | `lit pause`, 그다음 `lit resume` | 작업을 그 자리에 멈춰 두었다가 다시 이어 갑니다 (`lit 멈춤`, `lit 재개`도 됩니다) |
+
+`lit pause`, `lit resume`, `lit cancel`은 두 실행 모두에서 됩니다. 다른 글자 없이 `pause`, `stop here`, `잠깐`, `멈춰`만 입력해도 멈춥니다. 나머지 답은 묻는 실행에 속합니다.
 
 Claude Code 자체의 `/goal`은 승인 질문에 `yes goal`이라고 답하거나 계획에 `goal: native` 줄이 있을 때만 씁니다. 그때도 목표는 스스로 끝납니다. 조건이 언제나
 "or the latest reply starts with WAITING-ON-USER:, or after 30 turns"로 끝나기 때문입니다.
@@ -566,7 +654,7 @@ Claude Code 자체의 `/goal`은 승인 질문에 `yes goal`이라고 답하거�
 
 ## 자리를 비울 때
 
-긴 작업이 나를 기다릴 때 알려 주는 기능이 두 가지 있습니다.
+묻지 않는 실행은 답이 필요 없고 보고서로 끝납니다. 실행이 물을 때는 긴 작업이 나를 기다린다는 것을 알려 주는 기능이 두 가지 있습니다.
 
 - **단계가 멈추면 알림.** 단계가 처음 세워질 때 기다리는 명령을 알려 주는 터미널 알림이 한 번 옵니다. 기본으로 켜져 있고, `/plugin` → LitClaude → configure에서 `park_ping`을 `off`(또는 `osc777`)로 바꿀 수 있습니다. 돌아와서 `lit approve`, `lit deny`, `lit skip-row` 중 하나로 답하세요. 승인은 언제나 내가 직접 합니다. tmux 안에서는 `set -g allow-passthrough on`을 추가하세요.
 - **나중에 다시 확인.** CI처럼 저절로 바뀔 일을 기다리며 루프가 끝나면, Claude가 몇 분 뒤에 다시 확인해 줄지 물을 수 있습니다. 내가 좋다고 답할 때만 타이머가 생깁니다. 그 턴은 보고만 하고, 바뀐 것이 없으면 턴 자체가 돌지 않습니다. 타이머는 지금 Claude Code 세션에 속해서 세션을 닫으면 함께 사라집니다.
@@ -597,9 +685,9 @@ LitClaude에는 직접 시작하는 핵심 스킬 30개와 알아서 도는 스�
 - **작업 루프.** 어떤 요청에든 `lit`을 붙이세요. Claude가 목표를 고정하고, 실패하는 테스트를 먼저 쓰고, 그 테스트를 통과하는 가장 작은 변경을 한 뒤 실제 결과를 확인하고
   프로젝트에 기록을 남깁니다.
 - **계획 먼저, 그다음 구현.** 큰 변경이라면 `lit plan`이 번호 붙은 작업과 작업마다 예/아니오로 답할 수 있는 확인 항목을 담은 계획을 쓰고, 아직 아무것도 고치지 않습니다. 계획을
-  읽어 보고 괜찮으면 계획 끝의 질문에 `yes`라고 답하세요. 이 한 단어로 작업이 시작되고, 계획에 확인 명령이 있으면 Claude Code의
-  목표도 함께 걸립니다. 계획 파일과 함께 `/litclaude:start-work`를 입력해도 됩니다. 이 명령을 입력하는 것 자체가 승인이라 목표 줄을 먼저 붙여 넣을 필요가 없고, 작업을 하나씩
-  실행해 확인 항목을 통과한 작업에만 체크 표시를 하며, 열린 계획이 하나뿐이면 명령만 입력해도 됩니다.
+  읽어 보고 괜찮으면 계획 끝의 질문에 `yes`라고 답하세요. 이 한 단어로 작업이 시작됩니다. Claude Code 자체의 목표는 `yes goal`이라고 답하거나 계획에
+  `goal: native` 줄이 있을 때만 걸립니다. 계획 파일과 함께 `/litclaude:start-work`를 입력해도 됩니다. 이 명령을 입력하는 것 자체가 승인이라 목표 줄을 먼저 붙여 넣을 필요가 없습니다. 실행은 나에게 아무것도 묻지 않고
+  작업을 하나씩 진행하며 확인 항목을 통과한 작업에만 체크 표시를 하고, 끝에 보고서 하나를 남깁니다([혼자 끝까지 가는 긴 작업](#혼자-끝까지-가는-긴-작업)). 열린 계획이 하나뿐이면 명령만 입력해도 됩니다.
 - **병합 전에 한 번 더 보기.** `lit review`는 있는 것에 맞춰 모드를 고릅니다. 아직 시작하지 않은 계획은 계획 검토, 끝난 변경은 작업 검토이고, 작업 검토는 같은 변경과 그
   근거를 서로 독립된 다섯 갈래의 검토로 읽어 찾은 문제를 먼저 보고하며 고치는 일은 따로 합니다. `lit review plan`이나 `lit review work`로 모드를 직접 고를 수
   있고, `review-plan plans/<slug>.md`는 `yes`라고 답하기 전에 계획을 먼저 검토합니다. 계획 검토는 줄마다 누가 맡는지도 봅니다. 갈래가 둘 이상인
@@ -624,7 +712,7 @@ LitClaude에는 직접 시작하는 핵심 스킬 30개와 알아서 도는 스�
   임시 폴더에서 일합니다.
 - **어디까지 했더라?** 창 여러 개와 워크트리, 끼어든 일들로 하루를 보내고 나면 `lit adhd`(별칭 `lit rewind`)를 입력하세요. 이 저장소의 최근 Claude Code 세션을
   모두 읽고 여섯 줄짜리 카드로 답합니다(`--en`이면 영어). 마지막으로 본 뒤 바뀐 것, 지금 할 한 가지와 입력할 말, 얼마나 읽었는지가 들어 있습니다. `lit adhd 자세히`는
-  진행 게이지가 있는 전체 보드를 열고, `lit adhd recap`은 예전 lit-recap이 하던 세션 요약을 보여 줍니다. 읽기만 하고 아무것도 바꾸지 않으며, 제안한 일이 마음에 들면 같은 세션에서 30분 안에 `go`라고 입력하세요(`ㄱㄱ`나 `진행`도 됩니다). Claude가 그 일을 이어서 합니다.
+  진행 게이지가 있는 전체 보드를 열고, `lit adhd recap`은 예전 lit-recap이 하던 세션 요약을 보여 줍니다. 읽기만 하고 아무것도 바꾸지 않으며, 제안한 일이 마음에 들면 같은 세션에서 2시간 안에 `go`라고 입력하세요(`ㄱㄱ`나 `진행`도 됩니다). Claude가 그 일을 이어서 합니다.
 
 </details>
 
@@ -704,7 +792,7 @@ npx @litfamily/litclaude@latest uninstall   # LitClaude가 설치한 것 제거
 
 `install`, `doctor`, `--help`는 신스웨이브 LIT 마크로 시작합니다. 마크 크기는 터미널 너비에 맞춰집니다. 색을 쓸 수 없는 곳(`NO_COLOR`, CI 로그)에서는
 같은 장면을 기호로만 그립니다. UTF-8을 쓰지 않는 터미널, `TERM=dumb`, 아주 좁은 창, 다른 프로그램으로 넘기는 출력에는 `LIT · claude code` 한 줄과 버전만
-나옵니다. 트루컬러 터미널에서는 상태 줄도 같은 색을 씁니다. `🔥LIT v<버전>` 배지가 얼음빛 파랑에서 장밋빛으로 번지는 알약 모양 위에 놓입니다.
+나옵니다. 트루컬러 터미널에서는 상태 줄도 같은 색을 씁니다. `🔥LIT v<버전>` 배지가 청록에서 빨강으로 이어지는 Tokyo Night 알약 위에 놓입니다.
 어두운 배경에서는 게이지 양 끝도 둥글게 나옵니다. Nerd Font를 설치했거나, 터미널이 둥근 끝을 직접 그릴 때(Windows Terminal 1.21 이상, VS Code, WezTerm, Ghostty, kitty)입니다. 카드와 설치
 프로그램도 같은 기준을 따릅니다. `install --round`는 아이콘 글꼴이 없을 때 넣어 주고, `install`, `update`, `doctor` 끝의 `ROUND_ENDS:` 줄이 어떻게 보일지 알려 줍니다. 네모 상자가 보이면
 `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`를 실행하세요. `--glyphs round`는 SSH에서도 둥근 끝을 쓰고, `--glyphs auto`는 원래 기준으로 돌아갑니다. 고른 값은 다음 업데이트에도 남고, `LITCLAUDE_HUD_GLYPHS`(같은 세 낱말)를
@@ -721,6 +809,50 @@ LitClaude는 두 세션이 같은 파일을 동시에 쓰지 않도록 작업 �
 5초가 지나도 주인 기록이 없는 잠금 폴더, 프로세스가 이미 끝난 잠금, 10분 넘게 잡혀 있는 잠금은 다음 세션이 넘겨받습니다. start-work 가드는 도구 호출마다
 상태의 사본을 읽고 판단하므로, 잠금이 바빠도 도구나 `lit cancel`이 멈추지 않습니다. 그래도 `state lock timed out`이 보이면 메시지에 잠금 폴더와 그
 잠금을 잡은 프로세스가 적혀 있습니다. 그 프로젝트의 Claude Code 세션을 모두 닫은 뒤 적힌 폴더를 지우면 됩니다.
+
+## 명령과 설정
+
+LitClaude를 움직이는 말은 두 종류입니다. 첫째는 Claude Code 프롬프트에 프롬프트 전체로 입력하는 말입니다. 둘째는 터미널에서 실행하는 명령입니다.
+`npx @litfamily/litclaude@latest <명령>`은 전역 설치 없이도 되고, 설치해 두었다면 `litclaude-ai`로도 답합니다.
+
+| 프롬프트 전체로 입력 | 하는 일 |
+| --- | --- |
+| `lit <작업>`, `lit +debug <작업>` | 작업 루프를 시작합니다. `+이름`으로 스킬을 직접 고릅니다 |
+| `lit plan <작업>`, 그다음 `yes` 또는 `go` | 계획을 쓰고, 내가 답하면 실행합니다 |
+| `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | 묻는 실행의 목록에 답합니다 |
+| `lit pause`, `lit resume`, `lit cancel` | start-work 실행을 멈추고, 풀고, 끝냅니다 |
+| `lit continue` | 끊긴 루프를 이어 갑니다 |
+| `lit adhd`, `handoff`, `lit-handoff auto on 65` | 쉬었다 돌아온 사람용 카드, 핸드오프 노트, 자동 핸드오프 |
+| `lit prune` | 세션마다 불러오는 글에 대한 읽기 전용 보고서 |
+| `lit invite @<github-id>` | 누가 초대했는지 기록합니다 |
+
+| 터미널에서 실행 | 하는 일 |
+| --- | --- |
+| `config` | 아래 설정을 보여 줍니다. `config <옵션> <값>`은 하나를 바꿉니다 |
+| `start-work restore <work-id> [--exact]` | 묻지 않는 실행이 시작할 때 저장한 파일을 다시 씁니다 |
+| `start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` | 끝나지 않은 helper를 닫습니다. 전체 줄은 실행이 직접 알려 줍니다 |
+| `start-work repair-ledger` | 병렬 helper가 갈라 놓은 실행 기록을 바로잡습니다 |
+| `why "<프롬프트>"` | 프롬프트가 받는 워크플로와 스킬 계획, 그리고 그 이유를 보여 줍니다 |
+| `prune [--json] [--root <dir>]` | `lit prune`이 보여 주는 그 보고서 |
+| `sessions` | 이 프로젝트의 세션 상태 폴더를 읽기 전용으로 나열합니다 |
+| `path`, `run -- <claude 인자>` | 설치된 플러그인 폴더를 출력합니다. 설치 뒤 Claude Code를 실행합니다 |
+| `doctor`, `update`, `uninstall` | 설치를 점검하고, 새로 고치고, 제거합니다 |
+| `extensions list` | 설치된 LitFamily 확장 플러그인을 보여 줍니다 |
+
+`config`가 아는 설정은 아래와 같고, `config`만 입력하면 지금 값이 나옵니다.
+
+| 설정 | 값(맨 앞이 기본값. 따로 적은 것은 예외) | 바꾸는 것 |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | start-work 실행이 스스로를 지키는 방식([긴 작업](#혼자-끝까지-가는-긴-작업)) |
+| `receiptGate` | `shadow`, `off`, `enforce` | 마지막으로 통과한 확인 뒤에 코드가 바뀌었을 때 Stop이 하는 일. `shadow`는 경고만 합니다 |
+| `verifyNudge` | `off`, `on` | 코드를 고친 뒤 확인이 없으면 Stop이 한 번 확인을 요청합니다 |
+| `notify` | `off`, `finish` | 작업이 끝나거나, 긴 턴이 끝나거나, 작업이 내 답을 기다릴 때 알림 |
+| `band`, `motion`, `look`, `club`, `glyphs` | `always`, `full`, `on`, `on`, `auto`(기본값) | 카드, 상태 줄, 데스크톱 앱의 모습 ([LIT 카드](#lit-카드) 참고) |
+| `mark` | `on`, `meta`, `off` | LitClaude가 만든 파일에 표시를 남길지 |
+| `agentFile` | `on`, `off` | 전역 `CLAUDE.md`의 짧은 LitFamily 구역 |
+| `attribution` | `keep`, `off` | Claude Code의 Co-Authored-By 줄과 PR 줄을 두거나 숨깁니다 |
+
+브랜드 알약과 설치 화면은 Tokyo Night 색을 쓰고, 이것은 고정입니다. `look`은 데스크톱 앱의 움직이는 배경만 바꿉니다.
 
 ## 참고
 

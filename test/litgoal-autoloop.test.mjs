@@ -124,6 +124,29 @@ test("Stop hook: active autoloop goal with pending criterion -> decision:block",
   }
 });
 
+test("a plain pause word lets that prompt's turn end; the next prompt is driven again", () => {
+  const ws = mkdtempSync(join(tmpdir(), "litgoal-autoloop-"));
+  const hook = (event, input) => {
+    const r = spawnSync(process.execPath, [hookPath, event], {
+      cwd: root,
+      encoding: "utf8",
+      input: JSON.stringify({ cwd: ws, session_id: "s-pause", ...input }),
+      env: { ...process.env, LITCLAUDE_NO_UPDATE_CHECK: "1" },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  try {
+    seedGoal(ws, goal());
+    hook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "잠깐", prompt_id: "p-1" });
+    assert.equal(hook("stop", { hook_event_name: "Stop", prompt_id: "p-1", stop_hook_active: false }), "");
+    hook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "now finish it", prompt_id: "p-2" });
+    assert.match(hook("stop", { hook_event_name: "Stop", prompt_id: "p-2", stop_hook_active: false }), /still active/u);
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});
+
 test("Stop hook: kill switch LITCLAUDE_GOAL_OFF=1 -> empty output despite active goal", () => {
   const ws = mkdtempSync(join(tmpdir(), "litgoal-autoloop-"));
   try {

@@ -33,7 +33,7 @@ async function userDocs(lang) {
 
 // The GitHub README loads its cover from the repository; the npm README from jsDelivr at the release.
 const githubAssetBase = "./";
-const npmAssetBase = "https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.0.80/";
+const npmAssetBase = "https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.0/";
 
 function assertCoverPresentation(readme, coverAlt, assetBase = githubAssetBase) {
   const motionStill = `${assetBase}docs/assets/cover-motion-still.webp`;
@@ -258,7 +258,7 @@ test("README documents local Claude plugin usage and safety boundaries", async (
   for (const page of ["docs/guide.md", "docs/skills.md", "docs/development.md"]) {
     assert.ok(landing.includes(`](./${page})`), `the README links ${page}`);
   }
-  assert.match(await text("README_npm.md"), /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/litclaude@1\.0\.80\/docs\/assets\/readme\/badge-version\.svg"/u);
+  assert.match(await text("README_npm.md"), /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/litclaude@1\.1\.0\/docs\/assets\/readme\/badge-version\.svg"/u);
   assert.match(readme, /README_ko-KR\.md/u);
   assert.match(readme, /lit-burnoff-file/u);
   assert.match(readme, /lit-code\/references/u);
@@ -291,6 +291,18 @@ test("both guides state the automatic setup and the switches the code reads", as
     const install = readme.slice(start, readme.indexOf("\n## ", start + 1));
     for (const phrase of [...switches, "npm install -g", "scripts/postinstall.mjs", "--ignore-scripts", "video-covers"]) {
       assert.ok(install.includes(phrase), `${path} install section names ${phrase}`);
+    }
+  }
+});
+
+test("both guides name the autonomy setting in the long-run section, with the command that changes it", async () => {
+  for (const [path, heading] of [["docs/guide.md", "\n## Long runs that finish themselves\n"], ["docs/guide_ko-KR.md", "\n## 혼자 끝까지 가는 긴 작업\n"]]) {
+    const guide = await text(path);
+    const start = guide.indexOf(heading);
+    assert.notEqual(start, -1, `${path} has the long-run section`);
+    const section = guide.slice(start, guide.indexOf("\n## ", start + 1));
+    for (const phrase of ["litclaude-ai config autonomy ask", "litclaude-ai config autonomy zero-touch", "zero-touch", "litclaude-ai config"]) {
+      assert.ok(section.includes(phrase), `${path} long-run section names ${phrase}`);
     }
   }
 });
@@ -439,7 +451,7 @@ test("Korean README mirrors install, usage, and release-boundary guidance", asyn
   for (const page of ["docs/guide_ko-KR.md", "docs/skills_ko-KR.md", "docs/development_ko-KR.md"]) {
     assert.ok(landingKo.includes(`](./${page})`), `the Korean README links ${page}`);
   }
-  assert.match(await text("README_npm_ko-KR.md"), /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/litclaude@1\.0\.80\/docs\/assets\/readme\/badge-version\.svg"/u);
+  assert.match(await text("README_npm_ko-KR.md"), /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/litclaude@1\.1\.0\/docs\/assets\/readme\/badge-version\.svg"/u);
   assert.match(readmeKo, /README\.md/u);
   assert.match(readmeKo, /lit-burnoff-file/u);
   assert.match(readmeKo, /debugging\/references/u);
@@ -769,7 +781,7 @@ test("documentation describes the v0.2.2 dynamic workflow hardening release", as
   const checklist = await text("RELEASE_CHECKLIST.md");
   const combined = `${readme}\n${readmeKo}\n${hooks}\n${agents}\n${migration}\n${changelog}\n${checklist}`;
 
-  assert.match(combined, /@litfamily\/litclaude@1\.0\.80/u);
+  assert.match(combined, /@litfamily\/litclaude@1\.1\.0/u);
   assert.match(combined, /resilient public-source research/i);
   assert.match(combined, /Dynamic workflow hardening/i);
   assert.match(combined, /\/litclaude:lit-loop/u);
@@ -795,7 +807,7 @@ test("documentation describes the v0.2.0 deep workflow parity release", async ()
   const audit = await text("docs/workflow-compatibility-audit.md");
   const combined = `${readme}\n${readmeKo}\n${hooks}\n${migration}\n${audit}`;
 
-  assert.match(combined, /@litfamily\/litclaude@1\.0\.80/u);
+  assert.match(combined, /@litfamily\/litclaude@1\.1\.0/u);
   assert.match(combined, /5-lane review/i);
   assert.match(combined, /scope\/diff verification/i);
   assert.match(combined, /tests\/evidence execution/i);
@@ -955,10 +967,10 @@ test("release materials summarize the v0.2.2 dynamic workflow hardening release 
   assert.match(changelog, /start-work-next/u);
   assert.match(changelog, /context-pressure/u);
   assert.match(changelog, /subagent reliability/u);
-  assert.match(releaseChecklist, /@litfamily\/litclaude@1\.0\.80/u);
+  assert.match(releaseChecklist, /@litfamily\/litclaude@1\.1\.0/u);
   assert.match(releaseChecklist, /Dynamic workflow hardening/u);
-  assert.match(releaseChecklist, /package\.json.*1\.0\.80/is);
-  assert.match(releaseChecklist, /plugin\.json.*1\.0\.80/is);
+  assert.match(releaseChecklist, /package\.json.*1\.1\.0/is);
+  assert.match(releaseChecklist, /plugin\.json.*1\.1\.0/is);
   assert.match(releaseChecklist, /review-work/u);
   assert.match(releaseChecklist, new RegExp("litgoal\\s+runtime", "u"));
   assert.match(changelog, /## 0\.1\.18 - 2026-06-02/u);
@@ -1010,14 +1022,15 @@ const readOutputChannelDeclaration = async (skillsRoot, skillId) => {
   const skillPath = join(skillsRoot, skillId, "SKILL.md");
   const skillText = await readFile(skillPath, "utf8").catch(() => "");
   assert.notEqual(skillText, "", `${skillPath} must exist`);
-  if (skillText.includes("#contract.output_channels")) return { declaring: skillPath, body: skillText };
+  // The output-channel yaml sits in the file's Boundaries block or its Output channels section.
+  if (/^artifact_genre:/mu.test(skillText)) return { declaring: skillPath, body: skillText };
   assert.ok(
     lazyOutputChannelSkillIds.has(skillId),
-    `${skillPath} must declare #contract.output_channels directly; lazy references are allowed only for frontend-ui-ux and visual-qa`,
+    `${skillPath} must declare its output channel directly; lazy references are allowed only for frontend-ui-ux and visual-qa`,
   );
   const declaring = join(skillsRoot, skillId, "references", "complete-contract.md");
   const body = await readFile(declaring, "utf8").catch(() => {
-    assert.fail(`${skillPath} declares no #contract.output_channels and has no ${declaring}`);
+    assert.fail(`${skillPath} declares no output channel and has no ${declaring}`);
   });
   return { declaring, body };
 };
@@ -1058,7 +1071,7 @@ test("ordinary skills cannot move output-channel declarations into lazy referenc
     ].join("\n"));
     await assert.rejects(
       readOutputChannelDeclaration(temp, "ordinary-skill"),
-      /must declare #contract\.output_channels directly/u,
+      /must declare its output channel directly/u,
     );
   } finally {
     rmSync(temp, { recursive: true, force: true });

@@ -153,10 +153,11 @@ describe("9.151 (b) a full parked list still lets reads and the plugin's own pla
     assert.deepEqual(run, [], "each of these should stay refused");
   }));
 
-  it("the plan tools keep their limits: scaffold-plan's slug form, a path outside the project and free text still meet the checks", withProject(OPEN_ROWS, (root) => {
+  // Backlog 9.184 (thin-shell row 7): scaffold-plan's plain slug form now runs too; its overwrite form does not.
+  it("the plan tools keep their limits: scaffold-plan's overwrite form, a path outside the project and free text still meet the checks", withProject(OPEN_ROWS, (root) => {
     init(root);
+    assert.equal(decisionOf(bash(root, `node ${scaffoldPlan} next-plan`)), "allow");
     for (const command of [
-      `node ${scaffoldPlan} next-plan`,
       `node ${scaffoldPlan} next-plan --reset --force`,
       `node ${scaffoldPlan} ../escape`,
       `node ${goalPropose} /etc/passwd`,

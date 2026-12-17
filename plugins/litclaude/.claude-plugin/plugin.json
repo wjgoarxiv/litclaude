@@ -1,7 +1,7 @@
 {
   "name": "litclaude",
   "description": "Claude Code-native workflow plugin with a bounded-authority start-work lifecycle.",
-  "version": "1.0.80",
+  "version": "1.1.0",
   "author": {
     "name": "LitClaude contributors"
   },
@@ -36,7 +36,7 @@
     "notify": {
       "type": "string",
       "title": "LIT finish notification",
-      "description": "off, or finish: a notification through your own notification channel when LIT work completes or a LIT turn longer than three minutes ends. finish+sound also plays a sound once LitClaude ships one; until then it notifies like finish.",
+      "description": "off, or finish: a notification through your own notification channel when LIT work completes, a LIT turn longer than three minutes ends, or LIT work waits on you (a question, BLOCKED, or a start-work run with only parked steps left).",
       "default": "off"
     },
     "park_ping": {

@@ -281,7 +281,18 @@ const bareLitPattern = /^\s*lit(?:work)?[\s.!?]*$/u;
 const resumeLitPattern = /^\s*lit(?:work)?\s+(?:continue|resume|계속)[\s.!?]*$/u;
 const restartLitPattern = /(?:^|\s)lit(?:work)?\s+(?:new|restart)(?=$|[^\w-])/u;
 
-const hasLitTrigger = (raw) => containsCompoundBoundedWord(raw, "lit") || containsCompoundBoundedWord(raw, "litwork");
+// "start work" as one phrase names the start-work route, which a natural-language prompt must not start. The two
+// words apart ("Don't start on the webhook … Your job in this session …", R4 task D) are ordinary prose (9.171).
+const namesStartWork = (normalized) => /(?:^|[^\w-])start\s+(?:the\s+)?work(?=$|[^\w-])/u.test(normalized);
+
+// The product named in prose is not the activation word (9.174): a quoted "lit" ("\"lit\" vs. vanila vs.
+// \"FreeHand\"") or `lit` used as a modifier of the Korean word after it ("lit 바른게 좋네", the one with lit on).
+// Smart quotes (‘lit’, what macOS makes of a typed 'lit') and CJK brackets quote it too.
+const productMention = /"lit(?:work)?"|“lit(?:work)?”|'lit(?:work)?'|‘lit(?:work)?’|「lit(?:work)?」|『lit(?:work)?』|(?:^|\s)lit\s+[가-힣]*(?:른|힌|운|인|은|는|된|한|쓴|켠|깐)(?:게|거|것|건|쪽|버전)(?=$|[\s.,!?ㅋㅎ])/gu;
+const hasLitTrigger = (raw) => {
+  const text = raw.replace(productMention, " ");
+  return containsCompoundBoundedWord(text, "lit") || containsCompoundBoundedWord(text, "litwork");
+};
 const hasTrailingLitInvocation = (raw) => /(?:^|\s)lit(?:work)?\s*$/u.test(raw);
 
 const hangulSyllable = /^[가-힣]$/u;
@@ -412,6 +423,13 @@ const hasUiDesignIntent = (normalized) => (uiDesignVerb.test(normalized) && uiSu
 // Polish, audit and harden wording (lib/interface-mode.mjs) reaches the interface skill through the
 // same noun half, so "이 문단 다듬어줘" and "서버 상태 점검" stay inert.
 const hasUiModeIntent = (normalized) => hasInterfaceModeWord(normalized) && uiSurfaceNoun.test(normalized);
+// Without `lit`, a build verb anywhere plus a page word anywhere is not enough (R6: "create a file called
+// /app/out.html ... the webpage" is an exploit task, not an interface). The page must be what is built: the noun
+// within three words after the verb ("build a landing page"), or design or polish/audit wording.
+const uiBuildsPage = new RegExp(`${uiBuildVerb.source}\\s+(?:[\\w'-]+\\s+){0,3}?${uiPageNoun.source}`, "u");
+const hasUntokenedUiIntent = (normalized) => (uiDesignVerb.test(normalized) && uiSurfaceNoun.test(normalized))
+  || hasUiModeIntent(normalized)
+  || (uiBuildsPage.test(normalized) && !nonInterfaceBuild.test(normalized));
 
 // Office deliverables under a bare `lit`. Same conjunction shape as the UI route: a making
 // verb AND a document or slide noun, because each noun alone is common in engineering talk
@@ -437,13 +455,21 @@ const slideCount = /\d+\s?장|\b\d+[\s-]?slides?\b/u;
 const sheetReport = /\b(?:xlsx|excel|spreadsheet)\s+reports?\b|엑셀\s?(?:보고서|리포트)/gu;
 const sheetNoun = /\b(?:xlsx|excel|spreadsheets?)\b|엑셀|스프레드\s?시트|표\s?계산/u;
 
+// A code task names source files, calls, a test command or a bug number. There "the report" is program output
+// (R4 task A: "fix the report" of a ledger CLI; task C: "bug #42 … the report is in fixtures/…"), so a Word
+// document needs its own format word (docx, Word file) before lit-docx may join (backlog 9.169).
+const codeTaskSignal = /\b[\w./-]+\.(?:m?[jt]sx?|cjs|py|go|rs|java|rb|php|c|cc|cpp|h|hpp|cs|kt|swift|sh|sql)\b|\b[a-z_]\w*\([^()\n]{0,40}\)|\bnpm\s+(?:test|run)\b|\bpytest\b|\b(?:regression|unit)\s+tests?\b|\bbug\s*#\d+/u;
+const explicitWordFile = /\bword\s+(?:document|file|doc)\b|워드\s?(?:파일|문서|로)|\bdocx\b/u;
+const asksWordDocument = (text) => (codeTaskSignal.test(text) ? explicitWordFile.test(text)
+  : explicitWordFile.test(text) || documentNoun.test(text.replace(/\b(?:slide|presentation)\s+(?:doc|document)\b/gu, " ").replace(sheetReport, " ").replace(quantifiedDocument, " ")));
+
 // Returns the office skills a bare-lit prompt asks for: slides, then a Word document, then a workbook.
 const officeIntent = (normalized) => {
   const counted = slideCount.test(normalized) && slideNoun.test(normalized);
   if ((!officeVerb.test(normalized) && !counted) || codeDocumentation.test(normalized)) return [];
   const skills = [];
   if (slideNoun.test(normalized)) skills.push("lit-pptx");
-  if (documentNoun.test(normalized.replace(/\b(?:slide|presentation)\s+(?:doc|document)\b/gu, " ").replace(sheetReport, " ").replace(quantifiedDocument, " "))) skills.push("lit-docx");
+  if (asksWordDocument(normalized)) skills.push("lit-docx");
   if (sheetNoun.test(normalized)) skills.push("lit-xlsx");
   return skills;
 };
@@ -566,6 +592,10 @@ const naturalLitCompanions = (normalized) => {
 const quotedSpan = /"[^"\n]{1,200}"|“[^”\n]{1,200}”|'[^'\n]{3,200}'|「[^」\n]{1,200}」/gu;
 const clauseBreak = /[,.;!?\n]|\s(?:but|then|and then|now)\s|(?:고\s?나서|인데|지만)\s/u;
 const refusedMention = /(?<![^\s,.;])[^\s,.;]{0,40}(?:\s[^\s,.;]{1,40})?\s?(?:말고|빼고|없이|은\s?아니고|는\s?아니고|은\s?나중에|는\s?나중에|건드리지\s?말고|하지\s?말고|그대로\s?두고)|\b(?:no|not|without|never|before\s+any)\s+(?!chang|behaviou?r)(?:\w+\s+)?\w+(?:\s+(?:or|and)\s+\w+)?|\b(?:don'?t|do\s+not)\s+\w+(?:\s+(?:me\s+)?\w+)?|\bkeep\s+the\s+wording\b[^,.;]*/gu;
+// A clause where the user says what they will do themselves ("I'll review and push the branch myself") hands
+// nothing to Claude (backlog 9.170, R4 task C).
+const selfActionClause = /\b(?:i|we)(?:'ll|’ll|\s+will|'m\s+going\s+to|\s+am\s+going\s+to|\s+are\s+going\s+to)\b|\bmyself\b|내가\s?(?:직접|나중에)|제가\s?(?:직접|나중에)/u;
+const withoutSelfActions = (normalized) => normalized.split(clauseBreak).filter((clause) => !selfActionClause.test(clause)).join(" , ");
 const mentionClause = /예전에|지난번|이전에|이미\s?있|에\s?나온|적혀|어디\s?있|뭐\s?하는|뭐야|무슨\s?뜻|할\s?수\s?있어|만들\s?수\s?있어|가능해\?|라우터|스킬이|스킬\s|설치돼|\b(?:i|we)\s+made\b|\blast\s+week\b|\bwent\s+well\b|\bwas\s+accepted\b|\bas\s+the\s+[\w\s-]{1,40}?\s(?:shows|says)\b|\bthe\s+(?:report|deck|document|diagram)\s+(?:says|shows)\b|\bin\s+docs\b|\bcan\s+you\s+make\b|\bjust\s+asking\b|\brouter\b|\bexplain\s+how\b|\bwhat\s+was\b|\bis\s+outdated\b/u;
 const codeClause = /함수|변수|이름을|라이브러리|버전|데이터베이스|의존성|순환|파서|임포트|크래시|\b(?:rename|function|variable|library|version|database|dependency|dependencies|call\s+graph|chart\.js|import|imports|parser|crash|uploader|cycles?)\b|\bfrom\s+(?:that|the|this)\s+\w+\s+file\b|읽는|읽어/u;
 const requestStance = /싶어|싶다|좋겠|줬으면|주면|해\s?줘|해\s?주|해줄래|해주라|부탁|필요해|필요한|보여\s?줘|보여주|표현|바꿔|남기|뽑아|그려|만들|만드|작성|정리|준비|(?:로|으로)\s?(?:\S{1,20}\s?)?(?:줘|해|봐|보고)|\d+\s?장|\b(?:i'?d\s+like|i\s+want|we\s+want|would\s+love|i\s+need|we\s+need|need|want|please|make|create|write|draft|prepare|build|turn|plot|draw|sketch|visuali[sz]e|render|redo|restyle|put)\b|\b\d+[\s-]?slides?\b|^\s*(?:lit\s+)?(?:an?|both|some|graphs?|charts?|plots?)\b|\bas\s+(?:a|an)\s+\w+/u;
@@ -574,16 +604,15 @@ const activeText = (normalized, keepCode = false) => normalized
   .replace(quotedSpan, " ")
   .split(clauseBreak)
   .map((clause) => clause.replace(refusedMention, " "))
-  .filter((clause) => !mentionClause.test(clause) && (keepCode || !codeClause.test(clause)))
+  .filter((clause) => !mentionClause.test(clause) && !selfActionClause.test(clause) && (keepCode || !codeClause.test(clause)))
   .join(" , ");
 
 const measuredData = /데이터|측정|결과|\b(?:data|dataset|csv|measure(?:d|ments?)|results?)\b/u;
-const wordNoun = /\bword\s+(?:document|file|doc)\b|워드\s?(?:파일|문서|로)|\bdocx\b/u;
 const deliverableNouns = (active) => {
   if (!requestStance.test(active) || codeDocumentation.test(active)) return [];
   const found = [];
   if (slideNoun.test(active)) found.push("lit-pptx");
-  if (wordNoun.test(active) || documentNoun.test(active.replace(sheetReport, " ").replace(quantifiedDocument, " "))) found.push("lit-docx");
+  if (asksWordDocument(active)) found.push("lit-docx");
   if (sheetNoun.test(active)) found.push("lit-xlsx");
   const schematic = schematicStrongNoun.test(active);
   // "flow chart" is a diagram, and a journal figure of an apparatus is a schematic unless measured data is named.
@@ -629,6 +658,8 @@ const litPlanCompanions = (fullText, primary = null) => {
   const active = activeText(normalized);
   let found = [...new Set([...naturalLitCompanions(active), ...deliverableNouns(active), ...cueCompanions(normalized)])];
   if (found.includes("lit-schematic") && !measuredData.test(active)) found = found.filter((id) => id !== "lit-scientific-visualization");
+  // The code-signal check reads the whole text: activeText drops the clauses that name the code files.
+  if (codeTaskSignal.test(normalized) && !explicitWordFile.test(normalized)) found = found.filter((id) => id !== "lit-docx");
   // The cascade read the whole prompt; when this read was cut, its route may sit in the part not read here,
   // so it is never called a mere mention.
   const cut = fullText.length > PLAN_TEXT_CHARS;
@@ -661,7 +692,7 @@ const findNaturalLitTrigger = (prompt) => {
     return { ...triggerByToken["lit-plan"], source: "natural-language" };
   }
   if (isReviewPlanPhrase(normalized)) return { ...triggerByToken["review-plan"], source: "natural-language" };
-  if (containsPlainWord(normalized, "review") || koreanReviewWord.test(normalized)) return { ...triggerByToken["review-work"], source: "natural-language" };
+  if (containsPlainWord(withoutSelfActions(normalized), "review") || koreanReviewWord.test(withoutSelfActions(normalized))) return { ...triggerByToken["review-work"], source: "natural-language" };
   // Above the lit-loop fallthrough: "lit debug the hang" should reach the debugging methodology rather
   // than a generic loop. Both stems are checked because the word boundary makes "debug" miss "debugging".
   if (containsPlainWord(normalized, "debug") || containsPlainWord(normalized, "debugging") || koreanDebugWord.test(normalized)) {
@@ -703,7 +734,7 @@ const findNaturalLitTrigger = (prompt) => {
   // dashboard" should reach the interface skill rather than a generic loop.
   if (hasUiDesignIntent(normalized) || hasUiModeIntent(normalized)) return { ...triggerByToken["frontend-ui-ux"], source: "natural-language" };
   if (hasStructuralSearchIntent(normalized)) return { ...triggerByToken["structural-search"], source: "natural-language" };
-  if (containsPlainWord(normalized, "start") && containsPlainWord(normalized, "work") && !hasTrailingLitInvocation(normalized)) return undefined;
+  if (namesStartWork(normalized) && !hasTrailingLitInvocation(normalized)) return undefined;
   return { ...triggerByToken["lit-loop"], source: "natural-language", softConfirm: bareLitPattern.test(raw) };
 };
 
@@ -739,7 +770,7 @@ const findWorkflowTrigger = (prompt) => {
   // Runs AFTER the whole lit cascade, so it can never hijack an explicit lit route.
   // A motion-video request is not an interface request; with no `lit` it activates nothing, since
   // there is deliberately no token-free motion route.
-  if ((hasUiDesignIntent(normalizedTriggerText(prompt)) || hasUiModeIntent(normalizedTriggerText(prompt))) && !hasMotionVideoIntent(normalizedTriggerText(prompt))) {
+  if (hasUntokenedUiIntent(normalizedTriggerText(prompt)) && !hasMotionVideoIntent(normalizedTriggerText(prompt))) {
     return { ...triggerByToken["frontend-ui-ux"], source: "natural-language" };
   }
   if (hasStructuralSearchIntent(normalizedTriggerText(prompt))) {
@@ -824,7 +855,7 @@ const ROUTE_RULES = [
   { id: "natural:crucible", lit: true, match: ({ normalized }) => hasExplicitCrucibleRoute(normalized) && routeOf("lit-crucible") },
   { id: "natural:plan-review-modifier", lit: true, match: ({ normalized, prompt }) => containsPlainWord(normalized, "plan") && hasReviewModifier(prompt) && routeOf("lit-plan") },
   { id: "natural:review-plan", lit: true, match: ({ normalized }) => isReviewPlanPhrase(normalized) && routeOf("review-plan") },
-  { id: "natural:review", lit: true, match: ({ normalized }) => (containsPlainWord(normalized, "review") || koreanReviewWord.test(normalized)) && routeOf("review-work") },
+  { id: "natural:review", lit: true, match: ({ normalized }) => (containsPlainWord(withoutSelfActions(normalized), "review") || koreanReviewWord.test(withoutSelfActions(normalized))) && routeOf("review-work") },
   { id: "natural:debug", lit: true, match: ({ normalized }) => (containsPlainWord(normalized, "debug") || containsPlainWord(normalized, "debugging") || koreanDebugWord.test(normalized)) && routeOf("debugging") },
   { id: "natural:start-work", lit: true, match: ({ normalized }) => /^\s*lit(?:work)?\s+start\s+work(?=$|[^\w-])/u.test(normalized) && routeOf("start-work") },
   { id: "natural:schematic-film", lit: true, match: ({ normalized }) => schematicStrongNoun.test(normalized) && hasMotionVideoIntent(normalized) && routeOf("lit-schematic") },
@@ -844,9 +875,9 @@ const ROUTE_RULES = [
   { id: "natural:plan", lit: true, match: ({ normalized }) => (containsPlainWord(normalized, "plan") || koreanPlanWord.test(normalized)) && routeOf("lit-plan") },
   { id: "natural:interface", lit: true, match: ({ normalized }) => (hasUiDesignIntent(normalized) || hasUiModeIntent(normalized)) && routeOf("frontend-ui-ux") },
   { id: "natural:structural-search", lit: true, match: ({ normalized }) => hasStructuralSearchIntent(normalized) && routeOf("structural-search") },
-  { id: "stop:start-work-words", stop: "natural", lit: true, match: ({ normalized }) => containsPlainWord(normalized, "start") && containsPlainWord(normalized, "work") && !hasTrailingLitInvocation(normalized) },
+  { id: "stop:start-work-words", stop: "natural", lit: true, match: ({ normalized }) => namesStartWork(normalized) && !hasTrailingLitInvocation(normalized) },
   { id: "natural:lit-loop", lit: true, fallback: true, match: () => routeOf("lit-loop") },
-  { id: "untokened:interface", match: ({ normalized }) => (hasUiDesignIntent(normalized) || hasUiModeIntent(normalized)) && !hasMotionVideoIntent(normalized) && routeOf("frontend-ui-ux") },
+  { id: "untokened:interface", match: ({ normalized }) => hasUntokenedUiIntent(normalized) && !hasMotionVideoIntent(normalized) && routeOf("frontend-ui-ux") },
   { id: "untokened:structural-search", match: ({ normalized }) => hasStructuralSearchIntent(normalized) && routeOf("structural-search") },
 ];
 

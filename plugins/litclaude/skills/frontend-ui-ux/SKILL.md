@@ -1,18 +1,16 @@
 ---
 name: frontend-ui-ux
-description: "Moved: frontend-ui-ux builds and inspects web interfaces (pages, screens, dashboards, design systems; polish, audit, harden), now in the `design` plugin of the wjgoarxiv-skills marketplace. Use to build, design or restyle a UI; 화면 디자인, 랜딩 페이지, 대시보드 UI. Loads Skill(design:frontend-ui-ux) when installed, else gives the install line. Not for checking a built page (visual-qa)."
+description: "Build or restyle a web UI. 화면 디자인."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: frontend-ui-ux
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
 command_route: none
-entry_routes: ["frontend-ui-ux", "$frontend-ui-ux", "Skill(frontend-ui-ux)", "UserPromptSubmit natural-language interface intent", "polish/audit/harden interface wording", "PostToolUse advisory", "Stop interface-probe gate"]
+entry_routes: ["frontend-ui-ux", "$frontend-ui-ux", "Skill(frontend-ui-ux)", "UserPromptSubmit natural-language interface intent", "polish/audit/harden interface wording", "Stop interface-probe gate"]
 moved_to: "design@wjgoarxiv-skills → Skill(design:frontend-ui-ux)"
 kept_here: ["scripts/interface-probe.mjs and its five modules", "ATTRIBUTION.md"]
 host: Claude Code
@@ -21,10 +19,10 @@ verdicts: [PASS, FAIL, BLOCKED]
 
 The UserPromptSubmit hook still routes a prompt that starts with `frontend-ui-ux` or `$frontend-ui-ux`, a prompt that
 asks to design or build an interface, and polish, audit or harden wording about a screen (다듬어줘, 점검만, 견고하게)
-to this stub, with the interface mode named. The PostToolUse hook still names `Skill(frontend-ui-ux)` after an edit to
-an interface file. Quoted, fenced, mid-sentence and near-miss mentions stay inert.
+to this stub, with the interface mode named. The PostToolUse hook quietly records edits to interface files, and the
+Stop interface-probe gate reads that record. Quoted, fenced, mid-sentence and near-miss mentions stay inert.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
@@ -32,7 +30,7 @@ an interface file. Quoted, fenced, mid-sentence and near-miss mentions stay iner
 | caller | The user directly, or a lit workflow (lit-loop, litwork, litgoal, start-work) handing over its interface part |
 | skills list | Whether `design:frontend-ui-ux` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
@@ -40,7 +38,7 @@ an interface file. Quoted, fenced, mid-sentence and near-miss mentions stay iner
 | missing, direct request | the user asked for an interface | Tell the user what moved and give the install lines; the reply is the whole answer |
 | missing, lit workflow | a lit workflow already built or changed a web interface | Run the interface probe kept here, fix its HIGH findings, and name the missing design skill once |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `design:frontend-ui-ux` is there, load `Skill(design:frontend-ui-ux)`
    now and follow it for the whole interface part, including the interface mode the hook named. The moved skill
@@ -67,12 +65,12 @@ In either mode, also check, reading only, whether `~/.claude/skills/frontend-ui-
 Such a folder competes with `design:frontend-ui-ux`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the design skill's own outputs. Missing, direct request: one short reply with the install lines, and no
 file. Missing, lit workflow: the probe's evidence folder and its verdict inside the workflow's report.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -84,19 +82,19 @@ the user, and it names no internal paths beyond the install lines. Technical and
 current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in the
 reply, for example a HIGH probe finding that remains, or the design plugin listed but failing to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/design-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to it,
 the kept probe, and that the hook's context carries none of the old build procedure. The Stop gate that runs the
 probe is checked by `test/interface-probe-gate.test.mjs`, and the probe itself by `test/interface-probe.test.mjs`.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never build a requested page or screen from memory or from another skill in place of the design skill.
 - Report a probe run that exited 1 or 2 as what it is, and run the probe before the Stop hook asks for it.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Hand-writing a landing page with a made-up house style because the real kit is missing.
 - Quoting the old frontend-ui-ux procedure, kit or design contract from memory as if this stub still held it.

@@ -11,7 +11,8 @@
 // figures, and never spawns, fetches or calls a model. Its one write and its one command are the
 // native goal (S4, lib/mod/goal.mjs): after the user's exact `yes` to lit-plan's goal question it runs
 // `/goal <condition>` at an idle, keeps its own record under `.litclaude/goal/`, and clears only the
-// goal it set. Of a tool call it
+// goal it set. The opt-in compaction after an automatic handoff adds its own record, one `$.session.compact` call
+// and, while a start-work run or lit-loop goal is active, one resume prompt (`$.prompt.submit`). Of a tool call it
 // keeps the tool's name and start time, never its arguments, with three exceptions that keep counts
 // and names only: the statuses of a TodoWrite or a task-list call (each loop's k/n on the card), and
 // the task id and description a background Bash or Monitor call answers (a thread row until its
@@ -33,7 +34,7 @@ import { TOAST_GAP_MS, gateToast, statusChanges, statusOf } from "../lib/mod/toa
 import { detectIconFont, parseAutoHandoff, readGitBranch, readGuarded, readGuardedJson, readInvited, readLedgerTail, readLitSnapshot, readPluginVersions } from "../lib/mod/state.mjs";
 import { settledSample } from "../lib/mod/timeline.mjs";
 import { GOAL_DIR, goalStep, sessionGoalDir, transcriptPathFor } from "../lib/mod/goal.mjs";
-import { COMPACT_REMINDER, MAX_HANDOFF_BYTES, compactInstructions, compactRecordPath, compactStep, firstLine, handoffCandidates, hasMarker, safeId } from "../lib/mod/compact.mjs";
+import { COMPACT_REMINDER, MAX_HANDOFF_BYTES, compactInstructions, compactRecordPath, compactStep, firstLine, handoffCandidates, hasMarker, heldForLanesNote, resumePrompt, safeId, shouldResume } from "../lib/mod/compact.mjs";
 import {
   EMPTY_ACTIVITY,
   EMPTY_LISTS,
@@ -45,6 +46,7 @@ import {
   endBackgroundTask,
   endedTaskIds,
   formatDuration,
+  addTurnUsage,
   mergeSpawned,
   noteAgentActivity,
   noteBackgroundTask,
@@ -261,9 +263,10 @@ async function goalTick($, live) {
   }
 }
 
-// Whether this session still has lanes at work: a start-work run of its own, or a subagent running.
-function lanesActive(live) {
-  return Boolean(live.snapshot?.work) || (live.model?.lanes?.count ?? 0) > 0;
+// How many lanes of this session are at work: subagents running (an idle teammate is not), or, with none live, the
+// start-work lanes still registered as active. A start-work run by itself is no lane: it never holds the compaction.
+function runningLanes(live) {
+  return (live.model?.lanes?.list ?? []).filter((lane) => lane.status !== "idle").length;
 }
 
 // The first file that holds this crossing's id and is a plain file newer than the crossing, as `{ path, mtimeMs }`.
@@ -281,19 +284,30 @@ async function findHandoff($, stateRoot, cwd, session) {
 }
 
 // What became of the compaction for one crossing, kept so the same crossing never asks again. The reminder line
-// is the fallback for every outcome but a compaction that ran.
-async function closeCompaction($, recordPath, nonce, state, reason, at) {
+// is the fallback for every outcome but a compaction that ran. `resume` says whether a resume turn follows.
+async function closeCompaction($, recordPath, nonce, state, reason, at, resume = false) {
   try {
-    await $.fs.write(recordPath, `${JSON.stringify({ nonce, state, at, ...(reason ? { reason } : {}) })}\n`);
+    await $.fs.write(recordPath, `${JSON.stringify({ nonce, state, at, ...(reason ? { reason } : {}), ...(state === "compacted" ? { resume } : {}) })}\n`);
   } catch {
     // The record is a convenience once the call was made; the toast still says what happened.
   }
-  $.ui.toast(state === "compacted" ? "Compacted. The handoff is where the summary says." : COMPACT_REMINDER);
+  $.ui.toast(state !== "compacted" ? COMPACT_REMINDER : resume ? "Compacted. Resuming the run from the handoff." : "Compacted. The handoff is where the summary says.");
+}
+
+// After the mod's own compaction, while a run or goal is active: one turn that reads the handoff and goes on. The
+// compaction record already names this crossing, so no later idle repeats it. The host queues the prompt until the
+// session is idle; a refusal (an older Claude Code, a headless session) leaves one line saying what to type.
+async function resumeRun($, path) {
+  try {
+    await $.prompt.submit({ text: resumePrompt(path) });
+  } catch (error) {
+    $.ui.toast(`The run did not resume by itself (${firstLine(error?.message) || "the host refused the prompt"}). Type: continue`);
+  }
 }
 
 // One idle's compaction work (opt-in): read the settings, this session's crossing and the handoff, take the step
 // compactStep picks and, on `fire`, ask the host once. A hook cannot start a compaction and the host refuses the call
-// in a headless session, so every refusal falls back to the reminder line.
+// in a headless session, so every refusal falls back to the reminder line. Held for running subagents, it says so once.
 async function compactTick($, live) {
   if (live.compactBusy) return;
   live.compactBusy = true;
@@ -313,7 +327,12 @@ async function compactTick($, live) {
     if (record?.nonce === settings.nonce) return;
     const handoff = await findHandoff($, stateRoot, cwd, settings);
     const now = await $.clock.now();
-    const step = compactStep({ settings, session: { pending: settings.pending, nonce: settings.nonce, firedAt: settings.firedAt }, record, handoff, idle: !live.isWorking, lanesActive: lanesActive(live), now });
+    const lanes = runningLanes(live);
+    const step = compactStep({ settings, session: { pending: settings.pending, nonce: settings.nonce, firedAt: settings.firedAt }, record, handoff, idle: !live.isWorking, lanesActive: lanes > 0, now });
+    if (step === "hold:lanes" && live.compactHeldFor !== settings.nonce) {
+      live.compactHeldFor = settings.nonce;
+      $.ui.toast(heldForLanesNote(lanes));
+    }
     if (step !== "fire") return;
     const recordPath = compactRecordPath(stateRoot, id);
     const at = new Date(now).toISOString();
@@ -324,7 +343,9 @@ async function compactTick($, live) {
       if (answer && typeof answer === "object" && answer.skip) {
         await closeCompaction($, recordPath, settings.nonce, "skipped", firstLine(typeof answer.skip === "string" ? answer.skip : "the host skipped it"), at);
       } else {
-        await closeCompaction($, recordPath, settings.nonce, "compacted", null, at);
+        const resume = shouldResume(live.snapshot);
+        await closeCompaction($, recordPath, settings.nonce, "compacted", null, at, resume);
+        if (resume) await resumeRun($, handoff.path);
       }
     } catch (error) {
       // The loader takes `$` only in a full call, so an older host with no session.compact lands here as a TypeError.
@@ -458,6 +479,7 @@ async function rebuild($, live) {
     invitedBy: live.club ? live.invited : null,
     // The thread rows stay reserved while threads are live, so the card does not shrink between repaints.
     threadReserve: previous?.threads?.reserve ?? 0,
+    weight: live.weight ?? null,
   });
   live.model = next;
   // The status is compared from the first snapshot on, so what was already there is not announced.
@@ -489,7 +511,7 @@ function showNotice($, live, raised) {
   });
 }
 
-// The opt-in finish notification. No sound file ships yet, so `finish+sound` notifies like `finish`.
+// The opt-in finish notification (no sound: an old `finish+sound` value reads as `finish`).
 function notifyFinish($, options, text) {
   if (normalizeModSettings(options).notify === "off") return;
   $.ui.notify(text, { title: "LitClaude" }).catch(() => undefined);
@@ -579,6 +601,10 @@ async function refresh($, live, options) {
     noteIgnition(live, fresh.ignition, now);
     const finish = detectCompletion(before, fresh);
     if (finish) celebrate($, live, finish, options);
+    // A run that newly waits on the user (parked steps with nothing else to do) notifies once per boundary.
+    const awaiting = fresh.work?.awaiting ?? null;
+    if (before && awaiting && awaiting !== live.notifiedAwaiting) notifyFinish($, options, "LIT waits on you · start-work needs an answer");
+    live.notifiedAwaiting = awaiting ?? live.notifiedAwaiting;
     let next = await rebuild($, live);
     const reviewed = workflowFinish(previousModel, next);
     if (reviewed) {
@@ -688,6 +714,7 @@ export const register = (on, options) => {
     if (typeof e.agentId !== "string") await endWaiting($, live, false);
     live.isWorking = true;
     live.mainToolCalls = 0;
+    if (typeof e.agentId !== "string") live.weight = null;
     live.turnStartedAt = await $.clock.now();
     live.turnNotified = false;
     refreshSoon($, live, options);
@@ -714,6 +741,12 @@ export const register = (on, options) => {
     const now = await $.clock.now();
     const took = Number.isFinite(e.durationMs) ? e.durationMs : now - (live.turnStartedAt ?? now);
     const lit = live.model && (live.model.discipline || live.model.workflow || live.model.skills.some(({ state }) => state === "current"));
+    const reason = e.isAborted ? null : waitingReason(e.answer);
+    // A LIT turn that ends on a question or BLOCKED waits on the user, whatever its length.
+    if (lit && !live.turnNotified && reason) {
+      live.turnNotified = true;
+      notifyFinish($, options, `LIT waits on you · ${live.model.title ?? "LitClaude"} ${reason === "blocked" ? "is blocked" : "asks a question"}`);
+    }
     if (lit && !live.turnNotified && took >= LONG_TURN_MS) {
       live.turnNotified = true;
       notifyFinish($, options, `LIT turn finished · ${live.model.title ?? "LitClaude"} · ${formatDuration(took)}`);
@@ -721,7 +754,6 @@ export const register = (on, options) => {
     // The request is over: its chips dim to the recent list until a skill fires again. An answer
     // that asks the user something or reports BLOCKED leaves the card on YOUR TURN.
     live.settledAt = now;
-    const reason = e.isAborted ? null : waitingReason(e.answer);
     live.waiting = reason ? { reason } : null;
     refreshSoon($, live, options);
     return next(e);
@@ -801,7 +833,10 @@ export const register = (on, options) => {
   on("turn.step", async function* ($, e, next) {
     if (typeof e.agentId !== "string" && live.isWorking && live.step?.name !== "thinking") live.step = { name: "thinking", at: await $.clock.now() };
     if (typeof e.agentId === "string") live.spawned = noteSpawnActivity(live.spawned, e.agentId, await $.clock.now());
-    return yield* next(e);
+    const result = yield* next(e);
+    // The weight meter counts the main loop's requests only; a subagent's are its own.
+    if (typeof e.agentId !== "string") live.weight = addTurnUsage(live.weight, result?.usage);
+    return result;
   });
 
   // Every subagent, teammate and workflow agent starts here. A workflow's never shows in

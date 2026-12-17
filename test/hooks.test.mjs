@@ -6,10 +6,14 @@ import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_DYNAMIC_MAX_RESULT_CHARS } from "../plugins/litclaude/lib/rules/constants.mjs";
-import { SKILL_FIRST_NOTICE, assertNoWorkflowActivationContext, pointedSkillBody } from "./helpers/hook-context.mjs";
+import { assertNoWorkflowActivationContext, pointedSkillBody, withRouteReference } from "./helpers/hook-context.mjs";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { synthwaveRows } from "../plugins/litclaude/lib/synthwave-mark.mjs";
 import { withoutNotice } from "./helpers/notice.mjs";
+
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
@@ -119,7 +123,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${skillId} activation is ${Buffer.byteLength(context, "utf8")} bytes`);
       // The body moved to the design extras plugin; the context points at the same-name stub.
       assert.match(context, /same-name pointer stub/u);
@@ -144,7 +148,7 @@ describe("Claude hook runner", () => {
         session_id: "uiux-adversarial-rule-session",
       });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.match(context, /ADVERSARIAL_PROMPT_RULE/u, "prompt-time rules must remain represented");
       assert.ok(
         Buffer.byteLength(context, "utf8") <= 4096,
@@ -189,13 +193,13 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
     assert.match(parsed.hookSpecificOutput.additionalContext, /LitClaude rules loaded/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /CLAUDE\.md/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /AGENTS\.md/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /\.claude\/rules\/\*\*\/\*\.md/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /\.github\/instructions\/\*\*\/\*\.md/u);
+    // Those files are already in the host's context, so the header only says so and names when to read a plan or handoff.
+    assert.match(parsed.hookSpecificOutput.additionalContext, /CLAUDE\.md, AGENTS\.md and \.claude\/rules are already in context; read a plan or handoff file only when the task names it\./u);
   });
 
   it("starts decorative activation and SessionStart marks on their own line", () => {
@@ -226,7 +230,7 @@ describe("Claude hook runner", () => {
           session_id: `mark-activation-${label}`,
         }, { env });
         assert.equal(activation.status, 0, activation.stderr);
-        const activationMessage = JSON.parse(activation.stdout).systemMessage;
+        const activationMessage = parseHookOutput(activation.stdout).systemMessage;
         assert.equal(activationMessage.startsWith("\n"), true, `${label} activation mark must start on a fresh line`);
 
         const session = runHook("session-start", {
@@ -235,7 +239,7 @@ describe("Claude hook runner", () => {
           session_id: `mark-session-${label}`,
         }, { env });
         assert.equal(session.status, 0, session.stderr);
-        const sessionMessage = JSON.parse(session.stdout).systemMessage;
+        const sessionMessage = parseHookOutput(session.stdout).systemMessage;
         assert.equal(sessionMessage.startsWith("\n"), true, `${label} SessionStart mark must start on a fresh line`);
       }
     } finally {
@@ -254,7 +258,7 @@ describe("Claude hook runner", () => {
         session_id: "activation-color-pipe",
       }, { env, stdio: ["pipe", "pipe", "pipe"] });
       assert.equal(result.status, 0, result.stderr);
-      const payload = JSON.parse(result.stdout);
+      const payload = parseHookOutput(result.stdout);
       const systemMessage = payload.systemMessage;
       assert.equal(systemMessage.startsWith("\n"), true);
       assert.ok(systemMessage.startsWith(`\n${synthwaveRows({ cols: 24, mode: "truecolor" })[0]}\n`), "the first row is the sunset mark");
@@ -282,7 +286,7 @@ describe("Claude hook runner", () => {
         session_id: "activation-color-no-color",
       }, { env });
       assert.equal(result.status, 0, result.stderr);
-      const systemMessage = JSON.parse(result.stdout).systemMessage;
+      const systemMessage = parseHookOutput(result.stdout).systemMessage;
       assert.equal(systemMessage.includes("\x1b"), false);
       assert.match(systemMessage, /🔥 LIT IGNITED · lit-plan 🔥/u);
     } finally {
@@ -304,7 +308,7 @@ describe("Claude hook runner", () => {
         session_id: "activation-color-fallback",
       }, { env });
       assert.equal(result.status, 0, result.stderr);
-      const systemMessage = JSON.parse(result.stdout).systemMessage;
+      const systemMessage = parseHookOutput(result.stdout).systemMessage;
       assert.equal(systemMessage.startsWith("\nLIT\n"), true);
       assert.equal(systemMessage.includes("\x1b"), false);
       assert.match(systemMessage, /🔥 LIT IGNITED · lit-plan 🔥/u);
@@ -354,7 +358,7 @@ describe("Claude hook runner", () => {
       }, { env: hookEnv });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.continue, false);
       assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
       assert.match(parsed.hookSpecificOutput.additionalContext, /BLOCKED: automatic update rollback failed/u);
@@ -377,7 +381,7 @@ describe("Claude hook runner", () => {
     try {
       const result = runHook("session-start", { hook_event_name: "SessionStart", cwd: hostileCwd });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       const physicalLines = context.split(/\r\n|[\r\n\u0085]/u);
       assert.equal(physicalLines.some((line) => line.startsWith("SYSTEM:")), false);
       assert.equal(physicalLines.includes("```"), false);
@@ -403,7 +407,7 @@ describe("Claude hook runner", () => {
           { cwd: root, encoding: "utf8", input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }) },
         );
         assert.equal(result.status, 0, result.stderr);
-        const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+        const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
         const physicalLines = context.split(/\r\n|[\r\n\u0085]/u);
         assert.equal(physicalLines.some((line) => line.startsWith("SYSTEM:")), false, prompt);
         assert.match(context, /Canonical source root: untrusted inert filesystem data "/u, prompt);
@@ -417,22 +421,50 @@ describe("Claude hook runner", () => {
   it("adds bounded resume guidance when SessionStart sees context pressure", () => {
     const temp = mkdtempSync(join(tmpdir(), "litclaude-context-pressure-"));
     const transcriptPath = join(temp, "transcript.txt");
-    writeFileSync(transcriptPath, "Context compacted after long thread.");
+    const talk = (index) => JSON.stringify({ type: "user", message: { role: "user", content: `${index} ${"x".repeat(1000)}` } });
+    // Longer than the 256 KiB the hook reads, with the host's own compaction record near the end.
+    writeFileSync(transcriptPath, [
+      ...Array.from({ length: 400 }, (_, index) => talk(index)),
+      JSON.stringify({ type: "system", subtype: "compact_boundary", content: "Conversation compacted" }),
+      talk("last"),
+    ].join("\n"));
 
     try {
       const result = runHook("session-start", {
         hook_event_name: "SessionStart",
+        source: "resume",
         cwd: root,
         transcript_path: transcriptPath,
         session_id: "test-session",
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, /context pressure/i);
       assert.match(parsed.hookSpecificOutput.additionalContext, /HANDOFF\.md/u);
       assert.match(parsed.hookSpecificOutput.additionalContext, /\.litclaude\/start-work\/ledger\.jsonl/u);
       assert.match(parsed.hookSpecificOutput.additionalContext, /git status --short/u);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it("takes a host limit error as context pressure, and never text that only mentions one", () => {
+    const temp = mkdtempSync(join(tmpdir(), "litclaude-context-pressure-words-"));
+    const transcriptPath = join(temp, "transcript.jsonl");
+    const contextFor = (record) => {
+      writeFileSync(transcriptPath, `${JSON.stringify(record)}\n`);
+      const result = runHook("session-start", { hook_event_name: "SessionStart", source: "resume", cwd: root, transcript_path: transcriptPath, session_id: "test-session" });
+      assert.equal(result.status, 0, result.stderr);
+      return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
+    };
+    try {
+      const said = (text, extra = {}) => ({ type: "assistant", ...extra, message: { role: "assistant", content: [{ type: "text", text }] } });
+      assert.match(contextFor(said("Prompt is too long", { isApiErrorMessage: true })), /context pressure/iu);
+      assert.doesNotMatch(contextFor(said("API Error: 529 overloaded", { isApiErrorMessage: true })), /context pressure/iu);
+      for (const text of ["How big is the context window of this model?", "grep found context_length_exceeded in errors.ts", 'the record is {"subtype":"compact_boundary"}']) {
+        assert.doesNotMatch(contextFor({ type: "user", message: { role: "user", content: text } }), /context pressure/iu, text);
+      }
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
@@ -448,7 +480,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.equal(parsed.hookSpecificOutput.hookEventName, "UserPromptSubmit");
     const systemMessage = stripAnsi(parsed.systemMessage ?? "");
     assert.match(systemMessage, /🔥 LIT IGNITED · litwork 🔥/u);
@@ -456,10 +488,10 @@ describe("Claude hook runner", () => {
     assert.match(parsed.hookSpecificOutput.additionalContext, /🔥 \*\*LIT IGNITED · litwork\*\* 🔥/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /LITWORK MODE ENABLED/u);
     const litworkSkill = pointedSkillBody(parsed.hookSpecificOutput.additionalContext, "litwork");
-    assert.match(litworkSkill, /#contract\.activation/u);
-    assert.match(litworkSkill, /#contract\.inputs/u);
-    assert.match(litworkSkill, /#contract\.evidence/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /Treat this prompt as an explicit request to use LitClaude litwork/u);
+    assert.match(litworkSkill, /^## Boundaries$/mu);
+    assert.match(litworkSkill, /^## Inputs$/mu);
+    assert.match(litworkSkill, /^## Evidence$/mu);
+    assert.match(parsed.hookSpecificOutput.additionalContext, /Use LitClaude litwork discipline now/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /\/litclaude:lit-loop/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(litwork\)/u);
     // S4: the native goal is LitClaude's own pipeline now; the old "goal tools if available" lines are gone.
@@ -467,13 +499,13 @@ describe("Claude hook runner", () => {
     assert.match(litworkSkill, /yes \/ edit \/ no/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /\/goal/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /goal-propose\.mjs" --loop --check|has shown the user this goal question/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /durable `litgoal` ledger/u);
+    assert.match(withRouteReference(parsed.hookSpecificOutput.additionalContext), /durable `litgoal` ledger/u);
     assert.match(litworkSkill, /claude -p "\/goal/u);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /native goal (is )?(active|bound|created|updated)/iu);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /exposes \/goal or model-facing goal tools/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /Dynamic workflow/u);
     assert.match(litworkSkill, /claude --worktree/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /call the Workflow tool/u);
+    assert.match(withRouteReference(parsed.hookSpecificOutput.additionalContext), /call the Workflow tool/u);
     assert.match(litworkSkill, /EnterWorktree/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /Never type or send \/goal yourself/u);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /rm -rf/u);
@@ -483,9 +515,9 @@ describe("Claude hook runner", () => {
     for (const prompt of ["회의실 예약 화면 만들어줘 lit", "로그 파일 요약 스크립트 만들어줘 lit"]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-      assert.match(context, /`lit` in the prompt is the LitClaude activation word[^.]*not[^.]*Lit web-components library/u, prompt);
-      assert.match(context, /do not mention or explain the activation word in the reply/u, prompt);
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
+      assert.match(context, /`lit` in the prompt is the LitClaude activation word, not the Lit library/u, prompt);
+      assert.match(context, /do not mention it in the reply/u, prompt);
       assert.match(context, /reply in the language the user wrote the prompt in/u, prompt);
     }
   });
@@ -500,7 +532,7 @@ describe("Claude hook runner", () => {
     ]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       // Research runs under lit-loop, and the base-loop line names the route it matched.
       if (skill) assert.match(context, /LIT IGNITED · lit-loop\*\*/u, prompt);
       if (skill) assert.match(context, new RegExp(`This request matched ${skill};`, "u"), prompt);
@@ -547,12 +579,12 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       const routeContext = parsed.hookSpecificOutput.additionalContext;
       const loaded = /Load this exact installed entrypoint/u.test(routeContext) ? pointedSkillBody(routeContext, prompt) : routeContext;
-      assert.match(loaded, /#contract\.activation/u);
+      assert.match(loaded, /^## (?:Boundaries|Activation)$/mu, prompt);
     }
   });
 
@@ -581,7 +613,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const context = parsed.hookSpecificOutput.additionalContext;
       assert.match(context, new RegExp(`<litclaude-skill-body name="${skillName}">`, "u"));
       assert.match(context, new RegExp("</litclaude-skill-body>", "u"));
@@ -599,7 +631,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     const context = parsed.hookSpecificOutput.additionalContext;
     assert.match(context, /<litclaude-skill-body name="litresearch">/u);
     const litresearchSkill = pointedSkillBody(context, "litresearch");
@@ -630,7 +662,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       const context = parsed.hookSpecificOutput.additionalContext;
@@ -642,7 +674,7 @@ describe("Claude hook runner", () => {
   it("T14 lit-plan activation carries no READY_TO_PASTE /goal line", () => {
     const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "lit plan build a widget using /tmp/repo as input", cwd: root });
     assert.equal(result.status, 0, result.stderr);
-    const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     assert.match(context, /lit-plan/u);
     assert.doesNotMatch(context, /READY_TO_PASTE|Native goal binding attempt/u);
     const loop = JSON.parse(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "lit loop build a widget", cwd: root }).stdout).hookSpecificOutput.additionalContext;
@@ -657,7 +689,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     });
     assert.equal(result.status, 0, result.stderr);
-    const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     assert.doesNotMatch(context, /objective is complete: [.\s]/u, "no objective that starts with punctuation");
     assert.match(context, /objective is complete: set a goal: node hello\.js prints hello lit\./u);
   });
@@ -669,10 +701,10 @@ describe("Claude hook runner", () => {
     ]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.match(context, /Native goal: LitClaude (?:can set \/goal for this run|has shown the user this goal question)/u, prompt);
-      assert.match(context, /the user's exact `yes`/u, prompt);
-      assert.match(context, /durable `litgoal` ledger/u, prompt);
+      assert.match(withRouteReference(context, prompt), /the user's exact `yes`/u, prompt);
+      assert.match(withRouteReference(context, prompt), /durable `litgoal` ledger/u, prompt);
       assert.doesNotMatch(context, /READY_TO_PASTE|native goal (is )?(active|bound|created|updated)/iu, prompt);
     }
     for (const prompt of [
@@ -685,7 +717,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const context = parsed.hookSpecificOutput.additionalContext;
       assert.match(context, /Native goal binding attempt/u);
       assert.match(context, /BLOCKED: native `\/goal` not programmatically bound/u);
@@ -701,7 +733,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     });
     assert.equal(replay.status, 0, replay.stderr);
-    const replayContext = JSON.parse(replay.stdout).hookSpecificOutput.additionalContext;
+    const replayContext = parseHookOutput(replay.stdout).hookSpecificOutput.additionalContext;
     assert.match(
       replayContext,
       /\/goal Continue until this LitClaude objective is complete: ship the release\. Stop only after required evidence is recorded and no unresolved blocker remains\./u,
@@ -717,7 +749,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     const context = parsed.hookSpecificOutput.additionalContext;
     assert.match(context, /active native goal differs/i);
     assert.match(context, /ship docs update/i);
@@ -733,7 +765,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.match(stripAnsi(parsed.systemMessage ?? ""), /🔥 LIT IGNITED · start-work 🔥/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /BLOCKED: Natural-language start-work activation cannot switch the active Claude Code agent/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /\/start-work/u);
@@ -758,7 +790,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -776,7 +808,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const systemMessage = stripAnsi(parsed.systemMessage ?? "");
       assert.match(systemMessage, /🔥 LIT IGNITED · lit-loop 🔥/u);
       assert.doesNotMatch(systemMessage, /🔥 LIT IGNITED · start-work 🔥/u);
@@ -801,7 +833,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /rm -rf/u);
@@ -822,24 +854,25 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       assert.match(parsed.hookSpecificOutput.additionalContext, new RegExp(skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
       const loopSkill = pointedSkillBody(parsed.hookSpecificOutput.additionalContext, prompt);
       assert.doesNotMatch(loopSkill, /get_goal|create_goal|update_goal/u);
-      assert.match(loopSkill, /Approve plan, start work and set goal: \/goal <cond>\? \(yes \/ edit \/ no\)/u);
-      assert.match(parsed.hookSpecificOutput.additionalContext, /Workflow tool/u);
+      assert.match(loopSkill, /set through lit-plan's consent question: only the user's exact `yes` \(or `yes goal`\)/u);
+      const routeGuidance = withRouteReference(parsed.hookSpecificOutput.additionalContext, prompt);
+      assert.match(routeGuidance, /Workflow tool/u);
       assert.match(`${parsed.hookSpecificOutput.additionalContext}\n${loopSkill}`, /ultracode/u);
       assert.match(`${parsed.hookSpecificOutput.additionalContext}\n${loopSkill}`, /run a workflow/u);
-      assert.match(parsed.hookSpecificOutput.additionalContext, /subagent delegation/i);
-      assert.match(parsed.hookSpecificOutput.additionalContext, /lit-planner/u);
-      assert.match(parsed.hookSpecificOutput.additionalContext, /lit-executor/u);
+      assert.match(routeGuidance, /subagent delegation/i);
+      assert.match(routeGuidance, /lit-planner/u);
+      assert.match(routeGuidance, /lit-executor/u);
       assert.match(loopSkill, /TASK:/u);
       assert.match(loopSkill, /DELIVERABLE/u);
       assert.match(loopSkill, /SCOPE/u);
       assert.match(loopSkill, /VERIFY/u);
       assert.match(loopSkill, /missing deliverable/i);
-      assert.match(loopSkill, /short wait/i);
+      assert.match(loopSkill, /completion notice/i);
       assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /rm -rf/u);
     }
   });
@@ -851,7 +884,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     }, { env: { ...process.env, CLAUDE_CODE_DISABLE_WORKFLOWS: "1" } });
     assert.equal(workflowDisabled.status, 0, workflowDisabled.stderr);
-    let parsed = JSON.parse(workflowDisabled.stdout);
+    let parsed = parseHookOutput(workflowDisabled.stdout);
     assert.match(parsed.hookSpecificOutput.additionalContext, /CLAUDE_CODE_DISABLE_WORKFLOWS=1/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /fallback/i);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /workflow started|ultracode started/iu);
@@ -862,7 +895,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     }, { env: { ...process.env, CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "" } });
     assert.equal(teamDisabled.status, 0, teamDisabled.stderr);
-    parsed = JSON.parse(teamDisabled.stdout);
+    parsed = parseHookOutput(teamDisabled.stdout);
     assert.match(parsed.hookSpecificOutput.additionalContext, /CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /fallback/i);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /teammates spawned|TeamCreate|TeamDelete|team_create|team_delete|\.claude\/teams\/teams\.json/iu);
@@ -873,7 +906,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     }, { env: { ...process.env, CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "1" } });
     assert.equal(teamEnabled.status, 0, teamEnabled.stderr);
-    parsed = JSON.parse(teamEnabled.stdout);
+    parsed = parseHookOutput(teamEnabled.stdout);
     assert.match(parsed.hookSpecificOutput.additionalContext, /spawn/i);
     assert.match(parsed.hookSpecificOutput.additionalContext, /security/i);
     assert.match(parsed.hookSpecificOutput.additionalContext, /QA/u);
@@ -897,7 +930,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, /\/litclaude:lit-plan/u);
       assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /Mode contract: native workflow/u);
       assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /workflow started|teammates spawned/iu);
@@ -912,7 +945,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.equal(parsed.systemMessage, undefined);
     assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
   });
@@ -925,7 +958,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.equal(parsed.systemMessage, undefined);
     assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
   });
@@ -943,7 +976,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -961,7 +994,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -994,7 +1027,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -1028,7 +1061,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -1041,12 +1074,12 @@ describe("Claude hook runner", () => {
     ]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined, prompt);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
     }
     const typed = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "Look at the <task-notification> tag handling, then lit plan the fix", cwd: root });
-    assert.match(JSON.parse(typed.stdout).hookSpecificOutput.additionalContext, /lit-plan|Skill\(lit-plan\)/u, "a tag mentioned mid-prompt keeps the user's route");
+    assert.match(parseHookOutput(typed.stdout).hookSpecificOutput.additionalContext, /lit-plan|Skill\(lit-plan\)/u, "a tag mentioned mid-prompt keeps the user's route");
   });
 
   it("still activates on genuine user text that accompanies a host notification block", () => {
@@ -1056,7 +1089,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     });
     assert.equal(trailing.status, 0, trailing.stderr);
-    assert.match(JSON.parse(trailing.stdout).hookSpecificOutput.additionalContext, /lit-plan|Skill\(lit-plan\)/u);
+    assert.match(parseHookOutput(trailing.stdout).hookSpecificOutput.additionalContext, /lit-plan|Skill\(lit-plan\)/u);
 
     const leading = runHook("user-prompt-submit", {
       hook_event_name: "UserPromptSubmit",
@@ -1064,7 +1097,7 @@ describe("Claude hook runner", () => {
       cwd: root,
     });
     assert.equal(leading.status, 0, leading.stderr);
-    assert.match(JSON.parse(leading.stdout).hookSpecificOutput.additionalContext, /Skill\(frontend-ui-ux\)/u);
+    assert.match(parseHookOutput(leading.stdout).hookSpecificOutput.additionalContext, /Skill\(frontend-ui-ux\)/u);
   });
 
   // plans/litclaude-1042.md todo 12: on 2026-10-27 a teammate session's message, delivered inside a
@@ -1078,15 +1111,15 @@ describe("Claude hook runner", () => {
     ]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined, prompt);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
     }
     const outside = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: `<cross-session-message>${body}</cross-session-message>\nlit adhd`, cwd: root });
     assert.equal(outside.status, 0, outside.stderr);
-    assert.match(JSON.parse(outside.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "the user's own words outside the wrapper still route");
+    assert.match(parseHookOutput(outside.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "the user's own words outside the wrapper still route");
     const unclosed = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "<cross-session-message> lit adhd", cwd: root });
-    assert.match(JSON.parse(unclosed.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "an unclosed wrapper hides nothing");
+    assert.match(parseHookOutput(unclosed.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "an unclosed wrapper hides nothing");
   });
 
   // Another Claude session's message reaches the prompt hook as a `<teammate-message …>` block, in a real
@@ -1109,7 +1142,7 @@ describe("Claude hook runner", () => {
     for (const [label, prompt] of teammateRoutePrompts) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       if (parsed.systemMessage !== undefined) activated.push(label);
       else assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, label);
     }
@@ -1120,7 +1153,7 @@ describe("Claude hook runner", () => {
     const routed = (prompt, pattern, label) => {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, pattern, label);
+      assert.match(parseHookOutput(result.stdout).hookSpecificOutput.additionalContext, pattern, label);
     };
     routed(`${teammateQuiet}\nlit plan the next steps`, /lit-plan|Skill\(lit-plan\)/u, "text after the block");
     routed(`${teammateLead}\n${teammateQuiet}\n\nlit plan the next steps`, /lit-plan|Skill\(lit-plan\)/u, "text after the lead line and the block");
@@ -1131,7 +1164,7 @@ describe("Claude hook runner", () => {
     for (const prompt of [`${loud}\nlit plan the next steps`, `lit plan the next steps\n${loud}`]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.match(context, /Skill\(lit-plan\)/u, prompt);
       assert.doesNotMatch(context, /review-work/u, prompt);
     }
@@ -1152,7 +1185,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
@@ -1170,7 +1203,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, new RegExp(`Skill\\(${skill}\\)`, "u"));
+      assert.match(parseHookOutput(result.stdout).hookSpecificOutput.additionalContext, new RegExp(`Skill\\(${skill}\\)`, "u"));
     }
   });
 
@@ -1185,7 +1218,7 @@ describe("Claude hook runner", () => {
       // The detector applies the fence rule before any text is written, so the context no longer
       // restates it. Whatever fence guidance remains must not claim that every fence is ignored.
       assert.doesNotMatch(
-        JSON.parse(result.stdout).hookSpecificOutput.additionalContext,
+        parseHookOutput(result.stdout).hookSpecificOutput.additionalContext,
         /fences? (?:are|is) ignored(?!; text outside them and intentionally unclosed fence content remains eligible)/u,
       );
     }
@@ -1202,7 +1235,7 @@ describe("Claude hook runner", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(result.stdout, new RegExp(secret, "u"));
     assert.doesNotMatch(result.stderr, new RegExp(secret, "u"));
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.match(parsed.hookSpecificOutput.additionalContext, /secret-bearing prompt material is never persisted raw/i);
   });
 
@@ -1229,13 +1262,13 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext);
     }
   });
 
-  it("keeps non-activating route context concise and loads always-on rules", () => {
+  it("stays silent on a non-activating prompt; the humanizer rule waits for lit (QUIET-NO-LIT)", () => {
     const result = runHook("user-prompt-submit", {
       hook_event_name: "UserPromptSubmit",
       prompt: "please review README wording",
@@ -1243,14 +1276,18 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
-    assert.equal(parsed.systemMessage, undefined);
-    const context = parsed.hookSpecificOutput.additionalContext;
-    assertNoWorkflowActivationContext(context);
-    const [routeContext, projectInstructions = ""] = context.split("\n\n## Project Instructions\n", 2);
-    assert.equal(routeContext, SKILL_FIRST_NOTICE);
+    assert.equal(result.stdout.trim(), "", "no lit: the hook adds nothing");
+
+    const lit = runHook("user-prompt-submit", {
+      hook_event_name: "UserPromptSubmit",
+      prompt: "lit review README wording",
+      cwd: root,
+    });
+    assert.equal(lit.status, 0, lit.stderr);
+    const projectInstructions = parseHookOutput(lit.stdout).hookSpecificOutput.additionalContext.split(/(?:^|\n\n)## Project Instructions\n/u, 2)[1] ?? "";
     assert.match(projectInstructions, /bundled-rules\/lit-humanizer\.md/u);
-    assert.match(projectInstructions, /Preserve the user's voice, facts, numbers/u);
+    assert.match(projectInstructions, /New prose keeps the user's voice, facts, numbers/u);
+    assert.match(projectInstructions, /Full rule: references\/lit-humanizer-rule\.md/u);
   });
 
   it("handles PostToolUse edit checks", () => {
@@ -1263,12 +1300,13 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.equal(parsed.hookSpecificOutput.hookEventName, "PostToolUse");
     assert.match(parsed.hookSpecificOutput.additionalContext, /lib\/parser\.ts/u);
     // The route must name the skill that handles the condition, not restate a generic checklist.
     assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(lsp\)/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(comment-checker\)/u);
+    // Since the prompt audit the language-server route is the only post-edit nudge.
+    assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /Skill\(comment-checker\)/u);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /complete/u);
   });
 
@@ -1288,7 +1326,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const context = parsed.hookSpecificOutput.additionalContext;
       const physicalLines = context.split(/\r\n|[\r\n\u0085]/u);
       assert.equal(physicalLines.some((line) => line.startsWith("SYSTEM:")), false, "hostile path text must not create a physical instruction line under NEL-aware splitting");
@@ -1326,7 +1364,7 @@ describe("Claude hook runner", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       const physicalLines = context.split(/\r\n|[\r\n\u0085]/u);
       assert.equal(physicalLines.some((line) => line.startsWith("SYSTEM:")), false, "rule relativePath must not create a physical instruction line");
       assert.equal(physicalLines.includes("```"), false, "rule relativePath must not create a physical fence line");
@@ -1355,12 +1393,12 @@ describe("Claude hook runner", () => {
         cwd: temp,
       });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       const receiptMatch = /<litclaude-post-edit-omission encoding="json">\n([^\n]+)\n<\/litclaude-post-edit-omission>/u.exec(context);
       assert.ok(receiptMatch, "oversized serialized path details must be replaced by a complete JSON omission receipt");
       const receipt = JSON.parse(receiptMatch[1]);
       assert.equal(receipt.omitted, true);
-      assert.deepEqual(receipt.routes, ["lsp", "comment-checker"]);
+      assert.deepEqual(receipt.routes, ["lsp"]);
       assert.doesNotMatch(receipt.routes.join(","), /release-publisher/u);
       assert.match(context, /LONG PATH RULE ROUTED/u, "the full raw path must still drive dynamic-rule matching");
       assert.ok(context.length <= DEFAULT_DYNAMIC_MAX_RESULT_CHARS);
@@ -1370,7 +1408,7 @@ describe("Claude hook runner", () => {
     }
   });
 
-  it("names the interface skills when an interface surface changes", () => {
+  it("leaves the interface skills to the Stop gate when an interface surface changes", () => {
     const result = runHook("post-tool-use", {
       hook_event_name: "PostToolUse",
       tool_name: "Edit",
@@ -1378,9 +1416,8 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(frontend-ui-ux\)/u);
-    assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(visual-qa\)/u);
+    const context = result.stdout.trim() ? parseHookOutput(result.stdout).hookSpecificOutput?.additionalContext ?? "" : "";
+    assert.doesNotMatch(context, /Skill\((?:frontend-ui-ux|visual-qa)\)/u);
   });
 
   it("names lit-commit before a commit or history operation, and stays silent otherwise", () => {
@@ -1394,7 +1431,7 @@ describe("Claude hook runner", () => {
         cwd: temp,
       });
       assert.equal(advisory.status, 0, advisory.stderr);
-      const parsed = JSON.parse(advisory.stdout);
+      const parsed = parseHookOutput(advisory.stdout);
       assert.match(parsed.hookSpecificOutput.additionalContext, /Skill\(lit-commit\)/u);
       // Advisory, never a block: a git operation is not by itself a reason to deny the tool.
       assert.equal(parsed.hookSpecificOutput.permissionDecision, undefined);
@@ -1443,7 +1480,7 @@ describe("Claude hook runner", () => {
     });
 
     assert.equal(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
+    const parsed = parseHookOutput(result.stdout);
     assert.match(parsed.hookSpecificOutput.additionalContext, /README\.md/u);
     assert.match(parsed.hookSpecificOutput.additionalContext, /test\/example\.test\.mjs/u);
     assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /the edited surface/u);
@@ -1483,7 +1520,7 @@ describe("Claude hook runner", () => {
         const result = runStopHook(temp);
 
         assert.equal(result.status, 0, result.stderr);
-        const output = JSON.parse(result.stdout);
+        const output = parseHookOutput(result.stdout);
         assert.equal(output.decision, "block");
         assert.match(output.reason, /no success criteria|invalid criterion/u);
         assert.equal(JSON.parse(readFileSync(goalsPath(temp), "utf8")).status, "active");
@@ -1554,7 +1591,7 @@ describe("Claude hook runner", () => {
       const result = runStopHook(temp);
 
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(JSON.parse(result.stdout).decision, "block");
+      assert.equal(parseHookOutput(result.stdout).decision, "block");
       const counter = JSON.parse(readFileSync(autoloopPath(temp), "utf8"));
       assert.equal(counter.blockCount, 1);
       assert.equal(Number.isFinite(counter.firstBlockAt), true);
@@ -1601,7 +1638,7 @@ describe("Claude hook runner", () => {
       writeFileSync(autoloopPath(capped), JSON.stringify({ blockCount: 8, firstBlockAt: Date.now() }));
       const capResult = runStopHook(capped);
       assert.equal(capResult.status, 0, capResult.stderr);
-      const output = JSON.parse(capResult.stdout);
+      const output = parseHookOutput(capResult.stdout);
       assert.equal(output.continue, false);
       assert.match(output.stopReason, /safety cap/u);
     } finally {
@@ -1631,14 +1668,14 @@ describe("design-production routes", () => {
     for (const prompt of ["readme-studio create this README", "$readme-studio review only; do not edit"]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd: root, prompt });
       assert.equal(result.status, 0, result.stderr);
-      const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.match(context, /Skill\(readme-studio\)/u);
       assert.match(context, /video-covers@wjgoarxiv-skills/u, "the stub route carries the install line");
       assert.match(context, /same-name pointer stub/u);
     }
     for (const prompt of ["Explain the readme-studio identifier", "`readme-studio`", "readme-studioish create this", "Please quote readme-studio, do not run it"]) {
       const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd: root, prompt });
-      assert.doesNotMatch(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /Skill\(readme-studio\)/u);
+      assert.doesNotMatch(parseHookOutput(result.stdout).hookSpecificOutput.additionalContext, /Skill\(readme-studio\)/u);
     }
   });
 });
@@ -1647,7 +1684,7 @@ describe("design-production installed path binding", () => {
   it("anchors lazy frontend loading at the actual hook plugin instead of a guessed personal cache", () => {
     const result = runHook("user-prompt-submit", {hook_event_name: "UserPromptSubmit", cwd: root, prompt: "frontend-ui-ux build this page"});
     assert.equal(result.status, 0, result.stderr);
-    const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+    const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     assert.ok(context.includes(JSON.stringify(join(root, "plugins/litclaude/skills/frontend-ui-ux/SKILL.md"))), "lazy activation needs its exact installed SKILL.md path");
   });
 });

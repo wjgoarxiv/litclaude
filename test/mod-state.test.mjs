@@ -217,9 +217,9 @@ test("the snapshot reads every LitClaude state file for this session and nothing
 test("a completed work is listed so the band can celebrate it once", () => {
   const state = boulder("s1", { status: "completed" });
   state.active_work_id = null;
-  assert.deepEqual(parseBoulder(state, "s1"), { work: null, completed: ["w1"] });
-  assert.deepEqual(parseBoulder(state, "s2"), { work: null, completed: [] });
-  assert.deepEqual(parseBoulder({ junk: true }, "s1"), { work: null, completed: [] });
+  assert.deepEqual(parseBoulder(state, "s1"), { work: null, completed: ["w1"], ended: [] });
+  assert.deepEqual(parseBoulder(state, "s2"), { work: null, completed: [], ended: [] });
+  assert.deepEqual(parseBoulder({ junk: true }, "s1"), { work: null, completed: [], ended: [] });
 });
 
 test("goal parsing tolerates junk and keeps known criterion statuses only", () => {

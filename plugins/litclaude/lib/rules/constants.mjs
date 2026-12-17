@@ -68,9 +68,6 @@ export const DEFAULT_DYNAMIC_MAX_RESULT_CHARS = 10_000;
 export const DEFAULT_POST_COMPACT_MAX_RULE_CHARS = 3_500;
 export const DEFAULT_POST_COMPACT_MAX_RESULT_CHARS = 4_000;
 
-/** How many times one session may re-inject rules after compaction. */
-export const POST_COMPACT_REINJECTION_BUDGET = 2;
-
 export const TRUNCATION_NOTICE = "\n\n[Truncated. Full rule: {path}]";
 
 export const SCANNER_EXCLUDED_DIRS = Object.freeze([

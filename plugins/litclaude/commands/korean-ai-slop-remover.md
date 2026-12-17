@@ -1,5 +1,5 @@
 ---
-description: "Compatibility redirect for the renamed lit-humanizer skill."
+description: "Redirect to lit-humanizer."
 user-invocable: false
 disable-model-invocation: true
 ---

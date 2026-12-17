@@ -488,7 +488,9 @@ const cleanupCreatedLock = async ({ target, stat, content, parentState }) => {
     if (parentState) await assertStableWriteParent(parentState);
     const current = await readExistingTarget(target);
     if (!current) return cleanupReceipt(target, "absent", false);
-    if (!sameFileSnapshot(current.stat, stat) || current.text !== content) {
+    // ctime is left out: macOS adds xattrs (com.apple.macl, provenance) to a new file, which moves only its
+    // ctime. The lock's bytes (pid and a random UUID) plus inode, birthtime, size and mtime still prove ownership.
+    if (!sameFileContentSnapshot(current.stat, stat) || current.text !== content) {
       return residue("lock changed before cleanup");
     }
     if (parentState) await assertStableWriteParent(parentState);

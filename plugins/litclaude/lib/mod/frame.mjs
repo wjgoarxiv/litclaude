@@ -7,7 +7,7 @@
 //   ╭─ [🔥 LIT] · start-work ───────────────────────────────── WORK ● ─╮
 //   │ interview ✓ ━━ plan ✓ ━━ [work 3/7] ━━ review · ── done ·  1 lane │
 //   │ └ task 3/7 ███░░░░░ · next ▸ 4. README demo        - Bash · 0:12 │
-//   │ skills [⚡ start-work] [↯ lit-plan]                               │
+//   │ skills [start-work] [lit-plan]                             │
 //   ╰─ ctx 42% ▰▰▱▱▱ · 5h 31% · 1w 12% · git main ─────────────────────╯
 //
 // The second row is the workflow map (workflow.mjs): done stages carry a check in a colour graded
@@ -18,8 +18,8 @@
 // family to place the session in, the row is the PLAN / WORK / REVIEW track instead. The third row
 // is the stage's detail and, on the right, the tool the main loop is running and for how long.
 //
-// Each bracket pair stands for the two end cells of a filled pill: the brand on a sunset from orange
-// to pink, the current stage on violet into the accent, this request's skills on the accent, all with dark text, skills from earlier requests on
+// Each bracket pair stands for the two end cells of a filled pill: the brand on Tokyo Night cyan to
+// red in tone-on-tone letters, the current stage on violet into the accent, this request's skills on the accent, those two with dark text, skills from earlier requests on
 // dark grey. Those end cells are rounded Nerd Font caps in the pill's colour, or one cell of
 // padding in that colour with basic glyphs, so a pill is as wide in either glyph set.
 //
@@ -33,12 +33,13 @@
 // and clock are ASCII.
 
 import { gauge, knownFacts } from "../rewind/gauge.mjs";
+import { PILL_STOPS, toneInk } from "./brand-ink.mjs";
 import { textWidth, truncateToWidth } from "./layout.mjs";
 import { CLUB_GLINT, CLUB_GOLD, CLUB_PILL, CLUB_STOPS, LOOKS, laneColor, lookOf } from "./looks.mjs";
 import { barCells, gradientAt, lerpColor, rainbowAt } from "./motion.mjs";
 import { glyphSet } from "./settings.mjs";
 import { SUN_W, mixed, paintScene } from "./sunset.mjs";
-import { formatDuration } from "./view.mjs";
+import { compactTokens, formatDuration } from "./view.mjs";
 
 export const PALETTE = Object.freeze({
   pink: "#ff2d95",
@@ -130,8 +131,9 @@ const pill = (body, fill, glyphs) => (glyphs.capLeft
   ? [span(glyphs.capLeft, { fg: fill }), ...body, span(glyphs.capRight, { fg: fill })]
   : [span(" ", { bg: fill }), ...body, span(" ", { bg: fill })]);
 
-// A pill graded along `stops`; `sweep` is the light passing over it, `lift` brightens it.
-const gradedPill = (text, stops, glyphs, sweep = null, lift = 0) => {
+// A pill graded along `stops`; `sweep` is the light passing over it, `lift` brightens it, and
+// `ink` gives each letter its colour from the cell's fill.
+const gradedPill = (text, stops, glyphs, sweep = null, lift = 0, ink = () => PILL.ink) => {
   const chars = [...text];
   const at = (i) => lerpColor(gradientAt(stops, chars.length < 2 ? 0 : i / (chars.length - 1)), "#ffffff", lift);
   const visible = chars.filter((ch) => ch.trim()).length;
@@ -143,12 +145,18 @@ const gradedPill = (text, stops, glyphs, sweep = null, lift = 0) => {
       k += 1;
       if (near < 0.18) fill = lerpColor(fill, "#ffffff", (1 - near / 0.18) * 0.6);
     }
-    return span(ch, { fg: PILL.ink, bg: fill, bold: true });
+    return span(ch, { fg: ink(fill, ch), bg: fill, bold: true });
   });
   return glyphs.capLeft
     ? [span(glyphs.capLeft, { fg: at(0) }), ...body, span(glyphs.capRight, { fg: at(chars.length - 1) })]
     : [span(" ", { bg: at(0) }), ...body, span(" ", { bg: at(chars.length - 1) })];
 };
+
+// The brand pill's Tokyo Night stops (the status line's), and its tone-on-tone ink: the cell's own
+// hue, deep enough for 4.5:1, a little lighter on dots.
+const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+const BRAND_STOPS = PILL_STOPS.map(hex);
+const brandInk = (fill, ch) => hex(toneInk([1, 3, 5].map((i) => Number.parseInt(fill.slice(i, i + 2), 16)), ch === "." ? 0.48 : 0.4));
 
 // The rewind look's pills: each cell a step further round the hue wheel, lightened so the dark ink
 // keeps its contrast, with each cap in the colour of the cell beside it.
@@ -258,14 +266,14 @@ const cometOn = (sample, edge, width, look = null) => {
   return u >= 0.5 ? { x: width + COMET_TAIL - (u - 0.5) * 2 * span, dir: -1 } : null;
 };
 
-// While LitClaude works the brand pill breathes from its pink toward the flame orange and back.
+// `🔥 LIT` on the Tokyo Night pill; while LitClaude works it breathes lighter and back.
 // The rewind look turns it through the rainbow instead, lightened so its dark ink stays readable;
 // YOUR TURN holds it amber, the club look gold.
 const brandSpans = (sample, glyphs, rainbow = null, look = null) => {
   const reveal = revealText("🔥 LIT", sample.pills[0]);
   if (reveal === null) return [];
   if (rainbow) return rainbowPill(reveal, rainbow, 0, glyphs);
-  if (!look) return gradedPill(reveal, SUNSET, glyphs, sample.completion?.shimmer ?? null, 0.22 * (sample.ambient?.breath ?? 0));
+  if (!look) return gradedPill(reveal, BRAND_STOPS, glyphs, sample.completion?.shimmer ?? null, 0.22 * (sample.ambient?.breath ?? 0), brandInk);
   const fill = look === "turn" ? PALETTE.amber : look === "club" ? CLUB_GOLD : sample.ambient ? lerpColor(PILL.brand, PALETTE.orange, 0.85 * sample.ambient.breath) : PILL.brand;
   return pill(litText(reveal, { fg: PILL.ink, bg: fill, bold: true }, sample.completion?.shimmer ?? null), fill, glyphs);
 };
@@ -726,7 +734,7 @@ const CHIP_TONE = Object.freeze({
   recent: () => ({ fill: PILL.muted, text: PILL.mutedText }),
 });
 
-// One chip pill: the bolt and the skill name, on the accent for this request or muted for an
+// One chip pill: the skill name, on the accent for this request or muted for an
 // earlier one. A chip that just arrived carries full motion's light along its name, or fills up
 // from the muted pill under subtle; a chip changing state crossfades its colours.
 const chipSpans = (chip, timed, glyphs, accent, sweep = null) => {
@@ -738,13 +746,9 @@ const chipSpans = (chip, timed, glyphs, accent, sweep = null) => {
   const text = lerpColor(CHIP_TONE[from](accent).text, CHIP_TONE[to](accent).text, mix);
   if (arrive < 1 && (timed?.shimmer === null || timed?.shimmer === undefined)) fill = lerpColor(PILL.muted, fill, arrive);
   const bold = to === "current";
-  return pill([
-    span(`${to === "current" ? glyphs.bolt : glyphs.recentBolt} `, { fg: text, bg: fill }),
-    ...litText(chip.id, { fg: text, bg: fill, bold }, timed?.shimmer ?? (to === "current" && arrive >= 1 ? sweep : null)),
-  ], fill, glyphs);
+  return pill(litText(chip.id, { fg: text, bg: fill, bold }, timed?.shimmer ?? (to === "current" && arrive >= 1 ? sweep : null)), fill, glyphs);
 };
 
-const SUNSET = ["#ffa033", "#ff6a55", "#ff3388"];
 const mutedPill = (text, glyphs) => pill([span(text, { fg: PALETTE.dim, bg: PILL.muted })], PILL.muted, glyphs);
 
 // After a break the idle card offers the cross-session brief, in the longest form that fits.
@@ -785,7 +789,7 @@ const chipsRow = (model, sample, { inner, glyphs, accent, rainbow }) => {
   for (const chip of chips) {
     // While LitClaude works the light that crosses the active phase crosses this request's chips too.
     const entry = rainbow && lookOf(chip.id) === "rewind"
-      ? rainbowPill(`${chip.state === "current" ? glyphs.bolt : glyphs.recentBolt} ${chip.id}`, rainbow, 0.5, glyphs)
+      ? rainbowPill(chip.id, rainbow, 0.5, glyphs)
       : chipSpans(chip, sample.chips?.[chip.id], glyphs, accent, model.idle ? null : sample.ambient?.sweep ?? null);
     const gap = row.length ? [span(" ")] : [];
     const rest = chips.length - shown - 1;
@@ -872,7 +876,16 @@ const bottomEdge = (model, sample, { width, glyphs, accent, edge, look, paint, r
     }
     segments.push(segment("ctxbar", 2, cells, " "));
   }
-  rates.forEach((rate, index) => segments.push(segment(`rate-${rate.label}`, 3 + index * 0.5, [span(`${rate.label} `, { fg: PALETTE.dim }), span(`${rate.percent}%`, { fg: levelColor(rate.percent) })], " · ")));
+  // This turn's weight: the tokens the main loop's requests added and the share the cache served. A narrow card
+  // drops it right after the branch.
+  const weight = model.figures.weight;
+  if (weight) {
+    segments.push(segment("weight", 3.8, [span("turn ", { fg: PALETTE.dim }), span(`+${compactTokens(weight.added)}`, { fg: accent }), span(" · cache ", { fg: PALETTE.dim }), span(`${weight.hit}%`, { fg: accent })], " · "));
+  }
+  // Each window leads with a quarter ring of its share used; the ring changes only with its ASCII
+  // percent beside it, so the row repaints.
+  const ring = (percent) => "◔◑◕●"[Math.min(3, Math.max(0, Math.ceil(percent / 25) - 1))];
+  rates.forEach((rate, index) => segments.push(segment(`rate-${rate.label}`, 3 + index * 0.5, [span(`${ring(rate.percent)} `, { fg: levelColor(rate.percent) }), span(`${rate.label} `, { fg: PALETTE.dim }), span(`${rate.percent}%`, { fg: levelColor(rate.percent) })], " · ")));
   if (git) segments.push(segment("git", 4, [span(`${glyphs.branch} `, { fg: PALETTE.dim }), span(git, { fg: accent })], " · "));
   const room = width - textWidth("╰─ ") - 1 - 1 - textWidth("─╯");
   let kept = fitJoined(segments, room);
@@ -983,7 +996,7 @@ export const composeBand = (model, sample, { columns, glyphs: glyphMode = "basic
       const dx = i - (sunAt + 1.5 + SUN_W / 2);
       const near = Math.max(0, 1 - Math.abs(dx) / 26);
       const ring = 0.5 + 0.5 * Math.sin(Math.abs(dx) * 0.55 - (t ?? 0) * 2.6);
-      hue = mixed(hue, near > 0.6 ? "#ffd24a" : "#ff8f3c", Math.min(1, near * (0.45 + 0.85 * ring)));
+      hue = mixed(hue, near > 0.6 ? "#7dcfff" : "#7aa2f7", Math.min(1, near * (0.45 + 0.85 * ring)));
     }
     return model.idle ? mixed(hue, PALETTE.faint, 0.45) : hue;
   };

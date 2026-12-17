@@ -145,10 +145,11 @@ export const staticRulesBlock = ({
   sessionId,
   platform,
   createFallbackState = true,
+  litSession = true,
 } = {}) => {
   try {
     const projectRoot = resolveProjectRoot(cwd ?? process.cwd());
-    const candidates = findRuleCandidates({ projectRoot, targetFile: null, homeDir, pluginRoot, skipUserHome, platform });
+    const candidates = findRuleCandidates({ projectRoot, targetFile: null, homeDir, pluginRoot, skipUserHome, platform, litSession });
     const rules = loadCandidates(candidates).filter(isStaticRule);
     if (rules.length === 0) return "";
 

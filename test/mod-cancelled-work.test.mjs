@@ -8,9 +8,10 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { composeBand, rowText } from "../plugins/litclaude/lib/mod/frame.mjs";
-import { parseWorkflowStack, readLitSnapshot, settledPlansOf } from "../plugins/litclaude/lib/mod/state.mjs";
+import { parseBoulder, parseWorkflowStack, readLitSnapshot, settledPlansOf } from "../plugins/litclaude/lib/mod/state.mjs";
 import { settledSample } from "../plugins/litclaude/lib/mod/timeline.mjs";
-import { buildBandModel } from "../plugins/litclaude/lib/mod/view.mjs";
+import { buildBandModel, detectCompletion } from "../plugins/litclaude/lib/mod/view.mjs";
+import { buildWorkflow } from "../plugins/litclaude/lib/mod/workflow.mjs";
 
 const NOW = 10_000_000;
 const SID = "11111111-aaaa-bbbb-cccc-000000000001";
@@ -71,6 +72,26 @@ test("control: the same frame still runs while its work is active, or unknown to
     const rows = cardRows(snapshotOf(settled));
     assert.match(rows.join("\n"), /● start-work · w2B:p61 +work +\[▉▉▉▉░░░░░░\] 5\/11 running/u, rows.join("\n"));
   }
+});
+
+// Backlog 9.186 (c), thin-shell row 7: a zero-touch run that wrapped up ends with status `ended`; the next prompt's
+// card still drew `work 2/3` as the session's live stage.
+test("an ended run settles its plan and leaves this session's map off the work stage", () => {
+  assert.deepEqual(settledPlansOf(boulder([["w1", "ended", PLAN]])), ["2026-11-01-litclaude-lit-lanes.md"]);
+  const own = { ...startWork(), role: "spine", n: 2, total: 3 };
+  const stack = parseWorkflowStack({ version: 1, sessionId: SID, frames: [own], history: [] }, SID);
+  const state = { ...boulder([["w1", "ended", PLAN]]) };
+  state.works.w1.root_session_id = SID;
+  state.works.w1.session_ids = [SID];
+  const { work, ended } = parseBoulder(state, SID);
+  assert.equal(work, null);
+  assert.deepEqual(ended, ["w1"]);
+  const snapshot = (endedWorkIds) => ({ ...idle(), endedWorkIds, settledPlans: [], workflow: { sessionId: SID, stack, record: stack.record, others: [], liveness: {} } });
+  const map = (endedWorkIds) => buildWorkflow({ snapshot: snapshot(endedWorkIds), now: NOW });
+  assert.equal(map([]).stages[map([]).current]?.id, "work", "control: before the end the run is the live stage");
+  const after = map(ended);
+  assert.notEqual(after.stages[after.current]?.id, "work", JSON.stringify(after));
+  assert.equal(detectCompletion({ work: { id: "w1", total: 3, checked: 2 } }, { ...idle(), endedWorkIds: ["w1"], work: null }), null, "an ended run is not a completion");
 });
 
 test("readLitSnapshot reads boulder.json and hands the card the settled plans", async () => {

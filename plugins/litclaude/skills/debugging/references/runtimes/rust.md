@@ -218,16 +218,13 @@ Now `rust-gdb ./target/release/my_binary` works on release builds. This is requi
 ```bash
 # Revert dbg! macro additions
 git diff | grep -E 'dbg!\('
-# For any file with dbg! additions:
-git checkout <file>
+# Delete the dbg! calls you added with an edit (never check out the whole file)
 
 # Unset env vars
 unset RUST_LOG RUST_BACKTRACE
 
-# Kill any rust-gdb/lldb sessions
-pkill -f 'rust-gdb' || true
-pkill -f 'rust-lldb' || true
-pkill -f '^lldb ' || true
+# Stop the rust-gdb/lldb sessions you started (others may be the user's)
+kill <PID in the journal>
 
 # tokio-console binds 6669 by default
 lsof -iTCP:6669 -sTCP:LISTEN -nP 2>/dev/null

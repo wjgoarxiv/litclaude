@@ -442,6 +442,15 @@ describe("rules engine — bundled rules", () => {
     assert.doesNotMatch(elsewhere, /Git Bash/u);
     assert.match(elsewhere, /LitClaude pre-write guard/u, "the always-on humanizer rule is available on every platform");
   });
+
+  it("QUIET-NO-LIT S3: leaves the humanizer rule out of a session without lit, and keeps the platform rule", () => {
+    const root = makeTemp();
+    writeFileSync(join(root, "package.json"), "{}");
+    const quiet = staticRulesBlock({ cwd: root, skipUserHome: true, pluginRoot, platform: "win32", litSession: false });
+    assert.doesNotMatch(quiet, /LitClaude pre-write guard/u);
+    assert.match(quiet, /Git Bash/u, "a platform rule is not a lit suggestion");
+    assert.equal(staticRulesBlock({ cwd: root, skipUserHome: true, pluginRoot, platform: "linux", litSession: false }), "");
+  });
 });
 
 describe("rules engine — safety", () => {

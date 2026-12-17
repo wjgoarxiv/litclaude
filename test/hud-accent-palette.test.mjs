@@ -74,3 +74,29 @@ test("LitClaude HUD keeps appearance separate from capability depth and preserve
   assert.match(litBrandPrefix(packageJson.version, { depth: "truecolor", appearance: "unknown" }), /^\x1b\[0m\[/u);
   assert.match(litBrandPrefix(packageJson.version, { depth: "truecolor", appearance: "dark" }), /^\x1b\[0m\x1b\[1m/u);
 });
+
+const luminance = (rgb) => {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+};
+
+test("the truecolor brand pill runs the Tokyo Night stops and every letter reads at 4.5:1 or better", () => {
+  for (const roundCaps of [false, true]) {
+    const pill = litBrandPrefix("1.1.0", { depth: "truecolor", roundCaps });
+    const cells = [...pill.matchAll(/\x1b\[38;2;(\d+);(\d+);(\d+)m\x1b\[48;2;(\d+);(\d+);(\d+)m([^\x1b])/gu)]
+      .map((m) => ({ ink: m.slice(1, 4).map(Number), bg: m.slice(4, 7).map(Number), ch: m[7] }));
+    const letters = cells.filter((cell) => cell.ch.trim() && cell.ch !== "🔥");
+    assert.equal(letters.map((cell) => cell.ch).join(""), "LITv1.1.0", "the label letters each sit on their own cell");
+    for (const cell of letters) {
+      assert.ok(contrast(cell.ink, cell.bg) >= 4.5, `${cell.ch}: ${contrast(cell.ink, cell.bg).toFixed(2)}:1`);
+    }
+    if (!roundCaps) {
+      assert.deepEqual(cells[0].bg, [125, 207, 255], "starts at #7dcfff");
+      assert.deepEqual(cells.at(-1).bg, [247, 118, 142], "ends at #f7768e");
+    }
+  }
+});

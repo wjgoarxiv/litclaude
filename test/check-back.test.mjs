@@ -16,6 +16,8 @@ const fixture = (t) => {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const project = join(base, "project");
   mkdirSync(join(project, "plans"), { recursive: true });
+  mkdirSync(join(base, "lit-home"), { recursive: true });
+  writeFileSync(join(base, "lit-home", "config.json"), JSON.stringify({ autonomy: "ask" }));
   const env = {
     ...process.env,
     HOME: join(base, "home"),
@@ -59,6 +61,17 @@ const tool = (f, name, toolInput = {}, session, event = "pre-tool-use") => run(f
 const denied = (output) => output?.hookSpecificOutput?.permissionDecision === "deny";
 
 describe("check-back follow-up", () => {
+  it("does not call a plan finished when every open row waits on the user", (t) => {
+    const f = fixture(t);
+    plan(f, ["- [x] 1. First", "- [ ] 2. Second BLOCKED: needs a key"]);
+    const path = join(f.project, "plans", "p.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("- [ ] F1. Final check", "- [ ] F1. Final check BLOCKED: after row 2"));
+    const text = report(checkBack(f));
+    assert.match(text, /1 of 3 rows done/u);
+    assert.doesNotMatch(text, /Every row is ticked/u);
+    assert.match(text, /Every open row waits on the user/u);
+  });
+
   it("is enrolled: a guard for the network and schedule tools, and an offer in lit-loop and litgoal", () => {
     const groups = JSON.parse(readFileSync(join(pluginRoot, "hooks", "hooks.json"), "utf8")).hooks.PreToolUse;
     const guard = groups.find((group) => group.hooks[0].command.endsWith("check-back-guard"));

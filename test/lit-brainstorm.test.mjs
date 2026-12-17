@@ -13,6 +13,10 @@ import { buildPlanSkeleton } from "../scripts/scaffold-plan.mjs";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(root, "plugins", "litclaude");
 const hookPath = join(pluginRoot, "bin", "litclaude-hook.js");
@@ -57,7 +61,7 @@ const runHook = (prompt, cwd = projectCwd()) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd }),
   });
   assert.equal(result.status, 0, result.stderr);
-  const parsed = JSON.parse(result.stdout);
+  const parsed = parseHookOutput(result.stdout);
   return { context: parsed.hookSpecificOutput.additionalContext, message: stripAnsi(parsed.systemMessage ?? "") };
 };
 
@@ -171,7 +175,7 @@ describe("lit-brainstorm routing", () => {
         input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd, session_id: sid }),
       });
       assert.equal(result.status, 0, result.stderr);
-      return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+      return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
     };
     assert.match(send("lit brainstorm a name for my app"), /Load this exact installed entrypoint/u);
     const repeat = send("lit brainstorm more with a playful tone");
@@ -252,7 +256,8 @@ describe("lit-brainstorm skill depth", () => {
   it("ships a command that loads the skill and keeps the contract shape", () => {
     const command = readFileSync(join(pluginRoot, "commands", "lit-brainstorm.md"), "utf8");
     assert.match(command, /^---\n[\s\S]*description:[\s\S]*---\n/u);
-    assert.match(command, /## #contract\.activation/u);
+    assert.match(command, /^## Boundaries$/mu);
+    assert.doesNotMatch(command, /#contract\./u);
     assert.match(command, /Use the `lit-brainstorm` skill/u);
     assert.doesNotMatch(command, /\$ARGUMENTS/u);
   });

@@ -9,15 +9,15 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 // Captures of LitClaude's own installer, doctor command, session hook, prompt hook and status line.
 const screens = {
-  "activation.webp": "65b9621b97ea3bbca401f235e67a654f91e2dd53f7424aa0fa841d4e4d8773a9",
-  "doctor-dark.webp": "def7d693c41746accacd706cf6ec738da7ffc49dec4afd4cf201e3e83fc82eab",
-  "doctor-light.webp": "074d23929df9cc8bbf40d0681946fc85dfe63a6dfc299750ed9fac3427b2eb1f",
-  "install-colour.webp": "b280dea5dce21a2ec8ea8d4f6946ad269d61b14aab600f33bcf5e7e19f37dc08",
-  "install-done-dark.webp": "3889abc85da12735fe0769ba0208cff9591ec668208aa0bf3876ada28a53c726",
-  "install-done-light.webp": "d40b08d4e211b9a8f55ef68f358a2424c6f1f23ac112b55329045bcdeab418f8",
-  "install-yes-no.webp": "ff86e77bbc512e632896a74ec7e6f3384ebc7250e922abc975d62351c84e8da9",
-  "session-start-dark.webp": "90a2a7fc14b008148a5bb5560710b05ff54bab318ee6ffadce928d1bb1957756",
-  "session-start-light.webp": "7b93d6721f9fbbf155b218872ca9506e901a08941d50aed5ad5e09394ed40bf8",
+  "activation.webp": "d0621f5169787bad4c86998b8e2035e70af556fd3c924cd129daedf254e489f3",
+  "doctor-dark.webp": "0a4403add923b1f5633fdf19c2bd040b124e04b1601c46a1bfa97aea5cd1f706",
+  "doctor-light.webp": "cd19694ad50b95a5740747f525592b6f65ca6da24156680a1bba8a7a62488428",
+  "install-colour.webp": "ea686e4d8d5fcc65d6f30da8afb0225f9f9c0bd259192d5c343d22c1ee4058dd",
+  "install-done-dark.webp": "834b375543985ef90f056c62959f95602b46fe8006bfa2b5e8c2236003566cac",
+  "install-done-light.webp": "72d38888f1e81f26c2c5a9ad1c99848abf6d7cc1538458e83fe7b125d4b0bb75",
+  "install-yes-no.webp": "31e2df57a22387e1e89df5b2087f777b4b2f862a043babf1cc4d50f4408710b3",
+  "session-start-dark.webp": "f156b3e9daee167680d82147aa7b256f5fa2c28ff097af6425b9a96ada4a88fe",
+  "session-start-light.webp": "91af08d45a9c3abfc6c61c0e27e33259eda7ce895d98e0393ae77cae68247861",
 };
 const MAX_SCREEN_BYTES = 71_680;
 
@@ -27,7 +27,7 @@ const quotes = {
   "install-yes-no": ["LIT 3/5", "Icon font [y/N]", "No (default)", "Enter = No"],
   "install-done": ["LitClaude X.Y.Z is installed", "Install steps 5 of 5 checked", "LitClaude status line, cyan", "launch with: claude"],
   "session-start": ["litclaude vX.Y.Z"],
-  activation: ["LIT IGNITED · lit-loop", "O5.5 │ ctx [▊░░] 23%/200k", "└─ lit"],
+  activation: ["LIT IGNITED · lit-loop", "O4.7 [high] │ ctx", "42%/200k", "└─ lit"],
   doctor: ["PERMISSION_MODE: safe", "HUD_STATUSLINE_PASS", "DOCTOR_PASS"],
 };
 const themedNames = ["install-done", "session-start", "doctor"];
@@ -116,15 +116,15 @@ test("the README demo loops are animated WebP files that stay out of the package
 
 // The LIT card in its four states, drawn by the card's own renderer; both READMEs show them.
 const cardShots = {
-  "idle.webp": "af1b7d8379e6feba6d807f8972cff791c51e51f6b49c7527e83bb4cfa39a5856",
-  "working.webp": "10ca5f46a371137ca2077551e98f25b4f285f5002502af9571f54e21ffa48afb",
-  "threads.webp": "dc7421ec61b437ad3908e4f472af622c334758647409bbc7c9d1ac7ed0a2eac4",
-  "after.webp": "b8d57e98572bff3b4445012daced1b4f8a61c54e56309f698c5601ed816c2495",
+  "idle.webp": "52d9cc243ab509260019e14ac77a6f582fa30409d489dd1c4eb290a03e036726",
+  "working.webp": "6fd832470ae0e2029378d70e15ab25c7b0418486a6b7edd01bc3d54dd1ac407c",
+  "threads.webp": "bf77e2622730a37bb433276d51bbbdad9d005f3b511f6935bca3f1bf8ebcf83e",
+  "after.webp": "a730b80d9d1fc92e9e327bd462495a2705bb7abef19a189d35824c6fc49b3eb1",
 };
 const cardQuotes = {
   idle: ["LIT · ready", "type lit &lt;task&gt; to start one", "1w"],
   working: ["LIT · start-work", "WORK ●", "work 1/2", "task 1/2", "thinking", "1w"],
-  threads: ["lit-loop || > start-work", "2/5 paused", "└─ ● start-work", "┬ 3 lanes · 1 task in parallel", "+1 more", "lit continue"],
+  threads: ["lit-loop || > start-work", "|| GREEN 2/5", "└─ ! start-work", "┬ 3 lanes in parallel", "+1 more", "back: lit continue"],
   after: ["idle", "review-work", "done", "complete", "1w"],
 };
 

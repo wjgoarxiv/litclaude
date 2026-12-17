@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -9,7 +9,8 @@ import { SKILL_FIRST_NOTICE, SUGGESTION_NOTICE } from "./helpers/hook-context.mj
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
-const NO_ACTIVATION = "LitClaude prompt hook checked: no workflow activation.";
+// Host-only text gets no context at all; so does the user's own text when no suggestion rule fires.
+const NO_ACTIVATION = "";
 
 // A throwaway project and home, so the result never depends on this machine's own Claude Code folders.
 const sandbox = mkdtempSync(join(tmpdir(), "litclaude-host-quiet-"));
@@ -28,9 +29,10 @@ const promptContext = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: project }),
   });
   assert.equal(result.status, 0, result.stderr);
+  if (result.stdout.trim().length === 0) return "";
   const parsed = JSON.parse(result.stdout);
   assert.equal(parsed.systemMessage, undefined, prompt);
-  return parsed.hookSpecificOutput.additionalContext.split("\n\n## Project Instructions\n", 1)[0];
+  return (parsed.hookSpecificOutput?.additionalContext ?? "").split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
 };
 
 const taskNotification = (result) => `<task-notification> <task-id>a1cef978f194f54e2</task-id> <status>completed</status> <summary>Agent finished</summary> <result>${result}</result> </task-notification>`;
@@ -62,6 +64,9 @@ describe("a prompt that is only host text gets no suggestion and no catalog", ()
   });
 
   it("text that fires a suggestion rule keeps its candidates beside a notification", () => {
+    // Without `lit` only installed extras are offered (QUIET-NO-LIT S1), so install the figures extension here.
+    mkdirSync(join(sandbox, ".claude", "plugins"), { recursive: true });
+    writeFileSync(join(sandbox, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "figures@wjgoarxiv-skills": [{ scope: "user" }] } }));
     const context = promptContext(`${taskNotification("done")}\ndraw an architecture diagram of our services and make a kinetic typography video of the launch quote`);
     assert.match(context, SUGGESTION_NOTICE);
     assert.match(context, /lit-diagram-drawer/u);

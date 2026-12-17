@@ -30,6 +30,7 @@ describe("the goal question never replaces the work of a one-shot run", () => {
   it("with no test command the hook tells the model to finish the work before it ends the reply on the question", () => {
     const context = loopContext("no-check", "lit loop add a divide function to calc.js");
     assert.match(context, /goal-propose\.mjs" --loop --check/u, "the model is the one to ask here");
+    assert.match(context, /a check the project already has proves the objective \(never write one for this\)/u, "no check is invented to set a goal");
     assert.match(context, /once the work is done in this turn \(the question never replaces it\), end your reply once with what it prints: the question, then its answer guide/u);
     assert.doesNotMatch(context, /\(after the RED test\), run [^;]*? and end your reply once/u, "no instruction ends the turn at the RED step");
   });

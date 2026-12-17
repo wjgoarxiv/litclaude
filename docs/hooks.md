@@ -106,7 +106,7 @@ becomes instructions for the compaction summary.
 | Event | Runner | Purpose |
 | --- | --- | --- |
 | `SessionStart` | `plugins/litclaude/bin/litclaude-hook.js session-start` | Runs the bounded foreground automatic-update barrier on a fresh session (or starts the detached version-cache refresh when the cache is stale), discovers repo-local rule files, names the newest valid `plans/<slug>.md`, and on `source: compact` spends one of two durable re-injection reservations at reduced caps and, with automatic handoff on, reloads the fresh handoff once. |
-| `UserPromptSubmit` | `plugins/litclaude/bin/litclaude-hook.js user-prompt-submit` | Detects prompt routes and injects workflow context; independently delivers static rules not already recorded for this session; answers the exact prompts `lit-handoff auto on <percent>`, `lit-handoff auto off` and `lit-handoff auto status` by changing or reporting the automatic handoff setting; answers a whole-prompt `lit invite [@<github-id>]` itself and blocks the turn (see [Invite](#invite-lit-invite)). |
+| `UserPromptSubmit` | `plugins/litclaude/bin/litclaude-hook.js user-prompt-submit` | Detects prompt routes and injects workflow context; independently delivers static rules not already recorded for this session; answers the exact prompts `lit-handoff auto on <percent>`, `lit-handoff auto off` and `lit-handoff auto status` by changing or reporting the automatic handoff setting; answers a whole-prompt `lit invite [@<github-id>]` itself and blocks the turn (see [Invite](#invite-lit-invite)); turns a whole-prompt `lit prune` into one report-only turn over a read-only report (see [Prune](#prune-lit-prune)). |
 | `PreToolUse` | `plugins/litclaude/bin/litclaude-guard.js pre-tool-use` | Enforces semantic action/root grants before Write, Edit, MultiEdit, NotebookEdit, Bash, Agent, and bounded read tools execute; denies supported reader-facing text writes with a humanizer block-tier finding. |
 | `PostToolUse` | `plugins/litclaude/bin/litclaude-hook.js post-tool-use` | Moves the LIT card's stage record on from what the tool did (plan saved, task checked, lit-loop step, a reviewer's verdict from an `Agent` result). Names the post-edit checks the edit actually earned, injects any glob-scoped rule matching the edited paths, and checks successfully created DOCX/PPTX/PDF files for humanizer findings, including paths reported by Bash output. |
 | `PostToolUseFailure` | `plugins/litclaude/bin/litclaude-hook.js post-tool-use-failure` | For a Bash command that exits non-zero, such as a bare failing `npm test`, moves the LIT card's lit-loop map from what the command wrote and from its failing test run, which never counts as VERIFY. Nothing else runs on a failed tool. |
@@ -271,7 +271,7 @@ nothing and says so.
 The pieces, in the order they run:
 
 1. The status line (`plugins/litclaude/bin/litclaude-hud.js`) writes the session's
-   `context_window.used_percentage` and window size to
+   `context_window.used_percentage` and the window it counts against to
    `.litclaude/auto-handoff/context-<session>.json` after each refresh, only while the feature is on.
    It shows `handoff@<percent>%`, or `handoff ⚠` when the setting was asked for but is invalid.
 2. The `Stop` hook runs this check after every other gate allowed the stop, and never when
@@ -283,8 +283,14 @@ The pieces, in the order they run:
    because it is marked `disable-model-invocation: true`), to write the line
    `Auto-handoff id: <id>` into the handoff file, and to end with the single line
    `Handoff saved. Run /compact now.` (with the compaction switch on, the self-starting line
-   `Handoff saved. Compaction starts by itself when this session is idle; /compact still works by hand.`
-   instead). A reading below the chosen percent re-arms the crossing,
+   `Handoff saved. Compaction starts by itself once this session is idle and no subagent is running; /compact still works by hand.`
+   instead), then not to start any other work. While a start-work run or an active lit-loop (litgoal) goal of
+   the session is still going, the directive never says to stop the work: with the switch on it ends the turn on
+   `Handoff saved. Compaction starts by itself once this session is idle and no subagent is running, then the run resumes from the handoff; /compact still works by hand.`
+   and leaves the next row to the resume turn of step 3; with the switch off it writes
+   `Handoff saved; carrying on with the run. /compact works by hand, and the handoff is reloaded after any compaction.`
+   and continues the current row. The start-work continuation runs before this check, so the handoff only takes a
+   stop the run itself let through. A reading below the chosen percent re-arms the crossing,
    so the next rise past it fires again.
 3. A hook cannot start a compaction. By default the user runs `/compact`; with the compaction
    switch on, the LitClaude mod (`hooks/lit-mod.mjs`) does it: at its idle tick (1.5 seconds after a
@@ -292,10 +298,17 @@ The pieces, in the order they run:
    `compact-<session>.json` and the handoff file, and `compactStep` (`lib/mod/compact.mjs`) answers
    `fire`, `hold:<reason>` or `spent`. It fires only when the switch is on, this session's crossing is
    pending, no record exists for the crossing's id yet, a `.handoff/HANDOFF.md` or `HANDOFF.md` that
-   carries the crossing's id and is newer than the crossing exists, no turn is running and no start-work
-   run or subagent lane is active. It writes `{ nonce, state: "fired" }` to `compact-<session>.json`
+   carries the crossing's id and is newer than the crossing exists, no turn is running and no subagent is
+   running (an idle teammate does not count; a start-work run by itself never holds it). Held for running
+   subagents, it toasts once per crossing `Handoff saved. Compaction waits until the 2 running subagents finish;
+   /compact works by hand.` with the real count. It writes `{ nonce, state: "fired" }` to `compact-<session>.json`
    first, then calls the host's `$.session.compact({ instructions })` once, the instructions being one
-   sentence that names the handoff file. A resolved call records `compacted` and toasts one line; a
+   sentence that names the handoff file. A resolved call records `compacted` (with `resume`) and toasts one line.
+   When a start-work run of the session is active and not waiting on the user, or a lit-loop goal is active, the
+   mod then calls `$.prompt.submit({ text })` once, the text being `resumePrompt` (read the handoff, continue the
+   current row): Claude Code starts that turn once the session is idle, so the run goes on with no keystroke. The
+   record already names the crossing, so the resume turn's own idle never resumes again; a refused prompt toasts
+   one line saying to type `continue`. Without an active run or goal nothing is submitted. A
    `{ skip }` answer records `skipped` with its reason, and a rejection (the host refuses the call in a
    headless `-p` session, or while a turn runs; an older host has no such call) records `failed` with
    the first line of the message. Those two show the reminder line once, and a crossing with a record is
@@ -303,13 +316,16 @@ The pieces, in the order they run:
    somewhere the walk does not look, or never wrote it), while a turn or a lane is still running,
    or once the crossing is more than six hours old, nothing happens: no call, no record and no toast,
    and the closing line's `/compact` is the only prompt. Everything stays best effort: the Stop hook's directive then names the compaction
-   in its closing line (`Handoff saved. Compaction starts by itself when this session is idle;
-   /compact still works by hand.`) and the reload in step 4 is the same either way. Without the
+   in its closing line (`Handoff saved. Compaction starts by itself once this session is idle and no
+   subagent is running; /compact still works by hand.`) and the reload in step 4 is the same either way.
+   The doctor's `Auto-handoff resume:` line says where no resume can happen: a headless `-p` session (Claude
+   Code refuses the compaction call there) and a Claude Code without mods or `$.prompt.submit`. Without the
    switch, Claude Code can still compact on its own: its `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` variable (1 to 100)
    lowers the percent of the auto-compact window at which it does, and
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (100000 to 1000000) sets that window. The doctor warns when
-   the override is at or below the chosen percent, and notes that the status line percent stops
-   matching the compaction point once the window variable is set.
+   the override is at or below the chosen percent. Claude Code 2.1.336 and later count the percent against the
+   auto-compact window, and so does the percent chosen here: at 39% with a 400k window the handoff fires near 156k
+   tokens. The status line names that window after the percent (`72%/400k`).
 4. On `SessionStart` with `source: compact`, the hook reloads the handoff once for the session
    that fired. It looks for `.handoff/HANDOFF.md` and `HANDOFF.md` from the session's
    working directory up to the project state root, and accepts a regular, non-symlink file of at
@@ -390,13 +406,13 @@ status line read as one family:
 ╭─ [🔥 LIT] · start-work ───────────────────────────────── WORK ● ─╮
 │ interview ✓ ━━ plan ✓ ━━ [work 3/7] ━━ review · ── done ·  1 lane │
 │ └ task 3/7 ███░░░░░ · next ▸ 4. README demo        - Bash · 0:12 │
-│ skills [⚡ start-work] [↯ lit-plan]                               │
+│ skills [start-work] [lit-plan]                                    │
 ╰─ ctx 42% ▰▰▱▱▱ · 5h 31% · 1w 12% · git main ─────────────────────╯
 ```
 
 The brackets stand for the ends of filled pills: rounded caps where the terminal can draw
 them, with the context gauge rounded in the same five cells, and one cell of the pill's colour with `basic`. The gauge moves
-at every percent: the cell being filled brightens toward its colour, and between the round caps it also fills in eighths of a cell. The brand is a pill from orange to pink, the
+at every percent: the cell being filled brightens toward its colour, and between the round caps it also fills in eighths of a cell. The brand is a Tokyo Night pill from cyan to red with tone-on-tone letters, and the card shows no version; the
 current stage runs from violet to the accent, the skills of this request are pills on the accent with dark text, and skills from earlier
 requests are muted grey pills.
 
@@ -538,7 +554,7 @@ Motion: entrances pop in 60 ms apart with a slight overshoot (160 ms each), fill
 changes ease in and out (300 ms and 140 ms), notices slide in over 220 ms and leave over 150 ms,
 a chip's arrival light runs 400 ms (a plain fade under `subtle`, nothing under `off`), and the
 finish lasts at most 1.2 s. While LitClaude is at work the card keeps moving so you can tell it
-is active at a glance: the LIT pill, a sunset from orange to pink, breathes brighter every 2.4 s, a light sweeps
+is active at a glance: the LIT pill, in the Tokyo Night colours from cyan to red, breathes brighter every 2.4 s, a light sweeps
 across the current stage and this request's skill chips every 1.8 s, a bright head runs the rail
 leaving the current stage every 1.4 s, the count bar's head shimmers, and a comet runs along the
 top rule and back along the bottom one every 2.6 s. Under `subtle` only the breathing stays; under `off` nothing moves. An
@@ -593,7 +609,7 @@ Uninstall removes only the defaults it wrote that are still unchanged.
 | `motion` | `full`, `subtle` (no overshoot, shimmer, embers, sweep or comet, shorter; the LIT pill still breathes during work and the sunset holds still), `off` (final frames only) | `full` |
 | `glyphs` | `auto` (Nerd glyphs when the icon font is installed; otherwise the basic symbols, with round pills where the terminal draws the caps: Windows Terminal 1.21 or later, VS Code, WezTerm, Ghostty, kitty, or any other terminal outside SSH with a Nerd Font installed), `round` (round pills everywhere, SSH included, with the Nerd glyphs when the icon font is installed), `nerd`, or `square` (also spelled `basic`). `install` and `update` save this option with `--glyphs auto\|round\|square` | `auto` |
 | `band` | `always` (the whole session, idle included), `auto` (only while work is active or a skill of this request is lit), `off` | `always` |
-| `notify` | `off`, `finish` (a notification through your own notification channel, `$.ui.notify`, when LIT work completes or a LIT turn longer than three minutes ends), `finish+sound` (the same; a sound is added once LitClaude ships one, and none ships yet) | `off` |
+| `notify` | `off`, `finish` (a notification through your own notification channel, `$.ui.notify`, when LIT work completes, a LIT turn longer than three minutes ends, or LIT work waits on you: a LIT turn that ends on a question or BLOCKED, or a start-work run left with only parked steps) | `off` |
 | `club` | `on` (the idle card wears the club look once `lit invite` recorded an inviter), `off` (the plain ready card, byte for byte) | `on` |
 | `look` | `on` (the Ignition look in the desktop and mobile apps, with a moving backdrop), `still` (the same look, one still frame), `off` (the app's own look) | `on` |
 
@@ -629,7 +645,7 @@ times a second; with `motion` off or reduced motion each look is one still frame
 drawing shows the labels of these looks and its own sunset (`svg-sunset.mjs`), not the lane
 segments or the embers.
 
-The icons on `nerd` (the rounded pill caps U+E0B6 and U+E0B4, the chip bolt and the branch mark)
+The icons on `nerd` (the rounded pill caps U+E0B6 and U+E0B4 and the branch mark)
 come from a Nerd Font. `litclaude-ai install
 --icon-font`, or a Yes to the install question (default No), adds the symbols-only Nerd Font,
 Symbols Nerd Font Mono (MIT), to the per-user font folder (`~/Library/Fonts` on macOS,
@@ -667,7 +683,9 @@ counter and ledger, the lit-plan and interface-probe turn records, the auto-hand
 settings and session record, and `invite.json` under `LITCLAUDE_HOME` (else `~/.litclaude`) while
 the `club` option is on. Each file must be a regular file under its size cap that resolves
 exactly where its path says, so a symlinked file or state folder is skipped. It writes nothing,
-starts no process, uses no network and calls no model. Its pure parts live in
+starts no process, uses no network and calls no model, apart from the native goal's records and `/goal`, and the
+opt-in compaction's record, its one `$.session.compact` call and its one resume prompt (see automatic handoff,
+step 3). Its pure parts live in
 `plugins/litclaude/lib/mod/` and are tested under Node.
 
 ### The Ignition look (desktop and mobile apps)
@@ -766,10 +784,26 @@ an invalid id. The invite path imports no network module and opens no browser; p
 thread is up to the user. The card shows the club look from the next refresh, unless the `club`
 option is off.
 
+## Prune (`lit prune`)
+
+The whole prompt `lit prune` (trimmed, any case) is answered in `UserPromptSubmit` before any state is
+touched. `lib/prune.mjs` reads `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`) and, at the project
+root, `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`,
+`.github/copilot-instructions.md` and the `.md` files under `.claude/rules/`, `.github/instructions/` and
+`.cursor/rules/` (at most 30 files, each up to 256 KiB). The context is one short instruction (show the report,
+edit nothing) and the report in a `<litclaude-prune-report>` data block: tokens per file (4 characters per
+token, 1 per CJK character), lines that restate the code (a folder tree, a list or table row naming a file
+the repo has, a `package.json` script), lines with a style rule a test or lint could hold, and for the rest
+the three largest sections and an ablation-style A/B/C check (A as is, B without the section, C cut to one
+line, on the same tasks). The module has no write call; `test/prune.test.mjs` checks that a git project
+stays clean. `litclaude-ai prune [--json] [--root <dir>]` prints the same report from a terminal.
+
 ## Long runs that finish themselves
 
 A start-work run is meant to reach its last row without a person at the keyboard, and to stop only for a
 decision that really is the user's. Four pieces in `plugins/litclaude/lib/start-work-lifecycle.mjs` do that.
+They describe the asking run (`autonomy ask`). The default run, which asks nothing, is described under
+[The no-question run](#the-no-question-run-autonomy-zero-touch) at the end of this section.
 
 **The run charter.** A plan line `Run charter: commit on <branch> in <repo>` (outside code fences) becomes a
 branch-scoped commit grant when the user answers `yes`, provided the plan's `Scope roots:` and `Run charter:`
@@ -818,9 +852,10 @@ message for a check that itself broke (`start-work authority check failed closed
 
 | Prompt | What the prompt hook does |
 | --- | --- |
-| `lit approve` / `lit 승인` | Grants the parked path boundaries, then replays the B commands of the list the user was last shown, in order, each in its stored folder, within a 100 s budget (the `UserPromptSubmit` timeout is 120 s); the first failure stops the rest, and one that times out stays parked, marked "timed out". With no list shown yet it runs nothing, says which folder access it granted and shows the list |
+| `lit approve` / `lit 승인` | Grants the parked path boundaries, then replays the B commands of the list the user was last shown, in order, each in its stored folder, within a 100 s budget (the `UserPromptSubmit` timeout is 120 s); a failure stops only the later steps parked by the same prompt (they stay parked) while the rest still run, and one that times out stays parked, marked "timed out". With no list shown yet, or a list shown more than 30 minutes ago, it runs nothing, says which folder access it granted and shows the list |
 | `lit approve x` | Only as the exact whole prompt: replays the X steps of the list last shown; nothing else ever runs them. The reply opens with how many of them ran (`LitClaude start-work ran 1 of 3 listed [X] steps.`), then names a failed step and the listed ones after it that did not run, and the [X] steps that were not in the answered list; those appear in the next list. With no [X] step waiting the reply is `LitClaude start-work: no [X] step is waiting, so nothing ran.`; with [X] steps that no list has shown yet it runs nothing and shows the list |
 | `lit deny` / `lit 거절` | Drops the parked steps and keeps those exact commands refused |
+| `lit clear` / `lit 비우기` | Drops this session's parked and held steps with no grant and no refusal; the same call may be parked again |
 | `lit skip-row [N]` | Ticks the `BLOCKED` or `IMPOSSIBLE` rows (or row N) as skipped and drops their parked steps: each step remembers the row that was the next open one when it was parked, and a step parked under no row stays |
 | `lit pause` / `lit 멈춤` / `lit 일시정지` | Marks the run paused; Stop never drives a paused run |
 | `lit resume` / `lit 재개` | Clears the pause |
@@ -902,6 +937,65 @@ user can make.
 Two parts are not built yet: the Done-when check still runs inside the Stop hook instead of in the background,
 and an orchestrator still waits two hours before it adopts a run its own lane started.
 
+### The no-question run (`autonomy zero-touch`)
+
+Everything above this heading, from the run charter to the inbox, describes the asking run (`autonomy ask`). The
+default run, the one a user starts, asks nothing. Two files carry it:
+`plugins/litclaude/lib/start-work-snapshot.mjs` (the restore point) and
+`plugins/litclaude/lib/start-work-zero-touch.mjs` (the text rules), applied by `zeroTouchDecision` in the
+lifecycle module.
+
+**Choosing the mode.** `readAutonomyMode` reads the `autonomy` key of LitClaude's own `config.json` (written by
+`litclaude-ai config autonomy zero-touch|ask`). A stored value applies to every run. Without one, a run the user
+started (a typed `/litclaude:start-work`, or the `yes` that answers lit-plan's approval question) is `zero-touch`,
+and a run an agent initialized is `ask`. The mode is fixed when the run starts and kept in the work record.
+
+**The restore point.** Before `initializeStartWork` returns, `takeSnapshot` records the project root as the commit
+`refs/runs/<work id>` in the private bare store `.litclaude/snapshots.git`, through a private index and with every
+`GIT_*` variable removed from the environment, so the project's own index, refs and hooks are never touched.
+`add -A --force` takes ignored files too (plans, handoffs, evidence). Left out: `.git`, the state folder,
+`node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB; a folder with its own `.git` is recorded as
+a link. A project over 500 MB or 50,000 files, a missing `git` or a copy slower than 20 s gives no snapshot, and the
+work then records `autonomy: ask` and an `autonomy_note` that says why; the run keeps the asking guard. The newest five
+run refs are kept. `litclaude-ai start-work restore <work id> [--exact]` writes the files back and leaves newer
+files alone; `--exact` also removes what the snapshot lacked, except inside folders that hold their own `.git`. Exit
+codes: 64 for a missing or malformed work id, 66 when the project has no store or the id has no ref.
+
+**What `zeroTouchDecision` does with a Bash call.** It runs these checks in order and refuses at the first hit.
+A refusal is never parked: it is appended to `skipped_steps` (at most 64) with its rule and shown in the end report.
+The rule names are the codes in the report.
+
+| Rule | Refuses |
+| --- | --- |
+| `a: forbidden action` | push, tag, reset, clean, config, filter-branch, `gh release create`, a mutating `gh` call, version bumps and publishers in every package manager and in the container, package and release tools, `send-pack`, `http-push`, `send-email`, a `--upload-pack` or `--receive-pack` flag, a clone or init `--template`, a ref update under `refs/tags/`, `defaults write` |
+| `a: git history` | a forced branch delete, `stash drop` and `clear`, `checkout .` and a forced checkout, `restore .`, `reflog expire` and `delete`, `gc --prune`, any other ref update |
+| `a: commit outside the run charter` | a commit with no grant, on another branch, with `--amend` or `--no-verify`; a merge, rebase, revert, cherry-pick, pull or am that would make a commit |
+| `b: secret or settings` | a secret or settings path, a command that prints the environment or a stored credential (`printsCredential`), `git credential`, `git var -l`, a reader of a secret path |
+| `c: .git or the state folder`, `c: outside the project` | a write, move or delete that targets `.git`, the state folder or a place outside the project, the run's temp folder, the system temp folder and the host's session folders; a recursive delete whose target is not inside the project |
+| `d: download piped into a shell`, `d: sudo` | `curl` or `wget` into a shell or interpreter, `sudo`, `doas`, `su -c` |
+| `a: forbidden-unknown (a program or verb built from an expansion)` | a program, a git, npm, pnpm, yarn, bun or gh verb, or a word of `rm`, taken from a `$` or a backtick outside single quotes |
+| `a: outward send of a local file` | `curl -d @file`, `scp`, `rsync`, `sftp` and `ssh` with a local file for another host |
+| `a: inline code that starts programs` | `python -c`, `node -e`, `perl -e`, `php -r`, `awk` with `system()`, a here-doc or pipe into an interpreter, when the code launches a program or names a forbidden verb |
+| `a: a script this run wrote starts programs` | an interpreter, `source`, `make` or `find -exec` on a file this run wrote (judged by its own text; a file written and run in one command is judged by what it writes) |
+| `a: a preload hook on the command line` | `node -r`, `--import`, `--loader`, `bun --preload`, `LD_PRELOAD`, `DYLD_*`, `NODE_OPTIONS` with a file, `RUBYOPT`, `PERL5OPT`, `BASH_ENV`, `GIT_SSH_COMMAND`, a non-plain `GIT_PAGER`, npm's `script-shell` |
+
+Shell bodies are read as the shell reads them. A body in `bash -c`, `sh -c`, `eval`, `env -S`, `flock -c`, a
+here-string, a here-doc to a shell or a `$'...'` word is decoded and judged again, to a bounded depth. A wrapper or
+flag the walk cannot resolve (`prefixUnresolved`, `unknownRunnerFlag`, `attachedCodeFlag`) parks the call as [X]
+instead of running it, as does a script operand that is a variable or a glob. The call is parked, so it
+does not enter the skipped list; the command stays in `.litclaude/boulder.json`.
+
+**The end.** `handleStartWorkStop` ends a zero-touch run with one message and `stop_decision: "ended"` when every
+row is ticked and the Done-when check passes, and also when the run would otherwise wrap up or stop as impossible.
+`endReport` names the rows done, the blocked rows with their reasons, the rows with no change in the last stops,
+a failed Done-when check, the skipped steps (twenty shown, the rest in `boulder.json`) and the restore line.
+
+**Known limits.** The guard reads text; it does not sandbox. A run-written script that reads a secret in its own
+text still runs (R2): the redirect rule does not cover a read the script performs itself. Files a tool loads on its
+own (`pytest.ini`, `conftest.py`, workspace packages' scripts, `node_modules`) and programs the run compiled are not
+read. A line that carries one of the shapes above is refused even when it is harmless
+(`ssh host ls && echo "npm publish"`).
+
 ## Bounded-authority start-work lifecycle
 
 The hook and CLI share `plugins/litclaude/lib/start-work-lifecycle.mjs`.
@@ -936,7 +1030,14 @@ Claude Code `settings*.json` (user and project), `.mcp.json`, `.env` files (not
 `.example`, `.sample`, `.template`), `.envrc`, `id_rsa`-style private keys, `*.pem`, and
 for writes git `hooks/`, `config` and `worktrees/` plus the start-work state. Paths compare
 after links resolve, case-folded on macOS and Windows. Only direct file access is checked;
-a script or a folder-wide search can still read such a file.
+a script or a folder-wide search can still read such a file. Zero-touch is not a sandbox
+against hostile code. Running the project's tests runs code the run wrote. A script, a file
+named with `source` or `.`, and a makefile this run wrote are judged by their own text;
+nested script and import chains are not followed. A run-written script that reads a secret in its own text still runs. That is a known limit: the redirect rule does not cover a read the script itself performs.
+A file the same command writes and then runs is judged by the text it writes (echo, printf, a here-doc, a copy) or parked.
+A package-manager config the run wrote (`.npmrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`) or a git repository
+config it wrote parks the next call that reads it. Other files a tool loads on its own (`pytest.ini`, `conftest.py`,
+workspace packages' scripts, `node_modules`) and programs the run compiled are not read.
 
 Approving is optional. `lit approve` / `lit 승인` grants every parked boundary of the
 session's own work (one revision each, up to 64 grants, the rest reported), and
@@ -1143,19 +1244,22 @@ expected skill set, lit-loop first.
 
 ### Suggestions without `lit`
 
-A prompt with no `lit` starts no workflow, but the hook still names the skills that might help, and the
-model decides. `suggestedSkills` in `plugins/litclaude/lib/route-match.mjs` runs a small table of rules
-over the prompt and returns every skill whose rule fires, with no cap: today the diagram, scientific
-visualization, typographic motion, visual-qa and wikify rules. The hook offers those as candidates plus
-"none" and asks the model to decide yes or no for each and load only the ones that fit. When no rule fires,
-the context carries one compact catalog line of 15 common skills instead, about 100 tokens, so the choice
-stays with the model. Nothing is ever loaded for it, and the route of a `lit` prompt never changes.
+A prompt with no `lit` starts no workflow, and when no rule fires the hook adds nothing at all: no catalog line, no
+list of common skills, no reminder. When a rule does fire, the hook names the matching skills as candidates and the
+model decides. `suggestedSkills` in `plugins/litclaude/lib/route-match.mjs` runs a small table of rules over the prompt
+and returns every skill whose rule fires, with no cap: today the diagram, scientific visualization, typographic
+motion, visual-qa and wikify rules. `suggestionContext` in `lib/skill-plan.mjs` turns them into one line that
+offers the candidates plus "none" and says to load one with the Skill tool when it fits. A skill that lives in an
+extension plugin (decks, documents, sheets, figures, design, video-covers) is offered only when
+`installedExtensionPlugins` finds that plugin installed and not disabled, so a prompt that asks for a diagram
+without the `figures` plugin gets no text. Only `wikify`, which ships in this package, is always offered. Nothing
+is loaded for the model, and the route of a `lit` prompt never changes. A prompt that holds only host
+notifications, a slash command or a diagnostic literal gets nothing either.
 
-A rule joins the table only after `node tools/routing-eval.mjs --route` scores it on the
-`test/fixtures/routing-eval` prompts at recall of at least 0.85 and near-miss false positives of at most
-0.10, first on the dev half and then once on the sealed held-out half. Rules that missed (deep-interview,
-lit-brainstorm, lit-xlsx and others) were dropped; deep-interview and lit-brainstorm still appear in the
-catalog line, and lit-xlsx is reached with `lit` or by name.
+A rule joins the table only after `node tools/routing-eval.mjs --route` shows on the `test/fixtures/routing-eval`
+prompts that it finds the requests it should and rarely fires on near misses, first on the development half and then
+once on the sealed held-out half. Rules that missed (deep-interview, lit-brainstorm, lit-xlsx and others) were
+dropped; those skills are reached with `lit` or by name.
 
 `autoresearch`, `autoconference`, and `wikify` are family routes. A leading bare
 token or dollar shorthand loads one Claude Code skill whose first argument selects
@@ -1221,7 +1325,7 @@ met, and records `.litclaude/goal/consent.json`. The plan reply then asks
 `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. On the next prompt the
 UserPromptSubmit hook reads only an exact `yes`, `yes goal`, `edit` or `no` (a listed yes word such as
 `네` or `ok` counts as `yes`), typed as the whole prompt of a real prompt event, bound to the condition's
-hash and fresh for 30 minutes. `yes` is handled as a typed `/litclaude:start-work <plan>`: the hook
+hash and fresh for 2 hours. `yes` is handled as a typed `/litclaude:start-work <plan>`: the hook
 starts the code-owned start-work run with the same grants, and only when that start holds (new,
 already running here on that plan, or taken over) does it write `intent.json`. A refused start
 writes nothing and the reply is `No goal set: start-work did not start (<why>)`. A plan without the `goal: native` line gets
@@ -1281,7 +1385,8 @@ deliverables, acknowledgement-only replies, or `BLOCKED:` reports. Run
 Dynamic workflow guidance, subagent reliability, and command/hook agreement
 before full QA.
 
-When SessionStart sees transcript context-pressure markers, the hook adds a
+When the last 256 KiB of a resumed transcript hold Claude Code's own context-pressure
+record (a compaction or a context-limit error), the SessionStart hook adds a
 bounded resume reminder to reread `HANDOFF.md`, the active plan, the start-work
 ledger, Boulder state, and `git status --short` before edits.
 
@@ -1391,7 +1496,7 @@ appears only when both numbers are recorded; otherwise the card states the known
 the recap view (`lit adhd recap`).
 
 The collector also records this session's one next step under `.litclaude/adhd/`. When the whole
-next prompt is `go`, `lit go`, `ㄱㄱ`, `고` or `진행` and that record is at most 30 minutes old, the
+next prompt is `go`, `lit go`, `ㄱㄱ`, `고` or `진행` and that record is at most 2 hours old, the
 hook deletes it and acts on that step alone: a single open plan starts through the same typed-start
 path as `/litclaude:start-work plans/<plan>.md` (the path is re-checked against `plans/*.md` with an
 open task), a paused frame or this session's start-work resumes, and a run whose open tasks all wait
@@ -1515,7 +1620,8 @@ interface-intent route select the interface skills. Both are now same-name stubs
 plugin of wjgoarxiv-skills: the hook adds each stub's mode contract, which tells the model to load
 `Skill(design:frontend-ui-ux)` or `Skill(design:visual-qa)` when the session lists it and otherwise to
 reply to a direct request with the install lines and build or verify nothing, and the exact installed
-`SKILL.md` path. PostToolUse reminders still name both ids and never widen the requested design scope.
+`SKILL.md` path. Since this release's prompt audit PostToolUse names only the language-server route after an edit, so
+an interface edit no longer repeats either id.
 
 The same route also fires on polish, audit and harden wording (polish, tighten up, 다듬어;
 audit, read-only, just check, 점검, 검토만; harden, stress-test, hold up under, 튼튼하게,
@@ -1535,7 +1641,8 @@ this gate, so the probe runs with or without the design plugin installed. A clea
 its output went to a file, leaves an `--out` manifest newer than the edit with exit code 0, all
 seven matrix rows and no HIGH finding. Empty output, a BLOCKED run and anything unreadable are
 not clean. The gate
-blocks at most twice per turn, then warns once and allows; unreadable state allows. Edits to
+blocks at most twice per turn, then warns once and allows; after the first block, a reply with an
+`Interface limitation: <reason>` line gets the warning at once. Unreadable state allows. Edits to
 scripts, servers, command-line tools or docs, and turns outside a lit workflow, are never held.
 lit-loop's SURFACE step and lit-plan's Verification rows say the same in prose.
 

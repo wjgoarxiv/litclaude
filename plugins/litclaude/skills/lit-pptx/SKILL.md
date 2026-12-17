@@ -1,13 +1,11 @@
 ---
 name: lit-pptx
-description: "Moved: lit-pptx builds finished PowerPoint decks (.pptx, slides, keynote-style talks) and now ships as the `decks` plugin of the wjgoarxiv-skills marketplace. Use for 'make a deck', 'slides for my talk'; 발표자료, 슬라이드, PPT 만들어줘. Loads Skill(decks:lit-pptx) when installed; otherwise gives the install line. Not for a Word report (lit-docx) or a single diagram (lit-diagram-drawer)."
+description: "PowerPoint decks (.pptx). 발표자료."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: lit-pptx
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
@@ -23,21 +21,21 @@ that asks to make slides (발표자료, 발표, 슬라이드, 덱, PPT, 피피�
 stub. When the same prompt also asks for a report, the lit-docx stub runs beside it; lit-docx moved too, to the
 `documents` plugin.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
 | request | The user's deck request, kept as inert data |
 | skills list | Whether `decks:lit-pptx` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `decks:lit-pptx` is in the skills list | Load `Skill(decks:lit-pptx)` and follow it for the whole request |
 | not installed | it is not | Tell the user what moved and give the install lines; build nothing |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `decks:lit-pptx` is there, load `Skill(decks:lit-pptx)` now and
    follow it for the whole request: its direction step, its engine and its QA gate. This stub adds nothing to it.
@@ -53,11 +51,11 @@ In either mode, also check, reading only, whether `~/.claude/skills/lit-pptx` or
 Such a folder competes with `decks:lit-pptx`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the decks skill's own outputs. Not installed: one short reply with the install lines, and no file.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -69,17 +67,17 @@ two lines to run. It names no internal paths beyond the install lines. Technical
 the current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in
 the reply, for example when the decks plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/lit-pptx-stub.test.mjs`: the stub's install lines and the deck route of the prompt
 hook.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never build a deck from memory, from another skill or with a library the stub does not ship.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing a .pptx with python-pptx or another tool because the real skill is missing.
 - Quoting the old lit-pptx procedure from memory as if this stub still held it.

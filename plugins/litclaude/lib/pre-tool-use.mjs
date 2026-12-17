@@ -37,8 +37,8 @@ const missingCwdFallback = async (input) => {
   };
 };
 
-// A Bash command that commits or rewrites history is the moment lit-commit exists for. Read-only
-// inspection (status, diff, log without -S/-G) is deliberately excluded — it needs no guidance.
+// A Bash command that commits, rewrites or digs through history (blame, bisect, reflog) is the moment lit-commit
+// exists for. Plain inspection (status, diff, log) is deliberately excluded — it needs no guidance.
 const gitHistoryCommand = /^\s*git\s+(?:commit|rebase|cherry-pick|reset|revert|bisect|blame|reflog|filter-branch|push|stash)\b/u;
 const isGitHistoryCommand = (input) =>
   input?.tool_name === "Bash" && typeof input?.tool_input?.command === "string" && gitHistoryCommand.test(input.tool_input.command);
@@ -99,6 +99,20 @@ const humanizerVerdict = async (input) => {
   }
 };
 
+// The skill plan's first-write reminder (lib/skill-plan-gate.mjs). Only a call that may change files loads it;
+// the call always runs, and the reminder rides along as context.
+const mayChangeFiles = (input) => ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"].includes(input.tool_name);
+const skillPlanWriteHold = async (cwd, input) => {
+  if (!mayChangeFiles(input)) return null;
+  try {
+    const { evaluateSkillPlanWrite } = await import("./skill-plan-gate.mjs");
+    const verdict = evaluateSkillPlanWrite({ ...input, cwd: resolveProjectStateRoot(cwd), sessionId: input.session_id, transcriptPath: input.transcript_path });
+    return verdict.action === "remind" ? verdict.reason : null;
+  } catch {
+    return null;
+  }
+};
+
 const decide = async (input) => {
   const fallback = await missingCwdFallback(input);
   const guardInput = fallback ? fallback.input : input;
@@ -134,6 +148,8 @@ const decide = async (input) => {
     print(preToolUse({ permissionDecision: "deny", permissionDecisionReason: humanizer.block, ...fallbackContext }));
     return;
   }
+  // After the humanizer: a refused write is not the first change, so it must not spend the one reminder.
+  const skillReminder = await skillPlanWriteHold(cwd, guardInput);
   const contexts = [
     fallback?.advisory ?? "",
     decision.context ?? "",
@@ -141,6 +157,7 @@ const decide = async (input) => {
       ? "Skill(lit-commit): this is a commit or history operation. Read the ground truth before acting, keep unrelated dirty state intact, and never rewrite published history without explicit approval."
       : "",
     humanizer.context,
+    skillReminder ?? "",
   ].filter(Boolean);
   // A piped or `;`-chained check records its own exit. No permissionDecision: the user's
   // normal permission prompt stays in place, and updatedInput only replaces the command.

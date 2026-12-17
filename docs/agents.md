@@ -71,11 +71,14 @@ The v0.2.0 workflow parity review route uses five evidence lanes:
 
 | Review lane | Agent routing | Required evidence |
 | --- | --- | --- |
-| scope/diff verification | `lit-verifier` with `review-work` and `rules` | Goal, non-goals, changed-file list, publish boundary, and constraints checked against current diff/docs/test reads. |
-| tests/evidence execution | `qa-runner` with `start-work` and `review-work` | Automated test output, Manual-QA channels, artifacts, exit statuses, and cleanup receipt. |
-| package/payload and code quality | `quality-reviewer` with `review-work` and `lit-code` | Findings-first code review plus package, plugin, and payload readiness. |
-| security/provenance | `quality-reviewer` with `review-work` and `lit-code` | Prompt injection, malformed input, local state, provenance, and unsafe command handling risks. |
-| real-surface/docs readiness | `librarian-researcher` with `rules` | Local checkout, docs, tests, ledgers, and real command/hook/package surfaces checked before external references. |
+| scope/diff verification | `lit-verifier` with `review-work` | Goal, non-goals, changed-file list, publish boundary, and constraints checked against current diff/docs/test reads. |
+| tests/evidence execution | `qa-runner` with `review-work` | Automated test output, Manual-QA channels, artifacts, exit statuses, and cleanup receipt. |
+| package/payload and code quality | `quality-reviewer` with `review-work` | Findings-first code review plus package, plugin, and payload readiness. |
+| security/provenance | `quality-reviewer` with `review-work` | Prompt injection, malformed input, local state, provenance, and unsafe command handling risks. |
+| real-surface/docs readiness | `librarian-researcher` (no preloaded skill) | Local checkout, docs, tests, ledgers, and real command/hook/package surfaces checked before external references. |
+
+Since this release's prompt audit an agent preloads only the skill its own lane runs; the orchestrator-only
+`start-work`, the hook-engine `rules` and the on-request `lit-code` bodies are no longer injected at every spawn.
 
 The completed-work aggregate verdict is PASS, FAIL, BLOCKED, ITERATE, or
 NEEDS-CONTEXT. Broad review work may
@@ -113,12 +116,12 @@ The approved family table remains a policy record only:
 
 | Route | Requested model | Requested effort | LitClaude result |
 | --- | --- | --- | --- |
-| lead | `gpt-6-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
+| lead | `gpt-6.3-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
 | ordinary worker | `gpt-6-luna` | `max` | `BLOCKED: unsupported Claude-native route` |
-| `momus` | `gpt-6-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
-| `litwork-reviewer` | `gpt-6-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
+| `momus` | `gpt-6.3-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
+| `litwork-reviewer` | `gpt-6.3-astra` | `xhigh` | `BLOCKED: unsupported Claude-native route` |
 
-The previous-generation `gpt-5.6-sol` and `gpt-5.6-luna` ids remain accepted. The
+GPT-6.3 Astra is the current Astra; the earlier `gpt-6.2-astra` and `gpt-6-astra` stay accepted. The previous-generation `gpt-5.6-sol` and `gpt-5.6-luna` ids remain accepted. The
 Codex/OpenAI host catalog also lists `gpt-5.6-terra`; all three GPT-5.6 ids are accepted and
 selectable there, with no retirement metadata for any of them. Across products that own OpenAI
 routing, fresh installs default to GPT-6: Astra for planning, review, and lead work; `gpt-6.1-sol` as the

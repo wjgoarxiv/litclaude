@@ -4,7 +4,7 @@
 // the host's own `Exit code <n>` line. The event is the pass/fail signal; the number comes from that
 // anchored host line only, never from the command's output. A receipt keeps the check's name (the
 // command and its script, no arguments), the exit, and hashes; never a prompt, argument or output.
-//   sessions/<sid>/receipts.jsonl  {at, check, exit, outputSha256, treeSha, codeSha}, one line per check run
+//   sessions/<sid>/receipts.jsonl  {at, check, exit, outputSha256, codeSha}, one line per check run
 //   sessions/<sid>/edits.json      {lastCodeEditAt, baselineCodeSha}
 //   sessions/<sid>/check-rc        one integer, written by a rewritten piped check and removed on read
 // lastCodeEditAt comes from Write, Edit, MultiEdit, NotebookEdit. baselineCodeSha is the code
@@ -253,18 +253,6 @@ const takeCheckRc = (dir) => {
   }
 };
 
-/** sha256 of `git diff HEAD --binary` plus the untracked file list; null outside a git work tree. */
-export const treeShaOf = (cwd) => {
-  try {
-    const git = (args) => execFileSync("git", args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
-    const diff = git(["diff", "HEAD", "--binary"]);
-    const untracked = git(["ls-files", "--others", "--exclude-standard", "-z", "--", ":/"]);
-    return createHash("sha256").update(diff).update("\0").update(untracked).digest("hex");
-  } catch {
-    return null;
-  }
-};
-
 const appendLine = (path, record) => {
   const fd = openSync(path, STATE_APPEND_FLAG, 0o600);
   try {
@@ -319,7 +307,7 @@ export const recordCheckRun = ({ cwd, sessionId, input, failed = false, now = ne
     exit = 0;
     output = `${response.stdout ?? ""}\0${response.stderr ?? ""}`;
   }
-  const receipt = { at: now.toISOString(), check, exit, outputSha256: sha256(String(output)), treeSha: treeShaOf(cwd), codeSha: codeShaOf(cwd) };
+  const receipt = { at: now.toISOString(), check, exit, outputSha256: sha256(String(output)), codeSha: codeShaOf(cwd) };
   appendLine(join(dir, RECEIPTS_FILE), receipt);
   return receipt;
 };

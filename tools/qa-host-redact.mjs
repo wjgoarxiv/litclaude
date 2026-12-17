@@ -74,7 +74,7 @@ export const loadedVersions = (events) => {
 // their text STARTS (checked on the saved real streams): the text field is additionalContext, reason, systemMessage or
 // terminalSequence of the JSON the hook printed, or the raw body. A body that only mentions LitFamily words, as another
 // plugin's memory text may, does not start like that and is dropped.
-const LITCLAUDE_START = /^\s*(?:LitClaude |LITWORK MODE ENABLED|Begin your reply with the exact probe line|Base loop: lit-loop|Reader-facing contract reference|LitClaude rules loaded)/u;
+const LITCLAUDE_START = /^\s*(?:LitClaude |LITWORK MODE ENABLED|Begin your reply with the exact probe line|Base loop: lit-loop|Reader-facing contract reference|LitClaude rules loaded|Skills the hook matched: )/u;
 // A terminalSequence starts with the terminal's OSC introducer (ESC ] 9 ;) before the words.
 const OSC_INTRO = new RegExp(`^${String.fromCharCode(27)}\\]\\d+;`, "u");
 

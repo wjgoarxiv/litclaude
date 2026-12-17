@@ -251,12 +251,11 @@ This is the best way to debug a specific crash repeatably — pwntools drives in
 ## Phase 9 cleanup specifics
 
 ```bash
-# Remove pwntools debug scripts
-rm -f /tmp/debug-*.py
-rm -f /tmp/debug-crashes.txt
+# Remove the pwntools scripts and crash lists you made
+rm -f <file in the journal>
 
-# Kill orphan target processes from failed runs
-pkill -f './target' || true     # adjust to actual binary name
+# Kill orphan target processes from your failed runs (others may be the user's)
+kill <PID in the journal>
 
 # Restore ASLR if disabled
 # echo 2 | sudo tee /proc/sys/kernel/randomize_va_space     # Linux default

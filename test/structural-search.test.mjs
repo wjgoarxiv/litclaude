@@ -5,6 +5,10 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const skillPath = join(root, "plugins", "litclaude", "skills", "structural-search", "SKILL.md");
@@ -17,7 +21,7 @@ const contextFor = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
 };
 const bodyFor = (prompt) => /<litclaude-skill-body name="([a-z-]+)">/u.exec(contextFor(prompt))?.[1] ?? null;
 

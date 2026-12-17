@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
@@ -381,6 +381,23 @@ describe("scaffold-plan — generation and resume safety", () => {
     assert.equal(checkPlanStructure(readFileSync(join(cwd, "plans", "concurrent-writer.md"), "utf8")).ok, false);
     assert.match(readFileSync(join(cwd, ".litclaude", "drafts", "concurrent-writer.md"), "utf8"), /# Draft: concurrent-writer/u);
     assert.equal(readdirSync(cwd, { recursive: true }).some((entry) => /\.tmp$|\.pair\.lock$|\.litclaude-lock$/u.test(entry)), false);
+  });
+
+  // Thin-shell row 7: macOS adds `com.apple.macl` / provenance xattrs to a new file, which moves only its ctime.
+  // The plan was written, yet the lock stayed behind as `.pair.lock` residue and the CLI exited 1.
+  it("releases its own lock when only the lock's metadata (ctime) changed", async () => {
+    const cwd = makeWorkspace();
+    mkdirSync(join(cwd, "plans"), { recursive: true });
+    const lockPath = join(cwd, "plans", "xattr.md.litclaude-lock");
+    const result = await writeGuarded(cwd, "plans/xattr.md", "safe plan\n", {
+      beforeCommit() {
+        chmodSync(lockPath, 0o400);
+        chmodSync(lockPath, 0o600);
+      },
+    });
+    assert.equal(result.status, "created");
+    assert.equal(readFileSync(join(cwd, "plans", "xattr.md"), "utf8"), "safe plan\n");
+    assert.equal(existsSync(lockPath), false, "no lock residue");
   });
 
   it("accepts a legitimate next lock owner during cleanup", () => {

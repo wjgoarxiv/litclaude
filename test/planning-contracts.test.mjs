@@ -38,7 +38,8 @@ test("review-work distinguishes draft-plan review from completed-work review", (
 
   for (const contract of [
     /Plan-Review Mode/u,
-    /verdicts: \[PASS, FAIL, BLOCKED, ITERATE, NEEDS-CONTEXT\]/u,
+    // The activation yaml that listed the verdicts went with the prompt audit; the plan verdicts are stated in prose.
+    /`PASS`, `ITERATE`, or `NEEDS-CONTEXT`/u,
     /objective achievability/i,
     /checklist atomicity/i,
     /acceptance.*evidence/is,
@@ -78,7 +79,8 @@ test("plan review audits orchestration, and work review checks the run followed 
     assert.match(followed, contract);
   }
   const lanes = skill.slice(skill.indexOf("## Subagent Assignment Contract"), skill.indexOf("## Review Order"));
-  assert.match(lanes, /writes\s+its\s+findings\s+to\s+a\s+named\s+file/iu);
+  assert.match(lanes, /lane\s+that\s+can\s+write\s+saves\s+its\s+findings\s+to\s+a\s+named\s+file/iu);
+  assert.match(lanes, /read-only\s+lane\s+returns\s+its\s+findings\s+as\s+its\s+final\s+reply/iu);
   assert.match(lanes, /one\s+wake-up/iu);
   assert.match(lanes, /takes\s+the\s+lane\s+over/iu);
   assert.match(skill, /Run all five lanes/u, "the five lanes stay");

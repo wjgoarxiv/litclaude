@@ -203,6 +203,9 @@ function timedHookRun(hookBin, event, payload, { cwd, env }) {
 }
 
 function phaseCorrect(phase, run) {
+  // An unrouted prompt that fires no suggestion rule now gets no hook output at all.
+  if (phase.id !== "session_start" && phase.id !== "s1_activation" && run.status === 0 && run.signal === null
+    && run.outputBytes === 0) return true;
   if (run.status !== 0 || run.signal !== null || run.parsed === null
     || run.outputBytes <= 0 || run.outputBytes > LOCAL_SPEED_MAX_OUTPUT_BYTES
     || run.parsed.hookSpecificOutput?.hookEventName !== phase.eventName) return false;
@@ -214,8 +217,9 @@ function phaseCorrect(phase, run) {
       && /🔥 LIT IGNITED · lit-loop 🔥/u.test(stripAnsi(run.parsed.systemMessage ?? ""))
       && /🔥 \*\*LIT IGNITED · lit-loop\*\* 🔥/u.test(context);
   }
+  const [notice] = context.split(/(?:^|\n\n)## Project Instructions\n/u, 1);
   return run.parsed.systemMessage === undefined
-    && /^LitClaude prompt hook checked: no workflow activation\.(?: If this request asks for work that a listed litclaude skill covers, [^\n]+| No skill rule matched\. [^\n]+)?$/u.test(context);
+    && (notice === "" || /^Skills the hook matched: [^\n]+; none\. Load one with the Skill tool when it fits; otherwise work without a skill\.$/u.test(notice));
 }
 
 const aggregatePhase = (samples) => {

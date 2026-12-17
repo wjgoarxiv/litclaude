@@ -196,7 +196,10 @@ const find = (args) => {
     const value = texts[index + 1];
     if (value === undefined) return null;
     index += 1;
-    if (text === "-newer") {
+    // `-newermt <date>` compares with a time; `-newer` and the other `-newerXY` forms name a file.
+    if (/^-newer[aBcm]t$/u.test(text)) {
+      if (!/^[\w :.+-]+$/u.test(value)) return null;
+    } else if (/^-newer(?:[aBcm][aBcm])?$/u.test(text)) {
       if (value.startsWith("-")) return null;
       targets.push(value);
     } else if (!FIND_VALUE.has(text) || !FIND_VALUE.get(text).test(value)) {
@@ -419,6 +422,26 @@ const git = (args) => {
   return found;
 };
 
+// docker: the two listings only. A `--format` Go template prints fields and starts nothing.
+const DOCKER_FILTER = /^[\w.-]+=[\w.:/@-]*$/u;
+const DOCKER_LIST = { mixes: true, short: "aq", value: { f: DOCKER_FILTER, n: NUM }, long: ["all", "quiet", "no-trunc", "digests"], longValue: { format: ANY, filter: DOCKER_FILTER, last: NUM } };
+const docker = (args) => (["ps", "images"].includes(args[0]?.text) && parseArgs(args.slice(1), DOCKER_LIST)?.operands.length === 0 ? { targets: [] } : null);
+// ps: a process listing. On macOS BSD `e` and `-e` add each process's environment, so neither passes.
+const PS_WORD = /^(?:a?ux?|ax|-ax|-A|-a|-x)$/u;
+const ps = (args) => {
+  for (let index = 0; index < args.length; index += 1) {
+    const { text } = args[index];
+    if (PS_WORD.test(text)) continue;
+    const value = args[index + 1]?.text ?? "";
+    if ((text === "-p" && /^\d+(?:,\d+)*$/u.test(value)) || (text === "-o" && /^[a-z%]+(?:,[a-z%]+)*$/u.test(value))) {
+      index += 1;
+      continue;
+    }
+    return null;
+  }
+  return { targets: [] };
+};
+
 const CHECKSUM = files({ short: "bt", long: ["binary", "text", "tag"] });
 // `yarn`, `pnpm`, `cargo`, `rustc` and `go` can run the version a repository names, so they are absent.
 const VERSIONED = new Set(["node", "npm", "npx", "bun", "deno", "python", "python3", "pip", "pip3", "git", "gh", "rg", "grep", "jq", "java", "ruby", "perl", "bash", "zsh", "make", "cmake", "docker", "claude", "uv"]);
@@ -473,6 +496,8 @@ const TOOLS = {
   jq,
   git,
   gh,
+  docker,
+  ps,
   which: (args) => (args.length > 0 && args.every(({ text }) => /^(?:-a|[A-Za-z][\w.+-]*)$/u.test(text)) ? { targets: [] } : null),
   command: (args) => (args.length === 2 && args[0].text === "-v" && /^[A-Za-z][\w.+-]*$/u.test(args[1].text) ? { targets: [] } : null),
   test: (args) => (args.length === 2 && /^-[fdersxLhw]$/u.test(args[0].text) && !args[1].text.startsWith("-") ? { targets: [args[1].text] } : null),

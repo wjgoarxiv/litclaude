@@ -124,7 +124,20 @@ test("the card keeps its size, its words and their contrast", () => {
       for (const sky of SKY) assert.ok(contrast(fill, sky) >= 4.5, `${name}: ${fill} on ${sky} is ${contrast(fill, sky).toFixed(2)} ${attrs}`);
     }
   }
-  for (const stop of [...BRAND_STOPS, ...BRAND_STOPS.map((color) => lerpColor(color, "#ffffff", 0.32)), lerpColor(CYAN, "#b48cff", 0.75), CYAN]) assert.ok(contrast("#0b0f14", stop) >= 4.5, `ink on ${stop}`);
+  for (const stop of [lerpColor(CYAN, "#b48cff", 0.75), CYAN]) assert.ok(contrast("#0b0f14", stop) >= 4.5, `ink on ${stop}`);
+});
+
+test("the brand pill runs the Tokyo Night stops with tone-on-tone letters at 4.5:1, resting and breathing", () => {
+  assert.deepEqual([...BRAND_STOPS], ["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e"]);
+  const running = draw("running");
+  const stopsOf = (id) => [...running.match(new RegExp(`<linearGradient id="${id}"[^>]*>(.*?)</linearGradient>`, "u"))[1].matchAll(/stop-color="([^"]+)"/gu)].map(([, color]) => color);
+  const ink = stopsOf("lit-brand-ink");
+  assert.equal(ink.length, BRAND_STOPS.length);
+  assert.match(running, />🔥 LIT</u);
+  assert.match(running, /fill="url\(#lit-brand-ink\)"[^>]*>🔥 LIT</u, "the brand letters take the ink gradient");
+  BRAND_STOPS.forEach((stop, i) => {
+    for (const bg of [stop, lerpColor(stop, "#ffffff", 0.32)]) assert.ok(contrast(ink[i], bg) >= 4.5, `${ink[i]} on ${bg}`);
+  });
 });
 
 test("neon, brand and stage: pink through violet to the accent, amber on your turn, a warning's own colour", () => {

@@ -1,7 +1,8 @@
 // lit-plan persistence gate. UserPromptSubmit records a lit-plan turn at
 // `.litclaude/sessions/<session>/lit-plan-turn.json` (the shared `.litclaude/lit-plan/turn.json` is
 // still read when the session has none); the Stop hook then refuses to end the turn until a
-// `plans/*.md` newer than the prompt carries at least one `- [ ] N.` task row. The
+// `plans/*.md` newer than the prompt carries at least one `- [ ] N.` task row, or the reply
+// asks the user an interview question, which the skill says to wait on. The
 // block counter is the loop brake: at most LIT_PLAN_MAX_BLOCKS blocks per session,
 // after which the stop passes with a warning. Any unreadable state fails SAFE (allow).
 import { readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -107,7 +108,18 @@ const planDirectories = (cwd) => {
   return directories;
 };
 
-export const evaluateLitPlanStop = ({ cwd, sessionId, now = Date.now() }) => {
+// The skill's numbered interview questions (`Q1. …?`), or a reply that ends on a question. Asking for
+// approval of a plan, or for leave to write it, is not an interview: that plan has to be on disk first.
+const PLAN_PERMISSION = /\b(?:approve|proceed|go ahead|start work)\b|\b(?:write|save|create|persist|finali[sz]e|generate)\b[^?？]*\bplan\b|승인|진행|계획[^?？]*(?:저장|작성|쓸|만들)/iu;
+const asksUser = (message) => {
+  if (typeof message !== "string" || /\bapprove plan\b/iu.test(message)) return false;
+  const lines = message.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.some((line) => /^[*_>#\s-]*Q\d+[.):][^?？]*[?？]/u.test(line))) return true;
+  const last = lines.at(-1) ?? "";
+  return /[?？][\s*_`"')\]]*$/u.test(last) && !PLAN_PERMISSION.test(last);
+};
+
+export const evaluateLitPlanStop = ({ cwd, sessionId, lastMessage, now = Date.now() }) => {
   const turn = readTurn(cwd, sessionId);
   if (!turn || turn.sessionId !== sessionId) return { action: "allow", why: "no-lit-plan-turn" };
 
@@ -116,6 +128,8 @@ export const evaluateLitPlanStop = ({ cwd, sessionId, now = Date.now() }) => {
     const candidate = newestPlanAfter(directory, turn.promptAt);
     if (candidate && (!newest || candidate.mtimeMs > newest.mtimeMs)) newest = candidate;
   }
+
+  if (!newest && asksUser(lastMessage)) return { action: "allow", why: "asked-user" };
 
   let detail;
   let scope = null;

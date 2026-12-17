@@ -91,30 +91,30 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.equal(heldIn(root).length, 16);
     const reply = reasonOf(bash(root, "git tag v1"));
     assert.deepEqual(commands(root).filter(({ command }) => command === "git tag v1").map(({ tier }) => tier), ["X"], "the tag is stored");
-    assert.doesNotMatch(reply, /already parked|is full/u);
+    assert.doesNotMatch(reply, /already parked|already wait for the user's OK/u);
   }));
 
   it("32 held steps leave the whole [B] list free, and the list still stops at 32", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     parkHeld(root, 32);
-    for (let index = 0; index < 32; index += 1) bash(root, `touch t${index}.txt`);
+    for (let index = 0; index < 32; index += 1) bash(root, `touch t${index}.txt && node ok.mjs`);
     assert.equal(commands(root).filter(({ tier, hold_reason: hold }) => tier === "B" && !hold).length, 32, "all 32 [B] steps are stored");
-    const refused = reasonOf(bash(root, "touch t32.txt"));
-    assert.match(refused, /list of \[B\] steps waiting for the user is full \(32\)/u);
+    const refused = reasonOf(bash(root, "touch t32.txt && node ok.mjs"));
+    assert.match(refused, /32 commands already wait for the user's OK/u);
     assert.equal(commands(root).length, 64);
   }));
 
   it("a B step held at replay counts toward the held ceiling", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     parkHeld(root, 31);
-    bash(root, "cp a.txt b.txt");
+    bash(root, "cp a.txt b.txt && node ok.mjs");
     assert.equal(heldIn(root).length, 31);
     stopText(root, "stop-1");
     writeFileSync(join(root, "b.txt"), "taken\n");
     ask(root, "lit approve", "u-1");
     assert.equal(heldIn(root).length, 32, "the copy was held at replay");
     const refused = reasonOf(bash(root, "cat $V99/a"));
-    assert.match(refused, /32 held steps are already stored/u);
+    assert.match(refused, /already noted 32 such commands/u);
     assert.equal(commands(root).length, 32);
   }));
 
@@ -123,8 +123,8 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     parkHeld(root, 32);
     assert.equal(heldIn(root).length, 32);
     const refused = reasonOf(bash(root, "cat $V32/a"));
-    assert.match(refused, /32 held steps are already stored/u);
-    assert.match(refused, /was not stored/u);
+    assert.match(refused, /already noted 32 such commands/u);
+    assert.match(refused, /was not noted/u);
     assert.equal(commands(root).length, 32, "the 33rd is not in the state");
     bash(root, "git tag v1");
     assert.ok(commands(root).some(({ command }) => command === "git tag v1"));
@@ -135,16 +135,16 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     const names = Array.from({ length: 10 }, (_, index) => `v${index + 1}`);
     for (const tag of names) bash(root, `git tag ${tag}`);
     assert.equal(commands(root).length, 10);
-    assert.match(stopText(root, "stop-1"), /^\(2 more \[X\] steps are parked and not in this list; they stay parked for the next one\.\)$/mu);
+    assert.match(stopText(root, "stop-1"), /^\(2 older \[X\] steps are parked and not in this list; they stay parked for the next one\.\)$/mu);
     const { message, context } = ask(root, "lit approve x", "u-1");
-    assert.deepEqual(tags(root), names.slice(0, 8).sort());
+    assert.deepEqual(tags(root), names.slice(2).sort(), "the list is newest first, so the two oldest wait");
     const lead = firstLine(message);
     assert.match(lead, /ran 8 of 8 listed \[X\] steps/u);
-    assert.ok(lead.includes("`git tag v9`") && lead.includes("`git tag v10`"), lead);
+    assert.ok(lead.includes("`git tag v1`") && lead.includes("`git tag v2`"), lead);
     assert.match(lead, /not in the list you answered/u);
     assert.ok(message.indexOf("not in the list you answered") < message.indexOf("\n1. "), "the summary comes before the list");
-    assert.match(message, /^1\. \[X\] `git tag v9`$/mu);
-    assert.match(message, /^2\. \[X\] `git tag v10`$/mu);
+    assert.match(message, /^1\. \[X\] `git tag v2`$/mu);
+    assert.match(message, /^2\. \[X\] `git tag v1`$/mu);
     const afterProbe = context.split("\n\n")[1] ?? "";
     assert.ok(afterProbe.startsWith(lead), afterProbe);
     assert.doesNotMatch(context, /Open your reply/u, "D-GV2: the user already sees the summary as the hook message");
@@ -162,25 +162,30 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.match(lead, /ran 1 of 3/u);
     assert.match(lead, /`git tag v2` exited 128 and was taken off the list/u);
     assert.ok(lead.includes("`git tag v3`") && /did not run/u.test(lead), lead);
+    assert.deepEqual(tags(root), ["v1", "v2"], "steps run in the order they were parked, so v1 ran before v2 failed");
     assert.ok(!commands(root).some(({ command }) => command === "git tag v2"), "the failed step is gone from the state");
     assert.deepEqual(commands(root).map(({ command }) => command), ["git tag v3"]);
   }));
 
-  it("a step parked after the list is named and not run", withProject(undefined, (root) => {
+  // Row 27 (2026-12-08): the list the user answered must be the queue; a step parked after it was shown
+  // makes the answer run nothing and show the whole queue again, newest first.
+  it("a step parked after the list is named, and nothing runs until the user answers the new list", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     bash(root, "git tag v1");
     bash(root, "git tag v2");
     stopText(root, "stop-1");
     bash(root, "git tag v3");
     const { message } = ask(root, "lit approve x", "u-1");
-    assert.deepEqual(tags(root), ["v1", "v2"]);
+    assert.deepEqual(tags(root), []);
     assert.match(firstLine(message), /`git tag v3`/u);
-    assert.match(firstLine(message), /not in the list you answered/u);
+    assert.match(firstLine(message), /parked after the list you answered/u);
+    ask(root, "lit approve x", "u-2");
+    assert.deepEqual(tags(root), ["v1", "v2", "v3"]);
   }));
 
   it("the [X] list a `lit approve` reply prints is what `lit approve x` runs", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch b0.txt");
+    bash(root, "touch b0.txt && node ok.mjs");
     bash(root, "git tag v1");
     stopText(root, "stop-1");
     const first = ask(root, "lit approve", "u-1");
@@ -190,9 +195,11 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.match(first.message, /^1\. \[X\] `git tag v1`$/mu);
     bash(root, "git tag v2");
     const second = ask(root, "lit approve x", "u-2");
-    assert.deepEqual(tags(root), ["v1"], "only the printed step ran");
-    assert.match(firstLine(second.message), /not in the list you answered/u);
+    assert.deepEqual(tags(root), [], "the printed list is no longer the queue, so nothing ran");
+    assert.match(firstLine(second.message), /parked after the list you answered/u);
     assert.ok(firstLine(second.message).includes("`git tag v2`"), firstLine(second.message));
+    assert.match(second.message, /^1\. \[X\] `git tag v2`$/mu);
+    assert.match(second.message, /^2\. \[X\] `git tag v1`$/mu);
   }));
 
   it("a step parked after the list does not leave the answer stuck: the next list holds it, and the next answer runs it", withProject(undefined, (root) => {
@@ -210,19 +217,19 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.deepEqual(tags(root), ["v1", "v2", "v3", "v4"]);
   }));
 
-  it("what `lit approve` and `lit approve x` run, in the order they ran, is the printed order", withProject(undefined, (root) => {
+  it("`lit approve` and `lit approve x` run the printed steps in the order they were parked", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     bash(root, "git tag v1");
-    bash(root, "touch b0.txt");
+    bash(root, "touch b0.txt && node ok.mjs");
     bash(root, "git tag v2");
-    bash(root, "touch b1.txt");
+    bash(root, "touch b1.txt && node ok.mjs");
     const idToCommand = new Map(commands(root).map(({ boundary_id: id, command }) => [id, command]));
     const printed = [...stopText(root, "stop-1").matchAll(/^\d+\. \[[BX]\] `(.+?)`$/gmu)].map((match) => match[1]);
-    assert.deepEqual(printed, ["touch b0.txt", "touch b1.txt", "git tag v1", "git tag v2"]);
+    assert.deepEqual(printed, ["touch b1.txt && node ok.mjs", "touch b0.txt && node ok.mjs", "git tag v2", "git tag v1"], "newest first in each tier");
     ask(root, "lit approve", "u-1");
     ask(root, "lit approve x", "u-2");
     const replayed = ledger(root).filter(({ event }) => event === "work.command_replayed").map(({ boundary_id: id }) => idToCommand.get(id));
-    assert.deepEqual(replayed, printed);
+    assert.deepEqual(replayed, ["touch b0.txt && node ok.mjs", "touch b1.txt && node ok.mjs", "git tag v1", "git tag v2"], "each tier runs bottom up, oldest first");
   }));
 
   it("a step that can run is printed whole: a long command is never clipped", withProject(undefined, (root) => {
@@ -239,7 +246,7 @@ describe("9.11 held steps take no slot and never fill the list", () => {
 
   it("the cap of 8 is per tier: 8 touches do not push the tags out of the list", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    for (let index = 0; index < 8; index += 1) bash(root, `touch b${index}.txt`);
+    for (let index = 0; index < 8; index += 1) bash(root, `touch b${index}.txt && node ok.mjs`);
     bash(root, "git tag v1");
     bash(root, "git tag v2");
     const text = stopText(root, "stop-1");
@@ -251,7 +258,7 @@ describe("9.11 held steps take no slot and never fill the list", () => {
   it("held steps stay in the state with their text and reason, never run, and are named in the model context", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     parkHeld(root, 3);
-    bash(root, "touch b.txt");
+    bash(root, "touch b.txt && node ok.mjs");
     bash(root, "git tag v1");
     stopText(root, "stop-1");
     const approved = ask(root, "lit approve", "u-1");
@@ -280,13 +287,13 @@ describe("9.11 held steps take no slot and never fill the list", () => {
 
   it("a listed step that was skipped, not out of time, is not blamed on the time limit", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch b0.txt");
-    bash(root, "touch b1.txt");
+    bash(root, "touch b0.txt && node ok.mjs");
+    bash(root, "touch b1.txt && node ok.mjs");
     bash(root, "git tag v1");
     stopText(root, "stop-1");
     const path =join(root, ".litclaude", "boulder.json");
     const state = JSON.parse(readFileSync(path, "utf8"));
-    const first = state.works["work-1"].pending_boundaries.find(({ command }) => command === "touch b0.txt");
+    const first = state.works["work-1"].pending_boundaries.find(({ command }) => command === "touch b0.txt && node ok.mjs");
     first.origin_session_id = "someone-else";
     writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
     const { message } = ask(root, "lit approve", "u-1");
@@ -294,7 +301,7 @@ describe("9.11 held steps take no slot and never fill the list", () => {
     assert.equal(existsSync(join(root, "b1.txt")), true);
     assert.match(firstLine(message), /ran 1 of 2 listed \[B\] steps/u);
     assert.doesNotMatch(message, /time limit/u);
-    assert.match(firstLine(message), /did not run: `touch b0\.txt`/u);
+    assert.match(firstLine(message), /did not run: `touch b0\.txt && node ok\.mjs`/u);
   }));
 
   it("the held count is said once in an answer", withProject(undefined, (root) => {
@@ -337,7 +344,7 @@ describe("9.13 the list is short and each answer is on its own line", () => {
     assert.equal(init(root).status, 0);
     parkHeld(root, 5);
     mkdirSync(join(root, "sub"));
-    bashIn(root, join(root, "sub"), "touch x.txt");
+    bashIn(root, join(root, "sub"), "touch x.txt && node ok.mjs");
     bash(root, "git tag v1");
     bash(root, "git tag v2");
     assert.equal(commands(root).length, 8);
@@ -361,14 +368,14 @@ describe("9.13 the list is short and each answer is on its own line", () => {
       mkdirSync(join(root, "tab\tdir"));
       writeFileSync(join(outside, "f.txt"), "f");
       bash(root, "git tag v1");
-      bashIn(root, join(root, "src"), "touch zz.txt");
-      bashIn(root, join(root, "..foo"), "touch dots.txt");
-      bashIn(root, join(root, "tab\tdir"), "touch tabbed.txt");
+      bashIn(root, join(root, "src"), "touch zz.txt && node ok.mjs");
+      bashIn(root, join(root, "..foo"), "touch dots.txt && node ok.mjs");
+      bashIn(root, join(root, "tab\tdir"), "touch tabbed.txt && node ok.mjs");
       readOutside(root, join(outside, "f.txt"));
       assert.equal(parked(root).length, 5, "all five were parked");
       const text = stopText(root, "stop-1");
-      assert.match(text, /^1\. \[B\] `touch zz\.txt` \(in src\)$/mu);
-      assert.match(text, /^\d+\. \[[BX]\] `touch dots\.txt` \(in \.\.foo\)$/mu, "a folder named ..foo is inside the project");
+      assert.match(text, /^2\. \[B\] `touch zz\.txt && node ok\.mjs` \(in src\)$/mu, "newest first: the first [B] step parked is listed last");
+      assert.match(text, /^\d+\. \[[BX]\] `touch dots\.txt && node ok\.mjs` \(in \.\.foo\)$/mu, "a folder named ..foo is inside the project");
       assert.ok(text.includes("(in tab\\tdir)"), "a control character is written as an escape");
       assert.match(text, /^\d+\. \[X\] `git tag v1`$/mu, "the project root is not repeated");
       assert.ok(text.includes(outside), "a grant folder outside the project keeps its absolute path");
@@ -383,12 +390,12 @@ describe("9.13 the list is short and each answer is on its own line", () => {
     assert.equal(init(root).status, 0);
     mkdirSync(join(root, "back\\slash"));
     mkdirSync(join(root, "a\\..\\..\\etc"));
-    bashIn(root, join(root, "back\\slash"), "touch one.txt");
-    bashIn(root, join(root, "a\\..\\..\\etc"), "touch two.txt");
+    bashIn(root, join(root, "back\\slash"), "touch one.txt && node ok.mjs");
+    bashIn(root, join(root, "a\\..\\..\\etc"), "touch two.txt && node ok.mjs");
     assert.equal(commands(root).length, 2);
     const text = stopText(root, "stop-1");
-    assert.ok(text.includes("1. [B] `touch one.txt` (in back\\slash)"), text);
-    assert.ok(text.includes("2. [B] `touch two.txt` (in a\\..\\..\\etc)"), text);
+    assert.ok(text.includes("2. [B] `touch one.txt && node ok.mjs` (in back\\slash)"), text);
+    assert.ok(text.includes("1. [B] `touch two.txt && node ok.mjs` (in a\\..\\..\\etc)"), text);
   }));
 
   it("`lit approve` names the access grant beside the B steps", withProject(undefined, (root) => {
@@ -397,7 +404,7 @@ describe("9.13 the list is short and each answer is on its own line", () => {
       assert.equal(init(root).status, 0);
       writeFileSync(join(outside, "f.txt"), "f");
       readOutside(root, join(outside, "f.txt"));
-      bash(root, "touch b.txt");
+      bash(root, "touch b.txt && node ok.mjs");
       assert.equal(parked(root).length, 2);
       const line = stopText(root, "stop-1").split("\n").find((entry) => /^\s+`lit approve`/u.test(entry)) ?? "";
       assert.match(line, /grants the parked access/u);
@@ -425,7 +432,7 @@ describe("9.13 the list is short and each answer is on its own line", () => {
 
   it("a B step held at replay is folded, never numbered, and never told to use `lit approve x`", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "cp a.txt b.txt");
+    bash(root, "cp a.txt b.txt && node ok.mjs");
     assert.equal(commands(root)[0]?.tier, "B");
     stopText(root, "stop-1");
     writeFileSync(join(root, "b.txt"), "taken\n");
@@ -442,7 +449,7 @@ describe("9.13 the list is short and each answer is on its own line", () => {
 
   it("every answer starts its own line, behind one `Answer with one of:` line", withProject(["- [x] 1. First", "- [ ] 2. Second\n  BLOCKED: needs a parked step"], (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch b.txt");
+    bash(root, "touch b.txt && node ok.mjs");
     bash(root, "git tag v1");
     const text = stopText(root, "stop-1");
     const lines = text.split("\n");
@@ -465,15 +472,16 @@ describe("9.17 a full runnable list says so in plain words", () => {
     for (let index = 1; index <= 16; index += 1) bash(root, `git tag t${index}`);
     assert.equal(commands(root).length, 16);
     const refused = reasonOf(bash(root, "git tag t17"));
-    assert.match(refused, /list of \[X\] steps waiting for the user is full \(16\)/u);
-    assert.match(refused, /was not stored/u);
+    assert.match(refused, /16 irreversible commands already wait for the user's OK/u);
+    assert.match(refused, /this one was not added/u);
+    assert.match(refused, /In your next reply tell the user, in plain words: 16 commands are waiting for their OK; typing `lit approve x` runs them/u);
     assert.match(refused, /BLOCKED/u);
     assert.equal(commands(root).length, 16, "the 17th is not stored");
-    assert.match(stopText(root, "stop-1"), /The \[X\] list was full, so 1 more step could not be parked and was not stored/u);
+    assert.match(stopText(root, "stop-1"), /The list of irreversible commands waiting for your OK was full, so 1 more command could not be added and did not run/u);
     tick(root, ["- [x] 1. First", "- [ ] 2. Second\n  BLOCKED: needs a parked step", "- [ ] 3. Third\n  BLOCKED: also"]);
     const again = stopText(root, "stop-2");
     assert.match(again, /waiting on you/u);
-    assert.doesNotMatch(again, /list was full/u, "said once");
+    assert.doesNotMatch(again, /waiting for your OK was full/u, "said once");
   }));
 });
 
@@ -483,7 +491,7 @@ describe("a finished run says how many steps were set aside, not what they were"
   it("more than three: counts split into could-have-run and held, where the record is, no command text", withProject(ticked, (root) => {
     assert.equal(init(root).status, 0);
     parkHeld(root, 15);
-    bash(root, "touch z.txt");
+    bash(root, "touch z.txt && node ok.mjs");
     assert.equal(commands(root).length, 16);
     const message = stopText(root, "stop-1");
     assert.equal(stateOf(root).status, "completed");
@@ -491,24 +499,24 @@ describe("a finished run says how many steps were set aside, not what they were"
     assert.match(message, /\.litclaude\/start-work\/ledger\.jsonl/u);
     assert.match(message, /work\.steps_set_aside/u);
     assert.ok(!message.includes("cat $V"), "no command text past three steps");
-    assert.ok(!message.includes("touch z.txt"));
+    assert.ok(!message.includes("touch z.txt && node ok.mjs"));
     assert.ok(!message.includes(root), "no absolute folder");
     assert.ok(message.length < 700, `${message.length} characters`);
     const event = ledger(root).find(({ event: name }) => name === "work.steps_set_aside");
     assert.equal(event.boundary_ids.length, 16);
     assert.equal(event.steps.length, 16, "nothing is dropped from the record");
     assert.ok(event.steps.some(({ command, hold_reason: hold }) => command === "cat $V14/a" && hold), "full text and reason are recorded");
-    assert.ok(event.steps.some(({ command, tier }) => command === "touch z.txt" && tier === "B"));
+    assert.ok(event.steps.some(({ command, tier }) => command === "touch z.txt && node ok.mjs" && tier === "B"));
   }));
 
   it("three or fewer: the short form, folders relative to the project", withProject(ticked, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch a1.txt");
-    bash(root, "touch a2.txt");
-    bashIn(root, join(root, "src"), "touch c.txt");
+    bash(root, "touch a1.txt && node ok.mjs");
+    bash(root, "touch a2.txt && node ok.mjs");
+    bashIn(root, join(root, "src"), "touch c.txt && node ok.mjs");
     const message = stopText(root, "stop-1");
     assert.equal(stateOf(root).status, "completed");
-    assert.match(message, /3 set-aside steps were not run: `touch a1\.txt`; `touch a2\.txt`; `touch c\.txt` \(in src\)\./u);
+    assert.match(message, /3 set-aside steps were not run: `touch a1\.txt && node ok\.mjs`; `touch a2\.txt && node ok\.mjs`; `touch c\.txt && node ok\.mjs` \(in src\)\./u);
     assert.ok(!message.includes(root), "no absolute folder");
   }));
 });

@@ -3,7 +3,12 @@
 // the mods loader can import it; lib/auto-handoff.mjs imports it for the Stop hook and the prompt route.
 export const COMPACT_FLAG = "LITCLAUDE_AUTO_HANDOFF_COMPACT";
 export const COMPACT_REMINDER = "Handoff saved. Run /compact now.";
-export const COMPACT_SELF_NOTE = "Handoff saved. Compaction starts by itself when this session is idle; /compact still works by hand.";
+export const COMPACT_SELF_NOTE = "Handoff saved. Compaction starts by itself once this session is idle and no subagent is running; /compact still works by hand.";
+// The closing line while a start-work run or lit-loop goal is active and the switch is on: the mod compacts at the idle
+// and then starts one turn that reads the handoff (resumePrompt), so the run goes on with no keystroke.
+export const COMPACT_RESUME_NOTE = "Handoff saved. Compaction starts by itself once this session is idle and no subagent is running, then the run resumes from the handoff; /compact still works by hand.";
+// The closing line while a run or goal is active and the switch is off: nothing here compacts, so the run carries on.
+export const COMPACT_CONTINUE_NOTE = "Handoff saved; carrying on with the run. /compact works by hand, and the handoff is reloaded after any compaction.";
 export const MAX_HANDOFF_BYTES = 256 * 1024;
 // A crossing older than this is stale: the session has moved on, so nothing compacts for it.
 export const COMPACT_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -84,6 +89,21 @@ export const compactInstructions = (path) => {
   const shown = String(path).replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").trim().slice(0, 300);
   return `Keep the goal, the open rows and the next step, and say that the handoff is at ${shown}.`;
 };
+
+/**
+ * Whether the mod should start a turn after its compaction: a start-work run of this session that is not waiting on the
+ * user, or an active lit-loop (litgoal) goal. `snapshot` is the mod's reading of the state files.
+ */
+export const shouldResume = (snapshot) => snapshot?.work?.status === "active" || snapshot?.goal?.status === "active";
+
+/** The one prompt of the resume turn: read the handoff, then go on with the current row. One line, path cleaned. */
+export const resumePrompt = (path) => {
+  const shown = String(path).replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").trim().slice(0, 300);
+  return `LitClaude automatic handoff resume: the conversation was compacted. Read ${shown} and continue the current row of the active run; where it disagrees with live git or file state, trust the live state.`;
+};
+
+/** The one line said when compaction waits on running subagents. */
+export const heldForLanesNote = (count) => `Handoff saved. Compaction waits until the ${count} running subagent${count === 1 ? "" : "s"} finish${count === 1 ? "es" : ""}; /compact works by hand.`;
 
 /** The first line of an error message, short enough for a record and a toast. */
 export const firstLine = (message) => String(message ?? "").split(/\r?\n/u)[0].trim().slice(0, 160);

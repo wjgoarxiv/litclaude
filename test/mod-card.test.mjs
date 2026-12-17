@@ -11,7 +11,7 @@ import { HUD_ACCENT_THEMES } from "../plugins/litclaude/lib/hud-accent-palette.m
 import { canonicalSkillIds } from "../plugins/litclaude/lib/canonical-skill-catalog.mjs";
 import { CARD_MAX, composeBand, rowText, rowWidth } from "../plugins/litclaude/lib/mod/frame.mjs";
 import { TIMINGS, lerpColor, motionProfile } from "../plugins/litclaude/lib/mod/motion.mjs";
-import { ACCENT_CODES, accentFromSettings, accentHex, normalizeModSettings, xterm256Hex } from "../plugins/litclaude/lib/mod/settings.mjs";
+import { ACCENT_CODES, MOD_CHOICES, accentFromSettings, accentHex, normalizeModSettings, xterm256Hex } from "../plugins/litclaude/lib/mod/settings.mjs";
 import { EXTENSION_PLUGINS, LIT_SKILL_IDS, chipStates, litSkillId, noteSkill } from "../plugins/litclaude/lib/mod/skills.mjs";
 import { EXTENSION_SKILLS } from "../plugins/litclaude/lib/extensions-notice.mjs";
 import { parseWorkflowStack, readGitBranch, readLitSnapshot, readPluginVersions } from "../plugins/litclaude/lib/mod/state.mjs";
@@ -19,7 +19,7 @@ import { parseStageRecord } from "../plugins/litclaude/lib/mod/workflow.mjs";
 import { recordWorkflowStage, runWorkflowStageCli, startWorkflowStage } from "../plugins/litclaude/lib/workflow-stage.mjs";
 import { readStack } from "../plugins/litclaude/lib/workflow-stack.mjs";
 import { advanceTimeline, ambientActive, createTimeline, sampleTimeline, settledSample, timelineBusy } from "../plugins/litclaude/lib/mod/timeline.mjs";
-import { AGENT_STALE_MS, EMPTY_TASKS, STALL_MS, buildBandModel, noteBackgroundTask } from "../plugins/litclaude/lib/mod/view.mjs";
+import { AGENT_STALE_MS, EMPTY_TASKS, STALL_MS, addTurnUsage, buildBandModel, noteBackgroundTask } from "../plugins/litclaude/lib/mod/view.mjs";
 import { SVG_CARD, composeSvgCard } from "../plugins/litclaude/lib/mod/svg-card.mjs";
 import { TOAST_GAP_MS, gateToast, mergeToasts, statusChanges, statusOf } from "../plugins/litclaude/lib/mod/toasts.mjs";
 import { register } from "../plugins/litclaude/hooks/lit-mod.mjs";
@@ -79,8 +79,8 @@ test("the working card reads like the chosen sketch, every row exactly the card 
   assert.match(top, /^╭─ {2}🔥 LIT {2}· lit-loop ─+ PIN ● ─╮$/u);
   assert.match(map, /^│ {2}PIN {2}━━ RED · ── GREEN · ── VERIFY · ── REVIEW · ── RECORD · +│$/u);
   assert.match(detail, /^│ └ criterion 2\/5 [ ░]+ · next ▸ criterion 3 +│$/u);
-  assert.match(skills, /^│ skills {2}⚡ lit-loop {3}⚡ lit-docx {3}⚡ lit-pptx +│$/u);
-  assert.match(bottom, /^╰─ ctx 42% ▰▰▱▱▱ · 5h 31% · 1w 12% · git main ─+╯$/u);
+  assert.match(skills, /^│ skills {2}lit-loop {3}lit-docx {3}lit-pptx +│$/u);
+  assert.match(bottom, /^╰─ ctx 42% ▰▰▱▱▱ · ◑ 5h 31% · ◔ 1w 12% · git main ─+╯$/u);
   const name = frame.rows[3].find(({ text }) => text === "lit-docx");
   assert.equal(name.bg, CYAN, "a skill of this request is a pill on the HUD accent");
   assert.equal(name.bold, true);
@@ -110,7 +110,7 @@ test("idle keeps the same height and says something useful: last discipline, goa
   assert.match(top, /^╭─ {2}🔥 LIT {2}· lit-loop ─+ idle ─╮$/u);
   assert.match(map, /^│ interview ✓ ━━ plan ✓ ━━ work ✓ ━━ review ✓ ━━ done ✓ +│$/u, "a met goal reads as the whole main chain done");
   assert.match(detail, /^│ └ complete +│$/u);
-  assert.match(skills, /^│ skills {2}↯ lit-plan {3}↯ litresearch +│$/u);
+  assert.match(skills, /^│ skills {2}lit-plan {3}litresearch +│$/u);
   const recent = frame.rows[3].find(({ text }) => text === "lit-plan");
   assert.ok(recent.bg && recent.bg !== CYAN && luminance(recent.bg) < 0.25, "a skill from an earlier request is a muted dark pill");
   assert.ok(luminance(recent.fg) > 0.35, "with light grey text");
@@ -133,7 +133,7 @@ test("too many chips collapse to +N and the narrow card drops git, then the rate
   assert.match(narrow[4], /ctx 42%/u);
   const tiny = texts(draw(model, 24));
   assert.doesNotMatch(tiny[4], /5h/u);
-  assert.match(narrow[4], /5h 31% · 1w 12%/u, "both usage windows, as the status line shows them");
+  assert.match(narrow[4], /◑ 5h 31% · ◔ 1w 12%/u, "both usage windows, as the status line shows them");
   assert.ok(CARD_MAX >= 110 && CARD_MAX <= 140, "the card spans a wide terminal but stops before it stretches thin");
   for (const columns of [20, 24, 44, 64, 100, 120, 160, 200]) {
     for (const glyphs of ["basic", "nerd"]) {
@@ -296,7 +296,7 @@ test("a chip shimmers on arrival in full motion, fades in under subtle, and dims
   timeline = advanceTimeline(timeline, dimmed, 5000, full);
   assert.equal(timelineBusy(timeline, 5000 + TIMINGS.crossfade - 1, full), true, "the dim crossfades");
   const settled = composeBand(dimmed, sampleTimeline(timeline, 5000 + TIMINGS.crossfade, full), { columns: 90, glyphs: "basic", accent: CYAN });
-  assert.match(rowText(settled.rows[3]), /↯ lit-plan/u);
+  assert.match(rowText(settled.rows[3]), / lit-plan /u);
 });
 
 test("the card takes the HUD accent: the same ten names and xterm colours as the status line", () => {
@@ -446,7 +446,7 @@ test("the mod lights a chip for a LitClaude Skill call or slash command and dims
   await host.flush();
   let spans;
   ({ lines, spans } = await host.band());
-  assert.match(lines[3], /skills {2}⚡ lit-plan {3}⚡ litresearch/u);
+  assert.match(lines[3], /skills {2}lit-plan {3}litresearch/u);
   assert.match(lines[0], /🔥 LIT {2}· lit-plan/u, "with no ignited discipline the title names the newest skill");
   assert.doesNotMatch(lines[3], /brainstorming/u);
   assert.equal(spans.find(({ text }) => text === "litresearch").backgroundColor, "#ff0087", "chips take the accent the status line was installed with");
@@ -456,7 +456,7 @@ test("the mod lights a chip for a LitClaude Skill call or slash command and dims
   await host.flush();
   ({ lines } = await host.band());
   assert.equal(lines.length, 5, "the card stays after the work ends");
-  assert.match(lines[3], /skills {2}↯ lit-plan {3}↯ litresearch/u);
+  assert.match(lines[3], /skills {2}lit-plan {3}litresearch/u);
   assert.match(lines[0], /🔥 LIT {2}· lit-plan ─+ idle/u);
 });
 
@@ -507,7 +507,7 @@ test("a subagent's turn ending inside the main turn neither idles the card nor d
   await host.fire("turn.complete", { reason: "answer", turnId: "t1", answer: "report", durationMs: 1000, isAborted: false, agentId: "helper-1" });
   await host.flush();
   const { lines } = await host.band();
-  assert.match(lines[3], /skills {2}⚡ lit-plan/u, "the chip stays bright: the request is still running");
+  assert.match(lines[3], /skills {2}lit-plan/u, "the chip stays bright: the request is still running");
   assert.doesNotMatch(lines[0], /idle/u);
 });
 
@@ -1084,6 +1084,7 @@ const boulderWith = (checked) => JSON.stringify({
 });
 
 test("notify is off by default; finish notifies when LIT work completes and when a LIT turn over three minutes ends; no sound ships", async () => {
+  // finish+sound is no longer offered (no sound ships); a stored old value still notifies like finish.
   for (const notify of [undefined, "finish", "finish+sound"]) {
     const files = new Map([["/nowhere/project/.litclaude/boulder.json", boulderWith(6)]]);
     const host = await harness({ glyphs: "basic", motion: "off", ...(notify ? { notify } : {}) }, [], files);
@@ -1110,8 +1111,42 @@ test("notify is off by default; finish notifies when LIT work completes and when
     assert.ok(host.notified.every(({ title }) => title === "LitClaude"));
     assert.deepEqual(host.played, [], `${notify}: LitClaude ships no sound yet, so nothing plays`);
   }
-  assert.deepEqual(normalizeModSettings({ notify: "FINISH+SOUND" }).notify, "finish+sound");
+  assert.deepEqual(normalizeModSettings({ notify: "FINISH+SOUND" }).notify, "finish", "an old finish+sound value notifies like finish");
+  assert.deepEqual(MOD_CHOICES.notify, ["off", "finish"], "finish+sound is not offered");
+  const manifest = readFileSync(fileURLToPath(new URL("../plugins/litclaude/.claude-plugin/plugin.json", import.meta.url)), "utf8");
+  const hooksDoc = readFileSync(fileURLToPath(new URL("../docs/hooks.md", import.meta.url)), "utf8");
+  for (const [name, body] of [["plugin.json", manifest], ["docs/hooks.md", hooksDoc]]) assert.doesNotMatch(body, /finish\+sound/u, `${name} offers no finish+sound`);
   assert.equal(normalizeModSettings({ notify: "loud" }).notify, "off");
+});
+
+test("notify finish also tells the user when LIT work waits on them: a parked run or a closing question, once each", async () => {
+  const waiting = JSON.stringify({
+    active_work_id: "w1",
+    works: { w1: { work_id: "w1", status: "active", root_session_id: "card-session", plan_name: "demo.md", pending_boundaries: [{ boundary_id: "b1", kind: "command", tier: "B", command: "touch a", origin_session_id: "card-session" }], progress: { total: 2, checked: 1, unchecked: 1, next_task: null } }, lanes: {}, events: [] },
+  });
+  for (const notify of [undefined, "finish"]) {
+    const files = new Map([["/nowhere/project/.litclaude/boulder.json", boulderWith(1)]]);
+    const host = await harness({ glyphs: "basic", motion: "off", ...(notify ? { notify } : {}) }, [], files);
+    await host.fire("session.start", {});
+    await host.fire("turn.start", { text: "go", turnId: "t1" });
+    files.set("/nowhere/project/.litclaude/boulder.json", waiting);
+    await host.fire("session.measure", { context: null, rateLimits: [], changed: ["context"] });
+    await host.flush();
+    await host.fire("session.measure", { context: null, rateLimits: [], changed: ["context"] });
+    await host.flush();
+    await host.fire("turn.start", { text: "plan", turnId: "t2" });
+    await host.fire("tool.call", { tool: "Skill", skill: "litclaude:lit-plan" });
+    await host.fire("turn.complete", { reason: "answer", turnId: "t2", answer: "Approve plan and start work?", durationMs: 20_000, isAborted: false });
+    await host.fire("turn.start", { text: "short", turnId: "t3" });
+    await host.fire("tool.call", { tool: "Skill", skill: "litclaude:lit-plan" });
+    await host.fire("turn.complete", { reason: "answer", turnId: "t3", answer: "Done.", durationMs: 20_000, isAborted: false });
+    await host.flush();
+    if (!notify) {
+      assert.deepEqual(host.notified, [], "off stays silent");
+      continue;
+    }
+    assert.deepEqual(host.notified.map(({ text }) => text), ["LIT waits on you · start-work needs an answer", "LIT waits on you · lit-plan asks a question"]);
+  }
 });
 
 // A real directory read through the same { stat, read, list } shape the mod gives state.mjs.
@@ -1451,6 +1486,38 @@ test("the border glows brighter and breathes while LIT is active, and stays calm
 
 // plans/litclaude-1042.md todo 7 (C5): a newer LitClaude installed than the one loaded asks for a
 // restart on both cards; nothing else (equal, older, unknown) draws the chip.
+test("the card's brand reads `🔥 LIT` on a Tokyo Night pill, each letter in its cell's own hue at 4.5:1, with no version", () => {
+  const contrast = (a, b) => {
+    const lum = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const [high, low] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const model = buildBandModel({ snapshot: lit(), now: NOW, isWorking: true, usage, git: "main", versions: { loaded: "1.1.0", installed: "1.1.0" } });
+  for (const glyphs of ["basic", "nerd"]) {
+    const frame = draw(model, 100, glyphs);
+    assert.match(texts(frame)[0], /🔥 LIT[^·\d]{1,3}· lit-loop/u, "the version stays on the status line, not on the card");
+    const brand = pillOf(frame.rows[0], "🔥 LIT");
+    assert.ok(brand);
+    for (const cell of brand.filter(({ text }) => text.trim())) assert.ok(contrast(cell.fg, cell.bg) >= 4.5, `${cell.text} ${cell.fg} on ${cell.bg}`);
+    assert.notEqual(brand[0].fg, brand.at(-1).fg, "the ink follows the pill's hue");
+    for (const row of frame.rows) assert.equal(rowWidth(row), 100);
+  }
+  const svg = composeSvgCard(model, { motion: "off", accent: CYAN }).source;
+  assert.doesNotMatch(svg, />1\.1</u, "no version tag on the desktop card");
+  assert.equal([...svg.matchAll(/<circle [^>]*transform="rotate\(-90/gu)].length, 2, "a filling ring before each rate window");
+});
+
+test("each rate window leads with a quarter ring of its share used", () => {
+  const ring = (percentUsed) => texts(draw(buildBandModel({ snapshot: lit(), now: NOW, usage: { context: { percent: 1 }, rateLimits: [{ kind: "five_hour", percentUsed }] } }), 100))[4];
+  assert.match(ring(0), /◔ 5h 0%/u);
+  assert.match(ring(25), /◔ 5h 25%/u);
+  assert.match(ring(26), /◑ 5h 26%/u);
+  assert.match(ring(74), /◕ 5h 74%/u);
+  assert.match(ring(90), /● 5h 90%/u);
+});
+
 test("the card says restart to <installed> only when the installed version is newer", () => {
   const withVersions = (loaded, installed) => buildBandModel({ snapshot: lit(), now: NOW, isWorking: true, usage, git: "main", versions: { loaded, installed } });
   const newer = withVersions("2.3.4", "2.3.5");
@@ -1606,4 +1673,44 @@ test("the bottom edge's context gauge changes at every percent, in colour and be
   assert.equal(middle(50), " ▌ ", "50 %: half of the second middle cell");
   assert.equal(middle(90), "   ", "90 %: the right cap fades in by colour alone");
   assert.equal(new Set(Array.from({ length: 101 }, (_, percent) => middle(percent))).size, 22, "every eighth of the three middle cells appears");
+});
+
+// 1.1.0 row 6: the weight meter. The main loop's model requests this turn, summed: the tokens the turn added (input
+// the cache did not serve, plus what it wrote to the cache) and the share of input the cache served.
+test("the weight meter sums this turn's main-loop requests: tokens added and the cache hit rate", () => {
+  let weight = addTurnUsage(null, { input_tokens: 200, cache_creation_input_tokens: 1000, cache_read_input_tokens: 8800, output_tokens: 50 });
+  weight = addTurnUsage(weight, { input_tokens: 300, cache_creation_input_tokens: 0, cache_read_input_tokens: 9700, output_tokens: 70 });
+  assert.equal(addTurnUsage(weight, null), weight, "a step with no usage changes nothing");
+  const model = buildBandModel({ snapshot: lit(), now: NOW, isWorking: true, usage, git: "main", weight });
+  assert.deepEqual(model.figures.weight, { added: 1500, hit: 93 });
+  assert.equal(buildBandModel({ snapshot: lit(), now: NOW, usage }).figures.weight, null, "no request yet, no meter");
+  const bottom = texts(draw(model, 100)).at(-1);
+  assert.match(bottom, /^╰─ ctx 42% ▰▰▱▱▱ · turn \+1\.5k · cache 93% · ◑ 5h 31% · ◔ 1w 12% · git main ─+╯$/u);
+  assert.doesNotMatch(texts(draw(model, 60)).at(-1), /turn \+/u, "a narrow card drops the meter before the rate windows");
+  const { source } = composeSvgCard(svgModel({ figures: { ...svgModel().figures, weight: { added: 1500, hit: 93 } } }), { accent: "#ff0087" });
+  assert.ok(source.includes("+1.5k") && source.includes("93%"), "the SVG card draws it too");
+});
+
+test("the mod resets the weight at the main turn's start and counts main-loop requests only", async () => {
+  const host = await harness({ glyphs: "basic", motion: "off" });
+  await host.fire("session.start", {});
+  const step = async (e, usage) => {
+    const run = host.stream("turn.step", { turnId: "t1", index: 0, model: "m", messageCount: 3, ...e }, (async function* core() {
+      return { stop: "end", usage };
+    })());
+    let r = await run.next();
+    while (!r.done) r = await run.next();
+  };
+  const used = { input_tokens: 1000, cache_creation_input_tokens: 1000, cache_read_input_tokens: 2000, output_tokens: 5 };
+  await host.fire("turn.start", { text: "go", turnId: "t1" });
+  await step({}, used);
+  await step({ agentId: "helper-1" }, used);
+  await host.fire("session.measure", { context: { percent: 42 }, rateLimits: [], changed: ["context"] });
+  await host.flush();
+  assert.match((await host.band()).lines.at(-1), /turn \+2\.0k · cache 50%/u, "the subagent's request is not counted");
+  await host.fire("turn.start", { text: "again", turnId: "t2" });
+  await step({ turnId: "t2" }, { input_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 900, output_tokens: 1 });
+  await host.fire("session.measure", { context: { percent: 42 }, rateLimits: [], changed: ["context"] });
+  await host.flush();
+  assert.match((await host.band()).lines.at(-1), /turn \+100 · cache 90%/u, "a new turn starts a new sum");
 });

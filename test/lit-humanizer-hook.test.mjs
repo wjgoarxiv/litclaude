@@ -64,13 +64,18 @@ describe("LitClaude lit-humanizer host hooks", () => {
     assert.match(warning.additionalContext, /warning/u);
   });
 
-  it("injects the always-on humanizer rule through the real UserPromptSubmit hook", (t) => {
+  it("injects the humanizer rule through the real UserPromptSubmit hook once lit fires, not before (QUIET-NO-LIT)", (t) => {
     const cwd = mkdtempSync(join(tmpdir(), "lit-humanizer-always-on-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    const result = invokeHook("user-prompt-submit", { cwd, prompt: "Review this short note.", session_id: "humanizer-always-on" });
+    // A fresh session id per run: the activation record of an earlier run would otherwise make "no lit" look active.
+    const sessionId = `humanizer-always-on-${process.pid}-${Date.now()}`;
+    const quiet = invokeHook("user-prompt-submit", { cwd, prompt: "Review this short note.", session_id: sessionId });
+    assert.equal(quiet.status, 0, `${quiet.stdout}\n${quiet.stderr}`);
+    assert.doesNotMatch(quiet.stdout, /New prose keeps the user's voice/u, "no lit: the rule waits");
+    const result = invokeHook("user-prompt-submit", { cwd, prompt: "lit review this short note.", session_id: sessionId });
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
     const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-    assert.match(context, /Apply to new or changed text/u);
+    assert.match(context, /New prose keeps the user's voice/u);
     assert.match(context, /Skill\(lit-humanizer\)/u);
   });
 

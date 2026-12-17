@@ -1,29 +1,26 @@
 ---
 name: visual-qa
-description: "Moved: visual-qa checks an interface that is already built (states at several viewport sizes, screenshots, an evidence manifest, named blockers) and now ships as the `design` plugin of the wjgoarxiv-skills marketplace. Use for 'check my page at mobile and desktop', 'screenshot what is broken'; 모바일에서 깨지는지 스크린샷으로 확인, 시각적으로 검수. Loads Skill(design:visual-qa) when installed; otherwise gives the install line. Not for building or restyling (frontend-ui-ux)."
+description: "Screenshot-check a built UI. 시각 검수."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: visual-qa
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_synthetic_pointer_injection: true
 automatic_complete_contract_injection: false
 command_route: none
-entry_routes: ["visual-qa", "$visual-qa", "Skill(visual-qa)", "PostToolUse advisory", "lit-verifier and quality-reviewer skill preload"]
+entry_routes: ["visual-qa", "$visual-qa", "Skill(visual-qa)"]
 moved_to: "design@wjgoarxiv-skills → Skill(design:visual-qa)"
 host: Claude Code
 verdicts: [PASS, BLOCKED]
 ```
 
-The UserPromptSubmit hook still routes a prompt that starts with `visual-qa` or `$visual-qa` to this stub, and the
-PostToolUse hook still names `Skill(visual-qa)` after an edit to an interface file. The lit-verifier and
-quality-reviewer agents still preload this id. Quoted, fenced, mid-sentence and near-miss mentions stay inert.
+The UserPromptSubmit hook still routes a prompt that starts with `visual-qa` or `$visual-qa` to this stub. Quoted,
+fenced, mid-sentence and near-miss mentions stay inert.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
@@ -31,7 +28,7 @@ quality-reviewer agents still preload this id. Quoted, fenced, mid-sentence and 
 | caller | The user directly, a reviewer agent, or a lit workflow (lit-loop, litwork, start-work, review-work) |
 | skills list | Whether `design:visual-qa` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
@@ -39,7 +36,7 @@ quality-reviewer agents still preload this id. Quoted, fenced, mid-sentence and 
 | missing, direct request | the user asked for a visual check | Tell the user what moved and give the install lines; the reply is the whole answer |
 | missing, lit workflow or reviewer | a workflow or reviewer reaches for visual-qa evidence | Record visual-qa as missing; the workflow's own surface rules decide the criterion |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `design:visual-qa` is there, load `Skill(design:visual-qa)` now and
    follow it for the whole check. The moved skill carries the full procedure.
@@ -59,12 +56,12 @@ In either mode, also check, reading only, whether `~/.claude/skills/visual-qa` o
 Such a folder competes with `design:visual-qa`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the design skill's own outputs. Missing, direct request: one short reply with the install lines, and no
 file. Missing, lit workflow: one line in the workflow's report naming visual-qa as missing.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -76,17 +73,17 @@ the user, and it names no internal paths beyond the install lines. Technical and
 current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in the
 reply, for example when the design plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/design-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to it,
 and that the hook's context carries none of the old evidence procedure.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never report a visual PASS from prose, an HTTP status or a file path in place of the moved skill's evidence.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing an evidence manifest by hand because the real checker is missing.
 - Quoting the old visual-qa tiers and evidence rules from memory as if this stub still held them.

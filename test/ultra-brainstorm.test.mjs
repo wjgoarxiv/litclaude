@@ -11,6 +11,10 @@ import { LIT_SKILL_IDS } from "../plugins/litclaude/lib/mod/skills.mjs";
 import { DISCIPLINE_ENTRY } from "../plugins/litclaude/lib/mod/workflow.mjs";
 import { costLine, estimate } from "../plugins/litclaude/skills/ultra-brainstorm/scripts/estimate.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(root, "plugins", "litclaude");
 const hookPath = join(pluginRoot, "bin", "litclaude-hook.js");
@@ -28,7 +32,7 @@ const runHook = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd }),
   });
   assert.equal(result.status, 0, result.stderr);
-  const parsed = JSON.parse(result.stdout);
+  const parsed = parseHookOutput(result.stdout);
   return { context: parsed.hookSpecificOutput.additionalContext, route: /LIT IGNITED · ([a-z-]+)/u.exec(parsed.systemMessage ?? "")?.[1] ?? null };
 };
 

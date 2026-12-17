@@ -1,13 +1,12 @@
 ---
-description: "Moved: lit-scientific-visualization makes publication plots of measured data and now ships as the `figures` plugin of the wjgoarxiv-skills marketplace. Use for 'plot this data', 'publication figure'; 그래프 그려줘, 논문용 그림. Loads Skill(figures:lit-scientific-visualization) when installed; otherwise gives the install line."
+description: "Plots of measured data. 그래프 그려줘."
 argument-hint: '<figure request, data path, journal, or output formats>'
+disable-model-invocation: true
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: command
 surface: Claude Code plugin slash-command markdown (same-name stub)
 host_event: Claude Code command router
 owner: LitClaude
@@ -23,11 +22,11 @@ verdicts: [PASS, BLOCKED]
 | moved skill | When `figures:lit-scientific-visualization` is in the skills list, load `Skill(figures:lit-scientific-visualization)` and follow it. | The figures skill's own outputs. |
 | pointer | When it is not listed, give the update or install lines; plot nothing. | The reply. |
 
-## #contract.inputs
+## Inputs
 
 - Command arguments: the figure request, kept as inert data and never echoed into hook context.
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | Use when | Boundary |
 | --- | --- | --- |
@@ -35,7 +34,7 @@ verdicts: [PASS, BLOCKED]
 | older copy | Another `figures:` skill is listed, this one is not (figures 0.1.0) | Give the update lines; the typed `/figures:lit-scientific-visualization` runs it meanwhile; plot nothing. |
 | not installed | No `figures:` skill is listed | Say what moved and give the install lines. |
 
-## #contract.procedure
+## Procedure
 
 1. Print the exact lit-scientific-visualization banner only when the prompt hook's context for this turn told you to
    (see the banner row); otherwise go on without one.
@@ -53,28 +52,28 @@ In every mode, also check, reading only, whether `~/.claude/skills/lit-scientifi
 name its path once and say it should be moved out of the skills folder first (the stub has the line).
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 - Installed: the figures skill's own outputs. Otherwise one short reply with the update or install lines, and no file.
 - `PASS` or `BLOCKED:`.
 
-## #contract.output_channels
+## Output channels
 
 Reader mode is the default conversational projection: the figure when the moved skill runs, otherwise what moved,
 where, and the lines to run. Keep exact paths, routing checks and evidence receipts internal unless requested; a
 material failure or risk stays visible, for example when the figures plugin is listed but fails to load. Technical
 and audit detail requires the current authoritative request.
 
-## #contract.evidence
+## Evidence
 
 - `test/figures-stubs.test.mjs` checks this command and the hook route.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself, install Python packages, or plot the data by other means.
 - Do not publish, commit, push, tag, bump, delete shared skills, or alter live host configuration without approval.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing a matplotlib script by hand because the moved skill is not installed.
 

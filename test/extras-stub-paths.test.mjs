@@ -47,7 +47,7 @@ test("each extras stub checks for a same-name skill of the user's own before the
     for (const line of [preflight, personal, project]) assert.ok(moved.includes(`\n${line}\n`), `${id}: ${line}`);
     assert.ok(moved.indexOf(preflight) < moved.indexOf("claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills"), `${id}: preflight first`);
     assert.ok(moved.includes(`would load beside \`${family}:${id}\` and compete with it`), `${id} says why`);
-    const procedure = text.slice(text.indexOf("## #contract.procedure"), text.indexOf("## #contract.outputs"));
+    const procedure = text.slice(text.indexOf("## Procedure\n"), text.indexOf("## Outputs\n"));
     assert.ok(procedure.includes(`check, reading only, whether \`~/.claude/skills/${id}\` or \`.claude/skills/${id}\` exists`), `${id} procedure checks`);
     assert.ok(procedure.includes("Never move it yourself."), `${id} never moves it`);
   }

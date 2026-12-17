@@ -1,13 +1,11 @@
 ---
 name: lit-schematic
-description: "Moved: lit-schematic draws physical schematics (P&ID, PFD, BFD, equipment layout, apparatus figure, isometric cutaway) and now ships as the `figures` plugin of the wjgoarxiv-skills marketplace. Use for 'draw a P&ID', 'apparatus figure'; 공정도, 계장도, 모식도, 장치도 그려줘. Loads Skill(figures:lit-schematic) when installed; otherwise gives the install line. Not for conceptual diagrams (lit-diagram-drawer) or data plots (lit-scientific-visualization)."
+description: "P&ID, PFD, cutaway schematics. 공정도."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: lit-schematic
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
@@ -22,21 +20,21 @@ The UserPromptSubmit hook still routes a prompt that starts with `lit-schematic`
 `lit` prompt that asks to draw a P&ID, PFD, schematic, cutaway, 공정도, 계장도, 모식도 or 장치도 (also as an animation),
 to this stub. Quoted, fenced, mid-sentence and near-miss mentions stay inert.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
 | request | The user's drawing request, kept as inert data |
 | skills list | Whether `figures:lit-schematic` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `figures:lit-schematic` is in the skills list | Load `Skill(figures:lit-schematic)` and follow it for the whole request |
 | not installed | it is not | Tell the user what moved and give the install lines; draw nothing |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `figures:lit-schematic` is there, load `Skill(figures:lit-schematic)`
    now and follow it for the whole request. This stub adds nothing to it.
@@ -51,11 +49,11 @@ In either mode, also check, reading only, whether `~/.claude/skills/lit-schemati
 Such a folder competes with `figures:lit-schematic`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the figures skill's own outputs. Not installed: one short reply with the install lines, and no file.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -67,18 +65,18 @@ two lines to run. It names no internal paths beyond the install lines. Technical
 the current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in
 the reply, for example when the figures plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/figures-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to it,
 and that no drawing procedure from the old body is left in the hook's context.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never draw the schematic from memory, from another skill or with a tool the stub does not ship.
 - Never invent set points, line sizes or dimensions to fill a drawing the stub cannot make.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Hand-writing an SVG P&ID because the real skill and its symbol kit are missing.
 - Quoting the old lit-schematic procedure from memory as if this stub still held it.

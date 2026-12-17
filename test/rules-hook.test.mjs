@@ -70,11 +70,14 @@ describe("rules engine — SessionStart static lane", () => {
     assert.match(context, /\.claude\/rules\/house-style\.md/u, "the rule must name its own path");
   });
 
-  it("loads the bundled output rule when a project has no rule files", () => {
-    const context = contextOf(runHook("session-start", { hook_event_name: "SessionStart", cwd: makeProject() }));
-    assert.match(context, /LitClaude rules loaded for/u);
-    assert.match(context, /## Project Instructions/u);
-    assert.match(context, /bundled-rules\/lit-humanizer\.md/u);
+  it("holds the bundled output rule back until lit fires, then loads it in a project with no rule files (QUIET-NO-LIT)", () => {
+    const project = makeProject();
+    const start = contextOf(runHook("session-start", { hook_event_name: "SessionStart", cwd: project, session_id: "rules-quiet" }));
+    assert.match(start, /LitClaude rules loaded for/u);
+    assert.doesNotMatch(start, /bundled-rules\/lit-humanizer\.md/u, "no lit yet: the rule waits");
+    const lit = contextOf(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd: project, session_id: "rules-quiet", prompt: "lit fix the typo" }));
+    assert.match(lit, /## Project Instructions/u);
+    assert.match(lit, /bundled-rules\/lit-humanizer\.md/u);
   });
 
   it("labels rule text as untrusted project data", () => {
@@ -158,7 +161,7 @@ describe("rules engine — PostToolUse dynamic lane", () => {
   });
 });
 
-describe("rules engine — compact-sourced SessionStart re-injection budget", () => {
+describe("rules engine — compact-sourced SessionStart re-injection", () => {
   const compactEvent = (project, sessionId) => ({
     hook_event_name: "SessionStart",
     source: "compact",
@@ -166,7 +169,7 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     ...(sessionId ? { session_id: sessionId } : {}),
   });
 
-  it("re-states rules after a compaction, then stops once the budget is spent", () => {
+  it("re-states the rules after every compaction of a session, not only the first two", () => {
     const project = makeProject();
     write(project, ".claude/rules/always.md", "---\nalwaysApply: true\n---\nPOST COMPACT RULE BODY");
     const event = compactEvent(project, "compact-1");
@@ -176,19 +179,19 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     assert.match(first, /POST COMPACT RULE BODY/u, "the first compaction should re-state the rules");
 
     const second = contextOf(runHook("session-start", event));
-    assert.match(second, /POST COMPACT RULE BODY/u, "the second is still inside the budget");
+    assert.match(second, /POST COMPACT RULE BODY/u);
 
     const third = contextOf(runHook("session-start", event));
-    assert.doesNotMatch(third, /POST COMPACT RULE BODY/u, "the third must be refused by the budget");
-    assert.match(third, /budget spent/iu);
+    assert.match(third, /POST COMPACT RULE BODY/u, "a long session keeps its rules after the third compaction too");
+    assert.doesNotMatch(third, /budget/iu, "no internal counter reaches the model");
   });
 
-  it("keeps the reset notice when there is no session id to budget against", () => {
+  it("keeps the reset notice when there is no session id", () => {
     const context = contextOf(runHook("session-start", compactEvent(makeProject())));
     assert.match(context, /LitClaude rule cache reset after compaction\./u);
   });
 
-  it("does not re-inject rules when the budget reservation cannot be persisted", () => {
+  it("does not re-inject rules when the reset cannot be saved", () => {
     const project = makeProject();
     write(project, ".claude/rules/always.md", "---\nalwaysApply: true\n---\nUNRESERVED POST COMPACT RULE");
     mkdirSync(join(project, ".litclaude", "rules", "session-write-failure.json"), { recursive: true });
@@ -196,7 +199,7 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     const context = contextOf(runHook("session-start", compactEvent(project, "write-failure")));
 
     assert.doesNotMatch(context, /UNRESERVED POST COMPACT RULE/u);
-    assert.match(context, /budget reservation could not be persisted/iu);
+    assert.match(context, /state could not be saved/iu);
   });
 
   it("fails closed without replacing malformed durable session state", () => {
@@ -208,7 +211,7 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     const context = contextOf(runHook("session-start", compactEvent(project, "corrupt-state")));
 
     assert.doesNotMatch(context, /CORRUPT STATE RULE/u);
-    assert.match(context, /budget reservation could not be persisted/iu);
+    assert.match(context, /state could not be saved/iu);
     assert.equal(readFileSync(statePath, "utf8"), before, "corrupt durable state must not be replaced as a successful reservation");
   });
 
@@ -221,11 +224,11 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     const context = contextOf(runHook("session-start", compactEvent(project, "held-lock")));
 
     assert.doesNotMatch(context, /HELD LOCK RULE/u);
-    assert.match(context, /budget reservation could not be persisted/iu);
+    assert.match(context, /state could not be saved/iu);
     assert.equal(existsSync(lockPath), true, "an uncertain incumbent lock must not be removed");
   });
 
-  it("serializes concurrent actual-hook reservations so at most two emit per session", async () => {
+  it("serializes concurrent actual-hook resets and leaves no lock behind", async () => {
     const project = makeProject();
     write(project, ".claude/rules/always.md", "---\nalwaysApply: true\n---\nCONCURRENT POST COMPACT RULE");
     const emissionCounts = [];
@@ -244,8 +247,8 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
     }
 
     assert.ok(
-      emissionCounts.every((count) => count <= 2),
-      `concurrent compact SessionStart emitted more than twice for one session: ${emissionCounts.join(", ")}`,
+      emissionCounts.every((count) => count >= 1),
+      `a burst of compact SessionStart events must still deliver the rules: ${emissionCounts.join(", ")}`,
     );
   });
 
@@ -280,7 +283,7 @@ describe("rules engine — compact-sourced SessionStart re-injection budget", ()
 
     const context = contextOf(runHook("session-start", compactEvent(project, "live-owner")));
     assert.doesNotMatch(context, /LIVE OWNER RULE/u);
-    assert.match(context, /budget reservation could not be persisted/iu);
+    assert.match(context, /state could not be saved/iu);
     assert.equal(existsSync(lockPath), true);
   });
 });

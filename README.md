@@ -54,12 +54,12 @@ and you can skip any step you do not need.
 | 5. Review | `/litclaude:review-work` | A review in five lanes, findings first |
 | 6. Hand off | `handoff` | Decisions and the next step, saved to a file |
 
-**Without `lit`.** A plain request starts no workflow, but LitClaude still tells Claude which of its skills
-could help. When a request clearly asks for a diagram, a plot of measured data, a kinetic-type film, a visual
-check of a built page or a wiki, Claude sees those skills as candidates; otherwise it sees one short line of the
-15 most common skills. Claude decides for each one whether it fits and loads it, or answers with none. Each of
-these rules shipped only after a test on held-out prompts showed it finds at least 85% of the requests it
-should and fires on at most 10% of the look-alikes.
+**Without `lit`.** Nothing happens. A plain request starts no workflow, and LitClaude adds nothing to it, with
+one exception: when the request clearly asks for a diagram, a plot of measured data, a kinetic-type film, a
+visual check of a built page or a wiki, Claude sees that skill as a candidate beside "none" and decides whether
+it fits. A skill that lives in an extension plugin is offered only when you have installed that plugin. A few
+short parts are always on and still apply: the rules note and the reader contract at the start of a session,
+the check on reader-facing text Claude writes, and the run guard whenever a start-work run is open.
 
 Install with one line, then start Claude Code in your project ([Quick start](#quick-start) has the full first run):
 
@@ -77,6 +77,8 @@ npx @litfamily/litclaude@latest install
 | Know what the installer touches | Read the five install steps | [What install writes](#what-install-writes) |
 | Pick the right workflow | Find the job and its prompt | [What you get](#what-you-get) |
 | Survive a long session | Turn on automatic handoff | [Automatic handoff](#automatic-handoff) |
+| Leave a plan running, then undo it if needed | Approve with `yes`; restore from the saved copy | [Long runs that finish themselves](#long-runs-that-finish-themselves) |
+| Look up a command or a setting | Read the two tables | [Commands and settings](#commands-and-settings) |
 | Check, update or remove it | Run `doctor`, `update` or `uninstall` | [Requirements, update and uninstall](#requirements-update-and-uninstall) |
 
 ## Quick start
@@ -148,7 +150,7 @@ it would run out before it resets.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="The LIT card: lit-loop paused at GREEN 2/5, start-work running at 3/6 beneath it, three helper lanes lit-executor, librarian-researcher and lit-verifier running, skill pills for start-work, lit-loop and lit-plan, context 23%, 5h 31%, 1w 58%, branch main, and a pixel sunset on the right." /><br /><b>LIT card</b> · a run with three helpers</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="Status line: the LIT pill with the release, O5.5 [xhigh], ctx 23%/1m, 5h 31% resets in 2h13m, 1w 58% ! out 2d17h, git main, and the last prompt under it." /><br /><b>Status line</b> · context and usage at a glance</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="Status line: the LIT pill with the release, O5.5 [xhigh], ctx 23%/1m, 5h 31% resets in 2h13m, 1w 58% ↻ 3d5h ! out ~3d, git main, and the last prompt under it." /><br /><b>Status line</b> · context and usage at a glance</td></tr>
 </table>
 
 ### Start with a goal, end with proof
@@ -161,15 +163,18 @@ run only reads COMPLETE once they all pass.
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/loop-ignition.webp" width="400" alt="After typing lit loop make the CSV parser keep commas inside quoted fields: the LIT mark, the line LIT IGNITED · lit-loop, and the question Set goal for this lit-loop: /goal `npm test` exits 0 and this is done … (yes / no), with what yes and no do." /><br /><b>lit-loop</b> · the goal question<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The LIT card at the end: PIN, RED, GREEN, VERIFY, REVIEW and RECORD all ticked, DONE in the corner, and COMPLETE · goal met · 5/5 criteria · npm test passed." /><br /><b>LIT card</b> · done means checked</td></tr>
 </table>
 
-### Let it run, then answer once
+### Let it run, then read one report
 
-During a planned run (`lit plan`, then `yes`) Claude keeps going without you. Anything that cannot be
-undone or leaves your machine, such as a version bump, a tag, a publish or a push, is set aside instead
-of run. When the run has done what it can, you get one list with each step in full and the few
-answers that settle it.
+A plan you approve with `yes` runs without asking you anything. Before the first step, LitClaude saves a copy of
+your project files, so there is a restore point. Then Claude does every local step itself and refuses only a
+short list of things that leave your machine or cannot be undone, such as a push, a publish, a tag or a version
+bump. When the run ends, you get one report: the rows done, what was skipped, and the one command that puts the
+project back as it was. If you would rather be asked, `npx @litfamily/litclaude@latest config autonomy ask` gives you the asking
+run, where those steps wait in a list for your answer. The pictures show the two lists.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: start-work is waiting on you; waiting row 4, bump to 0.3.1, tag and publish; four parked steps npm version patch, git tag v0.3.1, npm publish --access public and git push origin main --tags; answers lit approve x, lit deny, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: start-work is waiting on you; waiting row 4, bump to 0.3.1, tag and publish; four parked steps npm version patch, git tag v0.3.1, npm publish --access public and git push origin main --tags; answers lit approve x, lit deny, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list of the asking run</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="End-of-run list from a zero-touch run: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /><br /><b>start-work</b> · the end-of-run list of the zero-touch run</td></tr>
 </table>
 
 ### Come back after a break
@@ -179,7 +184,7 @@ looked, the one thing to do now, and what to type. It answers in Korean; add `--
 for English.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en: Since 07:52: 0 finished, 2 waiting on you; Do now: in project, approve or cancel the parked step of quoted-commas; Type: lit approve; why, what happens if not, the next waiting session, and Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card in English<br /><code>lit adhd --en</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd in Korean, on a first look with no earlier baseline: 처음 봄 – 기준 없음; 지금 할 일: approve or cancel the parked step of quoted-commas in project; 입력: lit approve; 이유, 다음 대기 and 읽음 2/2 세션." /><br /><b>lit-adhd</b> · the default, in Korean<br /><code>lit adhd</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en: Since 09:10: 1 finished, 1 waiting on you; Do now: in payments-api: approve or cancel the parked step of release-v2; Type: lit approve; Why: the run waits for approval (1 parked step(s)), and if not, the run stays parked with nothing lost; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card in English<br /><code>lit adhd --en</code></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd in Korean: 09:10 이후: 1개 끝남, 1개가 너를 기다림; 지금 할 일: payments-api에서 release-v2의 멈춘 단계 승인 또는 취소; 입력: lit approve; 이유: 작업이 승인을 기다림 (멈춘 단계 1개), 안 하면 계속 멈춰 있고 잃는 것은 없음; 읽음 2/2 세션." /><br /><b>lit-adhd</b> · the default, in Korean<br /><code>lit adhd</code></td></tr>
 </table>
 
 ### Learn from others
@@ -213,7 +218,7 @@ in LitClaude hands your request to each one once it is installed, or gives you t
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" />
-    <img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="900" alt="What ships in LitClaude, and what you add. Left, the LitClaude core of 33 skills in five groups: work loops (lit-loop, lit-plan, start-work, review-work, litwork, litgoal, lit-team, deep-interview, lit-brainstorm, ultra-brainstorm, lit-crucible), code craft (lit-code, debugging, refactor, lit-burnoff, lit-burnoff-file, lit-commit, structural-search, lit-init, lsp-setup), research and prose (litresearch, autoresearch, autoconference, lit-hijack, lit-comprehend, browser-drive, wikify, lit-humanizer), pick up later (lit-handoff, lit-adhd) and runs on its own (rules, lsp, comment-checker), with a card for 11 agents, hooks, the LIT card, the status line, MCP and LSP. Middle, nine same-name stubs inside LitClaude. Right, five extension plugins from wjgoarxiv-skills that the stubs hand off to: decks (lit-pptx), documents (lit-docx), figures (lit-diagram-drawer, lit-schematic, lit-scientific-visualization), design (frontend-ui-ux, visual-qa) and video-covers (lit-typographic-motion, readme-studio). A band at the bottom gives the four install steps (check for a same-name skill of your own, move it aside into extension-backups, claude plugin install copies the plugin into Claude Code's cache, and Claude Code's installed_plugins.json records it), the litclaude-ai extensions verbs that run them (list, check, install, update, remove, prune-backups, the changing ones only with --yes), and a note that a stub answers with the install line when its plugin is missing." />
+    <img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="900" alt="What ships in LitClaude, and what you add. Left, the LitClaude core of 33 skills in five groups: work loops (lit-loop, lit-plan, start-work, review-work, litwork, litgoal, lit-team, deep-interview, lit-brainstorm, ultra-brainstorm, lit-crucible), code craft (lit-code, debugging, refactor, lit-burnoff, lit-burnoff-file, lit-commit, structural-search, lit-init, lsp-setup), research and prose (litresearch, autoresearch, autoconference, lit-hijack, lit-comprehend, browser-drive, wikify, lit-humanizer), pick up later (lit-handoff, lit-adhd) and runs on its own (rules, lsp, comment-checker), with a card for 11 agents, hooks, the LIT card, the status line, MCP and LSP. Middle, ten same-name stubs inside LitClaude: frontend-ui-ux, lit-diagram-drawer, lit-docx, lit-pptx, lit-schematic, lit-scientific-visualization, lit-typographic-motion, lit-xlsx, readme-studio and visual-qa. Right, six extension plugins from wjgoarxiv-skills that the stubs hand off to: decks (lit-pptx), documents (lit-docx), figures (lit-diagram-drawer, lit-schematic, lit-scientific-visualization), design (frontend-ui-ux, visual-qa), video-covers (lit-typographic-motion, readme-studio) and sheets (lit-xlsx). A band at the bottom gives the four install steps (check for a same-name skill of your own, move it aside into extension-backups, claude plugin install copies the plugin into Claude Code's cache, and Claude Code's installed_plugins.json records it), the litclaude-ai extensions verbs that run them (list, check, install, update, remove, prune-backups, the changing ones only with --yes), and a note that a stub answers with the install line when its plugin is missing." />
   </picture>
 </p>
 
@@ -463,13 +468,13 @@ Give it a request with `lit`, and the card names the workflow, lights the stage 
 skill that took the request. LitClaude's own hooks move the map on as the work happens, when the plan is
 saved, a task is ticked or a reviewer reports, so it keeps up without Claude having to report each step:
 
-<p align="center"><img src="./docs/assets/card/working.webp" width="960" alt="The LIT card in the middle of a start-work run. The top edge reads LIT · start-work with WORK ● on the right, the map shows interview and plan checked in orange and pink, work 1/2 as a filled cyan pill and review and done still dim, the detail row reads task 1/2 with a rounded, half-filled pink bar and next ▸ implement shout, with thinking · 0:05 on its right, a sunset sun in gold, orange and hot pink glows among stars over a sea of waves, the border runs from pink through violet to cyan, the skills row holds start-work, and the bottom edge shows ctx 9%, 5h 20%, 1w 53% and the branch main." /></p>
+<p align="center"><img src="./docs/assets/card/working.webp" width="960" alt="The LIT card in the middle of a start-work run. The top edge reads LIT · start-work with WORK ● on the right, the map shows interview and plan checked in orange and pink, work 1/2 as a filled cyan pill and review and done still dim, the detail row reads task 1/2 with a rounded, half-filled pink bar and next ▸ implement shout, with thinking · 0:05 on its right, a striped sun in blue, violet and pink glows among stars over a sea of waves, the border runs from pink through violet to cyan, the skills row holds start-work, and the bottom edge shows ctx 9%, 5h 20%, 1w 53% and the branch main." /></p>
 
 While Claude is busy, the card keeps moving, so a glance is enough to tell that LitClaude is still at work.
 When several things run at once, each gets a row of its own, and `lit continue` brings an interrupted loop
 back at the count where it stopped:
 
-<p align="center"><img src="./docs/assets/card/threads.webp" width="960" alt="The LIT card with thread rows. The top edge reads LIT · lit-loop || > start-work with GREEN || on the right, the map shows PIN and RED checked and GREEN 2/5 paused, the detail row reads start-work · back: lit continue with ●●● 3 lanes and Bash · 0:04 on the right. Below it the row lit-loop GREEN with a rounded grey gauge, 2/5 paused, and under it └─ ● start-work work with a rounded green gauge, 3/6 running. A fork line ┬ 3 lanes · 1 task in parallel leads to executor 2/4 running, librarian-researcher 1/2 running and lit-verifier running behind a short pulse line because its total is not known yet, with +1 more on the right. The sun and its sea have moved down to the last three rows. The skills row holds start-work, lit-loop and lit-plan, and the bottom edge shows ctx 24%, 5h 22%, 1w 54% and the branch main." /></p>
+<p align="center"><img src="./docs/assets/card/threads.webp" width="960" alt="The LIT card with thread rows. The top edge reads LIT · lit-loop || > start-work with GREEN || on the right, the map shows PIN and RED checked and || GREEN 2/5 paused, the detail row reads start-work · back: lit continue with 3 lanes and GREEN · 2:00 on the right. Below it the row lit-loop work running 15m, and under it └─ ! start-work GREEN 2/5 blocked. A fork line ┬ 3 lanes in parallel leads to executor 3/6 running, librarian-researcher 1/4 running and lit-verifier 1/3 running, with +1 more on the right. The striped sun and its sea stand in the free space. The skills row holds start-work and lit-loop, and the bottom edge shows ctx 23%, 5h 31%, 1w 58% and the branch main." /></p>
 
 <details>
 <summary>How the card moves, and how thread rows work</summary>
@@ -478,7 +483,7 @@ back at the count where it stopped:
   ripples, waves run outward from it, the stars twinkle and a shooting star passes now and then. It is drawn
   only where no words are, and it steps aside when a message or a long line needs the room. Rows that appear
   for parallel work, and go away after it, push the sun down and bring it back up.
-- **Motion.** The LIT pill, orange to pink, slowly glows brighter and back, a light passes over the stage it is
+- **Motion.** The LIT pill, in the Tokyo Night colours from cyan to red, slowly glows brighter and back, a light passes over the stage it is
   in and over the skill chip, a bright point travels along the map toward the next stage, and a spark runs
   along the top edge and back along the bottom. With `NO_COLOR` the card keeps its words and draws no scene.
 - **The example above.** A lit-loop is halfway through when you type `/litclaude:start-work`, Claude sends
@@ -517,7 +522,7 @@ LitClaude, change that:
 | --- | --- | --- |
 | `band` | `auto` shows the card only while work runs; `off` hides it | You like a clean prompt between tasks |
 | `motion` | `subtle` gives a quieter card; `off` keeps it still | You want less movement on screen |
-| `notify` | `finish` notifies through your terminal when the work completes or a LIT turn over three minutes ends | You step away during long work; it stays off until you turn it on |
+| `notify` | `finish` notifies through your terminal when the work completes, a LIT turn over three minutes ends, or the work waits on you | You step away during long work; it stays off until you turn it on |
 | `look` | `still` keeps the app look without motion; `off` gives the app its own look back | You want a calmer app, or its own colours |
 
 The desktop app has no editor for these options, so change them from a terminal there:
@@ -528,6 +533,17 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 ```
 
 [Everything the card can show](./docs/hooks.md#the-lit-band-claude-code-mod).
+
+## In the Claude app, Cowork and Duet
+
+The full plugin also runs in the Code tab of the Claude desktop app, with the same settings (the card section
+above says how to change them from a terminal). The Claude app's chat, Cowork and Duet are another matter: they
+load no hooks, no status line and no command line, so the card, the run guard, the restore point and every
+command on this page are missing there. For them there is a separate, smaller edition called LitClaude App. It
+keeps the skills that work in a chat, such as lit-plan, lit-crucible, review-work, litresearch, debugging and
+lit-humanizer, and it starts a reply with the LIT banner when `lit` appears anywhere in a message. Long runs
+(start-work, litgoal, lit-team) stay in Claude Code. The edition is built on its own and this package does not
+install it.
 
 ## Invite a friend
 
@@ -555,6 +571,33 @@ page is gathered from there by hand.
   brings back the plain card.
 
 </details>
+
+## Skills and helpers, on their own
+
+Type `lit` and LitClaude does two things for you without being asked. It picks the skills that fit your task,
+and it decides whether helpers should join.
+
+**Skills.** The hook names the skills that fit and puts the key steps of each into the plan Claude reads, so
+Claude does not have to load a skill first to know what it asks. Seven skills carry their steps this way:
+debugging, refactor, review-work, litresearch, structural-search, lit-humanizer and lit-crucible. Before its
+first file change Claude writes one line, such as `Skills: debugging use`, or `skip` with a reason. A plan has up
+to eight skills. If Claude forgets the line, the first change goes through once with a reminder. The full skill
+stays one Skill call away when a step needs more. To choose skills yourself, name them after `lit`:
+`lit +debug the login crash`, `lit +refactor +viz`. Three names at most; `litclaude-ai why "<prompt>"` shows
+which workflow and skill plan a prompt gets.
+
+**Helpers.** The hook reads the prompt and adds at most one line, the rung of a ladder with five steps:
+
+| Rung | When | What Claude does |
+| --- | --- | --- |
+| single | A small fix, or edits that depend on each other | Works alone, in one pass |
+| explore | A read across the whole repository, with no change asked | One read-only explorer reads and reports file and line |
+| parallel | Work across several named packages or services | A shared base first, then one helper for each unit |
+| fan-out | Dozens of similar items | Asks you once, with the size and the cost, and starts only on your yes |
+| review | A risky change (migrations, security, login or token code, releases) | A fresh reviewer, limited to about five minutes, before Claude calls it done |
+
+A word like "release note" or "login button" on a text or style change does not count as risk. A prompt
+without `lit` gets none of this.
 
 ## Automatic handoff
 
@@ -595,12 +638,74 @@ setting, and the doctor shows what is in force:
 ## Long runs that finish themselves
 
 A plan you approve with `yes` runs row by row until every row is ticked and the plan's `## Done when` check
-passes, and then the run closes itself. You do not type `complete`, and nothing tells you to type
-`lit cancel` to get out of a stuck step. Parked local steps and searches do not hold a finished run open:
-the closing line names up to three steps it set aside, or counts them and points to
-`.litclaude/start-work/ledger.jsonl`, where every one is kept in full. Push, publish, tag, bumps, deploys,
-network calls, deletes outside the project and other steps that may reach outside this machine keep the
-run waiting for you. Three things keep the run moving while you are not there.
+passes. Then the run closes itself. You do not type `complete`, and nothing tells you to type `lit cancel` to
+get out of a stuck step. LitClaude can guard such a run in two ways, and the first is the default.
+
+### The no-question run
+
+A run you start yourself, with `yes` to a plan or a typed `/litclaude:start-work`, asks you nothing from start
+to end. You can leave the room.
+
+- **A restore point first.** Before the first step LitClaude saves a copy of your project files in
+  `.litclaude/snapshots.git`, a private store. Your own git, its index and its hooks are not touched. The copy
+  leaves out `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` files and any file over
+  5 MB. A project over 500 MB or fifty thousand files gets no copy, and neither does one where git is missing
+  or the copy takes more than 20 seconds. Then the run falls back to the asking run below and says why once.
+  The last five runs keep their copy.
+- **Every local step runs.** Claude edits, runs your tests and scripts, and uses plain `git add` and
+  `git status` without waiting for you. A commit needs the plan's `Run charter:` line, described under
+  [The asking run](#the-asking-run); without that line a commit is refused.
+- **A short list is refused.** A refused step is skipped, never stored for later approval, and listed in the
+  end report. Claude carries on with the next row.
+- **One report at the end.** It names the rows done, the rows blocked with their reasons, every skipped step
+  as a command you can run yourself, and the restore line.
+
+What the run guard refuses, in plain words:
+
+| It refuses | Examples |
+| --- | --- |
+| Anything that sends or publishes | `git push`, tags, `npm publish`, version bumps, `gh release create`, a container or package push, `curl -d @file`, `scp` or `rsync` to another host |
+| Secrets and credential prints | Reading `.env`, keys, `~/.ssh` or settings files; `env`, `printenv`, `gh auth token`, `git credential`, keychain readers, `os.environ` dumped from code |
+| Deletes and writes outside the project | `rm -rf` of a folder outside the project, writes into `.git` or the state folder (the run's own temp folder and the host's session folders are allowed) |
+| History that cannot come back | `git reset`, `git clean`, `git config`, a forced branch delete, `git stash drop`, `git checkout .`, and a merge, rebase, revert, cherry-pick or pull that would make a commit the run charter never named |
+| A download piped into a shell, and `sudo` | `curl ... \| sh` |
+| Code the guard cannot see through | Inline code that starts programs (`python -c`, `node -e`), a script this run wrote that starts programs, a program or git or npm verb built from a variable, a hidden shell body (`bash -c`, `eval`, a here-doc into a shell), a launcher such as `npx` or `bunx` that hides a publisher or a printer, a variable that makes git or npm run a program of its own (`GIT_SSH_COMMAND`, npm's `script-shell`), `git -c` or an alias that carries a push, and a preload or hook on the command line (`node -r`, `--import`, `bun --preload`, `LD_PRELOAD`) |
+
+A step the guard cannot read to the end, such as a script named by a variable or a glob, is set aside unrun, and
+its command stays in `.litclaude/boulder.json`. The check is careful on purpose, so a harmless line that carries
+one of these shapes, for example `ssh host ls && echo "npm publish"`, is refused too.
+
+**A known limit.** The run guard is not a sandbox. Running your tests runs code the run wrote. A script the
+run wrote is judged by its own text, and chains of scripts are not followed, so a script that reads a secret in
+its own text still runs. Files a tool loads by itself (`pytest.ini`, `conftest.py`, workspace packages' scripts,
+`node_modules`) and programs the run compiled are not read either. The restore point covers your files. It
+cannot take back something that already left your machine, which is why the sends above are refused.
+
+**To put the project back:**
+
+```bash
+npx @litfamily/litclaude@latest start-work restore <work-id>          # write back the saved files, leave newer ones alone
+npx @litfamily/litclaude@latest start-work restore <work-id> --exact  # also remove files the run made
+```
+
+The end report names the work id. An unknown id, or a run that took no copy, answers with a plain error.
+
+**To switch.** The setting is called `autonomy` and has two values, `zero-touch` (the default) and `ask`. It is
+read when a run starts. Without a saved choice, a plan that an agent starts on its own asks.
+
+```bash
+npx @litfamily/litclaude@latest config autonomy ask         # the asking run, below
+npx @litfamily/litclaude@latest config autonomy zero-touch  # back to the no-question run
+npx @litfamily/litclaude@latest config                      # shows the value beside the other options
+```
+
+### The asking run
+
+With `autonomy ask`, or when no restore point could be saved, Claude stops short of what it cannot check. Parked
+local steps and searches do not hold a finished run open: the closing line names up to three steps it set aside,
+or counts them and points to `.litclaude/start-work/ledger.jsonl`, where every one is kept in full. Push, publish,
+tag, bumps, deploys, network calls, deletes outside the project and other steps that may reach outside this
+machine keep the run waiting for you. Three things keep the run moving while you are not there.
 
 The plan can allow commits. When a plan carries a line like the one below, the approval question shows it
 first, and your `yes` lets the run make local commits on that branch of that repository with plain `git add`
@@ -623,11 +728,15 @@ where they are. You answer it in one prompt:
 
 | Type | What happens |
 | --- | --- |
-| `lit approve` | Runs the [B] steps of the list you were shown (`cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`) in order, each in its folder; the first failure stops the rest |
+| `lit approve` | Runs the [B] steps of the list you were shown (`cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`) in order, each in its folder. A failure stops only the later steps parked by the same request; the rest still run. A list older than 30 minutes is shown again instead of run, and a step nobody retried for 12 hours drops off the list |
 | `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every command LitClaude cannot show to be local and undoable |
 | `lit deny` | Drops the parked steps and keeps those exact commands refused |
+| `lit clear` | Empties the list without refusing anything, so a step can be parked again later |
 | `lit skip-row` or `lit skip-row 3` | Skips every waiting row, or row 3, and drops its parked steps |
 | `lit pause`, then `lit resume` | Holds the run where it is, then lets it go on |
+
+`lit pause`, `lit resume` and `lit cancel` work in both runs. A plain `pause`, `stop here`, `잠깐` or `멈춰` as the
+whole prompt also pauses. The other answers belong to the asking run.
 
 Claude Code's own `/goal` stays out of it unless you ask for it: answer the approval question with
 `yes goal`, or put a `goal: native` line in the plan. Even then the goal ends by itself: its condition always closes with "or the latest reply starts with
@@ -637,7 +746,7 @@ WAITING-ON-USER:, or after 30 turns".
 
 ## While you are away
 
-Two helpers tell you when a long run needs you.
+The no-question run needs no answer and ends with its report. When a run asks, two helpers tell you it needs you.
 
 - **A ping when a step parks.** The first time a step parks you get one terminal notification naming the
   command that waits. It is on by default; set the `park_ping` option to `off` (or `osc777`) in `/plugin` →
@@ -675,10 +784,12 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
   smallest change that passes it, checks the real result, and leaves a record in the project.
 - **Plan first, then build.** For a larger change, `lit plan` writes a plan with numbered tasks and a
   yes-or-no check for each one, and edits nothing yet. Read it, and when it looks right, answer `yes` to
-  the question it ends with. That one word starts the work and, when the plan names a check, sets Claude Code's
-  goal for it as well. You can also type `/litclaude:start-work` with the plan file; typing the command is the
-  approval, so there is no goal line to paste first. It runs the plan task by task and ticks a box only after its checks pass, and with a single
-  open plan the command alone is enough.
+  the question it ends with. That one word starts the work. Claude Code's own goal is set only when you answer
+  `yes goal`, or when the plan carries a `goal: native` line. You can also type `/litclaude:start-work` with the
+  plan file; typing the command is the approval, so there is no goal line to paste first. The run goes task by
+  task without asking you anything, ticks a box only after its checks pass, and ends with one report
+  ([Long runs that finish themselves](#long-runs-that-finish-themselves)). With a single open plan the command
+  alone is enough.
 - **A second look before you merge.** `lit review` picks a mode from what exists: plan review for a plan that
   has not started, work review for a finished change. Work review sends five independent review lanes over the
   same change and its evidence, and they report findings first; fixing them is a separate step.
@@ -717,7 +828,7 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
   six-line card in Korean (add `--en` for English): what changed since you last looked, the one thing to do
   now and what to type, and how much it could read. `lit adhd detail` opens the whole board with progress
   gauges, and `lit adhd recap` gives the session recap that lit-recap used to give. It changes nothing.
-  If that step is what you want, type `go` in the same session within half an hour, and Claude takes it.
+  If that step is what you want, type `go` in the same session within two hours, and Claude takes it.
 
 </details>
 
@@ -811,7 +922,7 @@ npx @litfamily/litclaude@latest uninstall   # remove what LitClaude installed
 colour (`NO_COLOR` or a CI log) the same scene is drawn in plain glyphs. A terminal without UTF-8, `TERM=dumb`,
 a very narrow window or output piped into another program gets one plain line instead, `LIT · claude code`,
 followed by the version. In a truecolor terminal the status line shows the same colours: its `🔥LIT v<version>`
-badge sits on a pill that fades from ice blue to rose, and on a dark background the gauges have round ends when
+badge sits on a Tokyo Night pill that runs from cyan to red, and on a dark background the gauges have round ends when
 a Nerd Font is installed or the terminal draws them itself (Windows Terminal 1.21 or later, VS Code, WezTerm,
 Ghostty, kitty). The card and the installer follow the same rule. `install --round` adds the icon font when none
 is here, and the `ROUND_ENDS:` line at the end of `install`, `update` and `doctor` says what to expect. If you
@@ -836,6 +947,52 @@ still has no owner record after five seconds, one whose process has ended, or on
 minutes. The start-work guard decides each tool call from a snapshot of the state, so a busy lock no longer
 holds up your tools or `lit cancel`. If you still see `state lock timed out`, the message names the lock folder
 and the process holding it. Close the Claude Code sessions in that project, then delete the folder it names.
+
+## Commands and settings
+
+Two kinds of words steer LitClaude. The first kind you type as the whole prompt in Claude Code. The second kind
+you run in a terminal; `npx @litfamily/litclaude@latest <command>` needs no global install, and an installed copy
+answers to `litclaude-ai` as well.
+
+| Type this as the whole prompt | What happens |
+| --- | --- |
+| `lit <task>`, `lit +debug <task>` | Starts the work loop; `+name` picks skills yourself |
+| `lit plan <task>`, then `yes` or `go` | Writes a plan, then runs it after your answer |
+| `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | Answer the asking run's list |
+| `lit pause`, `lit resume`, `lit cancel` | Hold, release or end a start-work run |
+| `lit continue` | Pick up an interrupted loop |
+| `lit adhd`, `handoff`, `lit-handoff auto on 65` | The break card, the handoff note, the automatic handoff |
+| `lit prune` | A read-only report on the text every session loads |
+| `lit invite @<github-id>` | Record who invited you |
+
+| Run this in a terminal | What it does |
+| --- | --- |
+| `config` | Lists the settings below; `config <option> <value>` changes one |
+| `start-work restore <work-id> [--exact]` | Writes back the files a no-question run saved at its start |
+| `start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` | Closes a helper that never stopped; the run's own message prints the full line |
+| `start-work repair-ledger` | Settles a run record that parallel helpers split |
+| `why "<prompt>"` | Shows which workflow and skill plan a prompt gets, and why |
+| `prune [--json] [--root <dir>]` | The report that `lit prune` prints |
+| `sessions` | Lists this project's session state folders, read-only |
+| `path`, `run -- <claude arguments>` | Prints the installed plugin folder; starts Claude Code after the install |
+| `doctor`, `update`, `uninstall` | Check, refresh or remove the install |
+| `extensions list` | Shows which LitFamily extension plugins are installed |
+
+`config` knows these settings, and `config` alone prints the current values:
+
+| Setting | Values (first is the default, except where noted) | What it changes |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | How a start-work run guards itself ([Long runs](#long-runs-that-finish-themselves)) |
+| `receiptGate` | `shadow`, `off`, `enforce` | What Stop does when code changed after the last passing check; `shadow` warns |
+| `verifyNudge` | `off`, `on` | Stop asks once for a check after a code edit with none since |
+| `notify` | `off`, `finish` | A notification when work completes, a long turn ends, or the work waits on you |
+| `band`, `motion`, `look`, `club`, `glyphs` | `always`, `full`, `on`, `on`, `auto` (the defaults, in this order) | How the card, the status line and the desktop app look ([The LIT card](#the-lit-card)) |
+| `mark` | `on`, `meta`, `off` | Whether files LitClaude makes carry its marks |
+| `agentFile` | `on`, `off` | The short LitFamily block in your global `CLAUDE.md` |
+| `attribution` | `keep`, `off` | Keeps or hides Claude Code's Co-Authored-By and pull request line |
+
+The brand pill and the installer use the Tokyo Night colours, and that is fixed. `look` only switches the
+desktop app's moving backdrop.
 
 ## Reference
 

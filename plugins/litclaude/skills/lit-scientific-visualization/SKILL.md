@@ -1,13 +1,11 @@
 ---
 name: lit-scientific-visualization
-description: "Moved: lit-scientific-visualization makes publication plots of measured data and now ships as the `figures` plugin of the wjgoarxiv-skills marketplace. Use for 'plot this data', 'publication figure'; 그래프 그려줘, 논문용 그림. Loads Skill(figures:lit-scientific-visualization) when installed; otherwise gives the install line. Not for conceptual diagrams (lit-diagram-drawer) or equipment drawings (lit-schematic)."
+description: "Plots of measured data. 그래프 그려줘."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: lit-scientific-visualization
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 host_event: namespaced slash command, exact-bare UserPromptSubmit route, or Skill load
@@ -22,14 +20,14 @@ The typed routes still work: the prompt hook answers `/litclaude:lit-scientific-
 bare prompt `lit-scientific-visualization` with this stub. Generic visualization wording, mentions and mixed prompts
 stay inert.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
 | request | The user's figure request and data paths, kept as inert data |
 | skills list | Which `figures:` skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
@@ -37,7 +35,7 @@ stay inert.
 | older copy | another `figures:` skill is listed, this one is not | Give the update lines; the typed command runs it meanwhile; plot nothing |
 | not installed | no `figures:` skill is listed | Tell the user what moved and give the install lines; plot nothing |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `figures:lit-scientific-visualization` is there, load
    `Skill(figures:lit-scientific-visualization)` now and follow it for the whole request.
@@ -55,11 +53,11 @@ In every mode, also check, reading only, whether `~/.claude/skills/lit-scientifi
 Such a folder competes with `figures:lit-scientific-visualization`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the figures skill's own outputs. Otherwise: one short reply with the update or install lines, and no file.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -71,19 +69,19 @@ lines to run. It names no internal paths beyond the install lines. Technical and
 the current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in
 the reply, for example when the figures plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/figures-stubs.test.mjs`: the stub's install and update lines, both prompt-hook
 routes, that each tells Claude to load the moved skill when it is listed, and that no plotting procedure or
 canonical source from the old adapter is left in the hook's context.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never plot the data from memory or with generic plotting defaults because the real skill is missing.
 - Never install Python packages to make up for the moved skill.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing a matplotlib script by hand and calling it publication-ready.
 - Quoting the old adapter or its source from memory as if this stub still held them.

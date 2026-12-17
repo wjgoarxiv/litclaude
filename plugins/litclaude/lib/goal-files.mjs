@@ -4,7 +4,7 @@
 // the legacy shared `.litclaude/goal/<name>`, so a record written before the move is still honoured.
 // A missing or unsafe session id keeps the legacy path for reads and writes alike.
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { GOAL_DIR, sessionGoalDir } from "./mod/goal.mjs";
 import { prepareStateDir, STATE_WRITE_FLAG } from "./project-state-root.mjs";
@@ -38,6 +38,55 @@ const readJson = (path) => {
 
 export const readGoalFile = (cwd, sessionId, name) => goalRecord(cwd, sessionId, name)?.value ?? null;
 
+// The folders a session's records may sit in when the shell has moved since they were written: cwd, each
+// folder above it, then the extra folders given (the session's project folder), each once.
+const recordFolders = (cwd, extra = []) => {
+  const folders = [];
+  for (let current = resolve(cwd); ; current = dirname(current)) {
+    folders.push(current);
+    if (dirname(current) === current) break;
+  }
+  for (const folder of extra) if (typeof folder === "string" && folder && !folders.includes(resolve(folder))) folders.push(resolve(folder));
+  return folders;
+};
+
+/**
+ * This session's record nearest to cwd, as { cwd, value }: cwd itself (its session file, else the legacy
+ * shared one), then only the session's own file in each folder above it and in `extra`. A shell that
+ * moved into a nested checkout after lit-plan asked its question still finds that question.
+ */
+export const findGoalFile = (cwd, sessionId, name, extra = []) => {
+  const here = goalRecord(cwd, sessionId, name);
+  if (here) return { cwd, value: here.value };
+  for (const folder of recordFolders(cwd, extra).slice(1)) {
+    const path = sessionGoalPath(folder, sessionId, name);
+    if (path === null) return null;
+    const value = readJson(path);
+    if (value) return { cwd: folder, value };
+  }
+  return null;
+};
+
+// The approval question as a reply shows it: its words, its answer tail, or the same in Korean.
+const GOAL_QUESTION = /approve (?:the |this )?plan|start[- ]work|set (?:this |the )?goal|yes goal|\(yes \/|`yes`|승인|시작할까|시작해도/iu;
+const ENDS_ON_QUESTION = /[?？][\s*_`"')\]]*$/u;
+
+/**
+ * Stop: goal-propose records its question before the reply shows it. `shown` says a reply has shown it;
+ * `hidden` says a `yes` now would answer something else, because the question never appeared or the last
+ * reply ended on another one.
+ */
+export const noteGoalQuestion = (cwd, sessionId, message, extra = []) => {
+  if (typeof message !== "string" || !message.trim()) return;
+  const found = findGoalFile(cwd, sessionId, "consent.json", extra);
+  if (!found) return;
+  const shows = GOAL_QUESTION.test(message);
+  const shown = found.value.shown === true || shows;
+  const hidden = !shows && (!shown || ENDS_ON_QUESTION.test(message.trim()));
+  const path = goalRecord(found.cwd, sessionId, "consent.json")?.path;
+  if (path && (found.value.shown !== shown || found.value.hidden !== hidden)) writeAt(path, { ...found.value, shown, hidden });
+};
+
 const writeAt = (target, value) => {
   try {
     if (!prepareStateDir(dirname(target))) return false;
@@ -61,17 +110,22 @@ export const dropGoalFile = (cwd, sessionId, name) => {
 };
 
 // `lit cancel` may come from any session of the project, so the clear request lands beside every goal
-// owner LitClaude recorded here: each session's and the legacy shared one.
+// owner LitClaude recorded here: each session's and the legacy shared one. `cwd` may be a list: the
+// goal was armed in the folder the shell stood in then, which may be the run's folder, not today's.
 export const requestGoalClear = (cwd, why) => {
-  if (!cwd) return false;
-  const dirs = [join(cwd, GOAL_DIR)];
-  try {
-    for (const name of readdirSync(join(cwd, ".litclaude", "sessions"))) {
-      const dir = sessionGoalDir(name);
-      if (dir !== null) dirs.push(join(cwd, dir));
+  const folders = [...new Set((Array.isArray(cwd) ? cwd : [cwd]).filter((folder) => typeof folder === "string" && folder).map((folder) => resolve(folder)))];
+  if (!folders.length) return false;
+  const dirs = [];
+  for (const folder of folders) {
+    dirs.push(join(folder, GOAL_DIR));
+    try {
+      for (const name of readdirSync(join(folder, ".litclaude", "sessions"))) {
+        const dir = sessionGoalDir(name);
+        if (dir !== null) dirs.push(join(folder, dir));
+      }
+    } catch {
+      // No session folders yet.
     }
-  } catch {
-    // No session folders yet.
   }
   // A goal armed or asked but not yet set dies with the cancel too, so the mod never sets it later.
   let dropped = false;

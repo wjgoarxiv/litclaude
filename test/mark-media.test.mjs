@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import zlib from "node:zlib";
 
-import { ffmpegMetadataArgs, generatorString, svgWithMetadata, tagFile, tagGifBuffer, tagPdfBuffer, tagPngBuffer, tagWebpBuffer } from "../plugins/litclaude/lib/mark.mjs";
+import { crc32, ffmpegMetadataArgs, generatorString, svgWithMetadata, tagFile, tagGifBuffer, tagPdfBuffer, tagPngBuffer, tagWebpBuffer } from "../plugins/litclaude/lib/mark.mjs";
 
 const GEN = generatorString();
 const has = (tool) => spawnSync(tool, ["-version"], { encoding: "utf8" }).status === 0 || spawnSync(tool, ["-h"], { encoding: "utf8" }).status === 0;
@@ -157,5 +157,17 @@ describe("generator tag in media outputs", () => {
   it("a still (simple-format) WebP is left as it is", () => {
     const still = Buffer.concat([Buffer.from("RIFF"), Buffer.from([12, 0, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.from([0, 0, 0, 0])]);
     assert.ok(tagWebpBuffer(still, GEN).equals(still));
+  });
+});
+
+describe("mark.mjs loads on any Node the hooks may run on", () => {
+  it("does not import zlib (crc32 there needs Node 20.15/22.2)", () => {
+    const src = readFileSync(new URL("../plugins/litclaude/lib/mark.mjs", import.meta.url), "utf8");
+    assert.doesNotMatch(src, /from "node:zlib"/);
+  });
+  it("its own crc32 matches zlib.crc32", () => {
+    for (const s of ["", "a", "IEND", "123456789", "tEXtSoftware\0LitClaude"]) {
+      assert.equal(crc32(Buffer.from(s, "latin1")), zlib.crc32(Buffer.from(s, "latin1")) >>> 0, s);
+    }
   });
 });

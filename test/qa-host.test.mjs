@@ -51,7 +51,7 @@ test("the judges decide from host events and state files, never from the model's
     assert.match(judges["bare-lit"]({ state: join(dir, "none"), runs: [talk] }).reason, /no host-side proof/u);
     assert.equal(judges["bare-lit"]({ state, runs: [talk] }).verdict, "PASS", "the hook's own frame is proof");
 
-    const offered = summarize([hook("UserPromptSubmit", "LitClaude prompt hook checked: no workflow activation. Skill candidates the hook matched: wikify; none. Decide yes or no for each.")]);
+    const offered = summarize([hook("UserPromptSubmit", "Skills the hook matched: wikify; none. Load one with the Skill tool when it fits; otherwise work without a skill.")]);
     assert.equal(judges.suggest({ runs: [offered] }).verdict, "PASS");
     // The compact catalog line names lit-humanizer too, but no rule fired: it must not read as a suggestion.
     const catalog = judges.suggest({ runs: [summarize([hook("UserPromptSubmit", "No skill rule matched. If one of these fits, load it with the Skill tool: lit-plan, lit-humanizer, lit-docx.")])] });
@@ -471,7 +471,7 @@ test("redaction keys the hook-body keep rule on how the text starts, so a foreig
     "elit-style summary of the session",
   ];
   const own = [
-    json("LitClaude prompt hook checked: no workflow activation. Skill candidates the hook matched: wikify; none."),
+    json("Skills the hook matched: wikify; none. Load one with the Skill tool when it fits; otherwise work without a skill."),
     json("LITWORK MODE ENABLED. Begin your reply with the exact probe line."),
     json("Begin your reply with the exact probe line `LIT IGNITED start-work`"),
     json("Base loop: lit-loop, the evidence-driven execution loop"),

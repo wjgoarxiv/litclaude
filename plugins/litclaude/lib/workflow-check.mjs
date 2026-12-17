@@ -113,7 +113,12 @@ export const createWorkflowCheckReport = (root, version, env = process.env) => {
       return existsSync(path) ? readText(path) : "";
     })
     .join("\n");
-  const reliabilityTerms = ["TASK:", "DELIVERABLE", "SCOPE", "VERIFY", "short wait", "missing deliverable", "BLOCKED:"];
+  const reliabilityTerms = ["TASK:", "DELIVERABLE", "SCOPE", "VERIFY", "completion notice", "missing deliverable", "BLOCKED:"];
+  // Thin-shell row 9a: the hook names references/lit-route.md instead of inlining the delegation rule, so the
+  // hook's guidance is its context plus that file, and only when the context points at it.
+  const routeReferencePath = join(root, "plugins", "litclaude", "references", "lit-route.md");
+  const routeReference = /references[\\/]+lit-route\.md/u.test(hookContext) && existsSync(routeReferencePath) ? readText(routeReferencePath) : "";
+  const hookGuidance = `${hookContext}\n${routeReference}`;
 
   const checks = {
 		hostSettingsReadable: hostSettings.status === "readable",
@@ -122,14 +127,14 @@ export const createWorkflowCheckReport = (root, version, env = process.env) => {
 		toolConcurrencyAboveOne: toolConcurrency.status !== "unavailable",
     goalGuidance: includesAll(`${hookContext}\n${commandText}`, ["/goal", "yes / edit / no"]),
     dynamicWorkflowGuidance: includesAll(`${hookContext}\n${commandText}`, ["Workflow", "EnterWorktree", "claude --worktree"]),
-    subagentDelegation: includesAll(`${hookContext}\n${commandText}\n${agentsText}`, [
+    subagentDelegation: includesAll(`${hookGuidance}\n${commandText}\n${agentsText}`, [
       "lit-planner",
       "lit-executor",
       "lit-verifier",
       "qa-runner",
     ]),
-    subagentReliability: includesAll(`${hookContext}\n${commandText}\n${orchestrationSkillText}`, reliabilityTerms),
-    commandHookAgreement: includesAll(hookContext, reliabilityTerms) && includesAll(commandText, reliabilityTerms),
+    subagentReliability: includesAll(`${hookGuidance}\n${commandText}\n${orchestrationSkillText}`, reliabilityTerms),
+    commandHookAgreement: includesAll(hookGuidance, reliabilityTerms) && includesAll(commandText, reliabilityTerms),
     dynamicWorkflowCommand: existsSync(commandPath),
     hookRoute: hookContext.includes("/litclaude:lit-loop"),
   };

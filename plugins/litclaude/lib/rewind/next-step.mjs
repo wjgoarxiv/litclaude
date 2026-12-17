@@ -66,15 +66,15 @@ export const writeNextStep = (stateRoot, sessionId, step, now = new Date()) => {
 const GO_PROMPT = /^\s*(?:(?:lit\s+)?go|ㄱㄱ|고|진행)[\s.!?]*$/iu;
 export const isGoPrompt = (prompt) => typeof prompt === "string" && prompt.length <= 64 && GO_PROMPT.test(prompt);
 
-export const NEXT_STEP_MAX_AGE_MS = 30 * 60_000;
+export const NEXT_STEP_MAX_AGE_MS = 2 * 60 * 60_000;
 const KINDS = new Set(["resume-frame", "approve-boundary", "continue-work", "start-plan", "none"]);
 
 /**
  * Takes this session's next-step record: at most one caller gets it. The record is claimed by renaming it to a
  * name of this call's own (a rename of one name succeeds for one caller only; several processes can all delete
  * the same name and all win on macOS), then read and deleted. The session binding is the file name, so
- * another session's record is never opened. Returns `{kind, target}` when the record is whole and
- * at most 30 minutes old, otherwise null; a stale or unreadable record is deleted all the same.
+ * another session's record is never opened. Returns `{kind, target, at}` when the record is whole and
+ * at most 2 hours old, otherwise null; a stale or unreadable record is deleted all the same.
  */
 export const takeNextStep = (stateRoot, sessionId, now = Date.now()) => {
   if (typeof sessionId !== "string" || sessionId.length === 0) return null;
@@ -108,7 +108,7 @@ export const takeNextStep = (stateRoot, sessionId, now = Date.now()) => {
     const record = JSON.parse(text);
     const age = now - Date.parse(record.at);
     if (!KINDS.has(record.kind) || !(age >= -60_000 && age <= NEXT_STEP_MAX_AGE_MS)) return null;
-    return { kind: record.kind, target: record.target && typeof record.target === "object" ? record.target : null };
+    return { kind: record.kind, target: record.target && typeof record.target === "object" ? record.target : null, at: record.at };
   } catch {
     return null;
   }

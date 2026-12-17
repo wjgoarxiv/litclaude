@@ -1,3 +1,5 @@
+import { pillStop, toneInk } from "./mod/brand-ink.mjs";
+
 export const HUD_ACCENT_THEMES = Object.freeze([
   { name: "cyan", code: 81, mood: "LitClaude default" },
   { name: "blue", code: 39, mood: "electric blue" },
@@ -63,8 +65,6 @@ export const ansi16CodeForAccent = (value) => ({
 const NEON_BRAND = "LIT";
 export const NEON_START = Object.freeze([255, 45, 149]); // #ff2d95 hot pink
 export const NEON_END = Object.freeze([0, 229, 255]); // #00e5ff electric cyan
-const PILL_START = Object.freeze([139, 233, 253]); // #8be9fd, Synthwave chrome stop 1
-const PILL_END = Object.freeze([255, 154, 213]); // #ff9ad5, Synthwave chrome stop 4
 
 // The xterm palette entry (16-255) nearest to an RGB colour: the 6x6x6 cube or the 24-step grey ramp, whichever is
 // closer. A 256-colour terminal gets the same gradient as a truecolor one, in the nearest values it has.
@@ -119,17 +119,19 @@ export const litBrandPrefix = (version, { noColor = false, truecolor = false, de
     // 256-color neon fallback: bright magenta, bold.
     return `\x1b[0m\x1b[1m\x1b[38;5;201m${label}\x1b[0m`;
   }
-  // Synthwave badge: the label sits on a cyan-to-rose pill (LitClaude chrome stops) in dark ink.
+  // Tokyo Night badge: the label on a cyan-to-red pill, each letter in its cell's own hue (dots a little lighter).
   const pill = [...` 🔥${NEON_BRAND} v${version} `];
   const n = pill.length;
-  let out = "\x1b[0m\x1b[1m\x1b[38;2;11;14;20m";
+  let out = "\x1b[0m\x1b[1m";
   for (let i = 0; i < n; i += 1) {
-    const t = n === 1 ? 0 : i / (n - 1);
-    const [r, g, b] = PILL_START.map((v, k) => Math.round(v + (PILL_END[k] - v) * t));
+    const bg = pillStop(n === 1 ? 0 : i / (n - 1)).join(";");
     // Round caps take the pill's two padding cells, in the same colour.
-    out += roundCaps && (i === 0 || i === n - 1)
-      ? `\x1b[0m\x1b[38;2;${r};${g};${b}m${i === 0 ? "\ue0b6\x1b[1m\x1b[38;2;11;14;20m" : "\ue0b4"}`
-      : `\x1b[48;2;${r};${g};${b}m${pill[i]}`;
+    if (roundCaps && (i === 0 || i === n - 1)) {
+      out += `\x1b[0m\x1b[38;2;${bg}m${i === 0 ? "\ue0b6\x1b[1m" : "\ue0b4"}`;
+      continue;
+    }
+    const ink = toneInk(bg.split(";").map(Number), pill[i] === "." ? 0.48 : 0.4).join(";");
+    out += `\x1b[38;2;${ink}m\x1b[48;2;${bg}m${pill[i]}`;
   }
   return `${out}\x1b[0m`;
 };

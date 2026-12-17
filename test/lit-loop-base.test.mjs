@@ -10,6 +10,10 @@ import { carrySkillPlanTurn, evaluateSkillPlanStop, recordSkillPlanTurn, skillPl
 import { buildSkillPlan } from "../plugins/litclaude/lib/skill-plan.mjs";
 import { receiptHarness as baseHarness, SID } from "./helpers/receipt-harness.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 // Each harness keeps its own activation records: the suite runner shares one root across files and tests.
 const receiptHarness = () => {
   const h = baseHarness();
@@ -20,8 +24,8 @@ const receiptHarness = () => {
 const prompt = (h, text) => {
   const result = h.run("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: text });
   assert.equal(result.status, 0, result.stderr);
-  const parsed = JSON.parse(result.stdout);
-  return { context: parsed.hookSpecificOutput.additionalContext.split("\n\n## Project Instructions\n", 1)[0], message: parsed.systemMessage ?? "" };
+  const parsed = parseHookOutput(result.stdout);
+  return { context: parsed.hookSpecificOutput.additionalContext.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0], message: parsed.systemMessage ?? "" };
 };
 const ignition = (h) => JSON.parse(readFileSync(join(h.env.LITCLAUDE_HUD_STATE_ROOT, `${SID}.json`), "utf8"));
 
@@ -65,7 +69,7 @@ describe("a route under the lit-loop base", () => {
     const h = receiptHarness();
     const review = prompt(h, "lit review this diff");
     assert.match(review.context, /This request matched review-work;/u);
-    assert.match(review.context, /Read-only: edit no file/u);
+    assert.match(review.context, /The review-work part is read-only; the loop's own fix steps may edit\./u);
     const fix = prompt(h, "lit fix the failing test in src/a.js");
     assert.match(fix.context, /durable, evidence-driven execution loop/u);
   });

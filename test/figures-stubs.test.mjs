@@ -104,8 +104,9 @@ describe("the figures skills are same-name stubs for the figures extras plugin",
     const command = readFileSync(join(pluginRoot, "commands", "lit-scientific-visualization.md"), "utf8");
     assert.doesNotMatch(md, /^disable-model-invocation:/mu, "the stub is model-invocable");
     assert.match(md, /moved_to: "figures@wjgoarxiv-skills → Skill\(figures:lit-scientific-visualization\)"/u);
-    assert.match(md, /^description: .*Loads Skill\(figures:lit-scientific-visualization\) when installed/mu);
-    assert.match(command, /^description: .*Loads Skill\(figures:lit-scientific-visualization\) when installed/mu, "the command shares the stub's name, so its description is the one the host lists");
+    // Thin-shell row 9a: the listed description keeps only the trigger words; the load line below lives in the body.
+    assert.match(md, /^description: "Plots of measured data\. 그래프 그려줘\."$/mu);
+    assert.match(command, /^description: "Plots of measured data\. 그래프 그려줘\."$/mu, "the command shares the stub's name, so its description is the one the host lists");
     for (const [name, text] of [["stub", md], ["command", command]]) {
       assert.match(text, /load\s+`Skill\(figures:lit-scientific-visualization\)`/u, `${name} loads the moved skill`);
       assert.match(text, /claude plugin update figures@wjgoarxiv-skills/u, `${name} names the update for a figures 0.1.0 copy`);

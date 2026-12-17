@@ -137,7 +137,10 @@ const userHomeCandidates = (homeDirectory) => {
 /** Bundled rules that only make sense on one platform, keyed by relative path. */
 const PLATFORM_GATED_BUNDLED_RULES = new Map([["bundled-rules/windows-git-bash.md", "win32"]]);
 
-const bundledCandidates = (pluginRoot, platform) => {
+/** Bundled rules that belong to a session where `lit` fired; without `lit` LitClaude stays quiet. */
+const LIT_GATED_BUNDLED_RULES = new Set(["bundled-rules/lit-humanizer.md"]);
+
+const bundledCandidates = (pluginRoot, platform, litSession) => {
   if (pluginRoot === null || pluginRoot === undefined) return [];
   const activePlatform = platform ?? process.platform;
   const ruleDirectory = join(pluginRoot, BUNDLED_RULE_SUBDIR);
@@ -146,6 +149,7 @@ const bundledCandidates = (pluginRoot, platform) => {
     const relativePath = toRelativePath(pluginRoot, file.path);
     const requiredPlatform = PLATFORM_GATED_BUNDLED_RULES.get(relativePath);
     if (requiredPlatform !== undefined && requiredPlatform !== activePlatform) continue;
+    if (!litSession && LIT_GATED_BUNDLED_RULES.has(relativePath)) continue;
     candidates.push({
       path: file.path,
       realPath: file.realPath,
@@ -167,12 +171,13 @@ export const findRuleCandidates = ({
   pluginRoot,
   skipUserHome = false,
   platform,
+  litSession = true,
 }) => {
   const candidates = [];
   if (projectRoot !== null && projectRoot !== undefined) {
     candidates.push(...projectCandidates(projectRoot, targetFile));
   }
-  candidates.push(...bundledCandidates(pluginRoot, platform));
+  candidates.push(...bundledCandidates(pluginRoot, platform, litSession));
   if (!skipUserHome) {
     candidates.push(...userHomeCandidates(resolve(homeDir ?? homedir())));
   }

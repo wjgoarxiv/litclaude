@@ -40,12 +40,13 @@ const submitLitPlanPrompt = (cwd, sessionId = "session-plan-1", prompt = "lit-pl
   return JSON.parse(result.stdout);
 };
 
-const stop = (cwd, sessionId = "session-plan-1", stopHookActive = false) => {
+const stop = (cwd, sessionId = "session-plan-1", stopHookActive = false, message = undefined) => {
   const result = runHook("stop", {
     hook_event_name: "Stop",
     session_id: sessionId,
     stop_hook_active: stopHookActive,
     cwd,
+    last_assistant_message: message,
   });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim() ? JSON.parse(result.stdout) : null;
@@ -148,6 +149,41 @@ describe("lit-plan Stop-hook persistence gate", () => {
       assert.ok(output.reason.startsWith(BLOCK_REASON), output.reason);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("lets a turn end on the interview question the skill tells the model to ask", () => {
+    const cwd = makeWorkspace();
+    try {
+      for (const message of [
+        "Q1. Version the endpoint under /v2/ or extend /v1/?\n    Default: extend /v1/.",
+        "I read the router.\n\n**Q1.** Sync or eventual consistency?\n- Default: sync.",
+        "Which of the two READMEs should carry the badge?",
+        "배지를 어느 README에 넣을까요?",
+      ]) {
+        submitLitPlanPrompt(cwd);
+        assert.equal(stop(cwd, "session-plan-1", false, message), null, message);
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("still blocks a turn that asks for approval of, or permission to write, a plan it never saved", () => {
+    for (const message of [
+      "Approve plan and start work? (yes / no)",
+      "Here is the plan in chat.\n\nShall I write the plan file?",
+      "The plan is ready. Should I proceed?",
+      "계획을 저장할까요?",
+      "The plan covers Q1 goals. Done.",
+    ]) {
+      const cwd = makeWorkspace();
+      try {
+        submitLitPlanPrompt(cwd);
+        assert.equal(stop(cwd, "session-plan-1", false, message)?.decision, "block", message);
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
     }
   });
 

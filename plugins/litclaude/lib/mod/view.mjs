@@ -2,6 +2,7 @@
 // (skills.mjs) and what Claude Code reports live (subagents, context and rate-limit usage). Pure: the mod calls these on each refresh and hands the result to the
 // band's surface module, which only draws and animates it.
 
+import { contextFigure } from "./context-window.mjs";
 import { lookOf } from "./looks.mjs";
 import { AUTOLOOP_LIMITS, GATE_LIMITS } from "./state.mjs";
 import { DISCIPLINE_ENTRY, REVIEW_LANES, buildWorkflow } from "./workflow.mjs";
@@ -420,8 +421,7 @@ const gatesOf = (snapshot) => {
   return gates;
 };
 
-const contextWarningOf = (snapshot, usage) => {
-  const percent = usage?.context?.percent;
+const contextWarningOf = (snapshot, percent) => {
   const handoff = snapshot.handoff;
   if (!handoff || handoff.firedAt !== null || !Number.isFinite(percent)) return null;
   return percent >= handoff.percent - CONTEXT_LEAD ? { percent: Math.round(percent), threshold: handoff.percent } : null;
@@ -432,16 +432,28 @@ const goalSummaryOf = (goal) => {
   return { status: goal.status, passed: goal.criteria.filter(({ status }) => status === "pass").length, total: goal.criteria.length };
 };
 
-// The bottom edge's live figures, as the status line shows them: context fill, the five-hour and
-// weekly windows and the Git branch.
-const figuresOf = (usage, git) => {
-  const context = Number.isFinite(usage?.context?.percent) ? Math.round(usage.context.percent) : null;
+// The weight meter's running sum over the main loop's model requests this turn (`turn.step` usage): `added` is
+// input the cache did not serve plus what the request wrote to the cache, `read` what it served, `total` all input.
+const tokenCount = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+export const addTurnUsage = (weight, usage) => {
+  if (!usage || typeof usage !== "object") return weight;
+  const [input, created, read] = [usage.input_tokens, usage.cache_creation_input_tokens, usage.cache_read_input_tokens].map(tokenCount);
+  const base = weight ?? { added: 0, read: 0, total: 0 };
+  return { added: base.added + input + created, read: base.read + read, total: base.total + input + created + read };
+};
+export const compactTokens = (n) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
+const weightOf = (weight) => (weight && weight.total > 0 ? { added: weight.added, hit: Math.round((100 * weight.read) / weight.total) } : null);
+
+// The bottom edge's live figures, as the status line shows them: context fill, this turn's weight, the
+// five-hour and weekly windows and the Git branch.
+const figuresOf = (usage, percent, git, weight) => {
+  const context = percent === null ? null : Math.round(percent);
   const windows = Array.isArray(usage?.rateLimits) ? usage.rateLimits : [];
   const rates = [["five_hour", "5h"], ["seven_day", "1w"]].flatMap(([kind, label]) => {
     const window = windows.find((entry) => entry.kind === kind);
     return window && Number.isFinite(window.percentUsed) ? [{ label, percent: Math.round(window.percentUsed) }] : [];
   });
-  return { context, rates, git: typeof git === "string" && git ? git : null };
+  return { context, weight: weightOf(weight), rates, git: typeof git === "string" && git ? git : null };
 };
 
 // The tool the main loop is running, by name only: an MCP tool by its own last segment. Never its
@@ -474,7 +486,7 @@ export const restartVersion = ({ loaded = null, installed = null } = {}) => {
   return order > 0 ? installed.slice(0, 40) : null;
 };
 
-export const buildBandModel = ({ snapshot, agents = [], activity = EMPTY_ACTIVITY, usage = null, now, band = "always", isWorking = false, notice = null, completion = null, skills = [], lastDiscipline = null, git = null, step = null, threadReserve = 0, lists = EMPTY_LISTS, tasks = EMPTY_TASKS, turnStartedAt = null, waiting = null, versions = null, club = false, invitedBy = null }) => {
+export const buildBandModel = ({ snapshot, agents = [], activity = EMPTY_ACTIVITY, usage = null, now, band = "always", isWorking = false, notice = null, completion = null, skills = [], lastDiscipline = null, git = null, step = null, threadReserve = 0, lists = EMPTY_LISTS, tasks = EMPTY_TASKS, turnStartedAt = null, waiting = null, versions = null, club = false, invitedBy = null, weight = null }) => {
   const discipline = snapshot.ignition?.discipline ?? null;
   const progress = progressOf(snapshot);
   const completing = completion !== null;
@@ -497,7 +509,8 @@ export const buildBandModel = ({ snapshot, agents = [], activity = EMPTY_ACTIVIT
   const autoloop = goal?.autoloop && goal.status === "active" && snapshot.autoloop
     ? { n: snapshot.autoloop.blockCount, max: AUTOLOOP_LIMITS.blocks, leftMs: Math.max(0, snapshot.autoloop.firstBlockAt + AUTOLOOP_LIMITS.ms - now) }
     : null;
-  const ctxWarning = contextWarningOf(snapshot, usage);
+  const contextPercent = contextFigure(usage?.context?.percent, snapshot.hudContext);
+  const ctxWarning = contextWarningOf(snapshot, contextPercent);
   const warnings = stalls.map(({ name, quietMs }) => ({ tone: "amber", subject: name, text: `quiet for ${formatDuration(quietMs)}`, hint: "wake it? (ctrl+x tab)" }));
   const probe = snapshot.probe;
   if (probe?.issue && probe.issueAt >= (probe.editAt ?? 0)) warnings.push({ tone: "red", subject: "ui probe", text: probe.issue, hint: "interface check failed" });
@@ -539,7 +552,7 @@ export const buildBandModel = ({ snapshot, agents = [], activity = EMPTY_ACTIVIT
     gates: gatesOf(snapshot),
     goal: goalSummaryOf(goal),
     skills: skills.length > 0 ? skills.map(({ id, at, state }) => ({ id, at, state })) : frames.map(({ skill, at }) => ({ id: skill, at, state: "recent" })),
-    figures: figuresOf(usage, git),
+    figures: figuresOf(usage, contextPercent, git, weight),
     workflow,
     step: step && isWorking && stepName(step.name) ? { name: stepName(step.name), elapsedMs: Math.max(0, now - step.at) } : null,
     notice,

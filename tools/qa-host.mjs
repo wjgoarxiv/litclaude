@@ -135,8 +135,8 @@ export const SCENARIOS = [
     steps: [{ prompt: "Maintain a personal wiki from my research notes: link related pages and flag stale ones.", maxTurns: 3, tools: READ_ONLY }],
     // The wikify-t05 fixture phrasing of test/fixtures/routing-eval/dev.json. Only five suggestion rules ship
     // (lib/route-match.mjs SUGGESTION_RULES: wikify, visual-qa, lit-typographic-motion, lit-diagram-drawer,
-    // lit-scientific-visualization); there is no lit-humanizer rule, so a rewrite-this-email prompt only gets the catalog line.
-    proof: "the UserPromptSubmit hook output in the stream carrying the 'Skill candidates the hook matched' offer that names wikify (a rule fired), from a prompt without lit; the compact catalog line alone is not a rule firing",
+    // lit-scientific-visualization); there is no lit-humanizer rule, so a rewrite-this-email prompt gets no offer.
+    proof: "the UserPromptSubmit hook output in the stream carrying the 'Skills the hook matched' offer that names wikify (a rule fired), from a prompt without lit; the compact catalog line alone is not a rule firing",
   },
 ];
 
@@ -652,11 +652,11 @@ export const judges = {
   },
   suggest: ({ runs }) => {
     const prompts = hooksOf(runs, "UserPromptSubmit");
-    const offer = prompts.find((hook) => /Skill candidates the hook matched:[^;]*\bwikify\b/u.test(hookText(hook)));
+    const offer = prompts.find((hook) => /Skills the hook matched:[^;]*\bwikify\b/u.test(hookText(hook)));
     if (offer) return pass("a suggestion rule fired: the prompt hook offered wikify without lit", { hook: offer.hook_name, loaded: skillLoads(runs).some((load) => idOf(load.name) === "wikify" && load.ok) });
     if (prompts.length === 0) return fail(`no host-side proof: no UserPromptSubmit hook event in the stream; ${hookNote(runs)}`);
     const catalog = prompts.some((hook) => /No skill rule matched/u.test(hookText(hook)));
-    return fail(`no host-side proof: the UserPromptSubmit hook output carried no 'Skill candidates the hook matched' offer naming wikify${catalog ? "; only the compact catalog line came back, so no suggestion rule fired for this prompt" : ""}`);
+    return fail(`no host-side proof: the UserPromptSubmit hook output carried no 'Skills the hook matched' offer naming wikify${catalog ? "; only the compact catalog line came back, so no suggestion rule fired for this prompt" : ""}`);
   },
 };
 

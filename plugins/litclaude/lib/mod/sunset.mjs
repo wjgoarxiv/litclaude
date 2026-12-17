@@ -22,8 +22,8 @@ const joinCells = (cells) => cells.reduce((out, { from, ...styled }) => {
 // rests: the same scene then holds still and costs no frames. Shape glyphs never change, only their colour; what does
 // change its glyph (the sea, the stars) is ASCII.
 export const SUN_W = 18;
-const SUN_DARK = "#1a1030";
-const SUN_INK = [["#ffd24a", "#fff0a0"], ["#ff8f3c", "#ffc15a"], ["#ff2d8a", "#ff6b8f"]];
+const SUN_DARK = "#1a1b26";
+const SUN_INK = [["#7dcfff", "#c0eeff"], ["#7aa2f7", "#b4c8ff"], ["#bb9af7", "#f7768e"]];
 // The dome's outline in eighth-blocks, so it curves; inside, a thin dark slit over the second row and a thicker one over the third.
 const SUN_CELLS = [0, 1, 2].map((r) => Array.from({ length: SUN_W }, (_, x) => {
   const d = (x - (SUN_W - 1) / 2) / (SUN_W / 2);
@@ -46,7 +46,7 @@ const SUN_LOOK = {
   club: { ink: [["#ffd75f", "#fff6d6"], ["#ffb38a", "#ffe0b8"], ["#ff8fbf", "#ffc4e2"]], sea: ["#ffd75f", "#ffb38a", "#ff8fbf", "#b48cff", "#6a5aa8"] },
   turn: { ink: [["#ffc95a", "#fff0b8"], ["#ffaf3c", "#ffd98a"], ["#e08a1e", "#ffb95a"]], sea: ["#ffd98a", "#ffaf3c", "#e08a1e", "#9a6420", "#5a4020"] },
 };
-const SEA = ["#ffdc73", "#ff9a4a", "#ff4f8b", "#b457d6", "#5a46a8"];
+const SEA = ["#f7768e", "#bb9af7", "#7aa2f7", "#7dcfff", "#3d59a1"];
 // The sea's light dx cells from under the sun: waves that travel outward, brightest on the sun's path.
 const seaCell = (dx, t, SEA_INK = SEA) => {
   const far = Math.abs(dx);
@@ -87,12 +87,12 @@ export const paintScene = (rows, at, t, dim, sunOk, { look = null, rainbow = nul
       // A star stands clear of words, so it never reads as part of one.
       if (!isFree(grids[r][x]) || ![-3, -2, -1, 1, 2, 3].every((n) => grids[r][x + n] === undefined || isFree(grids[r][x + n]))) continue;
       const tw = 0.5 + 0.5 * Math.sin(s * 1.7 + dx * 2.1);
-      grids[r][x] = span(tw > 0.85 ? "*" : tw > 0.45 ? "+" : ".", { fg: mixed(FAINT, shade(dx % 2 ? "#a99bff" : "#ff9ad5"), 0.35 + 0.65 * tw) });
+      grids[r][x] = span(tw > 0.85 ? "*" : tw > 0.45 ? "+" : ".", { fg: mixed(FAINT, shade(dx % 2 ? "#bb9af7" : "#7dcfff"), 0.35 + 0.65 * tw) });
     }
     const dash = t === null ? 9 : s % 9;
     if (dash < 1.1) {
       const head = Math.round(at + SUN_W + 22 - (dash / 1.1) * 34);
-      ["*", "-", "-", "."].forEach((ch, i) => { if (isFree(grids[0][head + i])) grids[0][head + i] = span(ch, { fg: mixed("#fff4e0", "#b457d6", i / 3), bold: i === 0 }); });
+      ["*", "-", "-", "."].forEach((ch, i) => { if (isFree(grids[0][head + i])) grids[0][head + i] = span(ch, { fg: mixed("#c0caf5", "#7aa2f7", i / 3), bold: i === 0 }); });
     }
   }
   if (!rainbow && (t !== null || sun)) {

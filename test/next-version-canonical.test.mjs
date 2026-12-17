@@ -36,6 +36,8 @@ function runHook(prompt) {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
   });
   assert.equal(result.status, 0, result.stderr);
+  // A prompt with no trigger gets no output at all (QUIET-NO-LIT).
+  if (result.stdout.trim() === "") return "";
   return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
 }
 
@@ -535,8 +537,8 @@ describe("canonical source families", () => {
     assertImmutableExpectedMap(report.expectedPackageFiles, 76);
     assert.deepEqual(report.expectedPackageFiles.get("plugins/litclaude/commands/autoresearch.md"), {
       executable: false,
-      size: 2667,
-      sha256: "9ec677084179c7e64ffaf3bb8a0b00b67a454d4c73599cd0656e113fd5afc59a",
+      size: 2401,
+      sha256: "2cd0da5ad13ffc699c48f666b64fe343828e25de22d6c005df99bcd9d4c81945",
     });
     assert.deepEqual(findRuntimeClosureReferenceFailures(pluginRoot), []);
     assert.equal(

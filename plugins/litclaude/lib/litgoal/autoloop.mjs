@@ -58,6 +58,15 @@ export const writeAutoloopState = (cwd, state) => {
 export const resetAutoloopState = (cwd, now = Date.now()) =>
   writeAutoloopState(cwd, { blockCount: 0, firstBlockAt: now });
 
+/** The user typed a pause word: the turn of that prompt may end. The next block drops the mark. */
+export const pauseAutoloopForPrompt = (cwd, promptId) => {
+  if (typeof promptId !== "string" || !promptId) return;
+  const state = readAutoloopState(cwd);
+  const goal = readLitgoalState(litgoalGoalsPath(cwd), null);
+  if (goal?.status !== "active" || goal.autoloop !== true) return;
+  writeAutoloopState(cwd, { ...(state ?? { blockCount: 0, firstBlockAt: Date.now() }), pausedPromptId: promptId });
+};
+
 export const completeAutoloopGoal = (cwd = process.cwd()) =>
   withLitgoalLock(litgoalLockDir(cwd), () => {
     const state = readLitgoalState(litgoalGoalsPath(cwd), null);
@@ -139,7 +148,7 @@ export const handAutoloopToUser = (cwd, stopReason) =>
 //   { action: "cap",   stopReason }              -> hard stop (continue:false)
 //   { action: "block", reason, nextCount }       -> block stopping; caller persists nextCount
 //   { action: "handoff", stopReason }            -> stop and hand the open UK questions to the user
-export const evaluateAutoloop = ({ env = {}, state, autoloopState, now = Date.now() } = {}) => {
+export const evaluateAutoloop = ({ env = {}, state, autoloopState, promptId = null, now = Date.now() } = {}) => {
   if (env.LITCLAUDE_GOAL_OFF === "1") return { action: "allow", why: "kill-switch" };
   if (!state || state.status !== "active" || state.autoloop !== true) {
     return { action: "allow", why: "no-active-autoloop-goal" };
@@ -161,6 +170,8 @@ export const evaluateAutoloop = ({ env = {}, state, autoloopState, now = Date.no
       };
     }
   }
+
+  if (promptId && autoloopState?.pausedPromptId === promptId) return { action: "allow", why: "paused-by-user" };
 
   const auto = autoloopState && typeof autoloopState === "object"
     ? autoloopState

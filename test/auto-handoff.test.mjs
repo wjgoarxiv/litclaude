@@ -161,7 +161,8 @@ describe("automatic handoff: settings", () => {
   it("other prompts that mention the route stay ordinary prompts", (t) => {
     const dir = project(t);
     const payload = route(dir, "please explain what lit-handoff auto on 60 would do");
-    assert.doesNotMatch(routeLine(payload), /Automatic handoff is/u);
+    // Without `lit` the hook may stay silent (QUIET-NO-LIT); either way it must not change the setting.
+    assert.doesNotMatch(payload ? routeLine(payload) : "", /Automatic handoff is/u);
     assert.equal(existsSync(statePath(dir, "settings.json")), false);
   });
 });
@@ -252,6 +253,25 @@ describe("automatic handoff: Stop hook", () => {
     const blocked = stop(dir, { transcript_path: transcript }, { LITCLAUDE_AUTO_HANDOFF_WINDOW: "1000000" });
     assert.equal(blocked?.decision, "block");
     assert.match(blocked.reason, /70%/u);
+  });
+
+  it("while a lit-loop goal of this session is active, the directive never says to stop the work", (t) => {
+    const dir = project(t);
+    setOn(dir, 60);
+    writeContext(dir, 70);
+    mkdirSync(join(dir, ".litclaude", "litgoal"), { recursive: true });
+    const goal = { status: "active", objective: "finish the parser", sessionId: "s1", autoloop: false, criteria: [{ id: "c1", description: "tests pass", status: "pending", evidence: [] }], checkpoints: [] };
+    writeFileSync(join(dir, ".litclaude", "litgoal", "goals.json"), JSON.stringify(goal));
+    const blocked = stop(dir);
+    assert.equal(blocked?.decision, "block");
+    assert.doesNotMatch(blocked.reason, /Do not start any other work/u);
+    assert.match(blocked.reason, /Then continue the current row of the active run\./u);
+    const other = project(t);
+    setOn(other, 60);
+    writeContext(other, 70);
+    mkdirSync(join(other, ".litclaude", "litgoal"), { recursive: true });
+    writeFileSync(join(other, ".litclaude", "litgoal", "goals.json"), JSON.stringify({ ...goal, sessionId: "someone-else" }));
+    assert.match(stop(other).reason, /Do not start any other work\./u, "another session's goal does not count");
   });
 });
 
@@ -529,8 +549,7 @@ describe("automatic handoff: status line and doctor", () => {
     assert.match(warned, /below/u);
     const fine = doctorLines(dir, { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "80" });
     assert.deepEqual(fine, ["Auto-handoff: on at 60%"]);
-    const windowed = doctorLines(dir, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "500000" }).join("\n");
-    assert.match(windowed, /CLAUDE_CODE_AUTO_COMPACT_WINDOW/u);
+    assert.deepEqual(doctorLines(dir, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "500000" }), fine, "the percent already counts against that window");
   });
 
   it("parsePercent accepts 100 only when the caller allows it", async () => {

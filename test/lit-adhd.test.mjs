@@ -19,6 +19,10 @@ import { READ_ONLY_DISCIPLINES } from "../plugins/litclaude/lib/workflow-stack.m
 import { README_SKILL_IMAGE_PATHS } from "../tools/check-pack-payload.mjs";
 import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const plugin = join(root, "plugins", "litclaude");
 const hookPath = join(plugin, "bin", "litclaude-hook.js");
@@ -35,7 +39,7 @@ const runHook = (prompt, cwd, sessionId = "adhd-route-test") => {
     env: { ...process.env, CLAUDE_CODE_SESSION_ID: "" },
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
+  return parseHookOutput(result.stdout);
 };
 const withProject = (fn) => {
   const dir = mkdtempSync(join(tmpdir(), "litclaude-adhd-route-"));
@@ -127,7 +131,7 @@ describe("lit-adhd routes", () => {
   });
 });
 
-// `go` after a brief (todo 12): the hook reads this session's next-step record, at most 30 minutes
+// `go` after a brief (todo 12): the hook reads this session's next-step record, at most 2 hours
 // old, acts on exactly that step, and deletes the record; anything else leaves `go` ordinary text.
 describe("go continues the briefed next step", () => {
   const SID = "adhd-route-test";
@@ -181,10 +185,16 @@ describe("go continues the briefed next step", () => {
     assert.match(context(runHook("go", cwd)), /resuming existing work, not starting new work/u);
   }));
 
+  it("a go 90 minutes after the brief still starts the plan (the window is two hours)", () => withProject((cwd) => {
+    writePlan(cwd);
+    writeNextStep(cwd, SID, { kind: "start-plan", target: { plan: "plans/a.md" } }, new Date(Date.now() - 90 * 60_000));
+    assert.match(context(runHook("go", cwd)), /started start-work/u, "90 minutes old");
+  }));
+
   it("a stale record, another session's record and a tampered target are inert", () => withProject((cwd) => {
     writePlan(cwd);
-    writeNextStep(cwd, SID, { kind: "start-plan", target: { plan: "plans/a.md" } }, new Date(Date.now() - 31 * 60_000));
-    assert.doesNotMatch(context(runHook("go", cwd)), /started start-work/u, "31 minutes old");
+    writeNextStep(cwd, SID, { kind: "start-plan", target: { plan: "plans/a.md" } }, new Date(Date.now() - 121 * 60_000));
+    assert.doesNotMatch(context(runHook("go", cwd)), /started start-work/u, "121 minutes old");
     assert.equal(lifecycle(cwd), "", "nothing initialized");
     writeNextStep(cwd, "another-session", { kind: "start-plan", target: { plan: "plans/a.md" } });
     assert.doesNotMatch(context(runHook("go", cwd)), /started start-work/u, "another session's record");
@@ -210,10 +220,10 @@ describe("go continues the briefed next step", () => {
 
 describe("lit-adhd skill body and enrollment", () => {
   it("states the gauge rule in the skill's output contract and in the hook context", () => withProject((cwd) => {
-    const outputs = section(read(skillPath), "## #contract.outputs");
+    const outputs = section(read(skillPath), "## Outputs");
     const context = runHook("lit adhd", cwd).hookSpecificOutput.additionalContext;
     for (const rule of GAUGE_RULE) {
-      assert.match(outputs, rule, `SKILL.md #contract.outputs: ${rule}`);
+      assert.match(outputs, rule, `SKILL.md Outputs: ${rule}`);
       assert.match(context, rule, `adhdContext: ${rule}`);
     }
     assert.match(outputs, /never a guess/iu);
@@ -221,15 +231,15 @@ describe("lit-adhd skill body and enrollment", () => {
 
   // lit-adhd v2: the KPI board is the reply, the per-session cards come only on request.
   it("states the verdict card, the KPI board behind the detail switch, in the skill, the hook context and both commands", () => withProject((cwd) => {
-    const outputs = section(read(skillPath), "## #contract.outputs");
+    const outputs = section(read(skillPath), "## Outputs");
     for (const part of ["🎯", "📊", "🏁", "✅", "⬜", "🔔", "Do this now", "At a glance", "Milestones", "Done lately", "Still to do", "Don't forget", "지금 할 일", "잊지 말 것"]) {
-      assert.ok(outputs.includes(part), `SKILL.md #contract.outputs names ${part}`);
+      assert.ok(outputs.includes(part), `SKILL.md Outputs names ${part}`);
     }
     assert.match(outputs, /`--detail`/u);
     assert.match(outputs, /`lit adhd 자세히`/u);
     assert.match(outputs, /`lit adhd detail`/u);
     for (const part of ["### The verdict card (the default reply)", "지금 할 일:", "입력:", "이유:", "다음 대기:", "읽음 6/7 세션", "네 확인 필요:", "지금 할 일 없음 — 확인한 기록 N개"]) {
-      assert.ok(outputs.includes(part), `SKILL.md #contract.outputs names ${part}`);
+      assert.ok(outputs.includes(part), `SKILL.md Outputs names ${part}`);
     }
     const context = runHook("lit adhd", cwd).hookSpecificOutput.additionalContext;
     assert.match(context, /rewind\.mjs" --verdict/u);
@@ -248,7 +258,7 @@ describe("lit-adhd skill body and enrollment", () => {
 
   it("carries the contract sections, references and a non-placeholder corpus", () => {
     const text = read(skillPath);
-    for (const heading of ["## #contract.activation", "## #contract.inputs", "## #contract.mode_matrix", "## #contract.procedure", "## #contract.outputs", "## #contract.evidence", "## #contract.hard_stops", "## #contract.anti_patterns"]) {
+    for (const heading of ["## Activation", "## Inputs", "## Modes", "## Procedure", "## Outputs", "## Evidence", "## Hard stops", "## Anti-patterns"]) {
       assert.ok(text.includes(heading), heading);
     }
     assert.ok(text.split(/\s+/u).length >= 1500, "SKILL.md should be a dense body");

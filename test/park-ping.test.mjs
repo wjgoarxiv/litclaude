@@ -20,6 +20,8 @@ const fixture = (t, option) => {
   mkdirSync(join(project, "plans"), { recursive: true });
   mkdirSync(outside, { recursive: true });
   writeFileSync(join(project, "plans", "p.md"), PLAN);
+  mkdirSync(join(base, "lit-home"), { recursive: true });
+  writeFileSync(join(base, "lit-home", "config.json"), JSON.stringify({ autonomy: "ask" }));
   const env = {
     ...process.env,
     HOME: join(base, "home"),

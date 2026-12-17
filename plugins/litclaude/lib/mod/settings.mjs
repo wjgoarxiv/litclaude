@@ -2,8 +2,8 @@
 // `options` list, because Claude Code 2.1.270 and older refuse a whole plugin whose userConfig has
 // one; the values are checked here instead, and anything unknown falls back to the default (the
 // first choice). `notify` raises a notification through the person's own channel when LIT work
-// completes or a LIT turn longer than three minutes ends; `finish+sound` adds a sound only where
-// the plugin ships one, and none ships yet, so it notifies like `finish`. `club` lets an invited
+// completes, a LIT turn longer than three minutes ends, or LIT work waits on the user. No sound ships, so `finish+sound` is no
+// longer offered; a value stored by an older version notifies like `finish`. `club` lets an invited
 // card wear the club look while idle (plans/invite-pilot.md). `look` dresses the desktop and mobile
 // apps in the Ignition colours and backdrop scene (lib/mod/backdrop.mjs): on (moving), still or off.
 
@@ -11,7 +11,7 @@ export const MOD_CHOICES = Object.freeze({
   motion: ["full", "subtle", "off"],
   glyphs: ["auto", "round", "square", "nerd", "basic"],
   band: ["always", "auto", "off"],
-  notify: ["off", "finish", "finish+sound"],
+  notify: ["off", "finish"],
   club: ["on", "off"],
   look: ["on", "still", "off"],
 });
@@ -25,7 +25,7 @@ export const normalizeModSettings = (options) => ({
   motion: pick(options?.motion, MOD_CHOICES.motion),
   glyphs: pick(options?.glyphs, MOD_CHOICES.glyphs),
   band: pick(options?.band, MOD_CHOICES.band),
-  notify: pick(options?.notify, MOD_CHOICES.notify),
+  notify: pick(String(options?.notify ?? "").trim().toLowerCase() === "finish+sound" ? "finish" : options?.notify, MOD_CHOICES.notify),
   club: pick(options?.club, MOD_CHOICES.club),
   look: pick(options?.look, MOD_CHOICES.look),
 });
@@ -59,8 +59,6 @@ const BASIC = Object.freeze({
   loop: "⟳",
   fail: "✗",
   flag: "⚑",
-  bolt: "⚡",
-  recentBolt: "↯",
   branch: "git",
 });
 
@@ -70,8 +68,6 @@ const NERD = Object.freeze({
   capRight: "",
   done: "",
   warn: "",
-  bolt: "",
-  recentBolt: "",
   branch: "",
 });
 

@@ -7,14 +7,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const AGENTS_ROOT = join(ROOT, 'plugins', 'litclaude', 'agents');
 const ROUTE_FIELDS = new Set(['route', 'model', 'effort', 'reasoning_effort']);
-const MODEL_IDS = new Set(['gpt-5.6-sol', 'gpt-5.6-luna', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna']);
+const MODEL_IDS = new Set(['gpt-5.6-sol', 'gpt-5.6-luna', 'gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna']);
 const EFFORTS = new Set(['max', 'xhigh']);
 
 export const APPROVED_MODEL_ROUTES = Object.freeze({
-  lead: Object.freeze({ model: 'gpt-6-astra', effort: 'xhigh' }),
+  lead: Object.freeze({ model: 'gpt-6.3-astra', effort: 'xhigh' }),
   'ordinary-worker': Object.freeze({ model: 'gpt-6-luna', effort: 'max' }),
-  momus: Object.freeze({ model: 'gpt-6-astra', effort: 'xhigh' }),
-  'litwork-reviewer': Object.freeze({ model: 'gpt-6-astra', effort: 'xhigh' }),
+  momus: Object.freeze({ model: 'gpt-6.3-astra', effort: 'xhigh' }),
+  'litwork-reviewer': Object.freeze({ model: 'gpt-6.3-astra', effort: 'xhigh' }),
 });
 
 export const EXPECTED_AGENT_PERMISSIONS = Object.freeze({

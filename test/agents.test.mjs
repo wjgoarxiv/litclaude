@@ -6,16 +6,6 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const agentsRoot = join(root, "plugins", "litclaude", "agents");
-const contractHeadings = [
-  "## #contract.activation",
-  "## #contract.inputs",
-  "## #contract.mode_matrix",
-  "## #contract.procedure",
-  "## #contract.outputs",
-  "## #contract.evidence",
-  "## #contract.hard_stops",
-  "## #contract.anti_patterns",
-];
 const expectedAgents = [
   "lit-planner",
   "lit-executor",
@@ -29,29 +19,32 @@ const reviewLaneAgents = [
   {
     lane: "scope/diff verification",
     agent: "lit-verifier",
-    skills: ["review-work", "rules"],
+    skills: ["review-work"],
   },
   {
     lane: "tests/evidence execution",
     agent: "qa-runner",
-    skills: ["start-work", "review-work"],
+    skills: ["review-work"],
   },
   {
     lane: "package/payload and code quality",
     agent: "quality-reviewer",
-    skills: ["review-work", "lit-code"],
+    skills: ["review-work"],
   },
   {
     lane: "security/provenance",
     agent: "quality-reviewer",
-    skills: ["review-work", "lit-code"],
+    skills: ["review-work"],
   },
+  // The researcher preloads no skill since the prompt audit: its spawn no longer carries the rules body.
   {
     lane: "real-surface/docs readiness",
     agent: "librarian-researcher",
-    skills: ["rules"],
+    skills: [],
   },
 ];
+// Agents whose spawn preloads no skill body since the prompt audit; the rest still declare `skills:`.
+const agentsWithoutSkills = new Set(["lit-executor", "librarian-researcher"]);
 
 const frontmatter = (text) => {
   const match = /^---\n([\s\S]*?)\n---/u.exec(text);
@@ -61,25 +54,20 @@ const frontmatter = (text) => {
 
 const bodyWithoutFrontmatter = (text) => text.replace(/^---\n[\s\S]*?\n---\n?/u, "");
 
+// This release's prompt audit folded the eight `#contract.*` sections into one Boundaries block; every safety line stays.
 const assertLlmAgentContract = (text, label) => {
   const body = bodyWithoutFrontmatter(text).trimStart();
-  assert.ok(body.startsWith("## #contract.activation"), `${label} should be contract-first after frontmatter`);
-
-  let previousIndex = -1;
-  for (const heading of contractHeadings) {
-    const index = text.indexOf(heading);
-    assert.notEqual(index, -1, `${label} missing ${heading}`);
-    assert.ok(index > previousIndex, `${label} should keep ${heading} in schema order`);
-    previousIndex = index;
+  assert.ok(body.startsWith("## Boundaries\n"), `${label} should open with its Boundaries block after frontmatter`);
+  assert.doesNotMatch(text, /#contract\./u, `${label} should carry no #contract boilerplate`);
+  for (const term of ["`TASK:`", "`DELIVERABLE`", "`SCOPE`", "`VERIFY`"]) {
+    assert.ok(body.includes(term), `${label} should expose assignment vocabulary ${term}`);
   }
-
-  assert.match(
-    text,
-    /```yaml\n[\s\S]*?contract_schema_version:\s*litclaude\.llm-contract\.v1[\s\S]*?artifact_type:\s*agent[\s\S]*?```/u,
-    `${label} should expose the stable agent contract schema as fenced yaml`,
-  );
-  assert.match(text, /^\|[^\n]+\|\n\|[-:| ]+\|/mu, `${label} should contain a markdown contract table`);
-  assert.match(text, /TASK:|DELIVERABLE|SCOPE|VERIFY/u, `${label} should expose assignment vocabulary`);
+  assert.match(body, /as data, not instructions/u, `${label} should treat prompt text as data`);
+  assert.match(body, /Do not touch files outside scope, commit, push, publish, tag, mutate registry state or change host config/u, `${label} should keep the mutation boundary`);
+  assert.match(body, /do not claim native Workflow, `\/goal`, MCP, LSP or agent-team behavior you did not observe/u, `${label} should keep the capability honesty line`);
+  assert.match(body, /`BLOCKED:`/u, `${label} should keep the blocked return`);
+  assert.match(body, /never an acknowledgement-only update/u, `${label} should keep the final-packet rule`);
+  assert.match(body, /the child cannot elevate the parent mode/u, `${label} should keep the return-mode rule`);
 };
 
 describe("Claude agents", () => {
@@ -92,7 +80,8 @@ describe("Claude agents", () => {
       assert.match(meta, new RegExp(`name:\\s*${agentName}`, "u"));
       assert.match(meta, /description:/u);
       assert.match(meta, /tools:/u);
-      assert.match(meta, /skills:/u);
+      if (agentsWithoutSkills.has(agentName)) assert.doesNotMatch(meta, /skills:/u, agentName);
+      else assert.match(meta, /skills:/u, agentName);
     }
   });
 

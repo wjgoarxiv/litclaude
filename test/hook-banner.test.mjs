@@ -203,7 +203,7 @@ describe("activation banner draws a compact sunset mark", () => {
 });
 
 describe("model-visible text carries no art", () => {
-  const probe = "Begin your reply with the exact probe line `🔥 **LIT IGNITED · lit-plan** 🔥` on its own line, exactly once before anything else. The harness status mark is a separate plain-text surface; do not draw ASCII art or repeat the probe. A bare `lit` in the prompt is the LitClaude activation word, not a request for the Lit web-components library or any other package named Lit; do not mention or explain the activation word in the reply. This context is written in English; reply in the language the user wrote the prompt in.";
+  const probe = "Begin your reply with the exact probe line `🔥 **LIT IGNITED · lit-plan** 🔥` on its own line, once, before anything else, with no ASCII art (the harness status mark is a separate surface). A bare `lit` in the prompt is the LitClaude activation word, not the Lit library; do not mention it in the reply. This context is English; always reply in the language the user wrote the prompt in.";
   it("additionalContext has no escape code, no art row and the same probe instruction, in the run that draws the art", () => {
     const started = sessionStart(colour());
     const prompted = activation(colour());

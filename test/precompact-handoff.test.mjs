@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -116,6 +116,86 @@ describe("pre-compaction handoff", () => {
     assert.match(text, /Current row: 3\. Create c\.txt/u);
     assert.match(text, /Next row: 4\. Create d\.txt/u);
     assert.match(text, /do not redo/iu);
+  });
+
+  const block = (dir, ...numbers) => {
+    const path = join(dir, "plans", "demo-plan.md");
+    let text = readFileSync(path, "utf8");
+    for (const number of numbers) text = text.replace(new RegExp(`^(- \\[ \\] ${number}\\. .*)$`, "mu"), "$1\n  BLOCKED: needs the user's answer");
+    writeFileSync(path, text);
+  };
+
+  it("names the first open row that is not waiting on the user as the current row", (t) => {
+    const dir = project(t);
+    writePlan(dir);
+    block(dir, 3);
+    const result = preCompact(dir);
+    assert.match(result.stdout, /current row "4\. Create d\.txt"/u);
+    const text = readFileSync(handoffFile(dir), "utf8");
+    assert.match(text, /Current row: 4\. Create d\.txt/u);
+    assert.match(text, /Next row: F1\. /u);
+    assert.match(text, /Waiting on the user: 3\. Create c\.txt/u);
+  });
+
+  it("says every open row waits, not that every row is ticked, when nothing can be done", (t) => {
+    const dir = project(t);
+    writePlan(dir);
+    block(dir, 3, 4, "F1", "F2", "F3", "F4");
+    const result = preCompact(dir);
+    const text = readFileSync(handoffFile(dir), "utf8");
+    assert.doesNotMatch(`${result.stdout}\n${text}`, /every row is ticked|Current row:/iu);
+    assert.match(result.stdout, /every open row waits on the user/u);
+    assert.match(text, /Every open row waits on the user/u);
+  });
+
+  it("a handoff Claude wrote before the compaction is read first, ahead of the automatic note", (t) => {
+    const dir = project(t);
+    writePlan(dir);
+    writeFileSync(join(dir, "HANDOFF.md"), "# Handoff\n\nThe user wants the blue variant.\n");
+    preCompact(dir);
+    const context = compactStart(dir);
+    assert.ok(context.includes(`Read ${join(dir, "HANDOFF.md")} first`), context);
+    const old = project(t);
+    writePlan(old);
+    writeFileSync(join(old, "HANDOFF.md"), "# Handoff\n\nLast month.\n");
+    const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    utimesSync(join(old, "HANDOFF.md"), longAgo, longAgo);
+    preCompact(old);
+    assert.doesNotMatch(compactStart(old), /HANDOFF\.md first/u, "an old handoff is not pushed ahead");
+  });
+
+  // Claude Code names the helper a hook fires in by `agent_id`; session_id and transcript_path are the root session's.
+  it("a helper's compaction leaves the main session's handoff, route and rule budget alone", (t) => {
+    const dir = project(t);
+    writePlan(dir);
+    const helper = { agent_id: "a7ce31d4e5604fbae", agent_type: "Explore" };
+    const context = run("user-prompt-submit", dir, { hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "lit implement the export command" });
+    assert.equal(context.status, 0, context.stderr);
+    preCompact(dir);
+    const saved = readFileSync(handoffFile(dir), "utf8");
+    const helperSave = preCompact(dir, helper);
+    assert.equal(helperSave.stdout, "", "the parent's plan is not put into the helper's summary");
+    assert.equal(readFileSync(handoffFile(dir), "utf8"), saved, "the parent's note is not rewritten");
+    for (let index = 0; index < 3; index += 1) {
+      const helped = compactStart(dir, helper);
+      assert.doesNotMatch(helped, /handoff reload|Create c\.txt|Durable plan|budget spent/iu);
+      assert.match(helped, /LitClaude rules loaded/u);
+    }
+    const main = compactStart(dir);
+    assert.match(main, /Pre-compaction handoff reload/u, "the main session still gets its one reload");
+    assert.doesNotMatch(main, /budget spent/u, "helpers did not use up the rule budget");
+  });
+
+  it("a helper's compaction keeps the main session's lit route active", (t) => {
+    const dir = project(t);
+    const hud = join(dir, "hud-state");
+    const env = { LITCLAUDE_HUD_STATE_ROOT: hud, LITCLAUDE_HOME: join(dir, "lit-home"), HOME: join(dir, "home") };
+    run("user-prompt-submit", dir, { hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "lit implement the export command" }, env);
+    compactStart(dir, { agent_id: "lane-1", agent_type: "Explore" }, env);
+    const again = JSON.parse(run("user-prompt-submit", dir, { hook_event_name: "UserPromptSubmit", prompt_id: "p2", prompt: "lit implement the import command" }, env).stdout).hookSpecificOutput.additionalContext;
+    compactStart(dir, {}, env);
+    const full = JSON.parse(run("user-prompt-submit", dir, { hook_event_name: "UserPromptSubmit", prompt_id: "p3", prompt: "lit implement the delete command" }, env).stdout).hookSpecificOutput.additionalContext;
+    assert.ok(again.length < full.length, `a short re-entry (${again.length}) after the helper, the full contract (${full.length}) after the session's own compaction`);
   });
 
   it("brings the handoff back once at SessionStart after the compaction", (t) => {

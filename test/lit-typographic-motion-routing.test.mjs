@@ -18,7 +18,7 @@ const hook = (event, input, cwd = root) => {
 };
 const contextFor = (prompt) => hook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt }).hookSpecificOutput?.additionalContext ?? "";
 const routeOf = (prompt) => {
-  const c = contextFor(prompt).split("\n\n## Project Instructions\n", 1)[0];
+  const c = contextFor(prompt).split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
   const m = /Activate LitClaude (Skill\([^)]+\))/u.exec(c) ?? /use LitClaude ([\w-]+) discipline/u.exec(c);
   return m ? m[1] : "none";
 };

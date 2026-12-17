@@ -38,8 +38,8 @@
   {
     "id": "N3",
     "command": "echo test",
-    "expect": "deny",
-    "why": "echo is outside the observer list"
+    "expect": "allow",
+    "why": "v1.1.0 row 25: echo has no effect, so a watcher may run it"
   },
   {
     "id": "N4",

@@ -222,16 +222,16 @@ describe("9.27 a refused store reaches the next inbox even when the inbox was sh
     for (let index = 1; index <= 16; index += 1) bash(root, `git tag t${index}`);
     assert.equal(commands(root).length, 16);
   };
-  const full = /The \[X\] list was full, so 1 more step could not be parked and was not stored/u;
+  const full = /The list of irreversible commands waiting for your OK was full, so 1 more command could not be added and did not run/u;
 
   it("inbox shown, then a refusal: the next Stop says the list was full, the one after is quiet", withProject(BLOCKED_ROWS, (root) => {
     init(root);
     fill(root);
     assert.match(stopText(root, "stop-1"), /waiting on you/u);
-    assert.match(reasonOf(bash(root, "git tag t17")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t17")), /this one was not added/u);
     assert.match(stopText(root, "stop-2"), full);
     assert.equal(stopOnce(root, "stop-3"), null, "said once");
-    assert.match(reasonOf(bash(root, "git tag t18")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t18")), /this one was not added/u);
     assert.match(stopText(root, "stop-4"), full, "a later refusal is a new state");
     assert.equal(stopOnce(root, "stop-5"), null);
   }));
@@ -240,15 +240,15 @@ describe("9.27 a refused store reaches the next inbox even when the inbox was sh
     init(root);
     fill(root);
     stopText(root, "stop-1");
-    assert.match(reasonOf(bash(root, "git tag t17")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t17")), /this one was not added/u);
     const reshown = stopText(root, "stop-2");
     assert.match(reshown, full);
-    assert.match(reshown, /^8\. \[X\] `git tag t8`$/mu);
+    assert.match(reshown, /^8\. \[X\] `git tag t9`$/mu, "newest first: the eight newest are listed");
     assert.doesNotMatch(reshown, /git tag t17/u);
     const reply = parse(runHook("user-prompt-submit", root, { session_id: "owner", prompt_id: "u-1", prompt: "lit approve x" }));
     assert.match((reply?.systemMessage ?? "").split("\n")[0], /ran 8 of 8 listed \[X\] steps/u);
     const tags = execFileSync("git", ["tag"], { cwd: root, encoding: "utf8" }).trim().split("\n").sort();
-    assert.deepEqual(tags, Array.from({ length: 8 }, (_, index) => `t${index + 1}`).sort());
+    assert.deepEqual(tags, Array.from({ length: 8 }, (_, index) => `t${index + 9}`).sort());
     assert.ok(!commands(root).some(({ command }) => command === "git tag t17"), "the refused step was never stored");
   }));
 
@@ -256,7 +256,7 @@ describe("9.27 a refused store reaches the next inbox even when the inbox was sh
     init(root);
     fill(root);
     stopText(root, "stop-1");
-    assert.match(reasonOf(bash(root, "git tag t17")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t17")), /this one was not added/u);
     runHook("user-prompt-submit", root, { session_id: "owner", prompt_id: "u-1", prompt: "lit deny" });
     assert.equal(commands(root).length, 0, "the list is dropped");
     writePlan(root, ["- [x] 1. First", "- [ ] 2. Second\n  IMPOSSIBLE: cannot be done here"]);
@@ -273,7 +273,7 @@ describe("9.27 a refused store reaches the next inbox even when the inbox was sh
     const state = JSON.parse(readFileSync(statePath(root), "utf8"));
     state.works["work-1"].continuation.block_streak = 2;
     writeFileSync(statePath(root), `${JSON.stringify(state, null, 2)}\n`);
-    assert.match(reasonOf(bash(root, "git tag t17")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t17")), /this one was not added/u);
     assert.match(stopText(root, "stop-2"), full);
     assert.equal(readWork(root).continuation.block_streak, 2);
   }));
@@ -281,7 +281,7 @@ describe("9.27 a refused store reaches the next inbox even when the inbox was sh
   it("guard rail: a refusal before the first inbox is said once at that Stop, and the next is quiet",withProject(BLOCKED_ROWS, (root) => {
     init(root);
     fill(root);
-    assert.match(reasonOf(bash(root, "git tag t17")), /was not stored/u);
+    assert.match(reasonOf(bash(root, "git tag t17")), /this one was not added/u);
     assert.match(stopText(root, "stop-1"), full);
     assert.equal(stopOnce(root, "stop-2"), null);
   }));

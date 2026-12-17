@@ -20,7 +20,7 @@ import { parsePlanTaskRows } from "./plan-task-rows.mjs";
 export { GOAL_ANSWERS, GOAL_DIR, GOAL_STATUS, STALL_CHECKS, goalGuideMarkdown, goalGuidePlain, goalStateFromTranscript, goalStep, lastAssistantText, transcriptPathFor } from "./mod/goal.mjs";
 
 export const GOAL_MAX_CHARS = 500;
-export const CONSENT_TTL_MS = 30 * 60 * 1000;
+export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
 export const FALSIFY_TIMEOUT_MS = 120_000;
 
 const JUDGMENT_WORDS = [
@@ -36,7 +36,7 @@ const CHECK_ALLOWLIST = [
   /^node --test(?: [\w./-]+)*$/u,
   /^node [\w./-]+\.m?js(?: [\w./=-]+)*$/u,
   /^(?:pnpm|yarn) (?:test|run [\w:.-]+)$/u,
-  /^(?:pytest|python3? -m pytest)(?: [\w./:-]+)*$/u,
+  /^(?:pytest|python3? -m (?:pytest|unittest))(?: [\w./:-]+)*$/u,
   /^cargo test(?: [\w-]+)*$/u,
   /^go test(?: [\w./-]+)*$/u,
   /^make (?:test|check|verify)$/u,
@@ -102,7 +102,7 @@ export const lintCondition = (condition, check) => {
   const words = JUDGMENT_WORDS.filter((pattern) => pattern.test(String(check))).map((pattern) => String(check).match(pattern)[0]);
   if (words.length) reasons.push(`judgment words cannot be checked (${words.join(", ")})`);
   if (OUTWARD_ONLY.test(String(check))) reasons.push("a push, publish or release is not a check of the work");
-  if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command`);
+  if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command (use one such as npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
 };
 

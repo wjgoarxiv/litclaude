@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
+import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
 // lit-scientific-visualization moved, with the scientific-visualization source and its doctor, to the figures plugin
 // of wjgoarxiv-skills. LitClaude keeps the same-name stub, the slash command and the exact-bare route; this file checks
@@ -65,10 +66,10 @@ describe("lit-scientific-visualization stub routes", () => {
     ]) {
       const result = runHook(prompt);
       assert.equal(result.status, 0, result.stderr);
-      const payload = JSON.parse(result.stdout);
+      const payload = result.stdout.trim() ? JSON.parse(result.stdout) : {};
       assert.equal(payload.systemMessage, undefined, `${prompt} must not activate the exact-bare prompt hook route`);
-      assert.match(payload.hookSpecificOutput.additionalContext, /no workflow activation/u);
-      assert.doesNotMatch(payload.hookSpecificOutput.additionalContext, /do-not-echo/u);
+      assertNoWorkflowActivationContext(payload.hookSpecificOutput?.additionalContext ?? "", prompt);
+      assert.doesNotMatch(result.stdout, /do-not-echo/u);
     }
   });
 

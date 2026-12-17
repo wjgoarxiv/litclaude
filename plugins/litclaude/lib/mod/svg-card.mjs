@@ -24,9 +24,14 @@
 
 import { gauge, knownFacts } from "../rewind/gauge.mjs";
 import { textWidth, truncateToWidth } from "./layout.mjs";
+import { compactTokens } from "./view.mjs";
 import { CLUB_GLINT, CLUB_GOLD, CLUB_PILL, CLUB_STOPS, LOOKS, lookOf } from "./looks.mjs";
 import { BAR_STOPS, TIMINGS, gradientAt, lerpColor, rainbowAt } from "./motion.mjs";
 import { BRAND_STOPS, SKY, neonStops, shoreSvg, stopsOf, sunsetSvg } from "./svg-sunset.mjs";
+import { toneInk } from "./brand-ink.mjs";
+
+// The brand letters' tone-on-tone ink, one stop per brand stop: that stop's hue, deep enough for 4.5:1.
+const BRAND_INK = BRAND_STOPS.map((stop) => `#${toneInk([1, 3, 5].map((i) => Number.parseInt(stop.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, "0")).join("")}`);
 
 const C = Object.freeze({
   pink: "#ff2d95",
@@ -152,7 +157,7 @@ const topRow = (model, accent, animate, rewind = false) => {
   const from = club ? pad + widthOf("✧ ") : pad;
   const brand = rewind
     ? pill(from, y, "🔥 LIT", { fill: "url(#lit-rainbow)", ink: C.ink, veil: true })
-    : pill(from, y, "🔥 LIT", { fill: club ? CLUB_GOLD : "url(#lit-brand)", ink: C.ink, breath: animate.breath ? "url(#lit-brand-hot)" : null });
+    : pill(from, y, "🔥 LIT", { fill: club ? CLUB_GOLD : "url(#lit-brand)", ink: club ? C.ink : "url(#lit-brand-ink)", breath: animate.breath ? "url(#lit-brand-hot)" : null });
   const indicator = rewind && !model.completion ? { label: "REWIND <<", fill: "url(#lit-rainbow)" } : indicatorOf(model, accent);
   // The club pill is 16 wider than the bare indicator text; it ends where the text would.
   const pillWide = club ? 16 : 0;
@@ -385,7 +390,7 @@ const middleRow = (model, accent, animate, shift = 0, rewind = false) => {
   model.skills.forEach((chip, index) => {
     if (x === null) return;
     const current = chip.state === "current";
-    const label = `${current ? "⚡" : "↯"} ${chip.id}`;
+    const label = chip.id;
     const rest = model.skills.length - index - 1;
     const need = widthOf(label) + 16 + (rest > 0 ? widthOf(`+${rest}`) + 26 : 0);
     if (x + need > room) {
@@ -431,18 +436,27 @@ const bottomRow = (model, accent, shift = 0) => {
     const color = warning.tone === "red" ? C.red : C.amber;
     groups.push({ pieces: [[`${warning.tone === "red" ? "✗" : "⚠"} ${warning.subject}`, { fill: color, bold: true }], [` ${warning.text}`, { fill: color }]] });
   }
-  const { context, rates, git } = model.figures;
+  const { context, rates, git, weight } = model.figures;
   if (context !== null) groups.push({ pieces: [["ctx ", { fill: C.dim }], [`${context}%`, { fill: accent }]], bar: context });
-  for (const rate of rates) groups.push({ pieces: [[`${rate.label} `, { fill: C.dim }], [`${rate.percent}%`, { fill: levelColor(rate.percent) }]] });
+  if (weight) groups.push({ pieces: [["turn ", { fill: C.dim }], [`+${compactTokens(weight.added)}`, { fill: accent }], [" · cache ", { fill: C.dim }], [`${weight.hit}%`, { fill: accent }]] });
+  for (const rate of rates) groups.push({ ring: rate.percent, pieces: [[`${rate.label} `, { fill: C.dim }], [`${rate.percent}%`, { fill: levelColor(rate.percent) }]] });
   if (git) groups.push({ pieces: [["git ", { fill: C.dim }], [git, { fill: accent }]] });
   const out = [];
   let x = pad;
   groups.forEach((group, index) => {
-    const span = group.pieces.reduce((sum, [body]) => sum + widthOf(body), 0) + (group.bar !== undefined ? 60 : 0);
+    const span = group.pieces.reduce((sum, [body]) => sum + widthOf(body), 0) + (group.bar !== undefined ? 60 : 0) + (group.ring !== undefined ? 18 : 0);
     if (x + span + (index > 0 ? 24 : 0) > width - pad) return;
     if (index > 0) {
       out.push(text(x + 8, y, "·", { fill: C.faint }));
       x += 24;
+    }
+    if (group.ring !== undefined) {
+      // Each rate limit leads with a small ring that fills with its share used.
+      const r = 6, cx = x + r, cy = y - 4, len = 2 * Math.PI * r;
+      out.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.empty}" stroke-width="2.4"/>`
+        + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${levelColor(group.ring)}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${(len * Math.min(1, group.ring / 100)).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`);
+      taken.push({ x0: x, y0: cy - r, x1: x + 2 * r, y1: cy + r });
+      x += 18;
     }
     const drawn = run(x, y, group.pieces);
     out.push(drawn.markup);
@@ -641,6 +655,7 @@ const composeCard = (model, motion, accent) => {
   const turn = model.look === "turn" ? ["#ff9a3c", "#ffc95a", C.amber].map((color, i) => [i / 2, color]) : null;
   const defs = `<defs>${across("lit-sky", SKY.map((color, i) => [i / 2, color]))}${edge === "url(#lit-neon)" ? across("lit-neon", turn ?? neonStops(accent, calm)) : ""}`
     + `<linearGradient id="lit-brand" x1="0" x2="1" y1="0" y2="0">${gradientStops(BRAND_STOPS)}</linearGradient>`
+    + `<linearGradient id="lit-brand-ink" x1="0" x2="1" y1="0" y2="0">${gradientStops(BRAND_INK)}</linearGradient>`
     + (animate.breath ? `<linearGradient id="lit-brand-hot" x1="0" x2="1" y1="0" y2="0">${gradientStops(BRAND_STOPS.map((color) => lerpColor(color, "#ffffff", 0.32)))}</linearGradient>` : "")
     + (model.idle ? "" : `<linearGradient id="lit-stage" x1="0" x2="1" y1="0" y2="0">${gradientStops([lerpColor(accent, C.violet, 0.75), accent])}</linearGradient>`) + "</defs>"
     + (rewind ? rainbowDefs(animate.breath) : club ? clubDefs() : "")
@@ -651,7 +666,11 @@ const composeCard = (model, motion, accent) => {
     + (animate.breath && !model.warnings.length ? `<animate attributeName="stroke-opacity" values="0.85;1;0.85" ${loop(TIMINGS.breath, BREATH_PHASE, 3)}/>` : "")
     + "</rect>"
     // The neon's own light on the card, just inside the border.
-    + (calm ? "" : [[2.5, 2, 0.16], [5.5, 5, 0.06]].map(([inset, w, alpha]) => `<rect x="${inset}" y="${inset}" width="${width - inset * 2}" height="${height - inset * 2}" rx="${15 - inset}" fill="none" stroke="${edge}" stroke-width="${w}" stroke-opacity="${alpha}"/>`).join(""));
+    + (calm ? "" : [[2.5, 2, 0.16], [5.5, 5, 0.06]].map(([inset, w, alpha]) => `<rect x="${inset}" y="${inset}" width="${width - inset * 2}" height="${height - inset * 2}" rx="${15 - inset}" fill="none" stroke="${edge}" stroke-width="${w}" stroke-opacity="${alpha}"/>`).join(""))
+    // A glass sheen across the top half and a hairline just inside the border.
+    + `<defs><linearGradient id="lit-gloss" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>`
+    + `<rect x="3" y="3" width="${width - 6}" height="${Math.round(height * 0.42)}" rx="12" fill="url(#lit-gloss)"/>`
+    + `<rect x="8" y="8" width="${width - 16}" height="${height - 16}" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>`;
   const comet = animate.comet
     ? `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="14" fill="none" stroke="#fff0d8" stroke-width="2.5" stroke-linecap="round" pathLength="${perimeter}" stroke-dasharray="46 ${perimeter - 46}"><animate attributeName="stroke-dashoffset" values="0;-${perimeter}" ${loop(TIMINGS.comet * 2, 0.5)}/></rect>`
     : "";

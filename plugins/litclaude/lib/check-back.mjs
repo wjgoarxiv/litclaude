@@ -48,7 +48,7 @@ export const buildCheckBackReport = ({ cwd, stateRoot, work = null, parked = nul
   }
   if (work) lines.push(`start-work ${line(work.workId, 60)} is ${line(work.status, 20)}.`);
   if (plan) {
-    lines.push(`Plan ${plan.path}: ${plan.done} of ${plan.total} rows done.${plan.current ? ` Next: ${plan.current}` : " Every row is ticked."}`);
+    lines.push(`Plan ${plan.path}: ${plan.done} of ${plan.total} rows done.${plan.current ? ` Next: ${plan.current}` : plan.open ? " Every open row waits on the user." : " Every row is ticked."}`);
     for (const row of plan.blocked) lines.push(`Blocked row: ${row}`);
     try {
       if (plan.current && now - statSync(resolve(cwd, plan.path)).mtimeMs > STALE_PLAN_MS) lines.push("The plan has not changed for over two hours.");

@@ -19,7 +19,8 @@ const context = (prompt, cwd = root, hook = hookPath) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", cwd, prompt, session_id: "interface-mode-test" }),
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  // A prompt the hook routes nowhere gets no output at all.
+  return result.stdout.trim() ? JSON.parse(result.stdout).hookSpecificOutput.additionalContext : "";
 };
 const routedMode = (prompt) => {
   const text = context(prompt);

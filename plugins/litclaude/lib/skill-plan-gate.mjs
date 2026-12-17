@@ -9,6 +9,7 @@ import { closeSync, fstatSync, openSync, readFileSync, readSync, renameSync, wri
 import { join } from "node:path";
 
 import { STATE_WRITE_FLAG } from "./project-state-root.mjs";
+import { SKILL_CORES } from "./skill-cores.mjs";
 import { clearSessionRecord, sessionStateDir, sessionStatePath } from "./session-state.mjs";
 
 export const SKILL_PLAN_MAX_BLOCKS = 1;
@@ -26,10 +27,13 @@ export const skillPlanTurnPath = (cwd, sessionId) => {
 
 /**
  * The plan entries the model has to load: every companion it can load itself (installed, not user-typed), and
- * only under a lit-loop plan; a workflow lead such as lit-plan decides for itself when a part starts.
+ * only under a lit-loop plan; a workflow lead such as lit-plan decides for itself when a part starts. A review
+ * companion the router added on its own is left to the loop, whose VERIFY step already checks the work: holding
+ * a finished fix for it cost extra turns (backlog 9.172, R4 tasks C, D, E). Named with `lit +review-work`, it stays.
  */
 export const requiredPlanSkills = (plan) => (plan?.entries?.[0]?.id === "lit-loop" ? plan.entries : []).slice(1)
   .filter((entry) => entry.installed && !entry.userInvoked && SKILL_ID.test(entry.id))
+  .filter((entry) => plan.forced || entry.id !== "review-work")
   .map(({ id, plugin }) => ({ id, plugin: plugin ?? null }));
 
 export const recordSkillPlanTurn = (cwd, { sessionId, plan, now = Date.now() }) => {
@@ -86,6 +90,9 @@ const readTail = (path) => {
 // a colon or dash and a reason.
 const SKIP_LINE = /(?:^|\n)[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?[`*_]{0,3}SKIP[`*_]{0,3}[ \t]+[`*_]{0,3}(?:[a-z][a-z0-9-]{0,40}:)?([a-z][a-z0-9-]{0,63})[`*_]{0,3}[ \t]*(?::|：|—|–|-)[ \t]*\S/gu;
 const endsWithQuestion = (text) => /[?？]\s*(?:[`*_)\]]\s*)*$/u.test(text);
+// The decision line: `Skills: debugging use | refactor skip: <reason>`, one entry per planned companion.
+const DECISION_LINE = /(?:^|\n)[ \t]*[`*_]{0,3}Skills:[`*_]{0,3}[ \t]*([^\n]+)/gu;
+const DECISION_ENTRY = /^[`*_]{0,3}(?:[a-z][a-z0-9-]{0,40}:)?([a-z][a-z0-9-]{0,63})[`*_]{0,3}[ \t]+(use|skip)\b/u;
 
 /**
  * Skill names loaded and skill ids skipped in the assistant messages from `promptAt` on, and whether the
@@ -94,6 +101,7 @@ const endsWithQuestion = (text) => /[?？]\s*(?:[`*_)\]]\s*)*$/u.test(text);
 export const turnSkillActivity = (transcriptText, promptAt) => {
   const loaded = new Set();
   const skipped = new Set();
+  const decided = new Set();
   let lastText = "";
   for (const line of transcriptText.split("\n")) {
     if (!line.includes("\"assistant\"")) continue;
@@ -111,14 +119,26 @@ export const turnSkillActivity = (transcriptText, promptAt) => {
       if (part?.type === "tool_use" && part.name === "Skill" && typeof part.input?.skill === "string") loaded.add(part.input.skill.trim().replace(/^\//u, ""));
       if (part?.type === "text" && typeof part.text === "string") {
         for (const match of part.text.matchAll(SKIP_LINE)) skipped.add(match[1]);
+        for (const line of part.text.matchAll(DECISION_LINE)) {
+          for (const entry of line[1].split("|")) {
+            const found = DECISION_ENTRY.exec(entry.trim());
+            if (!found) continue;
+            decided.add(found[1]);
+            if (found[2] === "skip") skipped.add(found[1]);
+          }
+        }
         if (part.text.trim()) lastText = part.text;
       }
     }
   }
-  return { loaded, skipped, asked: endsWithQuestion(lastText) };
+  return { loaded, skipped, decided, asked: endsWithQuestion(lastText) };
 };
 
 const isLoaded = ({ id, plugin }, loaded) => (plugin !== null ? loaded.has(`${plugin}:${id}`) : loaded.has(id) || loaded.has(`litclaude:${id}`));
+// `Skills: <id> use` means following the core inlined in the plan block, so it settles only a skill that has one;
+// a coreless companion still needs a Skill load or a skip.
+const hasCore = ({ id, plugin }) => plugin === null && id !== "review-work" && Object.hasOwn(SKILL_CORES, id);
+const isSettled = (entry, { loaded, skipped, decided }) => isLoaded(entry, loaded) || skipped.has(entry.id) || (decided.has(entry.id) && hasCore(entry));
 
 export const evaluateSkillPlanStop = ({ cwd, sessionId, transcriptPath, now = Date.now() }) => {
   const turn = readTurn(cwd, sessionId);
@@ -126,8 +146,11 @@ export const evaluateSkillPlanStop = ({ cwd, sessionId, transcriptPath, now = Da
   if (turn.blockCount >= SKILL_PLAN_MAX_BLOCKS) return { action: "allow", why: "reminded" };
   if (now - turn.promptAt > SKILL_PLAN_MAX_AGE_MS) return { action: "allow", why: "expired" };
   if (typeof transcriptPath !== "string" || !transcriptPath) return { action: "allow", why: "no-transcript" };
-  const { loaded, skipped, asked } = turnSkillActivity(readTail(transcriptPath), turn.promptAt);
-  const missing = turn.required.filter((entry) => !isLoaded(entry, loaded) && !skipped.has(entry.id));
+  const activity = turnSkillActivity(readTail(transcriptPath), turn.promptAt);
+  const { asked } = activity;
+  // A cored skill the first-write reminder named is not asked for again: the plan block carried its core, and loading
+  // the whole skill after the work is done only costs a turn (release check, 2026-12-16).
+  const missing = turn.required.filter((entry) => !isSettled(entry, activity) && !(turn.writeReminded === true && hasCore(entry)));
   if (missing.length === 0) return { action: "allow", why: "settled" };
   if (asked) {
     writeTurn(cwd, { ...turn, asked: true });
@@ -139,6 +162,42 @@ export const evaluateSkillPlanStop = ({ cwd, sessionId, transcriptPath, now = Da
     action: "block",
     missing: names,
     reason: `LitClaude skill plan: ${names.join(", ")} ${names.length === 1 ? "was" : "were"} planned for this request but neither loaded nor skipped. Load ${names.length === 1 ? "it" : "each one"} with the Skill tool and finish ${names.length === 1 ? "its" : "their"} part, or write one line \`SKIP <skill-id>: <reason>\` for a skill that does not fit. This reminder comes once per turn.`,
+  };
+};
+
+// The first-write reminder. The Stop check above fires only after the work is done, so a skill it names
+// arrives too late to shape the work. At the first file change of a planned turn whose companions are still
+// undecided (no Skill call, `Skills: <id> use|skip` line or SKIP line), the change goes through and the model
+// is reminded once, beside it, to write the line. It never blocks: a denied edit read as a stall to the user
+// (probe runs, 2026-12-15), and the line still lands before the rest of the work.
+const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
+const EDITING_BASH = /(?:^|[\s;&|])(?:sed\s+-i|perl\s+-[a-z]*i|tee\b|mv\b|cp\b|rm\b|patch\b|git\s+(?:apply|checkout\s+--|restore)\b)|>{1,2}\s*[^\s&>]/u;
+
+const writesFiles = (toolName, toolInput) => {
+  if (WRITE_TOOLS.has(toolName)) return true;
+  if (toolName !== "Bash" || typeof toolInput?.command !== "string") return false;
+  // Quoted text is data: `grep "=>"` or `--format="%h -> %s"` writes nothing.
+  const command = toolInput.command.replace(/'[^']*'|"(?:\\.|[^"\\])*"/gu, "''").replace(/[12]?>\s*\/dev\/null|2>&1/gu, "");
+  return EDITING_BASH.test(command);
+};
+
+export const evaluateSkillPlanWrite = ({ cwd, sessionId, transcriptPath, tool_name: toolName, tool_input: toolInput, now = Date.now() }) => {
+  if (!writesFiles(toolName, toolInput)) return { action: "allow", why: "not-a-write" };
+  const turn = readTurn(cwd, sessionId);
+  if (!turn) return { action: "allow", why: "no-plan" };
+  if (turn.writeReminded === true) return { action: "allow", why: "reminded" };
+  if (now - turn.promptAt > SKILL_PLAN_MAX_AGE_MS) return { action: "allow", why: "expired" };
+  if (typeof transcriptPath !== "string" || !transcriptPath) return { action: "allow", why: "no-transcript" };
+  const activity = turnSkillActivity(readTail(transcriptPath), turn.promptAt);
+  // Only a cored skill can be settled by the one line the reminder asks for.
+  const open = turn.required.filter((entry) => hasCore(entry) && !isSettled(entry, activity));
+  if (open.length === 0) return { action: "allow", why: "decided" };
+  writeTurn(cwd, { ...turn, writeReminded: true });
+  const ids = open.map(({ id }) => id);
+  return {
+    action: "remind",
+    open: ids,
+    reason: `LitClaude skill plan: this first file change went through, but ${ids.join(", ")} ${ids.length === 1 ? "is" : "are"} not decided yet. Before the next change, write one line \`Skills: ${ids.map((id) => `${id} use`).join(" | ")}\` (or \`<id> skip: <reason>\`) and follow the core in the plan block; load the full skill with the Skill tool when its part needs more.`,
   };
 };
 

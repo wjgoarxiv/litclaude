@@ -89,10 +89,14 @@ describe("review F2 to F4: file steps stay inside the project and off protected 
     }
   }));
 
-  it("F2: an ordinary recursive copy and a plain move stay local (tier B)", withProject((root) => {
+  // v1.1.0 row 25: a local file step onto a new path inside the project runs unasked and is logged.
+  it("F2: an ordinary recursive copy and a plain move run unasked and are logged", withProject((root) => {
     lay(root);
-    for (const command of ["cp -r staged staged-copy", "mv staged renamed"]) bash(root, command);
-    assert.deepEqual([tierOf(root, "cp -r staged staged-copy"), tierOf(root, "mv staged renamed")], ["B", "B"]);
+    const commands = ["cp -r staged staged-copy", "mv staged renamed"];
+    assert.deepEqual(commands.map((command) => decisionOf(bash(root, command))), ["allow", "allow"]);
+    assert.deepEqual(commands.map((command) => tierOf(root, command)), [undefined, undefined]);
+    const logged = (readWork(root).events ?? []).filter(({ event }) => event === "work.command_ran_unasked").map(({ command }) => command);
+    assert.deepEqual(logged, commands);
   }));
 
   it("F3: a word with `..` after a linked folder is X in every file step", withProject((root) => {
@@ -119,7 +123,26 @@ describe("9.68 the start-work text and the guard say one thing about a push", ()
     assert.doesNotMatch(skill, /^- Do not commit, push, publish, tag, mutate registry state/mu);
     assert.doesNotMatch(skill, /commit\/push if requested/u);
     assert.match(skill, /A push, publish, tag, version bump or registry write is never yours to decide: when a row calls for one, make the tool call/u);
-    assert.match(skill, /Mark a row `BLOCKED:` only after the call came back parked, never instead of it/u);
+    assert.match(skill, /Mark a row `BLOCKED:` only after the call came back refused, never instead of it/u);
+  });
+
+  it("the skill, the command and the executor describe both kinds of run, as the hook's start message does", () => {
+    const text = (...parts) => readFileSync(join(repoRoot, "plugins", "litclaude", ...parts), "utf8").replace(/\s+/gu, " ");
+    for (const body of [text("skills", "start-work", "SKILL.md"), text("commands", "start-work.md"), text("agents", "lit-executor.md")]) {
+      assert.match(body, /zero-touch/iu);
+      assert.match(body, /end report/u);
+      assert.match(body, /ask run|Ask, when/u);
+    }
+  });
+
+  it("the command and lit-plan do not tell the run to stop at an unapproved push", () => {
+    const text = (...parts) => readFileSync(join(repoRoot, "plugins", "litclaude", ...parts), "utf8").replace(/\s+/gu, " ");
+    const command = text("commands", "start-work.md");
+    assert.doesNotMatch(command, /stop on [^.]*unapproved commit\/push/u);
+    assert.match(command, /A push, publish, tag or version bump does not stop the run/u);
+    const plan = text("skills", "lit-plan", "SKILL.md");
+    assert.doesNotMatch(plan, /tell the executor to stop before commit\/push/u);
+    assert.match(plan, /push, publish, tag or version bump its own row/u);
   });
 
   it("the guard parks the push as tier X and the run goes on", withProject((root) => {
@@ -225,9 +248,10 @@ describe("9.121 a copy chained with a step that already runs alone is a local st
     assert.deepEqual(parked(root).filter((step) => step.command === command), [], "the step left the list");
   }));
 
-  it("a lone copy onto a new name stays B", withProject((root) => {
-    bash(root, "cp a.txt b.txt");
-    assert.equal(tierOf(root, "cp a.txt b.txt"), "B");
+  // v1.1.0 row 25: it runs unasked now; a chain with a script still parks as B (above).
+  it("a lone copy onto a new name runs unasked", withProject((root) => {
+    assert.equal(decisionOf(bash(root, "cp a.txt b.txt")), "allow");
+    assert.equal(tierOf(root, "cp a.txt b.txt"), undefined);
   }));
 
   it("what must stay X stays X", withProject((root) => {

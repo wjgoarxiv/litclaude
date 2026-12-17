@@ -7,6 +7,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginRoot = join(root, "plugins", "litclaude");
 const pptxRoot = join(pluginRoot, "skills", "lit-pptx");
@@ -42,10 +46,10 @@ const hookContext = (prompt, cwd = root) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd }),
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  return parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
 };
 const officeSkillsFor = (prompt) => {
-  const context = hookContext(prompt).split("\n\n## Project Instructions\n", 1)[0];
+  const context = hookContext(prompt).split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
   return [...new Set([...context.matchAll(/Skill\((lit-pptx|lit-docx)\)/gu)].map((match) => match[1]))];
 };
 
@@ -115,7 +119,7 @@ describe("lit-pptx and lit-docx — bare lit routing", () => {
       "lit a 10-slide launch deck in a neo-brutalist style",
     ]) {
       assert.deepEqual(officeSkillsFor(prompt), ["lit-pptx"], prompt);
-      assert.doesNotMatch(hookContext(prompt).split("\n\n## Project Instructions\n", 1)[0], /Skill\(frontend-ui-ux\)/u, prompt);
+      assert.doesNotMatch(hookContext(prompt).split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0], /Skill\(frontend-ui-ux\)/u, prompt);
     }
     // A count alone is not a deck: no slide noun, no route.
     assert.deepEqual(officeSkillsFor("lit 사진 10장 보정 스타일로"), []);

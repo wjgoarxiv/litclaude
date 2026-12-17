@@ -61,13 +61,13 @@ const compactCallsIn = (text) => [...text.matchAll(/\$\.session\.compact\(([^)]*
 
 // The files of the closure, other than the hooks module, that write a file, run a command or compact.
 const filesWithPrivilegedCalls = (closure) => [...closure]
-  .filter(([path, text]) => path !== join(pluginRoot, "hooks", "lit-mod.mjs") && /\$\.(?:fs\.write|command\.run|session\.compact)/u.test(text))
+  .filter(([path, text]) => path !== join(pluginRoot, "hooks", "lit-mod.mjs") && /\$\.(?:fs\.write|command\.run|session\.compact|prompt\.submit)/u.test(text))
   .map(([path]) => relative(pluginRoot, path));
 
 test("a planted second compaction call, or a write, in another file of the mod's closure is caught", () => {
   const closure = modClosure();
   assert.deepEqual(filesWithPrivilegedCalls(closure), []);
-  for (const planted of ['await $.session.compact({ instructions: "x" });', 'await $.fs.write(path, "x");', 'await $.command.run({ command: "goal" });']) {
+  for (const planted of ['await $.session.compact({ instructions: "x" });', 'await $.prompt.submit({ text: "x" });', 'await $.fs.write(path, "x");', 'await $.command.run({ command: "goal" });']) {
     for (const name of [["lib", "mod", "view.mjs"], ["lib", "mod", "compact.mjs"], ["lib", "mod", "state.mjs"]]) {
       const file = join(pluginRoot, ...name);
       const changed = new Map(closure).set(file, `${closure.get(file)}\n${planted}\n`);
@@ -92,7 +92,7 @@ test("the mod keeps to the static rules: own files only, no dynamic import, no N
   assert.match(hooksModule, /module: "\.\/lit-band-client\.mjs"/u, "the Client module is a string literal");
 });
 
-test("the mod is read-only apart from its native goal: no other writes, processes, network, model calls or prompts", () => {
+test("the mod is read-only apart from its native goal and the opt-in compaction: no other writes, processes, network, model calls or prompts", () => {
   const closure = modClosure();
   // S4: its one write is its own goal records (the session's .litclaude/sessions/<id>/goal/ or the legacy
   // .litclaude/goal/, found by findGoalRecord), its one command `/goal`.
@@ -106,8 +106,10 @@ test("the mod is read-only apart from its native goal: no other writes, processe
   assert.match(readFileSync(join(pluginRoot, "lib", "mod", "compact.mjs"), "utf8"), /\.litclaude\/auto-handoff\/compact-\$\{safeId\(sessionId\)\}\.json/u);
   assert.deepEqual(compactCallsIn(hooksText), ["{ instructions: compactInstructions"], "one call, with the instructions only");
   assert.deepEqual([...new Set([...hooksText.matchAll(/\$\.command\.run\(\{ command: "([a-z]+)"/gu)].map((match) => match[1]))], ["goal"]);
-  assert.deepEqual(filesWithPrivilegedCalls(closure), [], "only hooks/lit-mod.mjs writes, runs a command or compacts");
-  const forbidden = /\$\.(?:process\.|http\.|model\.|store\.(?:set|delete)|env\.set|prompt\.(?:submit|fill)|session\.(?:append|send)|tool\.call|agent\.spawn|mcp\.|audio\.)/u;
+  assert.deepEqual(filesWithPrivilegedCalls(closure), [], "only hooks/lit-mod.mjs writes, runs a command, compacts or submits a prompt");
+  // After its own compaction, while a run or goal is active, the mod submits one resume prompt, always built by resumePrompt.
+  assert.deepEqual([...hooksText.matchAll(/\$\.prompt\.submit\(([^)]*)\)/gu)].map((match) => match[1].replace(/\(.*$/u, "")), ["{ text: resumePrompt"], "one prompt, the resume, with its text only");
+  const forbidden = /\$\.(?:process\.|http\.|model\.|store\.(?:set|delete)|env\.set|prompt\.fill|session\.(?:append|send)|tool\.call|agent\.spawn|mcp\.|audio\.)/u;
   for (const [path, text] of closure) assert.doesNotMatch(text, forbidden, relative(pluginRoot, path));
   const calls = new Set([...closure.values()].flatMap((text) => [...text.matchAll(/\$\.([a-z]+\.[a-zA-Z]+)/gu)].map((match) => match[1])));
   assert.deepEqual([...calls].sort(), [
@@ -122,6 +124,7 @@ test("the mod is read-only apart from its native goal: no other writes, processe
     "fs.read",
     "fs.stat",
     "fs.write",
+    "prompt.submit",
     "session.compact",
     "session.cwd",
     "session.id",

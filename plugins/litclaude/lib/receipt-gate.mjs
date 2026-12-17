@@ -56,6 +56,48 @@ const logDecision = (dir, record) => {
   }
 };
 
+// Verify-before-done nudge (`verifyNudge` in config.json, off by default): in any session, a Stop after a code edit
+// with no check run since (passing or failing) blocks once per edit. `verify-nudge.jsonl` records the edit time it
+// fired for, so the same edit is never nudged twice; a later edit earns one more.
+export const VERIFY_NUDGE_MODES = Object.freeze(["off", "on"]);
+export const VERIFY_NUDGE_LOG = "verify-nudge.jsonl";
+export const VERIFY_NUDGE_REASON = "You changed files and ran no check after the last edit. Run the task's own test or check, or say why none applies.";
+
+export const readVerifyNudgeMode = ({ env = process.env, litHome = markLitHome(env) } = {}) => {
+  const stored = readLitConfigKey(litHome, "verifyNudge");
+  return VERIFY_NUDGE_MODES.includes(stored) ? stored : "off";
+};
+
+export const writeVerifyNudgeMode = (litHome, mode) => {
+  if (!VERIFY_NUDGE_MODES.includes(mode)) throw new Error(`verifyNudge takes one of: ${VERIFY_NUDGE_MODES.join(", ")}`);
+  return writeLitConfigKey(litHome, "verifyNudge", mode);
+};
+
+export const evaluateVerifyNudge = ({ cwd, input, mode, now = new Date() }) => {
+  const none = { action: "none" };
+  if (mode !== "on" || input?.stop_hook_active === true) return none;
+  const { receipts, lastCodeEditAt } = readReceiptState(cwd, input?.session_id);
+  if (!Number.isFinite(lastCodeEditAt)) return none;
+  if (receipts.some((receipt) => Date.parse(receipt.at) > lastCodeEditAt)) return none;
+  const dir = sessionStateDir(cwd, input.session_id);
+  if (dir === null) return none;
+  const editAt = new Date(lastCodeEditAt).toISOString();
+  let fired = [];
+  try {
+    fired = readFileSync(join(dir, VERIFY_NUDGE_LOG), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  if (fired.some((entry) => entry.editAt === editAt)) return none;
+  const fd = openSync(join(dir, VERIFY_NUDGE_LOG), STATE_APPEND_FLAG, 0o600);
+  try {
+    writeSync(fd, `${JSON.stringify({ at: now.toISOString(), editAt })}\n`);
+  } finally {
+    closeSync(fd);
+  }
+  return { action: "block", reason: VERIFY_NUDGE_REASON };
+};
+
 /**
  * `{ action: "none" }`, `{ action: "warn", systemMessage }`, `{ action: "block", reason }` or
  * `{ action: "stop", stopReason }` for one Stop. `detectCheck` names the project's check.

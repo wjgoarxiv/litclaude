@@ -438,9 +438,8 @@ If it's a third-party binary and none of the above are feasible, the "fix" is a 
 ## Phase 9 cleanup specifics
 
 ```bash
-# Kill debugger sessions
-pkill -f 'gdb' || true
-pkill -f 'lldb' || true
+# Stop the debugger sessions you started (others may be the user's)
+kill <PID in the journal>
 
 # Ghidra scratch projects (if made just for this session)
 # Named something like ~/ghidra-projects/debug-<timestamp>:
@@ -448,17 +447,17 @@ ls -la ~/ghidra-projects/ 2>/dev/null
 # rm -rf ~/ghidra-projects/debug-scratch         # only if the journal says to
 
 # Core dumps left from crashes
-rm -f ./core ./core.* ~/core.*
+rm -f <core file in the journal>                 # other dumps may be the user's
 
 # strace/ltrace output files
-rm -f trace.out ltrace.out
+rm -f <trace file in the journal>
 
 # If you made a binary patch (Option B above), confirm revert
 # The journal should have the original bytes — restore them:
 # printf '<original-bytes>' | dd of=./target bs=1 seek=<offset> conv=notrunc
 
 # Trace-output files
-rm -f /tmp/debug-*.bin /tmp/debug-*.strace /tmp/debug-*.ltrace
+rm -f <trace-output file in the journal>
 
 # macOS-specific:
 # Restore proxy settings if you set them (CRITICAL — leaves system traffic mis-routed otherwise)
@@ -470,14 +469,14 @@ rm -f /tmp/debug-*.bin /tmp/debug-*.strace /tmp/debug-*.ltrace
 }
 # Or restore explicitly from the journaled original state — see the proxy section above.
 
-# Stop mitmproxy
-pkill -f 'mitmproxy' 2>/dev/null
+# Stop the mitmproxy you started (others may be the user's)
+kill <PID in the journal>
 
 # Remove DYLD shim libraries you built
-rm -f /tmp/*-shim.dylib
+rm -f <shim library in the journal>
 
 # Clear extracted strings dumps (these can be huge and may contain secrets)
-rm -f /tmp/*-strings*.txt
+rm -f <strings dump in the journal>
 
 # Verify hostname resolution returns to normal (mitmproxy can leave entries)
 scutil --dns | head -20

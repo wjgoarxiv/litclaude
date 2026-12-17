@@ -177,6 +177,97 @@
       "version": "1.0.0",
       "occurrences": 1,
       "why": "Frozen semantic-version comparison operand; not the product release."
+    },
+    {
+      "path": "docs/skill-descriptions-1.0.80.md",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 2,
+      "why": "Frozen archive note naming the release that shortened the descriptions; not a release pin."
+    },
+    {
+      "path": "plugins/litclaude/lib/skill-plan.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Code comment naming the release whose always-on diet removed the catalog line; not a release pin."
+    },
+    {
+      "path": "test/autopilot-replay.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Comment citing a row of the v1.1.0 plan; not a release pin."
+    },
+    {
+      "path": "test/fixtures/replay-2026-10-27.json",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Frozen replay fixture reason citing a row of the v1.1.0 plan; not a release pin."
+    },
+    {
+      "path": "test/fixtures/start-work-meaning-corpus.json",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Frozen tier-X tag command input; not permission or a release pin."
+    },
+    {
+      "path": "test/hud-accent-palette.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 2,
+      "why": "Frozen HUD label fixture version; not the product release."
+    },
+    {
+      "path": "test/id-sets.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Comment naming the release that lightened descriptions; not a release pin."
+    },
+    {
+      "path": "test/lit-team.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Comment naming the release that shortened the listed description; not a release pin."
+    },
+    {
+      "path": "test/mod-card.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 3,
+      "why": "Frozen loaded/installed card fixture versions and a comment citing a row of the v1.1.0 plan; not release pins."
+    },
+    {
+      "path": "test/start-work-plain-steps.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 2,
+      "why": "Comments citing rows of the v1.1.0 plan; not release pins."
+    },
+    {
+      "path": "test/start-work-readers.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 7,
+      "why": "Comments citing rows of the v1.1.0 plan; not release pins."
+    },
+    {
+      "path": "test/start-work-zero-touch.test.mjs",
+      "kind": "compatibility",
+      "version": "1.0.0",
+      "occurrences": 2,
+      "why": "Frozen tag and dist-tag command inputs the zero-touch denylist refuses; not release pins."
+    },
+    {
+      "path": "test/verify-nudge.test.mjs",
+      "kind": "compatibility",
+      "version": "1.1.0",
+      "occurrences": 1,
+      "why": "Comment citing a row of the v1.1.0 plan; not a release pin."
     }
   ]
 }

@@ -187,7 +187,7 @@ export const buildWorkflow = ({ snapshot, skills = [], completion = null, now })
     if (planSaved) stage = "work";
     const lanes = record?.stage === "review" ? laneVerdicts(record.verdicts) : null;
     if (completion || goalFinished(goal, entry) || stage === "done") stage = "done";
-    else if (stage === "work" && !work && !goalIsOpen(goal) && snapshot.completedWorkIds.length > 0) stage = "review";
+    else if (stage === "work" && !work && !goalIsOpen(goal) && (snapshot.completedWorkIds.length > 0 || snapshot.endedWorkIds?.length > 0)) stage = "review";
     else if (stage === "review" && lanes?.every(({ state }) => state === "pass")) stage = "done";
     if (planSaved && stage === "work" && !work) items.push("plan saved");
     if (stage === "interview" && fresh(sources.interview, now)) {

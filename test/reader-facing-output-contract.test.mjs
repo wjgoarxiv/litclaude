@@ -9,6 +9,13 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const read = (path) => readFileSync(join(root, path), "utf8");
+// Thin-shell row 9a: SessionStart carries a short form and names this file by its installed path; the file holds
+// every sentence of the full contract, so scenarios A-J are checked against the context plus the file it names.
+const readerContractFile = "plugins/litclaude/references/reader-contract.md";
+const withReaderContract = (context, label) => {
+  assert.ok(context.includes(JSON.stringify(join(root, readerContractFile))), `${label}: SessionStart names the full contract by its installed path`);
+  return `${context}\n${read(readerContractFile)}`;
+};
 
 const runHook = (event, input, env = {}) => spawnSync(process.execPath, [hookPath, event], {
   cwd: root,
@@ -154,7 +161,7 @@ describe("reader-facing communication contract", () => {
       assert.ok(prompt.indexOf("Mode contract:") < prompt.indexOf("Reader-facing contract reference:"));
       assert.ok(prompt.indexOf("Reader-facing contract reference:") < prompt.indexOf("<litclaude-skill-body"));
       assert.ok(postTool.indexOf("Reader-facing contract reference:") < postTool.indexOf("LitClaude post-edit routes"));
-      assertScenarios(effectiveContext, "effective lifecycle context");
+      assertScenarios(withReaderContract(effectiveContext, "effective lifecycle context"), "effective lifecycle context");
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
@@ -200,7 +207,8 @@ describe("reader-facing communication contract", () => {
           session_id: `reader-contract-${source}`,
         }, isolatedEnv));
         assert.equal(context.match(/litclaude\.reader-facing-communication\.v1/gu)?.length, 1, source);
-        assertScenarios(context, `SessionStart source=${source}`);
+        assertScenarios(withReaderContract(context, `SessionStart source=${source}`), `SessionStart source=${source}`);
+        assert.ok(Buffer.byteLength(context.split("\n\n").find((part) => part.startsWith("Reader-facing contract")) ?? "", "utf8") <= 600, `SessionStart source=${source}: the short form stays short`);
       }
 
       const uiContext = contextOf(runHook("user-prompt-submit", {
@@ -315,10 +323,12 @@ describe("reader-facing communication contract", () => {
   it("preserves protected outputs and does not invent a prose interception layer", () => {
     const source = read("plugins/litclaude/bin/litclaude-hook.js");
     const hooks = JSON.parse(read("plugins/litclaude/hooks/hooks.json")).hooks;
+    // Thin-shell row 9a: the protected-output rule lives in the full contract the SessionStart short form names.
+    const contract = read(readerContractFile);
 
-    assert.match(source, /installer[^.]*doctor[^.]*status[^.]*debug[^.]*machine-readable JSON/iu);
-    assert.match(source, /explicit audit[^.]*evidence[^.]*ledger[^.]*checkpoint[^.]*handoff/iu);
-    assert.match(source, /no generic[^.]*scrubber|do not buffer[^.]*stream/iu);
+    assert.match(contract, /installer[^.]*doctor[^.]*status[^.]*debug[^.]*machine-readable JSON/iu);
+    assert.match(contract, /explicit audit[^.]*evidence[^.]*ledger[^.]*checkpoint[^.]*handoff/iu);
+    assert.match(contract, /no generic[^.]*scrubber|do not buffer[^.]*stream/iu);
     assert.deepEqual(Object.keys(hooks).sort(), [
       "Notification",
       "PostToolUse",

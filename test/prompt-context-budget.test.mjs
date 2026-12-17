@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { SKILL_FIRST_NOTICE, SUGGESTION_NOTICE } from "./helpers/hook-context.mjs";
+import { SKILL_FIRST_NOTICE, SUGGESTION_NOTICE, withRouteReference } from "./helpers/hook-context.mjs";
 
 // Claude Code shows a hook's additionalContext inline only below 10,000 characters. Above that the
 // model gets a saved-file stub and a preview of about 2,000 bytes, so anything past the preview is
@@ -16,13 +16,19 @@ const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const HOST_INLINE_CHARS = 10_000;
 const CEILING_BYTES = 9_500;
 const PREVIEW_BYTES = 2_000;
-const NO_ACTIVATION = "LitClaude prompt hook checked: no workflow activation.";
+// A prompt that reaches no route and fires no suggestion rule gets no context at all.
+const NO_ACTIVATION = "";
 
+// The lit routes were 2,600 until the delegation line got back its wait and fall-back rule (doctor's
+// commandHookAgreement) and the goal line named the installed script path instead of a placeholder. They were
+// 2,700 until the always-on preservation test (diet-always-on-preservation.test.mjs) put back the clauses the
+// diet had dropped: what each subagent does, the full Dynamic workflow opt-in, evidence paths in durable state,
+// the probe's "before anything else" and the route-discipline pointer wording.
 const routes = [
-  ["lit fix the typo in README.md", 3_000],
-  ["lit README.md 오타를 고쳐줘", 3_000],
-  ["lit-loop fix the typo in README.md", 3_000],
-  ["litwork fix the typo in README.md", 3_000],
+  ["lit fix the typo in README.md", 3_100],
+  ["lit README.md 오타를 고쳐줘", 3_100],
+  ["lit-loop fix the typo in README.md", 3_100],
+  ["litwork fix the typo in README.md", 3_100],
   ["lit-plan fix the typo in README.md", 3_300],
   ["litresearch heat pumps", 3_500],
   ["lit review-work", 3_500],
@@ -79,9 +85,12 @@ const runHook = (eventName, input) => {
 };
 
 // Static rules are delivered once per session, so the per-prompt cost is what follows a SessionStart.
+// QUIET-NO-LIT: the humanizer rule left SessionStart and rides once on the first lit prompt, so a route's
+// budget measures the route note before that one-time `## Project Instructions` block.
+const routeNote = (context) => context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
 const promptContext = (prompt, { cwd = freshCwd(), sessionId = `budget-${counter++}` } = {}) => {
   runHook("session-start", { hook_event_name: "SessionStart", cwd, session_id: sessionId, source: "startup" });
-  return runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1" });
+  return routeNote(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1" }));
 };
 
 // The pointer names an absolute path, so a checkout's own location would move the count. Measure
@@ -128,7 +137,7 @@ describe("per-route prompt context budget", () => {
     });
   }
 
-  it("leaves an unrouted prompt at the one-line catalog notice, under 120 tokens", () => {
+  it("leaves an unrouted prompt with no context at all", () => {
     for (const prompt of ["what is 2+2", "2+2는 얼마야?"]) {
       assert.equal(promptContext(prompt), SKILL_FIRST_NOTICE, prompt);
     }
@@ -136,6 +145,11 @@ describe("per-route prompt context budget", () => {
   });
 
   it("offers every skill whose suggestion rule fired, plus none, and never activates a route", () => {
+    // Without `lit` only installed extras are offered (QUIET-NO-LIT S1), so install the two this prompt names.
+    mkdirSync(join(env.CLAUDE_CONFIG_DIR, "plugins"), { recursive: true });
+    writeFileSync(join(env.CLAUDE_CONFIG_DIR, "plugins", "installed_plugins.json"), JSON.stringify({
+      plugins: { "figures@wjgoarxiv-skills": [{ scope: "user" }], "video-covers@wjgoarxiv-skills": [{ scope: "user" }] },
+    }));
     const context = promptContext("draw an architecture diagram of our services and make a kinetic typography video of the launch quote");
     assert.match(context, SUGGESTION_NOTICE);
     assert.match(context, /lit-typographic-motion/u);
@@ -144,7 +158,7 @@ describe("per-route prompt context budget", () => {
     assert.equal(promptContext("fix this failing test"), SKILL_FIRST_NOTICE);
   });
 
-  it("leaves a slash prompt at the bare notice, since the host already expanded its skill", () => {
+  it("leaves a slash prompt with no context, since the host already expanded its skill", () => {
     assert.equal(promptContext("/litclaude:lit-plan fix the typo in README.md"), NO_ACTIVATION);
   });
 
@@ -264,17 +278,29 @@ describe("sections that become visible", () => {
     }
   });
 
+  // Thin-shell row 9a: the goal fallback, the workflow gate and the delegation rule moved whole into
+  // references/lit-route.md; the route names that file by its installed path (withRouteReference reads it).
   it("offers the native goal path and never repeats a secret the prompt carries", () => {
-    assert.match(promptContext("lit fix the typo in README.md"), /Native goal: LitClaude (?:can set \/goal for this run|has shown the user this goal question)/u);
+    const goal = promptContext("lit fix the typo in README.md");
+    assert.match(goal, /Native goal: LitClaude (?:can set \/goal for this run|has shown the user this goal question)/u);
+    assert.match(goal, /Never type or send \/goal yourself/u);
+    assert.match(withRouteReference(goal), /durable `litgoal` ledger/u);
     assert.match(promptContext("lit README.md 오타를 고쳐줘"), /Native goal: LitClaude/u);
     const secret = promptContext("lit rotate the key api_key=abc123secret now");
     assert.doesNotMatch(secret, /abc123secret/u);
   });
 
   it("keeps the workflow opt-in gate and the namespaced subagent ids", () => {
-    const context = promptContext("lit fix the typo in README.md");
+    const context = withRouteReference(promptContext("lit fix the typo in README.md"));
     assert.match(context, /call the Workflow tool only after the user opts in/u);
     assert.match(context, /litclaude:lit-executor/u);
     assert.match(context, /not the bare name/u);
+  });
+
+  it("keeps the delegation wait and fall-back rule doctor's commandHookAgreement reads", () => {
+    const context = withRouteReference(promptContext("lit workflow verify delegation"));
+    for (const term of ["TASK:", "DELIVERABLE", "SCOPE", "VERIFY", "completion notice", "missing deliverable", "BLOCKED:"]) {
+      assert.ok(context.includes(term), `the hook context lacks ${term}`);
+    }
   });
 });

@@ -18,7 +18,9 @@ import {
   resolveAutoHandoff,
 } from "../plugins/litclaude/lib/auto-handoff.mjs";
 import {
+  COMPACT_CONTINUE_NOTE,
   COMPACT_FLAG,
+  COMPACT_RESUME_NOTE,
   COMPACT_SELF_NOTE,
   COMPACT_WINDOW_MS,
   compactInstructions,
@@ -169,6 +171,10 @@ describe("compact switch and route", () => {
     const on = autoHandoffDoctorLines({ env: {}, stateRoot: dir });
     assert.ok(on.includes("Auto-handoff: on at 60%"), on.join("\n"));
     assert.ok(on.some((line) => /^Auto-handoff compaction: on/u.test(line)), on.join("\n"));
+    const resume = on.find((line) => /^Auto-handoff resume: on/u.test(line));
+    assert.ok(resume, on.join("\n"));
+    assert.match(resume, /headless -p session/u, "says where Claude Code cannot compact on request");
+    assert.match(resume, /\$\.prompt\.submit/u, "names the host call it needs");
     route(dir, "lit-handoff auto compact off");
     const reminder = autoHandoffDoctorLines({ env: {}, stateRoot: dir });
     assert.deepEqual(reminder.filter((line) => /^Auto-handoff/u.test(line)), ["Auto-handoff: on at 60%"], "reminder only prints no compaction line");
@@ -210,6 +216,38 @@ describe("the Stop hook's directive", () => {
     assert.match(COMPACT_SELF_NOTE, /by itself/u);
     assert.match(COMPACT_SELF_NOTE, /\/compact still works by hand/u);
     assert.ok(!stop.reason.includes(COMPACT_REMINDER));
+    assert.match(COMPACT_SELF_NOTE, /no subagent is running/u, "the line names the one thing that holds it");
+  });
+
+  it("without an active run or goal keeps \"Do not start any other work.\"", (t) => {
+    for (const prompt of ["lit-handoff auto on 60", "lit-handoff auto on 60 compact"]) {
+      const dir = project(t);
+      route(dir, prompt);
+      assert.match(crossing(dir).reason, /Do not start any other work\./u, prompt);
+    }
+  });
+
+  it("with an active run and the switch on, never says to stop the work: it ends the turn on the resume line", (t) => {
+    const dir = project(t);
+    route(dir, "lit-handoff auto on 60 compact");
+    recordContextUsage({ stateRoot: dir, sessionId: SID, percent: 80, window: 1_000_000 });
+    const stop = evaluateAutoHandoffStop({ env: {}, stateRoot: dir, sessionId: SID, activeRun: true });
+    assert.equal(stop.action, "block");
+    assert.doesNotMatch(stop.reason, /Do not start any other work/u);
+    assert.ok(stop.reason.includes(COMPACT_RESUME_NOTE));
+    assert.match(stop.reason, /starts one turn that reads the handoff and continues the current row/u);
+    assert.ok(!stop.reason.includes(COMPACT_SELF_NOTE));
+  });
+
+  it("with an active run and the switch off, says to write the handoff and then continue the run", (t) => {
+    const dir = project(t);
+    route(dir, "lit-handoff auto on 60");
+    recordContextUsage({ stateRoot: dir, sessionId: SID, percent: 80, window: 1_000_000 });
+    const stop = evaluateAutoHandoffStop({ env: {}, stateRoot: dir, sessionId: SID, activeRun: true });
+    assert.doesNotMatch(stop.reason, /Do not start any other work/u);
+    assert.ok(stop.reason.includes(COMPACT_CONTINUE_NOTE));
+    assert.match(stop.reason, /Then continue the current row of the active run\./u);
+    assert.ok(!stop.reason.includes(COMPACT_REMINDER), "no 'Run /compact now' in the middle of a run");
   });
 });
 
@@ -258,7 +296,7 @@ describe("shared handoff rules", () => {
 });
 
 // A mods host cut down to what the compaction touches: a map for the files, a session whose compact answers as told.
-const makeHost = async ({ files = {}, compact, env = {}, working = false, boulder = null, agents = [] } = {}) => {
+const makeHost = async ({ files = {}, compact, submit, env = {}, working = false, boulder = null, agents = [] } = {}) => {
   const cwd = "/proj";
   const hooks = [];
   register((event, matcher, hook) => {
@@ -269,6 +307,7 @@ const makeHost = async ({ files = {}, compact, env = {}, working = false, boulde
   const writes = [];
   const toasts = [];
   const calls = [];
+  const prompts = [];
   const timers = [];
   let clock = FIRED + 10_000;
   const info = (path) => (store.has(path) ? { kind: "file", isLink: false, size: String(store.get(path)).length, mtimeMs: FIRED + 5_000 } : null);
@@ -293,6 +332,13 @@ const makeHost = async ({ files = {}, compact, env = {}, working = false, boulde
       list: async () => [],
     },
     session,
+    // The host's prompt.submit: records each prompt, then answers as told (absent: accepted).
+    prompt: {
+      submit: async (args) => {
+        prompts.push(args);
+        return submit ? submit(args) : undefined;
+      },
+    },
     agent: { list: async () => agents },
     clock: { now: async () => clock, after: (ms, fn) => { timers.push({ ms, fn }); }, every: () => () => undefined },
     env: { get: async (name) => env[name] },
@@ -313,6 +359,7 @@ const makeHost = async ({ files = {}, compact, env = {}, working = false, boulde
     writes,
     toasts,
     calls,
+    prompts,
     boulder,
     // Every timer the mod has set runs now, in order, a little later on the host's clock.
     runTimers: async () => {
@@ -333,6 +380,11 @@ const makeHost = async ({ files = {}, compact, env = {}, working = false, boulde
     },
   };
 };
+
+const BOULDER = "/proj/.litclaude/boulder.json";
+const boulderWith = (work = {}) => JSON.stringify({ active_work_id: "w1", works: { w1: { work_id: "w1", status: "active", plan_name: "p.md", session_ids: [SID], progress: { total: 3, checked: 1, unchecked: 2, next_task: "2. b" }, ...work } } });
+// An active start-work run of this session, with no lane at work.
+const RUN = { [BOULDER]: boulderWith() };
 
 const READY = {
   "/proj/.litclaude/auto-handoff/settings.json": JSON.stringify({ enabled: true, percent: 60, compact: true }),
@@ -412,11 +464,14 @@ describe("the mod's compaction", () => {
     assert.equal(root.calls.length, 1, "the file in the project root counts too");
   });
 
-  it("holds while a turn is running and while a start-work lane is active, then goes at a later idle", async () => {
-    const files = { ...READY, "/proj/.litclaude/boulder.json": JSON.stringify({ active_work_id: "w1", works: { w1: { status: "active", plan_name: "p.md", session_ids: [SID], progress: { next_task: "1. a" } } } }) };
-    const lanes = await makeHost({ files, compact: async () => ({}) });
+  it("holds while a turn is running, then goes at a later idle; an active start-work run by itself never holds it", async () => {
+    const run = await makeHost({ files: { ...READY, ...RUN }, compact: async () => ({}) });
+    await run.idle();
+    assert.equal(run.calls.length, 1, "a start-work run of this session is no lane");
+    assert.ok(!run.toasts.some((text) => /waits until/u.test(text)), "nothing says it is held");
+    const lanes = await makeHost({ files: { ...READY, [BOULDER]: boulderWith({ lanes: { a1: { agent_id: "a1", agent_type: "lit-executor", status: "active", started_at: new Date(FIRED).toISOString() } } }) }, compact: async () => ({}) });
     await lanes.idle();
-    assert.equal(lanes.calls.length, 0, "a start-work run of this session is active");
+    assert.equal(lanes.calls.length, 0, "a start-work lane registered as active is a subagent at work");
     const busy = await makeHost({ files: READY, compact: async () => ({}) });
     await busy.fire("turn.complete", { answer: "ok", durationMs: 1 });
     await busy.fire("turn.start", {});
@@ -434,6 +489,70 @@ describe("the mod's compaction", () => {
     const ended = await makeHost({ files: READY, compact: async () => ({}), agents: [{ id: "a1", status: "completed", type: "lit-executor", description: "row 3" }] });
     await ended.idle();
     assert.equal(ended.calls.length, 1, "an ended subagent is no lane");
+  });
+
+  it("says once, with the count, that the compaction waits on running subagents; an idle teammate does not hold it", async () => {
+    const agents = [{ id: "a1", status: "running", type: "lit-executor" }, { id: "a2", status: "running", type: "lit-verifier" }];
+    const held = await makeHost({ files: READY, compact: async () => ({}), agents });
+    await held.idle();
+    await held.idle();
+    assert.equal(held.calls.length, 0);
+    assert.deepEqual(held.toasts.filter((text) => /waits until/u.test(text)), ["Handoff saved. Compaction waits until the 2 running subagents finish; /compact works by hand."], "one honest line, not one per idle");
+    const teammate = await makeHost({ files: READY, compact: async () => ({}), agents: [{ id: "t1", status: "idle", type: "teammate" }] });
+    await teammate.idle();
+    assert.equal(teammate.calls.length, 1, "an idle teammate is not running");
+  });
+
+  it("after its compaction, starts exactly one resume turn while a start-work run is active, and never again for that crossing", async () => {
+    const host = await makeHost({ files: { ...READY, ...RUN }, compact: async () => ({ messages: [] }) });
+    await host.idle();
+    assert.equal(host.calls.length, 1);
+    assert.equal(host.prompts.length, 1, "one resume prompt");
+    assert.deepEqual(Object.keys(host.prompts[0]), ["text"], "a plain framed prompt that waits for the idle");
+    assert.match(host.prompts[0].text, /Read \/proj\/\.handoff\/HANDOFF\.md and continue the current row/u);
+    assert.equal(host.record().state, "compacted");
+    assert.equal(host.record().resume, true);
+    assert.ok(host.toasts.includes("Compacted. Resuming the run from the handoff."));
+    await host.idle();
+    await host.idle();
+    assert.equal(host.prompts.length, 1, "the resume turn's own idle does not resume again");
+  });
+
+  it("resumes for an active lit-loop goal of this session too", async () => {
+    const goal = { "/proj/.litclaude/litgoal/goals.json": JSON.stringify({ status: "active", objective: "ship it", sessionId: SID, criteria: [] }) };
+    const host = await makeHost({ files: { ...READY, ...goal }, compact: async () => ({}) });
+    await host.idle();
+    assert.equal(host.prompts.length, 1);
+  });
+
+  it("starts no turn without an active run or goal, nor for a run that waits on the user, a skip or a failure", async () => {
+    const none = await makeHost({ files: READY, compact: async () => ({}) });
+    await none.idle();
+    assert.equal(none.calls.length, 1);
+    assert.equal(none.prompts.length, 0, "no run, no resume");
+    assert.equal(none.record().resume, false);
+    const waiting = await makeHost({ files: { ...READY, [BOULDER]: boulderWith({ progress: { total: 3, checked: 1, unchecked: 2, next_task: null }, pending_boundaries: [{ boundary_id: "b1" }] }) }, compact: async () => ({}) });
+    await waiting.idle();
+    assert.equal(waiting.calls.length, 1);
+    assert.equal(waiting.prompts.length, 0, "a run waiting on the user's answer is not resumed");
+    const closedGoal = await makeHost({ files: { ...READY, "/proj/.litclaude/litgoal/goals.json": JSON.stringify({ status: "complete", sessionId: SID, criteria: [] }) }, compact: async () => ({}) });
+    await closedGoal.idle();
+    assert.equal(closedGoal.prompts.length, 0);
+    const skipped = await makeHost({ files: { ...READY, ...RUN }, compact: async () => ({ skip: "vetoed" }) });
+    await skipped.idle();
+    assert.equal(skipped.prompts.length, 0, "nothing was compacted, so nothing resumes");
+    const failed = await makeHost({ files: { ...READY, ...RUN }, compact: async () => { throw new Error("headless"); } });
+    await failed.idle();
+    assert.equal(failed.prompts.length, 0);
+  });
+
+  it("says plainly when the host refuses the resume prompt, and does not retry it", async () => {
+    const host = await makeHost({ files: { ...READY, ...RUN }, compact: async () => ({}), submit: async () => { throw new Error("prompt.submit refused\nmore"); } });
+    await host.idle();
+    assert.equal(host.prompts.length, 1);
+    assert.deepEqual(host.toasts.filter((text) => /did not resume/u.test(text)), ["The run did not resume by itself (prompt.submit refused). Type: continue"]);
+    await host.idle();
+    assert.equal(host.prompts.length, 1);
   });
 
   it("an environment switch of 0 stops it too", async () => {

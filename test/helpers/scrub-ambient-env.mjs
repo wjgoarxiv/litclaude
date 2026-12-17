@@ -3,9 +3,20 @@
 // on in every fixture that copies process.env. SessionStart fixtures that copy process.env run
 // against the real product home, where a stale version cache would start a real registry
 // request; tests of the update path remove this variable themselves.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// 9.160: the suite left hundreds of folders in the system temp dir (a fixture that never removed its
+// own, and the `litclaude-<work id>` scratch folder every started run gets). TMPDIR points at one
+// folder per suite, removed on exit, so whatever a test or a hook it spawns with this environment
+// makes in the temp dir goes with it. Child test processes inherit the folder instead of nesting.
+if (!process.env.LITCLAUDE_TEST_TMPDIR) {
+  const suiteTmp = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-suite-")));
+  process.env.TMPDIR = suiteTmp;
+  process.env.LITCLAUDE_TEST_TMPDIR = suiteTmp;
+  process.on("exit", () => rmSync(suiteTmp, { recursive: true, force: true }));
+}
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith("LITCLAUDE_AUTO_HANDOFF")) delete process.env[name];

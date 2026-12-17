@@ -139,9 +139,9 @@ test("LitClaude HUD renders a truecolor neon gradient brand when COLORTERM=truec
   });
 
   assert.equal(result.status, 0, result.stderr);
-  // Synthwave pill: dark bold ink on a background running from #8be9fd to #ff9ad5
-  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;11;14;20m\x1b\[48;2;139;233;253m /u);
-  assert.match(result.stdout, /\x1b\[48;2;255;154;213m \x1b\[0m/u);
+  // Tokyo Night pill: bold tone-on-tone ink on a background running from #7dcfff to #f7768e
+  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;\d+;\d+;\d+m\x1b\[48;2;125;207;255m /u);
+  assert.match(result.stdout, /\x1b\[48;2;247;118;142m \x1b\[0m/u);
 });
 
 test("LitClaude HUD renders the truecolor gradient in Windows Terminal/WSL2 (WT_SESSION, no COLORTERM)", () => {
@@ -162,8 +162,8 @@ test("LitClaude HUD renders the truecolor gradient in Windows Terminal/WSL2 (WT_
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;11;14;20m\x1b\[48;2;139;233;253m /u);
-  assert.match(result.stdout, /\x1b\[48;2;255;154;213m \x1b\[0m/u);
+  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;\d+;\d+;\d+m\x1b\[48;2;125;207;255m /u);
+  assert.match(result.stdout, /\x1b\[48;2;247;118;142m \x1b\[0m/u);
 });
 
 test("LitClaude HUD renders the truecolor gradient in WSL2 even when Claude drops WT_SESSION", () => {
@@ -186,8 +186,8 @@ test("LitClaude HUD renders the truecolor gradient in WSL2 even when Claude drop
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;11;14;20m\x1b\[48;2;139;233;253m /u);
-  assert.match(result.stdout, /\x1b\[48;2;255;154;213m \x1b\[0m/u);
+  assert.match(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;2;\d+;\d+;\d+m\x1b\[48;2;125;207;255m /u);
+  assert.match(result.stdout, /\x1b\[48;2;247;118;142m \x1b\[0m/u);
   assert.doesNotMatch(result.stdout, /^\x1b\[0m\x1b\[1m\x1b\[38;5;201m/u);
 });
 
@@ -892,11 +892,11 @@ test("a dark truecolor terminal that can draw round caps gets rounded gauges and
   }
 });
 
-test("a window that runs out before its reset at this pace says when, in place of the reset", () => {
+test("a window that runs out before its reset at this pace says about when, after the reset", () => {
   const reset = (hours) => Math.floor(Date.now() / 1000) + hours * 3600 + 30;
   const limits = (pct, hours) => ({ rate_limits: { five_hour: { used_percentage: pct, resets_at: reset(hours) }, seven_day: { used_percentage: 10, resets_at: reset(84) } } });
   const env = { LITCLAUDE_HUD_TEST_USAGE: "" };
-  assert.match(stripAnsi(hudLine(env, limits(80, 3))), /80% ! out 3?\d+m/u, "two hours in, 80% gone");
+  assert.match(stripAnsi(hudLine(env, limits(80, 3))), /80% ↻ 3h0m ! out ~30m/u, "two hours in, 80% gone");
   assert.match(stripAnsi(hudLine(env, limits(30, 3))), /30% ↻ 3h0m/u, "30% in two hours lasts");
   assert.match(stripAnsi(hudLine(env, limits(9, 4.8))), /9% ↻ /u, "too early to tell");
 });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { PLAN_BACKSTOP, PLAN_CONTEXT_BYTES, buildSkillPlan, parseSkillHatch, skillPlanContext, skillPlanLine } from "../plugins/litclaude/lib/skill-plan.mjs";
+import { PLAN_BACKSTOP, PLAN_CONTEXT_BYTES, buildSkillPlan, parseSkillHatch, skillPlanContext, skillPlanLine, suggestionContext } from "../plugins/litclaude/lib/skill-plan.mjs";
 import { parseIgnition } from "../plugins/litclaude/lib/mod/state.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -178,5 +178,17 @@ describe("S1 skill plan — one lit prompt, several fitting skills", () => {
     assert.deepEqual(parseIgnition(record, sessionId).plan, ["lit-loop", "frontend-ui-ux", "lit-scientific-visualization"]);
     run("lit fix the login bug", { sessionId });
     assert.equal(JSON.parse(readFileSync(join(hudRoot, `${sessionId}.json`), "utf8")).plan, undefined);
+  });
+});
+
+describe("QUIET-NO-LIT S1 — a prompt without lit never advertises extras that are not installed", () => {
+  it("drops uninstalled extension skills from the suggestion line and keeps core and installed ones", () => {
+    const line = suggestionContext(["debugging", "frontend-ui-ux", "lit-scientific-visualization"], new Set(["figures"]));
+    assert.match(line, /debugging; figures:lit-scientific-visualization; none\./u);
+    assert.doesNotMatch(line, /not installed|npx|frontend-ui-ux/u);
+  });
+
+  it("gives no line at all when every matched skill is an uninstalled extra", () => {
+    assert.equal(suggestionContext(["frontend-ui-ux", "lit-scientific-visualization"], new Set()), null);
   });
 });

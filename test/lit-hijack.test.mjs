@@ -21,6 +21,10 @@ import {
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(root, "plugins", "litclaude");
 const hookPath = join(pluginRoot, "bin", "litclaude-hook.js");
@@ -71,7 +75,7 @@ const runHook = (prompt, cwd = projectCwd()) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd }),
   });
   assert.equal(result.status, 0, result.stderr);
-  const parsed = JSON.parse(result.stdout);
+  const parsed = parseHookOutput(result.stdout);
   return { context: parsed.hookSpecificOutput.additionalContext, message: stripAnsi(parsed.systemMessage ?? "") };
 };
 
@@ -525,7 +529,8 @@ describe("lit-hijack skill depth", () => {
   it("ships a command that loads the skill and keeps the contract shape", () => {
     const command = readFileSync(join(pluginRoot, "commands", "lit-hijack.md"), "utf8");
     assert.match(command, /^---\n[\s\S]*description:[\s\S]*---\n/u);
-    assert.match(command, /## #contract\.activation/u);
+    assert.match(command, /^## Boundaries$/mu);
+    assert.doesNotMatch(command, /#contract\./u);
     assert.match(command, /Use the `lit-hijack` skill/u);
     assert.doesNotMatch(command, /\$ARGUMENTS/u);
   });

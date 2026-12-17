@@ -21,7 +21,6 @@ import {
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { acquireOwnerLock, OwnerLockError, releaseOwnerLock } from "../owner-lock.mjs";
-import { POST_COMPACT_REINJECTION_BUDGET } from "./constants.mjs";
 import { pathIdentity, samePathIdentity } from "../secure-path-read.mjs";
 import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "../project-state-root.mjs";
 
@@ -238,21 +237,16 @@ export const claimInjectedKeys = (projectRoot, sessionId, keys) => {
   return { persisted: transaction.persisted, claimed: transaction.persisted ? transaction.value : [] };
 };
 
-export const consumePostCompactBudget = (projectRoot, sessionId) => {
-  const transaction = mutateSessionState(projectRoot, sessionId, (current) => ({
+/**
+ * Forgets what this session was given, because a compaction dropped it from the conversation. True when the
+ * reset was saved. Each compaction earns one capped re-injection; a long session has many.
+ */
+export const resetAfterCompaction = (projectRoot, sessionId) =>
+  mutateSessionState(projectRoot, sessionId, (current) => ({
     ...current,
     injected: [],
     postCompactCount: current.postCompactCount + 1,
-  }));
-  const nextCount = transaction.next?.postCompactCount ?? transaction.previous.postCompactCount;
-  const allowed = nextCount <= POST_COMPACT_REINJECTION_BUDGET;
-  return {
-    allowed: transaction.persisted && allowed,
-    persisted: transaction.persisted,
-    used: transaction.persisted ? nextCount : transaction.previous.postCompactCount,
-    budget: POST_COMPACT_REINJECTION_BUDGET,
-  };
-};
+  })).persisted;
 
 /** Stable identity for a rule: which file, and which exact content. */
 export const ruleKey = (rule) => `${rule.relativePath}\0${rule.bodyHash}`;

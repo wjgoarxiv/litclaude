@@ -19,14 +19,15 @@ describe("receipt ledger from PostToolUse (row 3)", () => {
     const h = receiptHarness();
     // When PostToolUse reports a passing `npm test`
     const result = h.run("post-tool-use", passingBash("npm test"));
-    // Then one receipt with exit 0, the check name, an output hash and a tree hash is written
+    // Then one receipt with exit 0, the check name, an output hash and the code fingerprint the Stop gate compares is
+    // written. No whole-tree diff hash: nothing read it, and it cost two git runs on every check (thin-shell row 6).
     assert.equal(result.status, 0, result.stderr);
     const receipts = h.receipts();
     assert.equal(receipts.length, 1);
     assert.equal(receipts[0].exit, 0);
     assert.equal(receipts[0].check, "npm test");
     assert.match(receipts[0].outputSha256, /^[0-9a-f]{64}$/u);
-    assert.match(receipts[0].treeSha, /^[0-9a-f]{64}$/u);
+    assert.equal(Object.hasOwn(receipts[0], "treeSha"), false);
     assert.match(receipts[0].codeSha, /^[0-9a-f]{64}$/u);
     assert.ok(Number.isFinite(Date.parse(receipts[0].at)));
   });
@@ -99,10 +100,9 @@ describe("receipt ledger from PostToolUse (row 3)", () => {
     assert.deepEqual(h.receipts(), []);
   });
 
-  it("skips the tree hash outside a git repository", () => {
+  it("skips the code fingerprint outside a git repository", () => {
     const h = receiptHarness({ git: false });
     h.run("post-tool-use", passingBash("npm test"));
-    assert.equal(h.receipts()[0].treeSha, null);
     assert.equal(h.receipts()[0].codeSha, null);
   });
 

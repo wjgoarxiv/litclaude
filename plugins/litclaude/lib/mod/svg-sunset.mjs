@@ -10,14 +10,15 @@ const FAINT = "#30363d";
 // What the resting card's scene fades towards.
 const DUSK = "#33203f";
 const LOOK = Object.freeze({
-  sunset: { sun: ["#ffe27a", "#ff9a3c", "#ff2d8a"], sea: ["#ffdc73", "#ff9a4a", "#ff4f8b", "#b457d6", "#5a46a8"] },
+  sunset: { sun: ["#7dcfff", "#7aa2f7", "#bb9af7"], sea: ["#f7768e", "#bb9af7", "#7aa2f7", "#7dcfff", "#3d59a1"] },
   club: { sun: ["#fff0b0", "#ffb38a", "#ff8fbf"], sea: ["#ffd75f", "#ffb38a", "#ff8fbf", "#b48cff", "#6a5aa8"] },
   turn: { sun: ["#fff0b8", "#ffc95a", "#e08a1e"], sea: ["#ffd98a", "#ffaf3c", "#e08a1e", "#9a6420", "#5a4020"] },
   rewind: { sun: [0.14, 0.02, 0.85].map((at) => lerpColor(rainbowAt(at), "#ffffff", 0.25)), sea: [0.14, 0.05, 0.9, 0.76, 0.62].map(rainbowAt) },
 });
 // The border's neon, left to right; the accent follows as the last stop.
 export const NEON = Object.freeze(["#ff2d95", "#b48cff"]);
-export const BRAND_STOPS = Object.freeze(["#ffa033", "#ff2d95"]);
+// The brand pill: the status line's Tokyo Night stops, cyan to red.
+export const BRAND_STOPS = Object.freeze(["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e"]);
 // The card's own sky behind everything: dark enough that every ink on it keeps its contrast.
 export const SKY = Object.freeze(["#0d1117", "#100f20", "#191031"]);
 
@@ -100,10 +101,10 @@ export const sunsetSvg = ({ taken, width, height, look = "sunset", dim = false, 
   // the free strip between the map and the detail row.
   for (const [period, size, list] of STARS) {
     const d = list.filter(([x, up]) => clear(rects, x - 9, cy - up - 8, x + 9, cy - up + 8) && Math.hypot(x - cx, up + sink) > r + 9).map(([x, up]) => `M${x} ${cy - up}h0`).join("");
-    if (d) parts.push(`<path class="lit-star" d="${d}" stroke="${shade(period === 3700 ? "#ff9ad5" : "#b9adff")}" stroke-width="${size}" stroke-linecap="round" opacity="${dim ? 0.55 : 0.85}">${live(`<animate attributeName="opacity" values="0.35;1;0.35" ${loop(period, 0.3, 3)}/>`)}</path>`);
+    if (d) parts.push(`<path class="lit-star" d="${d}" stroke="${shade(period === 3700 ? "#7dcfff" : "#bb9af7")}" stroke-width="${size}" stroke-linecap="round" opacity="${dim ? 0.55 : 0.85}">${live(`<animate attributeName="opacity" values="0.35;1;0.35" ${loop(period, 0.3, 3)}/>`)}</path>`);
   }
   if (move && clear(rects, 470, 65, width - 18, 74)) {
-    defs.push(`<linearGradient id="lit-shoot" x1="0" x2="1" y1="0" y2="0">${stops([[0, "#fff4e0"], [1, "#b457d6", 0]])}</linearGradient>`);
+    defs.push(`<linearGradient id="lit-shoot" x1="0" x2="1" y1="0" y2="0">${stops([[0, "#c0caf5"], [1, "#7aa2f7", 0]])}</linearGradient>`);
     parts.push(`<rect class="lit-shoot" x="${width}" y="66" width="44" height="1.6" rx="0.8" fill="url(#lit-shoot)"><animateTransform attributeName="transform" type="translate" values="0 0;-396 6;0 0;0 0" keyTimes="0;0.1;0.1;1" ${loop(9000, 0.5)}/><animate attributeName="opacity" values="0;0.95;0;0" keyTimes="0;0.03;0.1;1" ${loop(9000, 0.5)}/></rect>`);
   }
 
@@ -118,7 +119,7 @@ export const sunsetSvg = ({ taken, width, height, look = "sunset", dim = false, 
   parts.push(`<path class="lit-sun" d="${shape}" fill="url(#lit-sun)"/>`);
   // Heat: a soft light climbs the sun again and again.
   if (move) {
-    defs.push(`<linearGradient id="lit-heat" x1="0" x2="0" y1="1" y2="0">${stops([[0, "#fff6d6", 0], [0.5, "#fff6d6", 0.5], [1, "#fff6d6", 0]])}<animateTransform attributeName="gradientTransform" type="translate" values="0 1;0 -1" ${loop(3400, 0.5)}/></linearGradient>`);
+    defs.push(`<linearGradient id="lit-heat" x1="0" x2="0" y1="1" y2="0">${stops([[0, "#c0eeff", 0], [0.5, "#c0eeff", 0.5], [1, "#c0eeff", 0]])}<animateTransform attributeName="gradientTransform" type="translate" values="0 1;0 -1" ${loop(3400, 0.5)}/></linearGradient>`);
     parts.push(`<path d="${shape}" fill="url(#lit-heat)"/>`);
   }
 
@@ -144,9 +145,9 @@ export const sunsetSvg = ({ taken, width, height, look = "sunset", dim = false, 
 export const shoreSvg = ({ taken, width, height, look = "sunset", dim = false }) => {
   const spot = sunSpot(taken, width, height);
   if (!spot) return "";
-  const [gold, orange] = (LOOK[look] ?? LOOK.sunset).sun.map((color) => (dim ? lerpColor(color, FAINT, 0.45) : color));
+  const [sky, blue] = (LOOK[look] ?? LOOK.sunset).sun.map((color) => (dim ? lerpColor(color, FAINT, 0.45) : color));
   const [x0, x1] = [spot.cx - 170, Math.min(width - 15, spot.cx + 170)];
-  return `<defs><linearGradient id="lit-shore" gradientUnits="userSpaceOnUse" x1="${spot.cx - 170}" x2="${spot.cx + 170}" y1="0" y2="0">${stops([[0, orange, 0], [0.3, orange, 0.8], [0.5, gold], [0.7, orange, 0.8], [1, orange, 0]])}</linearGradient></defs><rect class="lit-shore" x="${x0}" y="${height - 2.25}" width="${x1 - x0}" height="2.5" fill="url(#lit-shore)"/>`;
+  return `<defs><linearGradient id="lit-shore" gradientUnits="userSpaceOnUse" x1="${spot.cx - 170}" x2="${spot.cx + 170}" y1="0" y2="0">${stops([[0, blue, 0], [0.3, blue, 0.8], [0.5, sky], [0.7, blue, 0.8], [1, blue, 0]])}</linearGradient></defs><rect class="lit-shore" x="${x0}" y="${height - 2.25}" width="${x1 - x0}" height="2.5" fill="url(#lit-shore)"/>`;
 };
 
 /** The neon border's stops across a card, dimmed at rest. */

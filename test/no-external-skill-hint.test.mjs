@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { extname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins/litclaude/bin/litclaude-hook.js");
@@ -60,8 +61,8 @@ test("the prompt hook ignores the old switches: no outbound request, no hint lin
       env: { ...process.env, LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", ...oldSwitches },
     });
     assert.equal(result.status, 0, result.stderr);
-    const output = JSON.parse(result.stdout);
-    assert.match(output.hookSpecificOutput.additionalContext, /no workflow activation/u);
+    const output = result.stdout.trim() ? JSON.parse(result.stdout) : {};
+    assertNoWorkflowActivationContext(output.hookSpecificOutput?.additionalContext ?? "");
     assert.doesNotMatch(result.stdout, /skill hint/iu);
     assert.doesNotMatch(withoutPath(result.stdout, cwd), mentioned);
     assert.equal(result.stdout.includes(fakeKey), false);

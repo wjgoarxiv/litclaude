@@ -48,13 +48,16 @@ export const planSnapshot = ({ cwd, activePlanPath }) => {
   if (!source) return null;
   const rows = parsePlanTaskRows(source.text);
   const open = rows.filter((row) => !row.checked);
+  // The row to work on, as the Stop driver picks it: a row waiting on the user is never the current one.
+  const doable = open.filter((row) => !row.blocked);
   return {
     path: clipText(source.path, 200),
     origin: source.origin,
     total: rows.length,
     done: rows.length - open.length,
-    current: open[0] ? clipText(open[0].text, 160) : null,
-    next: open[1] ? clipText(open[1].text, 160) : null,
+    open: open.length,
+    current: doable[0] ? clipText(doable[0].text, 160) : null,
+    next: doable[1] ? clipText(doable[1].text, 160) : null,
     blocked: open.filter((row) => row.blocked).slice(0, 3).map((row) => clipText(row.text, 120)),
   };
 };

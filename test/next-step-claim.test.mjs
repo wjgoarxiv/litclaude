@@ -49,7 +49,9 @@ test("a take leaves no claim file behind, and a missing, stale or unreadable rec
   writeNextStep(root, "s1", { kind: "continue-work", target: null }, new Date("2026-01-01T00:00:00Z"));
   assert.equal(takeNextStep(root, "s1", Date.parse("2026-01-02T00:00:00Z")), null, "older than 30 minutes");
   writeNextStep(root, "s2", { kind: "continue-work", target: { workId: "w" } });
-  assert.deepEqual(takeNextStep(root, "s2"), { kind: "continue-work", target: { workId: "w" } });
+  const taken = takeNextStep(root, "s2");
+  assert.deepEqual({ kind: taken.kind, target: taken.target }, { kind: "continue-work", target: { workId: "w" } });
+  assert.ok(Number.isFinite(Date.parse(taken.at)), "the record's own time comes back, so a refused go can put it back");
   assert.equal(takeNextStep(root, "s2"), null, "taken once");
   assert.deepEqual(readdirSync(dirname(nextStepPath(root, "s2"))).filter((name) => name.includes(".taken.")), []);
 });

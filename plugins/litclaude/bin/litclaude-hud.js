@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +11,7 @@ import {
   normalizeHudAppearance,
 } from "../lib/hud-accent-palette.mjs";
 import { latestUsageTokensCached } from "../lib/cache-measurement.mjs";
+import { contextWindowOf } from "../lib/mod/context-window.mjs";
 import { xterm256Hex } from "../lib/mod/settings.mjs";
 import { lerpColor } from "../lib/mod/motion.mjs";
 import { roundCapsHere } from "../lib/round-caps.mjs";
@@ -179,6 +180,8 @@ const latestUserMessage = (transcriptPath) => {
 
 const firstNumber = (...values) => {
   for (const value of values) {
+    // The host sends null for a figure it does not have yet; Number(null) would read it as 0.
+    if (value === null || value === "") continue;
     const number = Number(value);
     if (Number.isFinite(number)) return number;
   }
@@ -256,6 +259,13 @@ const formatReset = (value) => {
   return `↻ ${minutes}m`;
 };
 
+// The pace is an average, so its answer is about right at best: whole hours or days, not a ticking clock.
+const formatRunsOut = (ms) => {
+  if (ms >= 48 * HOUR) return `~${Math.round(ms / (24 * HOUR))}d`;
+  if (ms >= HOUR) return `~${Math.round(ms / HOUR)}h`;
+  return `~${Math.max(5, Math.round(ms / 300_000) * 5)}m`;
+};
+
 const coloredText = appearance === "dark";
 const text = (value) => (coloredText ? accent(value) : value);
 
@@ -271,19 +281,19 @@ const formatUsageSegment = (label, value, reset, spanMs) => {
   }
   const pct = displayPercent(value);
   const resetText = formatReset(reset);
-  // At this pace the window runs out before its reset: the figure warns, and the reset time gives way to when.
+  // At this pace the window runs out before its reset: the figure warns and says about when, after the reset.
   const out = runsOutIn(pct, reset, spanMs);
   const level = pct >= 90 ? "red" : pct >= 70 || out !== null ? "yellow" : "green";
   const tone = round ? fg(RAMP[level][0]) : colors[level];
   const pctText = coloredText ? `${tone}${pct}%${colors.reset}` : `${pct}%`;
   const bar = round ? roundBar(pct, 2, RAMP[level]) : `${accent("[")}${makeBlockBar(pct, 2, tone)}${accent("]")}`;
-  const tail = out === null ? text(resetText) : `${coloredText ? tone : ""}! out ${formatReset(Date.now() + out).slice(2)}${coloredText ? colors.reset : ""}`;
-  return `${labelText} ${bar}${pctText}${resetText ? ` ${tail}` : ""}`;
+  const warning = out === null ? "" : ` ${coloredText ? tone : ""}! out ${formatRunsOut(out)}${coloredText ? colors.reset : ""}`;
+  return `${labelText} ${bar}${pctText}${resetText ? ` ${text(resetText)}${warning}` : ""}`;
 };
 
 // Automatic handoff: while it is on, leave the percent for the Stop hook and show the setting.
 // A setting that was asked for but does not add up shows a warning mark instead.
-const autoHandoffSegment = (status, contextPercent) => {
+const autoHandoffSegment = (status, contextPercent, window) => {
   try {
     const cwd = typeof status.cwd === "string" && status.cwd ? status.cwd : null;
     if (!cwd) return null;
@@ -294,7 +304,7 @@ const autoHandoffSegment = (status, contextPercent) => {
         stateRoot,
         sessionId: status.session_id,
         percent: contextPercent,
-        window: Number(status.context_window?.context_window_size),
+        window,
       });
       return { text: text(`handoff@${setting.percent}%`), percent: setting.percent };
     }
@@ -304,18 +314,58 @@ const autoHandoffSegment = (status, contextPercent) => {
   }
 };
 
+// The last context figure of this session, for the LIT card (lib/mod/state.mjs) and for the window label after a
+// compaction. A temp file beside the ignition record; a failed write costs only that.
+const contextRecordPath = (sessionId) => {
+  const ignition = ignitionStatePath(sessionId);
+  return join(dirname(ignition), `context-${basename(ignition)}`);
+};
+const readContextRecord = (path, sessionId) => {
+  try {
+    const record = JSON.parse(readFileSync(path, "utf8"));
+    return record?.sessionId === sessionId && record.window > 0 ? record : null;
+  } catch {
+    return null;
+  }
+};
+const writeContextRecord = (path, record, before) => {
+  if (["sessionId", "percent", "window", "size"].every((key) => before?.[key] === record[key])) return;
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    const staging = `${path}.${process.pid}.tmp`;
+    writeFileSync(staging, `${JSON.stringify(record)}\n`);
+    renameSync(staging, path);
+  } catch {
+    // The line is still right; the card falls back to the host's own percent.
+  }
+};
+
 const main = async () => {
   const input = await readStdin();
   const status = input.trim() ? JSON.parse(input) : {};
   const version = readVersion();
   const model = shortModel(status.model?.display_name ?? status.model?.id);
   const maxContext = Number(status.context_window?.context_window_size ?? 200000);
-  const windowText = formatWindow(maxContext);
   const statusContextPct = firstNumber(status.context_window?.used_percentage, status.context_window?.usage_percentage);
   const usageCachePath = join(dirname(ignitionStatePath(status.session_id)), `usage-${basename(ignitionStatePath(status.session_id))}`);
-  const tokens = statusContextPct === null ? latestUsageTokensCached(status.transcript_path, usageCachePath) : 0;
+  // A null percent is the host saying "none yet"; only a host that sends no percent at all is measured here.
+  const tokens = statusContextPct === null && status.context_window?.used_percentage !== null ? latestUsageTokensCached(status.transcript_path, usageCachePath) : 0;
   // Without a host percent or a transcript usage record the size is unknown, and the line says so.
   const knownContextPct = statusContextPct !== null ? statusContextPct : tokens > 0 ? Math.floor((tokens * 100) / maxContext) : null;
+  const sessionId = typeof status.session_id === "string" ? status.session_id : null;
+  const contextRecord = contextRecordPath(sessionId);
+  const drawnBefore = sessionId ? readContextRecord(contextRecord, sessionId) : null;
+  const contextWindow = tokens > 0 ? maxContext : contextWindowOf({
+    size: maxContext,
+    percent: statusContextPct,
+    tokens: firstNumber(status.context_window?.total_input_tokens),
+    version: status.version,
+    known: drawnBefore?.size === maxContext ? drawnBefore.window : null,
+  });
+  const windowText = contextWindow === null ? "" : `/${formatWindow(contextWindow)}`;
+  if (sessionId && statusContextPct !== null && contextWindow !== null) {
+    writeContextRecord(contextRecord, { sessionId, percent: displayPercent(statusContextPct), window: contextWindow, size: maxContext }, drawnBefore);
+  }
   const usage = parseUsage(status);
   const git = hudGitStatus(status.cwd);
   const prefix = litBrandPrefix(version, {
@@ -325,13 +375,13 @@ const main = async () => {
     roundCaps: round,
   });
   const contextPct = knownContextPct === null ? null : displayPercent(knownContextPct);
-  const autoHandoff = autoHandoffSegment(status, knownContextPct);
+  const autoHandoff = autoHandoffSegment(status, knownContextPct, contextWindow);
   // The context gauge turns yellow within ten points of the automatic handoff and red past it.
   const limit = autoHandoff?.percent ?? 90;
   const contextRamp = contextPct >= limit ? RAMP.red : contextPct >= limit - 10 ? RAMP.yellow : ["#b48cff", xterm256Hex(accentCode)];
   const contextText = contextPct === null
-    ? `${text("ctx")} ${text(`?/${windowText}`)}`
-    : `${text("ctx")} ${round ? roundBar(contextPct, 3, contextRamp) : `${accent("[")}${makeContextBar(contextPct)}${accent("]")}`} ${text(`${contextPct}%/${windowText}`)}`;
+    ? `${text("ctx")} ${text(`?${windowText}`)}`
+    : `${text("ctx")} ${round ? roundBar(contextPct, 3, contextRamp) : `${accent("[")}${makeContextBar(contextPct)}${accent("]")}`} ${text(`${contextPct}%${windowText}`)}`;
   const effort = effortLabel(status);
   const line = joinSegments([
     `${prefix} ${accent("|")} ${text(model)}${effort ? ` ${text(effort)}` : ""}`,

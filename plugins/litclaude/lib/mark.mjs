@@ -9,7 +9,6 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFi
 import { homedir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { crc32 } from "node:zlib";
 
 import { STATE_WRITE_FLAG } from "./project-state-root.mjs";
 
@@ -246,6 +245,18 @@ export const markPlan = (options) => {
 // Every tag is a fixed string: no time, no random value, so deterministic renders stay deterministic.
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+// zlib.crc32 needs Node 20.15/22.2, and the hooks import this file: on an older Node every hook
+// would fail to load. This table CRC-32 gives the same value on any Node.
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+export const crc32 = (buf) => {
+  let c = 0xffffffff;
+  for (const byte of buf) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
 const pngChunk = (type, data) => {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);

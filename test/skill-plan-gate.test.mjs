@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { evaluateSkillPlanStop, recordSkillPlanTurn, requiredPlanSkills, turnSkillActivity } from "../plugins/litclaude/lib/skill-plan-gate.mjs";
+import { evaluateSkillPlanStop, evaluateSkillPlanWrite, recordSkillPlanTurn, requiredPlanSkills, turnSkillActivity } from "../plugins/litclaude/lib/skill-plan-gate.mjs";
 import { buildSkillPlan } from "../plugins/litclaude/lib/skill-plan.mjs";
 import { editPayload, receiptHarness } from "./helpers/receipt-harness.mjs";
 
@@ -155,6 +155,21 @@ describe("skill-plan turn-end check", () => {
     assert.match(stubOnly.stop, /"decision":"block"/u);
     assert.match(stubOnly.stop, /decks:lit-pptx/u);
     assert.doesNotMatch(session("deck-s2", ["lit-pptx", "decks:lit-pptx"]).stop, /skill plan/iu);
+  });
+
+  it("after the first-write reminder, the stop asks for no skill whose core the plan block carried, only for one that must be loaded", () => {
+    const write = { tool_name: "Write", tool_input: { file_path: "a.js", content: "x" } };
+    const cwd = project();
+    const path = transcript(cwd, []);
+    const cored = buildSkillPlan({ primary: "debugging", companions: [], installed: new Set(), loopBase: true });
+    recordSkillPlanTurn(cwd, { sessionId: "w1", plan: cored, now: 1000 });
+    assert.equal(evaluateSkillPlanWrite({ cwd, sessionId: "w1", transcriptPath: path, ...write, now: 1500 }).action, "remind");
+    assert.deepEqual(evaluateSkillPlanStop({ cwd, sessionId: "w1", transcriptPath: path, now: 2000 }), { action: "allow", why: "settled" });
+    recordSkillPlanTurn(cwd, { sessionId: "w2", plan: cored, now: 1000 });
+    assert.equal(evaluateSkillPlanStop({ cwd, sessionId: "w2", transcriptPath: path, now: 2000 }).action, "block", "no file change, no reminder: the stop still asks");
+    recordSkillPlanTurn(cwd, { sessionId: "w3", plan: planOf(["debugging"]), now: 1000 });
+    evaluateSkillPlanWrite({ cwd, sessionId: "w3", transcriptPath: path, ...write, now: 1500 });
+    assert.deepEqual(evaluateSkillPlanStop({ cwd, sessionId: "w3", transcriptPath: path, now: 2000 }).missing, ["decks:lit-pptx"]);
   });
 
   it("allows with no plan, no transcript, an unsafe session id, or a cleared turn", () => {

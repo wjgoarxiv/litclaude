@@ -33,7 +33,7 @@ import { readPublicSource } from "../plugins/litclaude/lib/public-source-reader/
 import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { MOD_CHOICES } from "../plugins/litclaude/lib/mod/settings.mjs";
 import { MARK_MODES, readMarkMode, writeMarkMode } from "../plugins/litclaude/lib/mark.mjs";
-import { RECEIPT_GATE_MODES, readReceiptGateMode, writeReceiptGateMode } from "../plugins/litclaude/lib/receipt-gate.mjs";
+import { RECEIPT_GATE_MODES, VERIFY_NUDGE_MODES, readReceiptGateMode, readVerifyNudgeMode, writeReceiptGateMode, writeVerifyNudgeMode } from "../plugins/litclaude/lib/receipt-gate.mjs";
 import {
   AGENT_FILE_ID,
   AGENT_FILE_MODES,
@@ -60,6 +60,7 @@ import { verifyCanonicalRuntimeClosures } from "../plugins/litclaude/lib/canonic
 import { verifyCanonicalSkillResources } from "../plugins/litclaude/lib/skill-resource-integrity.mjs";
 import { runStartWorkContinuationCli } from "../plugins/litclaude/lib/start-work-continuation.mjs";
 import { runStartWorkCli } from "../plugins/litclaude/lib/start-work-cli.mjs";
+import { AUTONOMY_MODES, readAutonomyMode, writeAutonomyMode } from "../plugins/litclaude/lib/start-work-zero-touch.mjs";
 import { runLitgoalCli } from "../plugins/litclaude/lib/litgoal/cli.mjs";
 import { runWorkflowCheckCli } from "../plugins/litclaude/lib/workflow-check.mjs";
 import { runWorkflowStageCli } from "../plugins/litclaude/lib/workflow-stage.mjs";
@@ -70,6 +71,7 @@ import { runWhyCli } from "../plugins/litclaude/lib/route-why-cli.mjs";
 import { askRegistryFresh, automaticUpdateDoctorLines, automaticUpdateRoot, installedPluginVersion, registryFallbackLine, runAutomaticUpdate, shouldAskRegistryFresh, shouldRunAutomaticUpdate, updateVersionLine } from "../plugins/litclaude/lib/automatic-update.mjs";
 import { autoHandoffDoctorLines } from "../plugins/litclaude/lib/auto-handoff.mjs";
 import { DISCUSSIONS_URL, inviteMessage, recordInvite, shareLine } from "../plugins/litclaude/lib/invite.mjs";
+import { formatPruneReport, pruneReport } from "../plugins/litclaude/lib/prune.mjs";
 import { resolveProjectStateRoot } from "../plugins/litclaude/lib/project-state-root.mjs";
 import { runUpdateNotifier } from "./update-notifier.mjs";
 import { assertInstallPath, assertOwnedTree, assertOwnedPluginTree, assertCurrentPointer, assertOwnedRegistrations, migrateLegacyVendorPaths, planModifiedLegacySkill, preserveModifiedLegacySkill, registeredPluginInstallation, writeOwnershipReceipt, removeEmptyDirectory, clearOwnedTree } from "./install-ownership.mjs";
@@ -98,7 +100,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const version = packageJson.version;
 
-const usage = `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|path|run|update|uninstall|extensions|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
+const usage = `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|prune|path|run|update|uninstall|extensions|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
        litclaude-ai --version
 
 Are you an agent? Run: ${AGENT_COMMAND}
@@ -118,6 +120,11 @@ Commands:
                 Co-Authored-By and pull request line (keep is the default).
                 \`config receiptGate <off|shadow|enforce>\` sets what Stop does when
                 code changed after the last passing check (shadow warns, the default).
+                \`config verifyNudge <on|off>\` makes Stop ask once for a check after
+                a code edit with none since, in any session (off is the default).
+                \`config autonomy <zero-touch|ask>\` picks how a start-work run guards:
+                zero-touch (the default) snapshots the project, refuses only a short
+                denylist and ends with a report; ask parks what it cannot check.
   agent-file project [--dir <path>]
                 Write the LitFamily project block into the repo's AGENTS.md, and a
                 CLAUDE.md that imports it when the repo has none (what \`lit init\` runs).
@@ -126,6 +133,10 @@ Commands:
                 the LIT card gets its club look. Saved in ~/.litclaude/invite.json
                 on this machine only; nothing is sent. Without an id, print the
                 line to share with friends.
+  prune [--json] [--root <dir>]
+                The \`lit prune\` report: tokens per agent-facing file (CLAUDE.md,
+                AGENTS.md, rules), lines that restate the code or could be a test
+                or lint, and an ablation-style A/B/C check for the rest. Read-only.
   path         Print the installed Claude plugin path.
   run -- ...    Run Claude Code after the global plugin install.
   litgoal       Manage litgoal runtime state and evidence.
@@ -1169,6 +1180,8 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`agentFile ${readAgentFileMode({ litHome: litHome() }).padEnd(5)} (${AGENT_FILE_MODES.join(", ")})\n`);
     process.stdout.write(`attribution ${readAttributionMode({ litHome: litHome() }).padEnd(4)} (${ATTRIBUTION_MODES.join(", ")})\n`);
     process.stdout.write(`receiptGate ${readReceiptGateMode({ litHome: litHome() }).padEnd(7)} (${RECEIPT_GATE_MODES.join(", ")})\n`);
+    process.stdout.write(`verifyNudge ${readVerifyNudgeMode({ litHome: litHome() }).padEnd(7)} (${VERIFY_NUDGE_MODES.join(", ")})\n`);
+    process.stdout.write(`autonomy ${readAutonomyMode({ litHome: litHome() }).padEnd(10)} (${AUTONOMY_MODES.join(", ")})\n`);
     process.stdout.write("Change one with: litclaude-ai config <option> <value>. New Claude Code sessions, terminal or desktop app, pick it up.\n");
     return;
   }
@@ -1209,6 +1222,30 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`RECEIPT_GATE: ${value}\n`);
     return;
   }
+  // `verifyNudge` is read by the Stop hook from config.json: on blocks once after an edit with no check since.
+  if (key === "verifyNudge") {
+    const value = String(raw ?? "").trim().toLowerCase();
+    if (!VERIFY_NUDGE_MODES.includes(value) || rest.length > 2) fail(`verifyNudge takes one of: ${VERIFY_NUDGE_MODES.join(", ")}`, 64);
+    try {
+      writeVerifyNudgeMode(litHome(), value);
+    } catch (error) {
+      fail(error.message);
+    }
+    process.stdout.write(`VERIFY_NUDGE: ${value}\n`);
+    return;
+  }
+  // `autonomy` is read when a start-work run starts: zero-touch (snapshot, denylist, answer-free end) or ask (parking).
+  if (key === "autonomy") {
+    const value = String(raw ?? "").trim().toLowerCase();
+    if (!AUTONOMY_MODES.includes(value) || rest.length > 2) fail(`autonomy takes one of: ${AUTONOMY_MODES.join(", ")}`, 64);
+    try {
+      writeAutonomyMode(litHome(), value);
+    } catch (error) {
+      fail(error.message);
+    }
+    process.stdout.write(`AUTONOMY: ${value}\n`);
+    return;
+  }
   // `attribution` sets Claude Code's own setting and the block line together.
   if (key === "attribution") {
     const value = String(raw ?? "").trim().toLowerCase();
@@ -1223,7 +1260,7 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`ATTRIBUTION: ${value}\n${block ? `${agentFileLine(block)}\n` : ""}`);
     return;
   }
-  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "receiptGate"].join(", ")}`, 64);
+  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "receiptGate", "verifyNudge", "autonomy"].join(", ")}`, 64);
   const value = String(raw ?? "").trim().toLowerCase();
   if (!MOD_CHOICES[key].includes(value) || rest.length > 2) fail(`${key} takes one of: ${MOD_CHOICES[key].join(", ")}`, 64);
   process.stdout.write(`MOD_OPTIONS: ${modOptionsLine(setModOption(key, value, home))}\n`);
@@ -1257,6 +1294,17 @@ const runInvite = (rest) => {
   if (result.status === "invalid") fail(json ? "" : inviteMessage(result), 2);
   if (result.status === "failed") fail(json ? "" : inviteMessage(result), 1);
   if (!json) process.stdout.write(`${inviteMessage(result)}\n`);
+};
+
+// `prune [--json] [--root <dir>]` prints the `lit prune` report (lib/prune.mjs); it reads and writes nothing.
+const runPrune = (rest) => {
+  const json = rest.includes("--json");
+  const args = rest.filter((arg) => arg !== "--json");
+  const rootAt = args.indexOf("--root");
+  const cwd = rootAt === -1 ? process.cwd() : args[rootAt + 1];
+  if ((rootAt !== -1 && !cwd) || args.length !== (rootAt === -1 ? 0 : 2)) fail("usage: litclaude-ai prune [--json] [--root <dir>]", 2);
+  const report = pruneReport({ cwd });
+  process.stdout.write(json ? `${JSON.stringify(report, null, 2)}\n` : `${formatPruneReport(report)}\n`);
 };
 
 const ownsHudStatusLine = (settings, ownership) =>
@@ -2442,6 +2490,9 @@ const main = async () => {
       break;
     case "config":
       configModOptions(parsed.rest);
+      break;
+    case "prune":
+      runPrune(parsed.rest);
       break;
     case "invite":
       runInvite(parsed.rest);

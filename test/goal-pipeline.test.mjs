@@ -31,6 +31,8 @@ const hook = (cwd, prompt, sessionId = "s-goal") => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd, session_id: sessionId, prompt_id: `p-${prompt.length}-${Math.floor(performance.now())}` }),
   });
   assert.equal(result.status, 0, result.stderr);
+  // A prompt without `lit` may get no output at all (QUIET-NO-LIT).
+  if (result.stdout.trim() === "") return "";
   return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
 };
 // Goal records sit in each session's .litclaude/sessions/<id>/goal; the legacy shared .litclaude/goal
@@ -58,6 +60,7 @@ describe("goal compiler and lint", () => {
       assert.equal(lintCondition(`x ${check}`, check).ok, false, check);
     }
     assert.equal(lintCondition("x", "npm test").ok, true);
+    assert.match(lintCondition("x", "curl https://example.com").reasons.join(), /npm test.*go on without a goal\)/u);
     assert.equal(lintCondition("x", "node --test test/a.test.mjs").ok, true);
     assert.equal(compileCondition({ plan: "plans/p.md", check: `node ${"a".repeat(480)}.mjs` }).ok, false);
   });
@@ -124,7 +127,8 @@ describe("consent: only an exact yes arms the goal", () => {
   });
 
   it("no, edit, silence (any other prompt) and a stale or tampered question arm nothing", () => {
-    for (const answer of ["no", "edit", "yes please", "y", "go"]) {
+    // `go` answers the question as `yes` does (plan row 27); test/answer-words.test.mjs covers it.
+    for (const answer of ["no", "edit", "yes please", "y", "go on"]) {
       const cwd = project(`a-${answer.replace(/\W/gu, "")}`);
       proposeGoal({ cwd, planArg: "plans/p.md" });
       hook(cwd, answer);
@@ -134,9 +138,9 @@ describe("consent: only an exact yes arms the goal", () => {
       assert.equal(existsSync(join(cwd, ".litclaude", "goal", "consent.json")), !answered, `${answer} ${answered ? "ends" : "keeps"} the question`);
     }
     const stale = project("stale");
-    proposeGoal({ cwd: stale, planArg: "plans/p.md", now: Date.now() - 31 * 60 * 1000 });
+    proposeGoal({ cwd: stale, planArg: "plans/p.md", now: Date.now() - 121 * 60 * 1000 });
     hook(stale, "yes");
-    assert.equal(existsSync(intentPath(stale)), false, "older than 30 minutes");
+    assert.equal(existsSync(intentPath(stale)), false, "older than 2 hours");
     const tampered = project("tampered");
     const { consent } = proposeGoal({ cwd: tampered, planArg: "plans/p.md" });
     writeFileSync(join(tampered, ".litclaude", "goal", "consent.json"), JSON.stringify({ ...consent, condition: `${consent.condition} and push` }));
@@ -145,6 +149,34 @@ describe("consent: only an exact yes arms the goal", () => {
     assert.equal(consentAnswer(" YES "), "yes");
     assert.equal(consentAnswer("네"), "yes");
     assert.equal(consentAnswer("yes."), null);
+  });
+
+  it("a yes to some other question starts nothing and leaves the plan question open", () => {
+    const stopWith = (cwd, message) => {
+      const result = spawnSync(process.execPath, [hookPath, "stop"], {
+        cwd,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, HOME: join(temp, "home"), LITCLAUDE_HUD_STATE_ROOT: join(temp, "hud"), LITCLAUDE_NO_UPDATE_CHECK: "1", NO_COLOR: "1" },
+        input: JSON.stringify({ hook_event_name: "Stop", cwd, session_id: "s-goal", prompt_id: "p-stop", stop_hook_active: false, last_assistant_message: message }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    const cwd = project("other-question");
+    const { line } = proposeGoal({ cwd, planArg: "plans/p.md", sessionId: "s-goal" });
+    stopWith(cwd, "One thing first. Should the export keep the old column names?");
+    assert.doesNotMatch(hook(cwd, "yes"), /LitClaude started start-work/u, "recorded, never shown");
+    assert.equal(existsSync(intentPath(cwd)), false);
+    stopWith(cwd, `The plan is ready.\n\n${line}`);
+    stopWith(cwd, "The old names stay. Shall I also rename the tab?");
+    assert.doesNotMatch(hook(cwd, "yes"), /LitClaude started start-work/u, "shown, then followed by another question");
+    stopWith(cwd, "Renamed.");
+    assert.match(hook(cwd, "yes"), /LitClaude started start-work/u, "the question is still open and is the last one asked");
+    assert.ok(existsSync(intentPath(cwd)));
+
+    const translated = project("translated-question");
+    proposeGoal({ cwd: translated, planArg: "plans/p.md", sessionId: "s-goal" });
+    stopWith(translated, "계획을 저장했습니다. 계획을 승인하고 시작할까요?");
+    assert.match(hook(translated, "네"), /LitClaude started start-work/u, "the question asked in the user's language counts as shown");
   });
 
   it("lit cancel asks the mod to clear only when LitClaude owns a goal", () => {
@@ -173,7 +205,7 @@ describe("R1: yes approves the plan, starts the work and arms the goal in one st
   });
 
   it("edit asks again and no, silence, a stale question or a read-only route start nothing", () => {
-    for (const [name, answer, opts] of [["r1-edit", "edit"], ["r1-no", "no"], ["r1-silence", "thanks"], ["r1-adhd", "lit adhd"], ["r1-stale", "yes", { now: Date.now() - 31 * 60 * 1000 }]]) {
+    for (const [name, answer, opts] of [["r1-edit", "edit"], ["r1-no", "no"], ["r1-silence", "thanks"], ["r1-adhd", "lit adhd"], ["r1-stale", "yes", { now: Date.now() - 121 * 60 * 1000 }]]) {
       const cwd = project(name);
       proposeGoal({ cwd, planArg: "plans/p.md", ...opts });
       const context = hook(cwd, answer);
@@ -455,6 +487,27 @@ describe("lit-loop: one yes lets the mod set /goal without a plan", () => {
       const message = JSON.parse(result.stdout).systemMessage ?? "";
       assert.ok(message.includes(`this is done: ${objective} [lit:`), `${prompt} -> ${message}`);
     }
+  });
+
+  it("a read-only request (explain, review, research, plan) gets no goal question; lit fix the bug still does", () => {
+    const ask = (prompt, i) => {
+      const cwd = loopProject(`loop-readonly-${i}`);
+      const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], {
+        cwd,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, HOME: join(temp, "home"), LITCLAUDE_HUD_STATE_ROOT: join(temp, "hud"), LITCLAUDE_NO_UPDATE_CHECK: "1", NO_COLOR: "1" },
+        input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd, session_id: `s-readonly-${i}`, prompt_id: `p-readonly-${i}` }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const out = result.stdout.trim() ? JSON.parse(result.stdout) : {};
+      return { asked: /Set goal for this lit-loop:/u.test(out.systemMessage ?? ""), files: goalFiles(cwd) };
+    };
+    for (const [i, prompt] of ["lit explain this repo", "lit review the auth module", "lit research retry strategies", "lit plan the migration", "lit 이 저장소 설명해줘", "lit-loop explain how the cache works"].entries()) {
+      const { asked, files } = ask(prompt, i);
+      assert.equal(asked, false, prompt);
+      assert.deepEqual(files, [], prompt);
+    }
+    assert.equal(ask("lit fix the bug", "fix").asked, true, "a change request still gets the question");
   });
 
   it("yes arms the goal for the mod and starts no start-work; no arms nothing", () => {

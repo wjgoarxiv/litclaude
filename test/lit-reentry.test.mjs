@@ -16,7 +16,7 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(repoRoot, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const cliPath = join(repoRoot, "bin", "litclaude-ai.js");
 const CONTINUE_BYTES = 600;
-const FULL_FLOOR_BYTES = 2_000;
+const FULL_FLOOR_BYTES = 1_200;
 const SKILL_LOAD_LINE = /Load this exact installed entrypoint/u;
 
 let temp;
@@ -53,7 +53,9 @@ const prompt = (cwd, sid, text) => {
   return output.hookSpecificOutput?.additionalContext ?? "";
 };
 const bytes = (text) => Buffer.byteLength(text, "utf8");
-// SessionStart carries the rules, so a prompt after it measures the activation alone.
+// The first lit prompt of a session also carries the one-time humanizer rule (QUIET-NO-LIT); budgets measure the note.
+const routeNote = (context) => context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
+// SessionStart carries the other rules, so a prompt after it measures the activation alone.
 const startSession = (cwd, sid) => runHook("session-start", { hook_event_name: "SessionStart", cwd, session_id: sid, source: "startup" });
 
 const assertFull = (context, label) => {
@@ -238,7 +240,7 @@ describe("lit re-entry: resume and confirmation", () => {
       const sid = sessionId();
       startSession(cwd, sid);
       const context = prompt(cwd, sid, text);
-      assert.ok(bytes(context) <= CONTINUE_BYTES, `${text}: ${bytes(context)} bytes`);
+      assert.ok(bytes(routeNote(context)) <= CONTINUE_BYTES, `${text}: ${bytes(routeNote(context))} bytes`);
       assert.match(context, /resum/iu);
       assert.match(context, /plans\/demo\.md/u);
       assert.match(context, /no new plan/iu);
@@ -261,7 +263,7 @@ describe("lit re-entry: resume and confirmation", () => {
     assert.equal(init.status, 0, init.stderr);
     startSession(cwd, sid);
     const context = prompt(cwd, sid, "lit");
-    assert.ok(bytes(context) <= CONTINUE_BYTES, `${bytes(context)} bytes`);
+    assert.ok(bytes(routeNote(context)) <= CONTINUE_BYTES, `${bytes(routeNote(context))} bytes`);
     assert.match(context, /resum/iu);
     assert.match(context, /work-9/u);
     assert.doesNotMatch(context, /Soft-confirm|SKILL\.md/u);
@@ -318,9 +320,13 @@ describe("prompt-time rules in a directory with no project marker", () => {
     const cwd = bareCwd();
     const sid = sessionId();
     runHook("session-start", { hook_event_name: "SessionStart", cwd, session_id: sid, source: "startup" });
-    for (const text of ["fix the typo", "rename the helper", "lit fix the bug", "fix another typo"]) {
-      const context = prompt(cwd, sid, text);
-      assert.doesNotMatch(context, /## Project Instructions|lit-humanizer\.md/u, text);
+    // QUIET-NO-LIT: the humanizer rule waits for the first lit prompt, then is not sent again.
+    for (const text of ["fix the typo", "rename the helper"]) {
+      assert.doesNotMatch(prompt(cwd, sid, text), /## Project Instructions|lit-humanizer\.md/u, text);
+    }
+    assert.match(prompt(cwd, sid, "lit fix the bug"), /lit-humanizer\.md/u, "the first lit prompt brings the rule");
+    for (const text of ["fix another typo", "lit fix the next bug"]) {
+      assert.doesNotMatch(prompt(cwd, sid, text), /## Project Instructions|lit-humanizer\.md/u, text);
     }
     assert.equal(prompt(cwd, sid, "what is 2+2"), SKILL_FIRST_NOTICE);
   });

@@ -185,6 +185,13 @@ export const parseIgnition = (record, sessionId) => {
   return discipline ? { discipline, at: time(record.at), ...(plan.length > 1 ? { plan } : {}), ...(base ? { base } : {}) } : null;
 };
 
+/** What the status line last drew for this session (bin/litclaude-hud.js): its percent, the window it counts against and the model's. */
+export const parseHudContext = (record, sessionId) => {
+  if (!record || record.sessionId !== sessionId) return null;
+  const { percent, window, size } = record;
+  return Number.isFinite(percent) && window > 0 && size > 0 ? { percent, window, size } : null;
+};
+
 const workBelongs = (work, sessionId) =>
   work.root_session_id === sessionId
   || work.active_session_id === sessionId
@@ -201,13 +208,16 @@ const laneList = (lanes) => Object.values(lanes && typeof lanes === "object" ? l
   .slice(0, 32);
 
 export const parseBoulder = (state, sessionId) => {
-  if (!state || !state.works || typeof state.works !== "object") return { work: null, completed: [] };
-  const completed = Object.values(state.works)
-    .filter((work) => work && work.status === "completed" && workBelongs(work, sessionId))
+  if (!state || !state.works || typeof state.works !== "object") return { work: null, completed: [], ended: [] };
+  const idsWith = (status) => Object.values(state.works)
+    .filter((work) => work && work.status === status && workBelongs(work, sessionId))
     .map((work) => str(work.work_id, 120))
     .filter(Boolean);
+  const completed = idsWith("completed");
+  // A zero-touch run that wrapped up by itself is over but not finished: it leaves the work stage, no celebration.
+  const ended = idsWith("ended");
   const active = state.active_work_id ? state.works[state.active_work_id] : null;
-  if (!active || !["active", "paused"].includes(active.status) || !workBelongs(active, sessionId)) return { work: null, completed };
+  if (!active || !["active", "paused"].includes(active.status) || !workBelongs(active, sessionId)) return { work: null, completed, ended };
   const progress = active.progress && typeof active.progress === "object" ? active.progress : {};
   const total = int(progress.total);
   // A parked step leaves the run going; it waits on the user only when every open task is BLOCKED.
@@ -232,17 +242,18 @@ export const parseBoulder = (state, sessionId) => {
       awaiting: waits ? str((legacy ?? parked[0])?.boundary_id, 120) : null,
     },
     completed,
+    ended,
   };
 };
 
-// Plan file names whose start-work is over: every work of the project that was cancelled or
-// completed, minus any plan a live (active or paused) work runs again. Another session's stack keeps
+// Plan file names whose start-work is over: every work of the project that was cancelled, completed or
+// ended, minus any plan a live (active or paused) work runs again. Another session's stack keeps
 // its start-work frame until that session ends, so the card asks boulder.json whether it still runs.
 export const settledPlansOf = (state) => {
   const works = state && state.works && typeof state.works === "object" ? Object.values(state.works) : [];
   const planOf = (work) => (typeof work?.active_plan === "string" ? work.active_plan.split("/").at(-1) : "");
   const live = new Set(works.filter((work) => ["active", "paused"].includes(work?.status)).map(planOf));
-  return [...new Set(works.filter((work) => ["cancelled", "completed"].includes(work?.status)).map(planOf))]
+  return [...new Set(works.filter((work) => ["cancelled", "completed", "ended"].includes(work?.status)).map(planOf))]
     .filter((name) => name && !live.has(name));
 };
 
@@ -511,8 +522,9 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
   const lifecycleRoot = await resolveLifecycleRoot(io, cwd, stateRoot, sessionId);
   const state = (relative, cap = STATE_CAPS.small) => readGuardedJson(io, stateRoot, joinPath(".litclaude", relative), cap);
   const handoffId = handoffSessionId(sessionId);
-  const [ignition, boulder, goals, autoloop, litPlan, probe, handoffSettings, handoffSession] = await Promise.all([
+  const [ignition, hudContext, boulder, goals, autoloop, litPlan, probe, handoffSettings, handoffSession] = await Promise.all([
     readGuardedJson(io, ignitionRoot(env), ignitionFileName(sessionId), STATE_CAPS.small),
+    readGuardedJson(io, ignitionRoot(env), `context-${ignitionFileName(sessionId)}`, STATE_CAPS.small),
     readGuardedJson(io, lifecycleRoot, joinPath(".litclaude", "boulder.json"), STATE_CAPS.boulder),
     state("litgoal/goals.json", STATE_CAPS.goals),
     state("litgoal/autoloop.json"),
@@ -521,14 +533,16 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
     state("auto-handoff/settings.json"),
     handoffId ? state(`auto-handoff/session-${handoffId}.json`) : null,
   ]);
-  const { work, completed } = parseBoulder(boulder, sessionId);
+  const { work, completed, ended } = parseBoulder(boulder, sessionId);
   const workflow = await readWorkflowSources(io, stateRoot, sessionId);
   return {
     stateRoot,
     lifecycleRoot,
     ignition: parseIgnition(ignition, sessionId),
+    hudContext: parseHudContext(hudContext, sessionId),
     work,
     completedWorkIds: completed,
+    endedWorkIds: ended,
     settledPlans: settledPlansOf(boulder),
     goal: parseGoals(goals, sessionId),
     autoloop: parseAutoloop(autoloop),

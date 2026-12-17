@@ -170,11 +170,11 @@ describe("autopilot replays of real cancel causes", () => {
 
   it("lit approve replays the parked commands in order, each in its own cwd; X waits for lit approve x", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    assert.equal(decisionOf(bash(root, "touch first.txt")), "deny");
-    assert.equal(decisionOf(bashIn(root, join(root, "src"), "mv a.mjs b.mjs")), "deny");
+    assert.equal(decisionOf(bash(root, "touch first.txt && node ok.mjs")), "deny");
+    assert.equal(decisionOf(bashIn(root, join(root, "src"), "mv a.mjs b.mjs && node ../ok.mjs")), "deny");
     assert.equal(decisionOf(bash(root, "git tag v1")), "deny");
     const parked = status(root).pending_boundaries;
-    assert.deepEqual(parked.map(({ command, tier }) => [command, tier]), [["touch first.txt", "B"], ["mv a.mjs b.mjs", "B"], ["git tag v1", "X"]]);
+    assert.deepEqual(parked.map(({ command, tier }) => [command, tier]), [["touch first.txt && node ok.mjs", "B"], ["mv a.mjs b.mjs && node ../ok.mjs", "B"], ["git tag v1", "X"]]);
     assert.equal(parked[1].cwd, join(root, "src"));
     assert.equal(existsSync(join(root, "first.txt")), false, "parking never runs the command");
     assert.match(userPrompt(root, "lit approve", "u-0"), /touch first\.txt/u, "with no list shown yet, the answer lists the steps");
@@ -202,18 +202,18 @@ describe("autopilot replays of real cancel causes", () => {
 
   it("lit deny drops parked commands and they stay refused; lit skip-row skips the blocked row", withProject(["- [x] 1. First", "- [ ] 2. Second\n  BLOCKED: needs touch"], (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch later.txt");
+    bash(root, "touch later.txt && node ok.mjs");
     assert.match(userPrompt(root, "lit deny", "u-1"), /touch later\.txt/u);
     assert.equal(status(root).pending_boundaries.length, 0);
-    assert.match(reasonOf(bash(root, "touch later.txt")), /denied/u);
+    assert.match(reasonOf(bash(root, "touch later.txt && node ok.mjs")), /denied/u);
     assert.equal(existsSync(join(root, "later.txt")), false);
-    bash(root, "touch other.txt");
+    bash(root, "touch other.txt && node ok.mjs");
     userPrompt(root, "lit skip-row", "u-2");
     const plan = readFileSync(join(root, "plans", "p.md"), "utf8");
     assert.match(plan, /^- \[x\] 2\. Second$/mu);
     assert.doesNotMatch(plan, /BLOCKED:/u);
     // Parked while no row was open, the step belongs to no row, so skipping a row leaves it parked.
-    assert.deepEqual(status(root).pending_boundaries.map(({ command }) => command), ["touch other.txt"]);
+    assert.deepEqual(status(root).pending_boundaries.map(({ command }) => command), ["touch other.txt && node ok.mjs"]);
   }));
 
   it("when only parked rows remain, one inbox names the answers and never lit cancel", withProject(["- [x] 1. First", "- [ ] 2. Second\n  BLOCKED: needs a parked step"], (root) => {
@@ -270,6 +270,31 @@ describe("the Stop decision table (row 5)", () => {
     assert.match(userPrompt(root, "lit resume", "u-2"), /First/u);
     assert.equal(status(root)?.paused_at, undefined);
     assert.equal(stop(root, "stop-2")?.decision, "block");
+  }));
+
+  it("a plain pause word as the whole prompt pauses the run too, and a plain resume word brings it back", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    for (const [pause, resume] of [["pause", "resume"], ["stop here", "continue"], ["잠깐", "계속"], ["멈춰!", "계속해"], ["Stop.", "lit resume"]]) {
+      assert.match(userPrompt(root, pause, `pause-${pause}`.replace(/[^A-Za-z-]/gu, "x")), /paused/u, pause);
+      assert.ok(status(root)?.paused_at, pause);
+      assert.equal(stop(root, "stop-1"), null, `${pause}: the stop goes through`);
+      assert.match(userPrompt(root, resume, `resume-${resume}`.replace(/[^A-Za-z-]/gu, "x")), /First/u, resume);
+      assert.equal(status(root)?.paused_at, undefined, resume);
+    }
+    userPrompt(root, "pause the video when the tab is hidden", "u-9");
+    assert.equal(status(root)?.paused_at, undefined, "a sentence that only starts with the word is work, not a pause");
+  }));
+
+  it("a finished run whose check LitClaude will not run asks for it once, then closes and says so", withProject(["- [x] 1. First", "- [x] 2. Second"], (root) => {
+    writeFileSync(join(root, "plans", "p.md"), "# P\n\n## TODOs\n\n- [x] 1. First\n- [x] 2. Second\n\n## Done when\n\ncheck: `ruby check.rb`\n");
+    assert.equal(init(root).status, 0);
+    const first = stop(root, "stop-1");
+    assert.equal(first?.decision, "block");
+    assert.match(first.reason, /ruby check\.rb.*run it yourself/su);
+    const second = stop(root, "stop-2");
+    assert.notEqual(second?.decision, "block");
+    assert.match(second?.systemMessage ?? "", /complete.*ruby check\.rb.*did not run it/su);
+    assert.equal(status(root)?.status, "completed");
   }));
 });
 
@@ -389,7 +414,7 @@ describe("F2 fix round 1", async () => {
   it("C1: the stop after a block shows the wrap-up inbox", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
     assert.equal(init(root).status, 0);
     assert.equal(stop(root, "turn-1")?.decision, "block");
-    bash(root, "touch later.txt");
+    bash(root, "touch later.txt && node ok.mjs");
     tick(root, waitingRows);
     const output = stopActive(root, "turn-1");
     assert.notEqual(output?.decision, "block");
@@ -407,28 +432,31 @@ describe("F2 fix round 1", async () => {
   it("S2: the inbox shows a long command in full, head included", withProject(waitingRows, (root) => {
     assert.equal(init(root).status, 0);
     const head = `mkdir -p ${"d".repeat(220)}`;
-    bash(root, `${head} && touch first.txt`);
+    bash(root, `${head} && touch first.txt && node ok.mjs`);
     const text = shown(stop(root, "stop-1"));
-    assert.ok(text.includes(`${head} && touch first.txt`), text);
+    assert.ok(text.includes(`${head} && touch first.txt && node ok.mjs`), text);
   }));
 
-  it("S2: lit approve replays only the list the user saw; a step parked after it stays parked", withProject(waitingRows, (root) => {
+  // Row 27 (2026-12-08): a step parked after the list means the answered list is not the queue, so the
+  // answer runs nothing and shows the whole queue; the next answer runs exactly that.
+  it("S2: lit approve replays only the list the user saw; a step parked after it makes the answer show the list again", withProject(waitingRows, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch seen.txt");
+    bash(root, "touch seen.txt && node ok.mjs");
     assert.match(shown(stop(root, "stop-1")), /touch seen\.txt/u);
-    bash(root, "touch unseen.txt");
+    bash(root, "touch unseen.txt && node ok.mjs");
     const approved = promptRaw(root, "lit approve", "u-1");
-    assert.equal(existsSync(join(root, "seen.txt")), true);
+    assert.equal(existsSync(join(root, "seen.txt")), false, "the answered list is no longer the queue");
     assert.equal(existsSync(join(root, "unseen.txt")), false, "a step parked after the list never runs");
-    assert.deepEqual(parkedCommands(root).map(({ command }) => command), ["touch unseen.txt"]);
+    assert.equal(parkedCommands(root).length, 2);
     assert.match(shown(approved), /touch unseen\.txt/u, "the new step is listed for the next answer");
     promptRaw(root, "lit approve", "u-2");
+    assert.equal(existsSync(join(root, "seen.txt")), true);
     assert.equal(existsSync(join(root, "unseen.txt")), true);
   }));
 
   it("S2: lit approve with no list shown lists the steps and runs nothing", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch first.txt");
+    bash(root, "touch first.txt && node ok.mjs");
     const listed = promptRaw(root, "lit approve", "u-1");
     assert.equal(existsSync(join(root, "first.txt")), false);
     assert.match(shown(listed), /touch first\.txt/u);
@@ -438,20 +466,21 @@ describe("F2 fix round 1", async () => {
 
   it("S2: more than 8 parked commands: the list says how many more, and the unseen ones stay parked", withProject(waitingRows, (root) => {
     assert.equal(init(root).status, 0);
-    for (let index = 0; index < 10; index += 1) bash(root, `touch f${index}.txt`);
+    for (let index = 0; index < 10; index += 1) bash(root, `touch f${index}.txt && node ok.mjs`);
     const text = shown(stop(root, "stop-1"));
-    assert.match(text, /2 more/u);
+    assert.match(text, /2 older/u);
     promptRaw(root, "lit approve", "u-1");
     assert.equal(parkedCommands(root).length, 2);
-    assert.equal(existsSync(join(root, "f9.txt")), false);
+    assert.equal(existsSync(join(root, "f9.txt")), true, "newest first");
+    assert.equal(existsSync(join(root, "f0.txt")), false, "the two oldest were not listed and stay parked");
   }));
 
   it("S3: only known local, reversible shapes are B; everything else is X", withProject(undefined, (root) => {
     writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { build: "node ok.mjs", release: "npm publish" } }));
     assert.equal(init(root).status, 0);
     const x = ["gh pr merge 12", "npm unpublish x", "npm deprecate x old", "curl -X POST https://example.invalid/a", "wget https://example.invalid/a",
-      "ssh host ls", "scp a host:b", "rm -rf build", "git pu", "python3 tools/x.py --write out.txt", "make build", "npm run release", "docker push x", `touch ${join(tmpdir(), "outside-f2.txt")}`];
-    const b = ["touch first.txt", "mkdir -p out/dir", "cp ok.mjs ok2.mjs", "npm run build", "npm test"];
+      "ssh host ls", "scp a host:b", "rm -rf .git", "git pu", "python3 tools/x.py --write out.txt", "make build", "npm run release", "docker push x", `touch ${join(tmpdir(), "outside-f2.txt")}`];
+    const b = ["touch first.txt && node ok.mjs", "mkdir -p out/dir", "cp ok.mjs ok2.mjs", "npm run build", "npm test"];
     for (const command of [...x, ...b]) bash(root, command);
     const tiers = Object.fromEntries(parkedCommands(root).map(({ command, tier }) => [command, tier]));
     for (const command of x) assert.equal(tiers[command], "X", command);
@@ -485,7 +514,7 @@ describe("F2 fix round 1", async () => {
 
   it("S4: a stored command that names a protected path is rechecked at replay and not run", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch ok-step.txt");
+    bash(root, "touch ok-step.txt && node ok.mjs");
     promptRaw(root, "lit approve", "u-1");
     const statePath = join(root, ".litclaude", "boulder.json");
     const state = JSON.parse(readFileSync(statePath, "utf8"));
@@ -557,7 +586,7 @@ describe("F2 fix round 1", async () => {
 
   it("item 8: when the block budget runs out, the stop shows the inbox once instead of going silent", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch later.txt");
+    bash(root, "touch later.txt && node ok.mjs");
     const outputs = [stop(root, "turn-1")];
     for (let index = 0; index < 6; index += 1) outputs.push(stopActive(root, "turn-1"));
     const blocks = outputs.filter((output) => output?.decision === "block").length;
@@ -572,17 +601,17 @@ describe("F2 fix round 1", async () => {
 
   it("item 6: lit skip-row N drops only the parked steps of row N", withProject(["- [ ] 1. First", "- [ ] 2. Second"], (root) => {
     assert.equal(init(root).status, 0);
-    bash(root, "touch for-row-one.txt");
+    bash(root, "touch for-row-one.txt && node ok.mjs");
     tick(root, ["- [ ] 1. First\n  BLOCKED: needs a parked step", "- [ ] 2. Second"]);
-    bash(root, "touch for-row-two.txt");
+    bash(root, "touch for-row-two.txt && node ok.mjs");
     tick(root, ["- [ ] 1. First\n  BLOCKED: needs a parked step", "- [ ] 2. Second\n  BLOCKED: also"]);
     const state = JSON.parse(readFileSync(join(root, ".litclaude", "boulder.json"), "utf8"));
-    state.works["work-1"].pending_boundaries.push({ ...state.works["work-1"].pending_boundaries[0], boundary_id: "boundary-norow00000000000000", command: "touch no-row.txt", row: undefined });
+    state.works["work-1"].pending_boundaries.push({ ...state.works["work-1"].pending_boundaries[0], boundary_id: "boundary-norow00000000000000", command: "touch no-row.txt && node ok.mjs", row: undefined });
     writeFileSync(join(root, ".litclaude", "boulder.json"), JSON.stringify(state));
     promptRaw(root, "lit skip-row 1", "u-1");
-    assert.deepEqual(parkedCommands(root).map(({ command }) => command).sort(), ["touch for-row-two.txt", "touch no-row.txt"]);
+    assert.deepEqual(parkedCommands(root).map(({ command }) => command).sort(), ["touch for-row-two.txt && node ok.mjs", "touch no-row.txt && node ok.mjs"]);
     promptRaw(root, "lit skip-row", "u-2");
-    assert.deepEqual(parkedCommands(root).map(({ command }) => command), ["touch no-row.txt"], "a step with no row stays");
+    assert.deepEqual(parkedCommands(root).map(({ command }) => command), ["touch no-row.txt && node ok.mjs"], "a step with no row stays");
   }));
 
   it("D-OC7: a step whose call names its row is parked under that row, not the first open one", withProject(["- [ ] 1. First", "- [ ] 2. Second", "- [ ] 3. Third"], (root) => {
@@ -590,25 +619,27 @@ describe("F2 fix round 1", async () => {
     const named = (command, description) => parse(runHook("pre-tool-use", root, {
       session_id: "owner", prompt_id: "p", stop_hook_active: false, tool_use_id: `t-${command}`, tool_name: "Bash", tool_input: { command, description },
     }));
-    named("touch for-row-three.txt", "Row 3: create the marker");
-    named("touch for-row-nine.txt", "Row 9: a row the plan does not have");
-    bash(root, "touch no-hint.txt");
+    named("touch for-row-three.txt && node ok.mjs", "Row 3: create the marker");
+    named("touch for-row-nine.txt && node ok.mjs", "Row 9: a row the plan does not have");
+    bash(root, "touch no-hint.txt && node ok.mjs");
     const rows = Object.fromEntries(parkedCommands(root).map(({ command, row }) => [command, row]));
-    assert.equal(rows["touch for-row-three.txt"], "3. Third");
-    assert.equal(rows["touch for-row-nine.txt"], "1. First", "an unknown row number falls back to the next open row");
-    assert.equal(rows["touch no-hint.txt"], "1. First", "no hint falls back to the next open row");
+    assert.equal(rows["touch for-row-three.txt && node ok.mjs"], "3. Third");
+    assert.equal(rows["touch for-row-nine.txt && node ok.mjs"], "1. First", "an unknown row number falls back to the next open row");
+    assert.equal(rows["touch no-hint.txt && node ok.mjs"], "1. First", "no hint falls back to the next open row");
   }));
 
   it("round 2 N1: package scripts and runners are X, whatever their body says", withProject(undefined, (root) => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-n1-")));
     try {
-      writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { clean: `touch ${join(outside, "marker")}`, build: "node ok.mjs", start: "node ok.mjs", test: "node ok.mjs" } }));
+      writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { clean: `touch ${join(outside, "marker")}`, build: "node ok.mjs", start: `touch ${join(outside, "marker")}`, test: "node ok.mjs" } }));
       assert.equal(init(root).status, 0);
       const runners = ["npm run clean", "npm run build", "npm test", "npm start", "npx something", "pnpm run build", "yarn build", "node ok.mjs --write x", "python3 x.py", "make all", "bash run.sh", "sh run.sh"];
       for (const command of runners) bash(root, command);
       const tiers = Object.fromEntries(parkedCommands(root).map(({ command, tier }) => [command, tier]));
       for (const command of runners) if (Object.hasOwn(tiers, command)) assert.equal(tiers[command], "X", command);
-      assert.equal(tiers["npm run clean"], "X");
+      // A script the project declares runs under its execute grant (guard friction (b)); a verb outside that form still parks as X.
+      assert.equal(Object.hasOwn(tiers, "npm run clean"), false, "a declared script runs under the execute grant");
+      assert.equal(tiers["npm start"], "X");
       promptRaw(root, "lit approve", "u-1");
       promptRaw(root, "lit approve", "u-2");
       assert.equal(existsSync(join(outside, "marker")), false, "a plain lit approve never runs a package script");
@@ -617,18 +648,18 @@ describe("F2 fix round 1", async () => {
     }
   }));
 
-  it("round 2 N2/N3: cp, mv, touch and mkdir are B only onto new realpaths inside the project, outside .git", withProject(undefined, (root) => {
+  it("round 2 N2/N3: cp, mv, touch and mkdir run unasked only onto new realpaths inside the project, outside .git", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     execFileSync("ln", ["-s", ".git", "gitlink"], { cwd: root });
     execFileSync("ln", ["-s", tmpdir(), "outlink"], { cwd: root });
     const x = ["cp src/a.mjs gitlink/hooks/pre-commit", "cd src && mv a.mjs ../.git/HEAD", "cp -r src .git", "touch outlink/n2-probe.txt", "mkdir -p gitlink/x",
       "mv src/a.mjs ok.mjs", "cp src/a.mjs ok.mjs", "touch .git/x"];
-    const b = ["cp src/a.mjs src/copy.mjs", "mv src/a.mjs src/renamed.mjs", "mkdir -p out/dir", "touch fresh.txt"];
-    for (const command of [...x, ...b]) bash(root, command);
+    const unasked = ["cp src/a.mjs src/copy.mjs", "mv src/a.mjs src/renamed.mjs", "mkdir -p out/dir", "touch fresh.txt"];
+    for (const command of x) assert.notEqual(decisionOf(bash(root, command)), "allow", command);
+    for (const command of unasked) assert.equal(decisionOf(bash(root, command)), "allow", command);
     const tiers = Object.fromEntries(parkedCommands(root).map(({ command, tier }) => [command, tier]));
     for (const command of x) if (Object.hasOwn(tiers, command)) assert.equal(tiers[command], "X", command);
-    for (const command of b) if (Object.hasOwn(tiers, command)) assert.equal(tiers[command], "B", command);
-    assert.equal(tiers["cp src/a.mjs src/copy.mjs"], "B");
+    for (const command of unasked) assert.equal(Object.hasOwn(tiers, command), false, command);
   }));
 
   it("round 2 S4: pushd, builtin, command, exec, globs, braces and unparsed forms are held and never replayed", withProject(undefined, (root) => {
@@ -658,14 +689,14 @@ describe("F2 fix round 1", async () => {
   it("round 2 C001a: a parked local step does not keep a ticked, green run open on the stop_hook_active stop", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
     assert.equal(init(root).status, 0);
     assert.equal(stop(root, "turn-1")?.decision, "block");
-    assert.equal(decisionOf(bash(root, "node ok.mjs > out.txt")), "deny");
-    assert.equal(parkedCommands(root).length, 1, "the self-check with a redirect is parked");
+    assert.equal(decisionOf(bash(root, "touch step.txt && node ok.mjs")), "deny");
+    assert.equal(parkedCommands(root).length, 1, "the local step is parked");
     tick(root, ["- [x] 1. First", "- [x] 2. Second"]);
     const output = stopActive(root, "turn-1");
     assert.notEqual(output?.decision, "block");
     assert.equal(status(root)?.status, "completed");
     assert.match(shown(output), /is complete/u);
-    assert.match(shown(output), /1 set-aside step was not run: .*node ok\.mjs > out\.txt/su);
+    assert.match(shown(output), /1 set-aside step was not run: .*touch step\.txt && node ok\.mjs/su);
   }));
 
   it("round 2 C001a: a parked git push keeps a ticked, green run in wrap-up", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
@@ -680,15 +711,13 @@ describe("F2 fix round 1", async () => {
     assert.match(shown(output), /lit approve x/u);
   }));
 
-  it("round 2 C001b: a self-check refused only for its shape is told the split form and is not parked", withProject(undefined, (root) => {
+  it("round 2 C001b (row 31): a self-check with an exit-code label runs as it stands and is not parked", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
-    for (const command of ["node ok.mjs; echo \"exit=$?\"", "node ok.mjs 2>&1; echo $?", "cat src/a.mjs || true"]) {
-      const output = bash(root, command);
-      assert.equal(decisionOf(output), "deny", command);
-      assert.doesNotMatch(reasonOf(output), /parked this command/u, command);
+    for (const command of ["node ok.mjs; echo \"exit=$?\"", "node ok.mjs 2>&1; echo $?"]) {
+      assert.equal(decisionOf(bash(root, command)), "allow", command);
     }
-    assert.match(reasonOf(bash(root, "node ok.mjs; echo \"exit=$?\"")), /`node ok\.mjs`.*its own Bash call.*exit code/su);
-    assert.match(reasonOf(bash(root, "cat src/a.mjs || true")), /`cat src\/a\.mjs`/u);
+    // A read joined by `||` is read by meaning and runs as it stands.
+    assert.equal(decisionOf(bash(root, "cat src/a.mjs || true")), "allow");
     assert.equal(parkedCommands(root).length, 0);
   }));
 
@@ -777,7 +806,7 @@ describe("F2 fix round 1", async () => {
     assert.equal(parkedCommands(root).length, 16);
     const capReason = reasonOf(bash(root, "git tag t17"));
     assert.ok(capReason.startsWith(`${lead} `), capReason);
-    assert.match(capReason, /list of \[X\] steps waiting for the user is full \(16\)/u);
+    assert.match(capReason, /16 irreversible commands already wait for the user's OK/u);
   }));
 });
 
@@ -1003,9 +1032,11 @@ describe("charter outside the project", () => {
     }));
   }
 
-  it("a separator or a long chain after the cd is refused", withCharter(({ skills, attempt }) => {
+  // v1.1.0 row 25: a `&&` chain is judged step by step at any length; `;` after a cd stays refused,
+  // because the commit would run in the old folder when the cd fails.
+  it("a separator after the cd is refused; a long && chain is judged step by step", withCharter(({ skills, attempt }) => {
     assert.equal(attempt(`cd ${skills}; git commit -m x`).decision, "deny");
-    assert.equal(attempt(`cd ${skills} && git add a.txt && git commit -m x && git add a.txt && git commit -m y`).decision, "deny", "five segments");
+    assert.equal(attempt(`cd ${skills} && git add a.txt && git commit -m x && git add a.txt && git commit -m y`).decision, "allow", "five segments");
   }));
 
   it("git add with pathspec magic is not a plain file add, in the project too", withProject(undefined, (root) => {
@@ -1116,5 +1147,70 @@ describe("9.161 D10 a write to a path the host asks a person about is refused, n
     assert.equal(decisionOf(bash(root, "git add .vscode/settings.json")), "allow");
     assert.equal(decisionOf(bash(root, "git commit -m x")), "allow");
     assert.equal(decisionOf(bash(root, "git status")), "allow");
+  }));
+});
+
+// DOGFOOD-APPROVE (2026-12-13): a long run kept ~50 parked steps from earlier days; `lit approve x` ran the oldest
+// stale one, stopped the batch on its failure, and the full list refused new harmless calls like `node --check`.
+describe("parked list hygiene", () => {
+  const statePath = (root) => join(root, ".litclaude", "boulder.json");
+  const age = (root, edit) => {
+    const state = JSON.parse(readFileSync(statePath(root), "utf8"));
+    edit(state.works["work-1"]);
+    writeFileSync(statePath(root), `${JSON.stringify(state, null, 2)}\n`);
+  };
+  const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const promptAs = (root, prompt, promptId) => parse(runHook("user-prompt-submit", root, { session_id: "owner", prompt_id: promptId, prompt }));
+  const shownText = (output) => `${output?.systemMessage ?? ""}${output?.hookSpecificOutput?.additionalContext ?? ""}`;
+  const commands = (root) => (status(root)?.pending_boundaries ?? []).filter(({ kind }) => kind === "command").map(({ command }) => command);
+  const bashAs = (root, promptId, toolUseId, command) => parse(runHook("pre-tool-use", root, {
+    session_id: "owner", prompt_id: promptId, stop_hook_active: false, tool_use_id: toolUseId, tool_name: "Bash", tool_input: { command },
+  }));
+
+  it("node --check <file> is a read and runs unasked", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    assert.equal(decisionOf(bash(root, "node --check ok.mjs")), "allow");
+    assert.equal(decisionOf(bash(root, "node -c src/a.mjs")), "allow");
+    assert.deepEqual(commands(root), []);
+  }));
+
+  it("a parked step not seen for over 12 hours expires and frees its slot", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    bash(root, "git tag old-one");
+    bash(root, "git tag fresh-one");
+    assert.equal(commands(root).length, 2);
+    age(root, (work) => {
+      const old = work.pending_boundaries.find(({ command }) => command === "git tag old-one");
+      old.requested_at = daysAgo(2);
+      old.last_seen = daysAgo(2);
+    });
+    assert.deepEqual(commands(root), ["git tag fresh-one"]);
+  }));
+
+  it("a list shown more than 30 minutes ago is shown again instead of run", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    bash(root, "touch first.txt && node ok.mjs");
+    promptAs(root, "lit approve", "u-0");
+    age(root, (work) => { work.inbox_snapshot.shown_at = new Date(Date.now() - 45 * 60_000).toISOString(); });
+    const answered = promptAs(root, "lit approve", "u-1");
+    assert.equal(existsSync(join(root, "first.txt")), false, "an old list never runs");
+    assert.match(shownText(answered), /touch first\.txt/u);
+    promptAs(root, "lit approve", "u-2");
+    assert.equal(existsSync(join(root, "first.txt")), true, "the fresh list runs");
+  }));
+
+  it("a failed step stops only the steps parked with it; the rest still run", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    writeFileSync(join(root, "bad.mjs"), "process.exit(5);\n");
+    bashAs(root, "pa", "a1", "touch a1.txt && node bad.mjs");
+    bashAs(root, "pa", "a2", "touch a2.txt && node ok.mjs");
+    bashAs(root, "pb", "b1", "touch b1.txt && node ok.mjs");
+    promptAs(root, "lit approve", "u-0");
+    const answered = shownText(promptAs(root, "lit approve", "u-1"));
+    assert.equal(existsSync(join(root, "a1.txt")), true);
+    assert.equal(existsSync(join(root, "a2.txt")), false, "the step parked by the same prompt waits");
+    assert.equal(existsSync(join(root, "b1.txt")), true, "a step from another prompt still runs");
+    assert.match(answered, /exited 5/u);
+    assert.deepEqual(commands(root), ["touch a2.txt && node ok.mjs"]);
   }));
 });

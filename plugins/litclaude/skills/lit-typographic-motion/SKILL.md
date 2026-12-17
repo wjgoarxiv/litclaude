@@ -1,13 +1,11 @@
 ---
 name: lit-typographic-motion
-description: "Moved: lit-typographic-motion directs short films (kinetic type, lyric videos, title sequences, cover loops), now in the `video-covers` plugin of wjgoarxiv-skills. Use for kinetic type videos and README cover loops; 모션 그래픽, 가사 영상, 루프 커버 영상. Loads Skill(video-covers:lit-typographic-motion) when installed, else gives the install line. Not for edits."
+description: "Kinetic-type films, cover loops. 모션 영상."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: lit-typographic-motion
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
@@ -23,7 +21,7 @@ The UserPromptSubmit hook still routes a prompt that starts with `lit-typographi
 type, a lyric or music video, a title sequence, 모션 그래픽, 타이포 모션, 영상 제작), to this stub. Quoted, fenced,
 mid-sentence and near-miss mentions stay inert, and UI animation wording with no video noun goes elsewhere.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
@@ -31,7 +29,7 @@ mid-sentence and near-miss mentions stay inert, and UI animation wording with no
 | caller | The user directly, or a lit workflow (lit-loop, litwork, start-work) that reached a film step |
 | skills list | Whether `video-covers:lit-typographic-motion` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
@@ -39,7 +37,7 @@ mid-sentence and near-miss mentions stay inert, and UI animation wording with no
 | missing, direct request | the user asked for a film or a cover loop | Tell the user what moved and give the install lines; render nothing |
 | missing, lit workflow | a lit-loop, litwork or start-work step needs a film | Mark that step blocked on the missing skill, finish the other steps, give the install lines once |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `video-covers:lit-typographic-motion` is there, load
    `Skill(video-covers:lit-typographic-motion)` now and follow it for the whole film: its treatment, its board
@@ -58,12 +56,12 @@ In either mode, also check, reading only, whether `~/.claude/skills/lit-typograp
 Such a folder competes with `video-covers:lit-typographic-motion`: name its path once and give its move line from "What moved".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the moved skill's own outputs. Missing, direct request: one short reply with the install lines, and no
 file and no output folder. Missing, lit workflow: one blocked line in the workflow's report.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -75,21 +73,21 @@ the user, not an error report, and it names no internal paths beyond the install
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the video-covers plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to
 it (token, `$` token and the bare-lit film wording), and that the hook's context carries none of the old render
 procedure. LitClaude no longer holds a film turn at Stop: the done check belonged to the moved engine, so it left
 with it, and the moved skill's own gate is what decides whether a film is finished.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never render a film, a GIF or a cover loop by any other means because the real skill is missing: no hand-written
   ffmpeg pipeline, no screen capture of a page, no slideshow of stills.
 - Never install a renderer, a browser, fonts or Python packages for it.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing treatment.json or a storyboard by hand as if the director were still here.
 - Quoting the old house styles, paths and look rounds from memory as if this stub still held them.

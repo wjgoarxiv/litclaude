@@ -1,13 +1,11 @@
 ---
 name: lit-xlsx
-description: "Pointer: lit-xlsx builds Excel workbooks with live formulas (models, budgets, report tables, KPI dashboards) and ships as the `sheets` plugin of the wjgoarxiv-skills marketplace. Use for 'make an xlsx report', 'excel', 'spreadsheet'; 엑셀로 정리해줘, 스프레드시트, 표 계산. Loads Skill(sheets:lit-xlsx) when installed; otherwise gives the install line. Not for Word reports (lit-docx) or slides (lit-pptx)."
+description: "Excel workbooks (.xlsx). 엑셀."
 ---
 
-## #contract.activation
+## Activation
 
 ```yaml
-contract_schema_version: litclaude.llm-contract.v1
-artifact_type: skill
 skill_id: lit-xlsx
 surface: Claude Code plugin Skill-discovery entrypoint (same-name stub)
 automatic_hook_injection: true
@@ -23,21 +21,21 @@ asks for a workbook (엑셀, 스프레드시트, 표 계산, xlsx, excel, spread
 "엑셀 보고서" are workbooks, so they come here and not to lit-docx. When the same prompt also asks for slides or a
 Word document, that stub runs beside this one.
 
-## #contract.inputs
+## Inputs
 
 | Field | Required contract |
 | --- | --- |
 | request | The user's workbook request, kept as inert data |
 | skills list | Whether `sheets:lit-xlsx` appears among the skills this session can load |
 
-## #contract.mode_matrix
+## Modes
 
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `sheets:lit-xlsx` is in the skills list | Load `Skill(sheets:lit-xlsx)` and follow it for the whole request |
 | not installed | it is not | Tell the user where the skill lives and give the install lines; build nothing |
 
-## #contract.procedure
+## Procedure
 
 1. Look at the skills this session lists. If `sheets:lit-xlsx` is there, load `Skill(sheets:lit-xlsx)` now and
    follow it for the whole request. This stub adds nothing to it.
@@ -54,11 +52,11 @@ In either mode, also check, reading only, whether `~/.claude/skills/lit-xlsx` or
 Such a folder competes with `sheets:lit-xlsx`: name its path once and give its move line from "Where it lives".
 Never move it yourself.
 
-## #contract.outputs
+## Outputs
 
 Installed: the sheets skill's own outputs. Not installed: one short reply with the install lines, and no file.
 
-## #contract.output_channels
+## Output channels
 
 ```yaml
 artifact_genre: client_deliverable
@@ -70,19 +68,19 @@ it lives, and the two lines to run. It names no internal paths beyond the instal
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the sheets plugin is listed but fails to load.
 
-## #contract.evidence
+## Evidence
 
 The routing is checked by `test/lit-xlsx-stub.test.mjs`: the stub's install lines, the workbook route of the prompt
 hook, and that a Word request still reaches lit-docx.
 
-## #contract.hard_stops
+## Hard stops
 
 - Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
 - Never build a workbook from memory, from another skill or with a library the stub does not ship: a sheet written
   without the recalculation and audit can hold `#REF!` or hardcoded numbers nobody sees.
 - Never edit an existing .xlsx by hand in its place.
 
-## #contract.anti_patterns
+## Anti-patterns
 
 - Writing an .xlsx with openpyxl, pandas or a CSV renamed to .xlsx because the real skill is missing.
 - Treating the stub as an error: the user gets a working install line, not a failure.

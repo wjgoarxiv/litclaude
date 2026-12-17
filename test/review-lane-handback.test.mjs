@@ -99,6 +99,26 @@ test("a lane whose last message is plain text still reports from its transcript"
   assert.equal(verdicts(project).qa, "pass");
 }));
 
+test("a lane that could not run can say BLOCKED, and the schema line itself is never a verdict", () => withReview((project, env) => {
+  const skill = readFileSync(new URL("../plugins/litclaude/skills/review-work/SKILL.md", import.meta.url), "utf8");
+  const schema = skill.split("\n").filter((line) => line.startsWith("verdict:"));
+  assert.deepEqual(schema, Array(5).fill("verdict: PASS | FAIL | BLOCKED"));
+  const command = readFileSync(new URL("../plugins/litclaude/commands/review-work.md", import.meta.url), "utf8");
+  assert.match(command, /Aggregate findings into a PASS, FAIL, or BLOCKED verdict/u);
+  runHook(project, "pre-tool-use", { tool_name: "Agent", tool_input: { description: LANES[1].description, prompt: promptOf(LANES[1]), run_in_background: true } }, env);
+  stopLane(project, env, LANES[1], schema[0], { handback: false });
+  assert.equal(verdicts(project).qa, "running", "an echoed schema is no verdict");
+  stopLane(project, env, LANES[1], "verdict: BLOCKED\nno browser", { handback: false });
+  assert.equal(verdicts(project).qa, "pending");
+}));
+
+test("a read-only lane is not told to write its hand-back to a file", () => {
+  const skill = readFileSync(new URL("../plugins/litclaude/skills/review-work/SKILL.md", import.meta.url), "utf8").replace(/\s+/gu, " ");
+  assert.doesNotMatch(skill, /Each lane writes its findings to a named file/u);
+  assert.match(skill, /A read-only lane returns its findings as its final reply/u);
+  assert.match(skill, /runs the git commands a read-only lane needs/u);
+});
+
 test("a heading names a lane only for a reviewer review-work spawned", () => withReview((project, env) => {
   // No PreToolUse marked qa running, so a stray subagent with a `# Tests …` heading moves nothing.
   stopLane(project, env, LANES[1], "Verdict: PASS");

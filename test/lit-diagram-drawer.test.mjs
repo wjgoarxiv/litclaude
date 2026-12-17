@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 
 import { canonicalSkillIds, canonicalSkillResourceManifest } from "../plugins/litclaude/lib/canonical-skill-catalog.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 // lit-diagram-drawer moved to the figures plugin of wjgoarxiv-skills; its body tests left with it. What stays here is
 // the same-name stub's enrollment and its routing boundary (test/figures-stubs.test.mjs covers the stub text).
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,8 +29,8 @@ const hookSkills = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
   });
   assert.equal(result.status, 0, result.stderr);
-  const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-  const activation = context.split("\n\n## Project Instructions\n", 1)[0];
+  const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
+  const activation = context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
   return { context: activation, skills: [...new Set([...activation.matchAll(/Skill\(([a-z-]+)\)/gu)].map((match) => match[1]))] };
 };
 

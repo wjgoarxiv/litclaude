@@ -34,8 +34,8 @@ const write = (cwd, relative, session = "session-ui-1") => {
 const bash = (cwd, command, stdout, session = "session-ui-1") => {
   hook("post-tool-use", { hook_event_name: "PostToolUse", session_id: session, cwd, tool_name: "Bash", tool_input: { command }, tool_response: { stdout, stderr: "", interrupted: false } });
 };
-const stop = (cwd, session = "session-ui-1", active = false) => {
-  const out = hook("stop", { hook_event_name: "Stop", session_id: session, stop_hook_active: active, cwd });
+const stop = (cwd, session = "session-ui-1", active = false, message = undefined) => {
+  const out = hook("stop", { hook_event_name: "Stop", session_id: session, stop_hook_active: active, cwd, last_assistant_message: message });
   return out ? JSON.parse(out) : null;
 };
 const PROBE = "node \"$SKILL/scripts/interface-probe.mjs\" index.html --out .qa/r1";
@@ -62,6 +62,8 @@ describe("interface-probe hand-off gate: a lit-loop turn that edits an interface
     assert.match(held.reason, /public\/index\.html/u);
     assert.match(held.reason, /Skill\(frontend-ui-ux\)/u);
     assert.match(held.reason, /interface-probe\.mjs/u);
+    assert.doesNotMatch(held.reason, /say BLOCKED/u, "a probe that cannot run must not end the user's task");
+    assert.match(held.reason, /finish the task/u);
     bash(cwd, PROBE, "| Severity | Rule | Where | Measured | Fix |\n\nVerdict: Approve (0 HIGH)\n");
     assert.equal(stop(cwd, "session-ui-1", true), null, "a clean probe run after the edit releases the turn");
     write(cwd, "public/style.css");
@@ -120,6 +122,28 @@ describe("interface-probe hand-off gate: a lit-loop turn that edits an interface
     assert.equal(stop(cwd, "session-ui-1", true), null);
   });
 
+  it("takes the stated limitation it asked for: one block, one warning, then quiet", () => {
+    const cwd = workspace();
+    prompt(cwd, LOOP_PROMPT);
+    write(cwd, "index.html");
+    const limited = "The page is built.\n\nInterface limitation: no browser is installed on this host.";
+    const held = stop(cwd, "session-ui-1", false, limited);
+    assert.equal(held.decision, "block", "the reminder always goes out once");
+    assert.match(held.reason, /`Interface limitation: <reason>`/u);
+    const passed = stop(cwd, "session-ui-1", true, limited);
+    assert.equal(passed.decision, undefined);
+    assert.match(passed.systemMessage, /no clean run/u, "the user still learns the probe did not pass");
+    assert.equal(stop(cwd, "session-ui-1", true, limited), null);
+  });
+
+  it("a reply that skips the probe and names no limitation is still held again", () => {
+    const cwd = workspace();
+    prompt(cwd, LOOP_PROMPT);
+    write(cwd, "index.html");
+    assert.equal(stop(cwd, "session-ui-1", false, "Done.").decision, "block");
+    assert.equal(stop(cwd, "session-ui-1", true, "Done. Interface limitation:").decision, "block");
+  });
+
   it("fails safe on an unreadable record", () => {
     const cwd = workspace();
     prompt(cwd, LOOP_PROMPT);
@@ -142,6 +166,29 @@ describe("interface-probe hand-off gate: turns that must not wait for a probe", 
     prompt(cwd, "what does this function return?");
     assert.equal(existsSync(interfaceProbeTurnPath(cwd, "session-ui-1")), false);
     write(cwd, "index.html");
+    assert.equal(stop(cwd), null);
+  });
+
+  // R6: a task prompt with no `lit` was routed to frontend-ui-ux by
+  // the natural-language cascade, the gate held the stop for a browser probe a headless container cannot run,
+  // and the agent ended "BLOCKED" instead of finishing. Only an explicit route arms the gate.
+  it("a token-free prompt the cascade routes to an interface skill does not arm the gate", () => {
+    const cwd = workspace();
+    const task = [
+      "There's a /app/filter.py script that attempts to remove JavaScript from HTML files to prevent XSS attacks.",
+      "The /app/filter.py script takes an HTML file as a command-line argument and modifies it in-place.",
+      "",
+      "Usage: python /app/filter.py <html_file>",
+      "",
+      "Your task is to create a file called /app/out.html that, even after being processed by /app/filter.py, ",
+      "will still trigger a JavaScript alert() when opened in a browser.",
+      "Your file should not require any interaction with the webpage and should trigger automatically.",
+      "",
+      "You can run /app/test_outputs.py to verify.",
+    ].join("\n");
+    assert.doesNotMatch(prompt(cwd, task), /frontend-ui-ux/u, "a build verb and a page word with no lit is no interface route");
+    assert.equal(existsSync(interfaceProbeTurnPath(cwd, "session-ui-1")), false);
+    write(cwd, "out.html");
     assert.equal(stop(cwd), null);
   });
 

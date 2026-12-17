@@ -1,5 +1,5 @@
 // plans/litclaude-1042.md todo 3 (A2): a lit-plan turn that saved its plan leaves this session's
-// next-step record, so a one-word `go` within 30 minutes starts that plan.
+// next-step record, so a one-word `go` within 2 hours starts that plan.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,7 +69,7 @@ describe("lit-plan ends with a one-word go", () => {
     assert.equal(record(cwd, "session-someone-else"), null, "no record for the other session");
 
     const path = nextStepPath(cwd, SID);
-    writeFileSync(path, `${JSON.stringify({ ...record(cwd), at: new Date(Date.now() - 31 * 60_000).toISOString() })}\n`);
+    writeFileSync(path, `${JSON.stringify({ ...record(cwd), at: new Date(Date.now() - 121 * 60_000).toISOString() })}\n`);
     assert.doesNotMatch(context(prompt(cwd, "go")), /started start-work/u, "31 minutes old");
   }));
 
@@ -87,7 +87,7 @@ describe("lit-plan ends with a one-word go", () => {
   }));
 
   it("the closing line offers go and the full command on every lit-plan surface", () => {
-    const go = /type `go` within 30 minutes, or `\/litclaude:start-work plans\/<slug>\.md`/u;
+    const go = /type `go` within 2 hours, or `\/litclaude:start-work plans\/<slug>\.md`/u;
     assert.match(readFileSync(join(plugin, "commands", "lit-plan.md"), "utf8"), go, "commands/lit-plan.md");
     assert.match(readFileSync(join(plugin, "skills", "lit-plan", "SKILL.md"), "utf8"), go, "skills/lit-plan/SKILL.md");
     assert.match(readFileSync(hookPath, "utf8"), go, "the lit-plan mode contract");

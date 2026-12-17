@@ -202,17 +202,18 @@ test("the progress bar on the detail line is coloured spaces, so every step repa
   assert.ok(solid.length >= 4, "whole cells and the fading head are spaces on their colour");
   assert.equal(solid[0].bg, "#ff2d95");
   const brand = frame.rows[0].filter(({ text, bg }) => bg && /[🔥LIT]/u.test(text));
-  assert.equal(brand[0].bg, "#ffa033", "the brand in the title is a sunset pill, orange at its left");
-  assert.equal(brand.at(-1).bg, "#ff3388", "and pink at its right");
+  assert.equal(brand[0].bg, "#7dcfff", "the brand in the title is a Tokyo Night pill, cyan at its left");
+  assert.equal(brand.at(-1).bg, "#f7768e", "and red at its right");
 });
 
-test("Nerd glyphs draw the chip bolt and the branch from the icon font; basic needs none", () => {
+test("Nerd glyphs draw the branch from the icon font; basic needs none; a chip carries no bolt", () => {
   const model = buildBandModel({ snapshot: working(), now: NOW, git: "main", isWorking: true, skills: [{ id: "lit-plan", at: NOW, state: "current" }] });
   const nerd = composeBand(model, settledSample(model), { columns: 100, glyphs: "nerd" }).rows.map(rowText);
-  assert.match(nerd[3], /\uf0e7 lit-plan/u);
+  assert.doesNotMatch(nerd[3], /\uf0e7 lit-plan/u);
   assert.match(nerd[4], /\ue0a0 main/u);
   const basic = composeBand(model, settledSample(model), { columns: 100, glyphs: "basic" }).rows.map(rowText);
-  assert.match(basic[3], /⚡ lit-plan/u);
+  assert.match(basic[3], /skills {2}lit-plan /u, "the chip is the skill name alone");
+  assert.doesNotMatch(basic[3], /[⚡↯]/u);
   assert.match(basic[4], /git main/u);
 });
 

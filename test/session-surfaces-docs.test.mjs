@@ -19,7 +19,7 @@ test("start-work says what another session may run while a work is running", () 
 
 test("lit-plan offers go and asks for Scope roots lines for outside todo paths", () => {
   for (const text of [plugin("commands", "lit-plan.md"), plugin("skills", "lit-plan", "SKILL.md")]) {
-    assert.match(text, /type `go` within 30 minutes, or `\/litclaude:start-work plans\/<slug>\.md`/u);
+    assert.match(text, /type `go` within 2 hours, or `\/litclaude:start-work plans\/<slug>\.md`/u);
     assert.match(text, /scaffold-plan\.mjs\s+--check`?\s+and the Stop hook/u);
     assert.match(text, /Scope roots: <(?:existing )?folder> \(read\)/u);
   }

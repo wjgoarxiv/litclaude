@@ -21,8 +21,10 @@ const skillsNamedFor = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
   });
   assert.equal(result.status, 0, result.stderr);
+  // A prompt without `lit` may get no output at all (QUIET-NO-LIT): no skill is named.
+  if (result.stdout.trim() === "") return [];
   const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-  const activationContext = context.split("\n\n## Project Instructions\n", 1)[0];
+  const activationContext = context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
   return [...new Set([...activationContext.matchAll(/Skill\(([a-z-]+)\)/gu)].map((match) => match[1]))];
 };
 

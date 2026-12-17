@@ -127,7 +127,9 @@ export const lifecycleRootFor = (cwd, sessionId = null) => {
     const noticed = state.cancel_notices?.[sessionId];
     const works = [runningWork(state), noticed ? state.works?.[noticed.work_id] : null].filter(Boolean);
     const real = realpathSync(here);
-    const granted = works.some((work) => (work.authority?.grants ?? []).some(({ root }) => typeof root === "string" && within(root, real)));
+    // A folder that holds a granted folder counts too: from the system temp folder a call reaches the
+    // run temp folder and the project by path, so the run judges it instead of letting it through.
+    const granted = works.some((work) => (work.authority?.grants ?? []).some(({ root }) => typeof root === "string" && (within(root, real) || within(real, root))));
     return granted ? project : local;
   } catch {
     return local;

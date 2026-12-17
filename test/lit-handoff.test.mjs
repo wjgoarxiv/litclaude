@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { findOffenders } from "../tools/check-pack-payload.mjs";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { withoutNotice } from "./helpers/notice.mjs";
+import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(root, "plugins", "litclaude");
@@ -42,7 +43,7 @@ const runHook = (prompt) => spawnSync(process.execPath, [hookPath, "user-prompt-
 const readHookPayload = (prompt) => {
   const result = runHook(prompt);
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
+  return result.stdout.trim() ? JSON.parse(result.stdout) : {};
 };
 
 describe("LitClaude handoff skill payload", () => {
@@ -63,7 +64,8 @@ describe("LitClaude handoff skill payload", () => {
 
     assert.match(adapter, /name:\s*lit-handoff/u);
     assert.match(adapter, /disable-model-invocation:\s*true/u);
-    assert.match(adapter, /contract_schema_version:\s*litclaude\.llm-contract\.v1/u);
+    assert.match(adapter, /^## Activation$/mu);
+    assert.doesNotMatch(adapter, /#contract\.|contract_schema_version/u);
     assert.match(adapter, /\.\.\/\.\.\/vendor\//u);
     assert.match(adapter, /the vendored handoff reference/u);
     assert.doesNotMatch(adapter, /022_handoff/u, "model-facing adapter text must not name the legacy skill id");
@@ -124,8 +126,8 @@ describe("LitClaude handoff skill payload", () => {
     ]) {
       const parsed = readHookPayload(prompt);
       assert.equal(parsed.systemMessage, undefined, `${prompt} must not activate the exact-bare route`);
-      assert.match(parsed.hookSpecificOutput.additionalContext, /no workflow activation/u);
-      assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /do-not-echo/u);
+      assertNoWorkflowActivationContext(parsed.hookSpecificOutput?.additionalContext ?? "", prompt);
+      assert.doesNotMatch(JSON.stringify(parsed), /do-not-echo/u);
     }
   });
 

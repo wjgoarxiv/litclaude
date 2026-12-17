@@ -36,7 +36,8 @@ const hook = (cwd, prompt, sessionId = "s-goal", event = "UserPromptSubmit") => 
     input: JSON.stringify({ hook_event_name: event, prompt, cwd, session_id: sessionId, prompt_id: `p-${sent}` }),
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  // A prompt that answers nothing and routes nowhere gets no hook output at all.
+  return result.stdout.trim() ? JSON.parse(result.stdout).hookSpecificOutput.additionalContext : "";
 };
 const intentPath = (cwd, sessionId = "s-goal") => join(cwd, ".litclaude", "sessions", sessionId, "goal", "intent.json");
 const neverRuns = () => assert.fail("the optional goal must not run the plan's check to be offered");

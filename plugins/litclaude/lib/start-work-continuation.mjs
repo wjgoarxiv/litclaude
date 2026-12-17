@@ -42,7 +42,7 @@ const renderDirective = ({ planPath, ledgerPath, nextTask, worktreePath, planNam
     `Plan: ${sanitizePath(planPath)}`,
     `Ledger: ${sanitizePath(ledgerPath)}`,
     `Next top-level task: ${nextTask}`,
-    "Before edits: reread the plan, ledger, Boulder state, and git status; continue with PIN -> RED -> GREEN -> VERIFY -> SURFACE -> REVIEW -> CLEAN -> RECORD.",
+    "Check git status, then continue at that task; the plan file holds the rest.",
   ];
   if (worktreePath) lines.splice(3, 0, `Worktree: ${sanitizePath(worktreePath)}`);
   if (title) lines.splice(2, 0, `Title: ${title}`);

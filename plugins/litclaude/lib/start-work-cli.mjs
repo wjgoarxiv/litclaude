@@ -9,8 +9,10 @@ import {
   pauseStartWork,
   readStartWorkStatus,
   recordStartWorkProgress,
+  repairStartWorkLedger,
   StartWorkLifecycleError,
 } from "./start-work-lifecycle.mjs";
+import { restoreSnapshot, SnapshotError } from "./start-work-snapshot.mjs";
 
 const helpText = `Usage: litclaude-ai start-work <command> [...args]
 
@@ -23,6 +25,11 @@ Commands:
   cancel     Cancel the active work as a terminal transition.
   complete   Complete active verified work; open plan tasks keep it running.
   lane-finalize Close a helper lane that never stopped (owner session only).
+  repair-ledger Settle a ledger that parallel lanes split (two events at one revision): the losing
+             bookkeeping event moves to ledger.quarantine.jsonl. Refuses when authority is involved.
+  restore <work-id> [--exact]
+             Write back the project files a zero-touch run's start snapshot holds, leaving newer files
+             alone; --exact also removes files the snapshot did not have. The last 5 runs are kept.
 
 Resume is intentionally not a generic CLI mutation. A user must submit exactly:
   /litclaude:start-work resume --work-id <id> --revision <n> --boundary-id <id> --prompt-id <id> --grant-id <id>
@@ -89,10 +96,28 @@ const optionsByCommand = {
   cancel: new Set(["--work-id", "--session-id", "--expected-revision", "--idempotency-key", "--root", "--json"]),
   complete: new Set(["--work-id", "--session-id", "--expected-revision", "--idempotency-key", "--root", "--json"]),
   "lane-finalize": new Set(["--work-id", "--lane", "--session-id", "--root", "--json"]),
+  "repair-ledger": new Set(["--root", "--json"]),
+};
+
+// `restore <work-id> [--exact]`: the work id is positional, and `--exact` takes no value.
+const restoreArgs = (args) => {
+  const [workId, ...rest] = args;
+  if (!workId || workId.startsWith("--")) throw new StartWorkCliError("restore needs a work id: litclaude-ai start-work restore <work-id> [--exact]");
+  let exact = false;
+  for (let index = 0; index < rest.length; index += 1) {
+    if (rest[index] === "--exact") exact = true;
+    else if (rest[index] === "--root" && rest[index + 1] && !rest[index + 1].startsWith("--")) index += 1;
+    else if (rest[index] !== "--json") throw new StartWorkCliError(`unknown start-work option: ${rest[index]}`);
+  }
+  return { workId, exact };
 };
 
 const assertExactOptions = (command, args) => {
   if (command === "resume") return;
+  if (command === "restore") {
+    restoreArgs(args);
+    return;
+  }
   const allowed = optionsByCommand[command];
   if (!allowed) return;
   for (let index = 0; index < args.length; index += 1) {
@@ -146,6 +171,17 @@ const execute = (root, command, args) => {
         lane: required(args, "--lane"),
         sessionId: required(args, "--session-id"),
       });
+    case "repair-ledger":
+      return repairStartWorkLedger(root);
+    case "restore": {
+      const { workId, exact } = restoreArgs(args);
+      try {
+        return { operation: "restore", ...restoreSnapshot(root, workId, { exact }) };
+      } catch (error) {
+        if (error instanceof SnapshotError) throw new StartWorkCliError(error.message, 66);
+        throw error;
+      }
+    }
     case "resume":
       throw new StartWorkCliError("resume requires the exact trusted explicit UserPromptSubmit route; no generic agent-callable resume bypass exists", 77);
     default:

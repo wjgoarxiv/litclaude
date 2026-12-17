@@ -12,6 +12,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, sep } from "node:path";
 import { EXTENSION_SKILLS } from "./extensions-notice.mjs";
+import { coresFor } from "./skill-cores.mjs";
 
 // No fixed cap on a matched plan: every skill whose detector fired joins it. Two backstops remain, and each
 // cut is listed in the plan block with its reason: at most PLAN_BACKSTOP companions, and a block over
@@ -251,31 +252,33 @@ const catalogLines = (plan, installed) => {
     .map(([id, use]) => `${EXTENSION_SKILLS[id] ? `${EXTENSION_SKILLS[id]}:${id}` : id} — ${use}`);
 };
 
-// The no-`lit` suggestion tier (route-match.mjs suggestedSkills). Both lines are fixed text plus skill ids;
-// nothing from the prompt is echoed. The catalog line is what a prompt gets when no rule fired.
-export const NO_ACTIVATION = "LitClaude prompt hook checked: no workflow activation.";
-export const SUGGESTION_CATALOG = Object.freeze(["lit-plan", "review-work", "debugging", "refactor", "litresearch", "lit-brainstorm", "deep-interview", "lit-humanizer", "lit-commit", "frontend-ui-ux", "lit-docx", "lit-pptx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization"]);
-export const suggestionCatalogLine = () => `${NO_ACTIVATION} No skill rule matched. If one of these fits, load it with the Skill tool before reading files or running commands; otherwise none: ${SUGGESTION_CATALOG.join(", ")}.`;
+// The no-`lit` suggestion tier (route-match.mjs suggestedSkills): fixed text plus skill ids; nothing from the
+// prompt is echoed. When no suggestion rule fired the prompt gets no line at all: the pre-1.1 catalog of 15 skill
+// names went with the 1.1.0 always-on diet, and the bare "checked" line that replaced it with the prompt audit.
 
 // A core skill the model cannot load is named with what the user types instead.
 const USER_TYPED = Object.freeze({ "lit-handoff": "handoff" });
 
-const suggestionLabel = (id, installed, named) => {
+const suggestionLabel = (id) => {
   if (Object.hasOwn(USER_TYPED, id)) return `${id} (user types \`${USER_TYPED[id]}\`)`;
   const plugin = EXTENSION_SKILLS[id];
-  if (!plugin) return id;
-  if (installed.has(plugin)) return `${plugin}:${id}`;
-  if (named.has(plugin)) return `${id} (not installed)`;
-  named.add(plugin);
-  return `${id} (not installed: npx @litfamily/litclaude extensions install ${plugin})`;
+  return plugin ? `${plugin}:${id}` : id;
 };
 
-/** The candidate list for the skills whose suggestion rule fired, plus "none"; null for an empty list. */
-export const suggestionContext = (ids, installed = new Set(), lead = `${NO_ACTIVATION} Skill candidates the hook matched:`) => {
-  if (!Array.isArray(ids) || ids.length === 0) return null;
-  const named = new Set();
-  return `${lead} ${ids.map((id) => suggestionLabel(id, installed, named)).join("; ")}; none. Decide yes or no for each, then load the ones that fit with the Skill tool before reading files or running commands; if none fits, work without a skill.`;
+/**
+ * The candidate list for the skills whose suggestion rule fired, plus "none"; null for an empty list. Without
+ * `lit` the user asked for no skill, so an extra that is not installed is left out instead of advertised.
+ */
+export const suggestionContext = (ids, installed = new Set(), lead = "Skills the hook matched:") => {
+  if (!Array.isArray(ids)) return null;
+  const offered = ids.filter((id) => !EXTENSION_SKILLS[id] || installed.has(EXTENSION_SKILLS[id]));
+  if (offered.length === 0) return null;
+  return `${lead} ${offered.map(suggestionLabel).join("; ")}; none. Load one with the Skill tool when it fits; otherwise work without a skill.`;
 };
+
+// One decision line per turn, written before the first file change; the first-write gate holds edits until
+// it (or a Skill call) settles every planned companion.
+const DECISION_TEXT = (ids) => `Before the first file change, write one line \`Skills: ${ids.map((id) => `${id} use`).join(" | ")}\` (or \`<id> skip: <reason>\` for one that does not fit). \`use\` means following its core below. Reading and checks may come first.`;
 
 /** The model-facing block. Fixed text around the plan; nothing from the prompt is echoed. */
 export const skillPlanContext = (plan, installed = new Set()) => {
@@ -285,13 +288,24 @@ export const skillPlanContext = (plan, installed = new Set()) => {
   if (!plan.forced && plan.dropped.length === 0 && plan.entries.length === 2 && plan.entries[0].id === LOOP_BASE) {
     const { id, plugin, installed: present, userInvoked } = plan.entries[1];
     const name = plugin && present && !userInvoked ? `${plugin}:${id}` : id;
-    lines.push(`Load ${name} with the Skill tool when its part starts, or write one line \`SKIP ${id}: <reason>\`; at turn end LitClaude stops once if it was neither.`);
+    const cores = coresFor([id]);
+    // review-work is not held at the first write (skill-plan-gate requiredPlanSkills): its core rides along alone.
+    if (cores.length > 0 && id === "review-work") {
+      lines.push(...cores, `Load ${name} with the Skill tool when its part starts, or write one line \`SKIP ${id}: <reason>\`.`);
+    } else if (cores.length > 0) {
+      lines.push(DECISION_TEXT([id]), ...cores, `The full skill (${name}, Skill tool) has the rest when its part needs more.`);
+    } else {
+      lines.push(`Load ${name} with the Skill tool when its part starts, or write one line \`SKIP ${id}: <reason>\`; at turn end LitClaude stops once if it was neither.`);
+    }
     return `<litclaude-skill-plan>\n${lines.join("\n")}\n</litclaude-skill-plan>`;
   }
+  const cored = plan.entries[0].id === LOOP_BASE ? plan.entries.slice(1).filter((entry) => !entry.plugin && entry.id !== "review-work" && coresFor([entry.id]).length > 0).map(({ id }) => id) : [];
   if (plan.forced) {
     lines.push("The user named this plan with `lit +…`: keep it exactly, add nothing and drop nothing.");
     if (plan.unknown.length > 0) lines.push(`Ignored unknown plan names: ${plan.unknown.map((name) => `+${name}`).join(" ")}.`);
+    if (cored.length > 0) lines.push(DECISION_TEXT(cored), ...coresFor(cored));
   } else {
+    if (cored.length > 0) lines.push(DECISION_TEXT(cored), ...coresFor(cored));
     lines.push("Every skill after the primary is required, not a suggestion: load it, or write one line `SKIP <skill-id>: <reason>` when it truly does not fit. Add one catalog skill only when the work clearly needs it.");
   }
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);

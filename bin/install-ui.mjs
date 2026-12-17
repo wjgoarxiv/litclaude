@@ -33,15 +33,16 @@ export const richTerminal = ({ stdin, stdout, env }) => Boolean(
 
 // ---- colour ----------------------------------------------------------------------------------
 const token = (hex, ansi16) => ({ hex, ansi16 });
-const PINK = token("#ff2d95", 95);
-const VIOLET = token("#b48cff", 94);
-const ORANGE = token("#ff8f3c", 93);
-const INK = token("#0b0e14", 30);
-const IVORY = token("#f2efdf", 97);
-const BAR = token("#34205c", 45);
-const GREEN = token("#50e68c", 92);
-const AMBER = token("#ffb02e", 93);
-const RED = token("#ff5577", 91);
+// Tokyo Night.
+const PINK = token("#bb9af7", 95);
+const VIOLET = token("#7aa2f7", 94);
+const ORANGE = token("#ff9e64", 93);
+const INK = token("#16161e", 30);
+const IVORY = token("#c0caf5", 97);
+const BAR = token("#292e42", 45);
+const GREEN = token("#9ece6a", 92);
+const AMBER = token("#e0af68", 93);
+const RED = token("#f7768e", 91);
 const CUBE = [0, 95, 135, 175, 215, 255];
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const toHex = (parts) => `#${parts.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;

@@ -24,6 +24,8 @@ export const INTERFACE_FILE_EXTENSIONS = Object.freeze([".html", ".htm", ".css",
 
 const PROBE_COMMAND = /\bnode\b[^\n;&|]*interface-probe\.mjs/u;
 const OUT_ARGUMENT = /interface-probe\.mjs[^\n;&|]*?--out[=\s]+(?:"([^"]+)"|'([^']+)'|([^\s;&|>]+))/u;
+// The line the block asks for when the probe cannot run or a HIGH has to stay.
+const LIMITATION = /^[ \t>*_-]*Interface limitation[*_]*:[ \t*_]*[^\s*_]/mu;
 const MATRIX_ROWS = 7;
 const MAX_PATHS = 5;
 
@@ -114,13 +116,18 @@ export const observeInterfaceProbeTool = (cwd, { input, filePaths, now = Date.no
   return null;
 };
 
-export const evaluateInterfaceProbeStop = ({ cwd, sessionId, now = Date.now() }) => {
+export const evaluateInterfaceProbeStop = ({ cwd, sessionId, lastMessage, now = Date.now() }) => {
   const turn = readTurn(cwd, sessionId);
   if (!turn || turn.sessionId !== sessionId || turn.editAt === null) return { action: "allow", why: "no-interface-edit" };
   if (turn.probeAt !== null && turn.probeAt >= turn.editAt) return { action: "allow", why: "probed" };
   const detail = turn.issue && turn.issueAt >= turn.editAt
     ? `the interface changed (${turn.paths.join(", ")}) and the last interface probe run after it was not clean: ${turn.issue}`
     : `the interface changed (${turn.paths.join(", ")}) and no clean run of frontend-ui-ux's interface probe followed it`;
+  // Told once and answered with the line it was asked for: the user is warned and the stop goes through.
+  if (!turn.warned && turn.blockCount > 0 && typeof lastMessage === "string" && LIMITATION.test(lastMessage)) {
+    writeTurn(cwd, { ...turn, blockCount: INTERFACE_PROBE_MAX_BLOCKS, warned: true });
+    return { action: "warn", why: "limitation", systemMessage: `LitClaude interface probe: ${detail}; allowing the stop because the reply states the limitation.` };
+  }
   if (turn.blockCount >= INTERFACE_PROBE_MAX_BLOCKS) {
     if (turn.warned) return { action: "allow", why: "capped" };
     writeTurn(cwd, { ...turn, warned: true });
@@ -129,6 +136,6 @@ export const evaluateInterfaceProbeStop = ({ cwd, sessionId, now = Date.now() })
   writeTurn(cwd, { ...turn, blockCount: turn.blockCount + 1, lastBlockAt: now });
   return {
     action: "block",
-    reason: `${detail}. Hand the interface part to Skill(frontend-ui-ux): run scripts/interface-probe.mjs from its skill directory on the built page across the full matrix, fix every HIGH finding, then run it again. If it cannot run, or a HIGH has to stay, say BLOCKED or state the limitation with its reason before finishing.`,
+    reason: `${detail}. Hand the interface part to Skill(frontend-ui-ux): run scripts/interface-probe.mjs from its skill directory on the built page across the full matrix, fix every HIGH finding, then run it again. If it cannot run here (no browser, a headless host), or a HIGH has to stay, state that in one line, \`Interface limitation: <reason>\`, and finish the task.`,
   };
 };

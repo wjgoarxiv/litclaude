@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 import { stripAnsi } from "../scripts/strip-ansi.mjs";
 import { assertNoWorkflowActivationContext } from "./helpers/hook-context.mjs";
 
+// A prompt without `lit` may get no hook output at all (QUIET-NO-LIT); read that as an empty context.
+const parseHookOutput = (stdout) =>
+  stdout.trim() === "" ? { hookSpecificOutput: { additionalContext: "" } } : JSON.parse(stdout);
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins", "litclaude", "bin", "litclaude-hook.js");
 const commandPath = join(root, "plugins", "litclaude", "commands", "lit-recap.md");
@@ -47,7 +51,7 @@ describe("lit-recap aliases open the lit-adhd recap view", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.match(stripAnsi(parsed.systemMessage ?? ""), /🔥 LIT IGNITED · lit-adhd 🔥/u, `${prompt} should activate lit-adhd`);
       const context = parsed.hookSpecificOutput.additionalContext;
       assert.match(context, /\/litclaude:lit-adhd/u, `${prompt} should reference the lit-adhd command`);
@@ -82,7 +86,7 @@ describe("lit-recap aliases open the lit-adhd recap view", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       assert.equal(parsed.systemMessage, undefined, `${prompt} should not activate`);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
     }
@@ -106,7 +110,7 @@ describe("lit-recap aliases open the lit-adhd recap view", () => {
       });
 
       assert.equal(result.status, 0, result.stderr);
-      const parsed = JSON.parse(result.stdout);
+      const parsed = parseHookOutput(result.stdout);
       const context = parsed.hookSpecificOutput.additionalContext;
       assert.match(context, /read-only/iu);
       assert.match(context, /(do not mutate|no ledger writes|no file)/iu);

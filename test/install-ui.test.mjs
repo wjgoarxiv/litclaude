@@ -324,9 +324,9 @@ test("the pill, the highlighted row, the lit button and the swatches end in caps
   await opened(t, "Status-line colour");
   assert.match(t.stdout.text, /╭─ \ue0b6LIT 1\/5\ue0b4 · Status-line colour ─+╮/u);
   assert.match(t.stdout.text, /│ \ue0b6❯ 1 \ue0b6\ue0b4 cyan .*default *\ue0b4 │/u);
-  assert.ok(t.stdout.raw.includes("\x1b[38;2;255;143;60m\ue0b6"), "orange opens the pill");
-  assert.ok(t.stdout.raw.includes("\x1b[38;2;255;45;149m\ue0b4"), "pink closes it");
-  assert.ok(t.stdout.raw.includes("\x1b[38;2;52;32;92m\ue0b6"), "the bar's own colour opens the bar");
+  assert.ok(t.stdout.raw.includes("\x1b[38;2;255;158;100m\ue0b6"), "Tokyo Night orange opens the pill");
+  assert.ok(t.stdout.raw.includes("\x1b[38;2;187;154;247m\ue0b4"), "Tokyo Night magenta closes it");
+  assert.ok(t.stdout.raw.includes("\x1b[38;2;41;46;66m\ue0b6"), "the bar's own colour opens the bar");
   t.stdin.write("\r");
   await list;
   const ask = t.ui.confirm(ASK);
