@@ -87,6 +87,26 @@ if (existsSync(overrides)) {
   }
 }
 
+// Every shipped skill (and any agent that has one) carries a host adapter from app-edition/adapters/<kind>/<name>.md
+// right after its frontmatter, saying what the skill does in chat, Duet and Cowork; see app-edition/adapters/README.md.
+const adapters = join(editionDir, "adapters");
+const withAdapter = (path, adapterPath) => {
+  const text = readFileSync(path, "utf8");
+  const end = text.startsWith("---\n") ? text.indexOf("\n---\n", 4) : -1;
+  if (end < 0) throw new Error(`no frontmatter to put the adapter after: ${relative(out, path)}`);
+  const head = text.slice(0, end + 5);
+  writeFileSync(path, `${head}\n${readFileSync(adapterPath, "utf8").trim()}\n${text.slice(end + 5)}`);
+};
+for (const skill of allow.skills) {
+  const adapter = join(adapters, "skills", `${skill}.md`);
+  if (!existsSync(adapter)) throw new Error(`missing host adapter: app-edition/adapters/skills/${skill}.md`);
+  withAdapter(join(out, "skills", skill, "SKILL.md"), adapter);
+}
+for (const agent of allow.agents) {
+  const adapter = join(adapters, "agents", `${agent}.md`);
+  if (existsSync(adapter)) withAdapter(join(out, "agents", `${agent}.md`), adapter);
+}
+
 // Skills and agents are addressed by plugin name (`/litclaude:lit-plan`, `litclaude:quality-reviewer`); the edition's
 // plugin is `litclaude-app`, so every such address is renamed to match.
 for (const kind of ["skills", "commands", "agents"]) {
@@ -107,7 +127,7 @@ const describe = (skill) => {
   return `- \`${skill}\`: ${line.split(/(?<=\.)\s/u)[0]}`;
 };
 const skillList = allow.skills.map(describe).join("\n");
-for (const name of ["README.md", "README_ko-KR.md", "PRIVACY.md"]) {
+for (const name of ["README.md", "README_ko-KR.md", "PRIVACY.md", "NOT-PORTED.md"]) {
   write(join(out, name), readFileSync(join(editionDir, name), "utf8").replaceAll("{{SKILLS}}", skillList));
 }
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
