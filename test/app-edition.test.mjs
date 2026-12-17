@@ -247,7 +247,7 @@ describe("LitClaude App edition", () => {
     const dir = join(out, "hooks");
     assert.equal(existsSync(join(dir, "hooks.json")), true, "hooks/hooks.json ships");
     for (const file of walk(dir).map((path) => relative(dir, path))) {
-      assert.match(file, /^(hooks\.json|[\w-]+\.mjs|lib\/[\w-]+\.mjs)$/u, `unexpected hooks/${file}`);
+      assert.match(file, /^(hooks\.json|routes\.json|[\w-]+\.mjs|lib\/[\w-]+\.mjs)$/u, `unexpected hooks/${file}`);
     }
     const config = readJson(join(dir, "hooks.json"));
     const commands = Object.values(config.hooks).flat().flatMap((group) => group.hooks).map((hook) => hook.command);

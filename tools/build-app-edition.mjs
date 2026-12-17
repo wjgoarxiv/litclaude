@@ -119,6 +119,14 @@ for (const kind of ["skills", "commands", "agents"]) {
   }
 }
 
+// Cowork runs plugin hooks (chat and Duet ignore them), so the edition ships two small ones: the route hook, which
+// reads app-edition/routes.json and the Claude Code prompt matcher (copied byte for byte into hooks/lib), and a session
+// note. Claude finds hooks/hooks.json on its own, so the manifest names no hooks.
+const HOOK_LIB = ["route-match.mjs", "rename-aliases.mjs", "interface-mode.mjs", "skill-plan.mjs", "extensions-notice.mjs", "skill-cores.mjs"];
+for (const name of ["hooks.json", "route.mjs", "session.mjs"]) cpSync(join(editionDir, "hooks", name), join(out, "hooks", name));
+cpSync(join(editionDir, "routes.json"), join(out, "hooks", "routes.json"));
+for (const name of HOOK_LIB) cpSync(join(source, "lib", name), join(out, "hooks", "lib", name));
+
 // One line per shipped skill for the READMEs, from each SKILL.md's own description.
 const describe = (skill) => {
   const text = readFileSync(join(out, "skills", skill, "SKILL.md"), "utf8");
