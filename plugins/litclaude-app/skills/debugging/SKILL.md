@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: "Debug a failure to its root cause, fix minimally, verify. 디버깅."
+description: "Root-cause a failure, fix, verify. 디버깅."
 ---
 
 ## Boundaries

@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff
-description: "Remove AI-generated code bloat across a bounded set of files, behaviour locked by tests."
+description: "Remove AI code bloat across files, tests kept."
 ---
 
 ## Boundaries
@@ -274,7 +274,8 @@ checklists independently.
 If any gate fails or any checklist item flips:
 
 1. Identify the specific change that caused it and why it broke.
-2. Revert just that hunk (`git checkout` the file or a targeted Edit).
+2. Undo just that hunk with a targeted Edit, never by checking out the file:
+   that would drop the user's uncommitted work too.
 3. Re-apply only the changes you can prove are safe.
 4. Re-run the failing gate and re-walk the checklist for that file.
 5. Repeat until all gates are green AND the checklists are clean.

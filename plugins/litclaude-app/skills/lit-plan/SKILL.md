@@ -1,6 +1,6 @@
 ---
 name: lit-plan
-description: Plan before code: ordered steps, files, tests and checks. 계획 세워줘.
+description: "Plan before code: steps, files, tests. 계획 세워줘."
 ---
 
 ## Boundaries
@@ -225,8 +225,8 @@ worker or reviewer to finish without guessing, and it must name exact files,
 tests, Manual-QA channel, artifact path, and cleanup receipt.
 
 Plan independent lanes so they can run in the background, but document where
-serialization is required. Require short wait cycles for mailbox updates; a
-timeout only means no new update arrived. If a lane has a missing deliverable,
+serialization is required. The executor waits for each lane's completion notice
+instead of polling; a timeout only means no new update arrived. If a lane has a missing deliverable,
 returns only acknowledgement, or reports `BLOCKED:`, the executor should use a
 targeted follow-up once, then a smaller fallback assignment. Reviewer fallback
 must keep a reviewer role and is not a generic worker.
@@ -491,9 +491,9 @@ gate fails a plan that names them.
 
 ## Stop rules
 
-The plan must tell the executor to stop before commit/push or publish unless
-the user has approved that remote mutation. It must also tell the executor to
-stop and reread state on resume, repeated interruption, stale registry/package
+The plan gives a commit its `Run charter:` line and gives a push, publish, tag or
+version bump its own row; start-work never performs one unapproved and carries on
+with the other rows. The plan must tell the executor to stop and reread state on resume, repeated interruption, stale registry/package
 facts, dirty worktree conflicts, malformed plan sections, or misleading success
 output without artifacts plus STATUS lines.
 

@@ -1,6 +1,6 @@
 ---
 name: lit-crucible
-description: "Pressure-test a plan for risks; no implementation."
+description: "Pressure-test a plan's risks."
 ---
 
 ## Boundaries

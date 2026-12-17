@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- LitClaude for the Claude app and Duet. `npm run build:app-edition` writes `plugins/litclaude-app`, a hook-free copy of the skills that work in a chat. Upload its zip in Customize > Plugins; `lit` anywhere in a message starts the reply with the LIT banner. Skill descriptions there carry no angle brackets, because the app refuses an upload whose description holds an XML tag.
+
 ## 1.1.1 - 2026-12-18
 
 - start-work no longer treats a tracked script whose exact text git already held before the run as written by the run. A worktree checked out during a run no longer blocks its own scripts.

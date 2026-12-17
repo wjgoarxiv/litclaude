@@ -1,6 +1,6 @@
 ---
 name: lit-brainstorm
-description: "Brainstorm and score options for an open question."
+description: "Brainstorm and score options."
 argument-hint: "[--quick|--standard|--wide] <topic, question or thing to name>"
 goal: never
 ---

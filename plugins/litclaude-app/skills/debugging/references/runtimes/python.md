@@ -236,13 +236,12 @@ Add these to Phase 8's silent-failure check:
 ```bash
 # Remove breakpoint() / ipdb / pudb lines from source
 git diff | grep -E '(breakpoint\(\)|import ipdb|import pudb|import pdb; pdb\.set_trace)'
-# If the above has output, revert those files:
-git checkout <file>
+# If the above has output, delete those lines with an edit (never check out the whole file)
 
 # Unset the global breakpoint override
 unset PYTHONBREAKPOINT
 
-# Kill any leftover debugpy listeners
-pkill -f 'debugpy' || true
+# Stop the debugpy listeners you started (others may be the user's)
+kill <PID in the journal>
 lsof -iTCP:5678 -sTCP:LISTEN -nP 2>/dev/null    # confirm free
 ```

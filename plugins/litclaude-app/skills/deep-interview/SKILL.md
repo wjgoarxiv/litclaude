@@ -1,6 +1,6 @@
 ---
 name: deep-interview
-description: "Clarify a vague request with targeted questions before planning."
+description: "Clarify a vague request before planning."
 argument-hint: "[--quick|--standard|--deep] <idea or vague description>"
 ---
 

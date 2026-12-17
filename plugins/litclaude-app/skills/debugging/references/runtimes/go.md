@@ -236,8 +236,8 @@ Useful for diagnosing GC pressure, goroutine starvation, or memory pattern issue
 ## Phase 9 cleanup specifics
 
 ```bash
-# Kill dlv sessions
-pkill -f 'dlv' || true
+# Stop the dlv sessions you started (others may be the user's)
+kill <PID in the journal>
 lsof -iTCP:2345 -sTCP:LISTEN -nP 2>/dev/null      # dlv default
 
 # Kill pprof HTTP endpoint if you started it just for this session
@@ -245,7 +245,7 @@ lsof -iTCP:6060 -sTCP:LISTEN -nP 2>/dev/null
 
 # Revert any `fmt.Println("DEBUG: ...")` or `log.Printf("DEBUG: ...")` additions
 git diff | grep -E '(fmt\.Println\("DEBUG|log\.Printf\("DEBUG|println!)'
-git checkout <file>
+# Delete those lines with an edit (never check out the whole file)
 
 # Unset env vars
 unset GODEBUG

@@ -180,14 +180,11 @@ test.use({ ...devices['iPhone 14'] });
 ## Phase 9 cleanup specifics
 
 ```bash
-# Remove trace files from debug runs
-rm -rf playwright-report/ test-results/ trace.zip
+# Remove trace files from your debug runs (existing reports may be the user's)
+rm -rf <report folder or trace file in the journal>
 
-# Remove debug spec files from /tmp
-rm -f /tmp/debug-*.spec.ts
-
-# Remove screenshot captures
-rm -f /tmp/debug-*.png
+# Remove the debug specs and screenshots you made
+rm -f <spec or screenshot in the journal>
 
 # If you installed browsers just for this session (rare):
 # Don't remove them — they're useful for future sessions. They live in ~/Library/Caches/ms-playwright (macOS) or ~/.cache/ms-playwright (Linux).

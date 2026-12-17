@@ -1,6 +1,6 @@
 ---
 name: lit-humanizer
-description: "Make a draft read in the writer’s own voice. 자연스럽게."
+description: "Make a draft read in the writer's voice. 자연스럽게."
 ---
 
 ## Activation

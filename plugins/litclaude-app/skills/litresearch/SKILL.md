@@ -1,6 +1,6 @@
 ---
 name: litresearch
-description: "Multi-source research with references. 조사해줘."
+description: "Multi-source research. 조사해줘."
 goal: never
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: lit-code
-description: "Strict test-first code with typed boundaries, when asked. 테스트 먼저."
+description: "Strict test-first typed code. 테스트 먼저."
 ---
 
 ## Boundaries

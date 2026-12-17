@@ -119,8 +119,8 @@ Keep the scope small, name exact files or directories, include the required
 test/reproduction, and name the Manual-QA channel plus cleanup receipt.
 
 Run independent child work in the background only when lanes do not touch the
-same files. Use short wait cycles for mailbox updates, and treat a timeout as
-"no update yet", not as a pass or fail. If a child returns no deliverable,
+same files. Wait for each lane's completion notice instead of polling it, and
+treat a timeout as "no update yet", not as a pass or fail. If a child returns no deliverable,
 stays silent after a targeted follow-up, or reports `BLOCKED:`, record the
 missing deliverable and use a smaller fallback assignment. Review fallback must
 preserve a reviewer role; it is not a generic worker task.

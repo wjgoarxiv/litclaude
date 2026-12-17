@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff-file
-description: "Remove AI-generated code smells from a SINGLE file, behaviour kept. 이 파일 슬롭 제거."
+description: "Remove AI code smells from a SINGLE file. 이 파일 슬롭 제거."
 ---
 
 ## Boundaries

@@ -20,19 +20,19 @@ Claude Code용 LitClaude 플러그인에 든 스킬 가운데 채팅에서 돌�
 
 ## 스킬
 
-- `debugging`: Debug a failure to its root cause, fix minimally, verify.
-- `deep-interview`: Clarify a vague request with targeted questions before planning.
-- `lit-brainstorm`: Brainstorm and score options for an open question.
-- `lit-burnoff`: Remove AI-generated code bloat across a bounded set of files, behaviour locked by tests.
-- `lit-burnoff-file`: Remove AI-generated code smells from a SINGLE file, behaviour kept.
-- `lit-code`: Strict test-first code with typed boundaries, when asked.
-- `lit-crucible`: Pressure-test a plan for risks; no implementation.
-- `lit-humanizer`: Make a draft read in the writer’s own voice.
+- `debugging`: Root-cause a failure, fix, verify.
+- `deep-interview`: Clarify a vague request before planning.
+- `lit-brainstorm`: Brainstorm and score options.
+- `lit-burnoff`: Remove AI code bloat across files, tests kept.
+- `lit-burnoff-file`: Remove AI code smells from a SINGLE file.
+- `lit-code`: Strict test-first typed code.
+- `lit-crucible`: Pressure-test a plan's risks.
+- `lit-humanizer`: Make a draft read in the writer's voice.
 - `lit-loop`: Load this first whenever the user's message contains lit as a separate word, at the start, middle or end, whatever the task: code, research, directions, a question or only a greeting.
-- `lit-plan`: Plan before code: ordered steps, files, tests and checks.
-- `litresearch`: Multi-source research with references.
-- `refactor`: Restructure code without behaviour change.
-- `review-work`: Review a diff, branch or plan; findings first.
+- `lit-plan`: Plan before code: steps, files, tests.
+- `litresearch`: Multi-source research.
+- `refactor`: Restructure code, behaviour kept.
+- `review-work`: Review a diff, branch or plan.
 
 ## 개인정보
 

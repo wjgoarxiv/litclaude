@@ -393,15 +393,10 @@ If reverse-engineering proprietary software, the extracted source is the vendor'
 
 ```bash
 # Remove extracted bundles — they may contain proprietary source
-rm -f /tmp/extracted-bundle.js /tmp/extracted-*.js
-rm -rf /tmp/asar-extracted/
-rm -rf /tmp/_MEI*
+rm -rf <extracted bundle or folder in the journal>   # a /tmp/_MEI* folder may belong to a running PyInstaller app
 
-# Remove strings dumps
-rm -f /tmp/*-strings.txt /tmp/*-strings-v*.txt
-
-# Remove Python helper scripts created for parsing
-rm -f /tmp/extract_bundled_js.py /tmp/parse_template.py
+# Remove the strings dumps and Python helper scripts you made
+rm -f <dump or script in the journal>
 
 # Verify the extraction directory is gone (if you used a workspace dir)
 ls /Users/$USER/local-workspaces/*-extracted/ 2>/dev/null

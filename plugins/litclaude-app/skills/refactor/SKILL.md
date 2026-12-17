@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: "Restructure code without behaviour change. 리팩터링."
+description: "Restructure code, behaviour kept. 리팩터링."
 ---
 
 ## Boundaries
