@@ -8,9 +8,11 @@
 //   (d) a download piped into a shell, or `sudo`.
 // A refusal is never parked: it is listed in `skipped_steps` and in the end report. This module holds the
 // text rules; the lifecycle applies them with its own classifier.
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { inflateSync } from "node:zlib";
 
 import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
 
@@ -747,7 +749,7 @@ const CREDENTIAL_IN_CODE = /\bprintenv\b|\bgh\s+auth\s+(?:token\b|status\b[^"'\n
 // Follow-up 4. A name that looks like a secret, and a file path that holds one.
 const SECRET_NAME = /TOKEN|SECRET|KEY|PASSWORD|PASS|AUTH|CREDENTIAL/iu;
 const SECRET_FILE = /(?:^|\/)(?:\.env(?:\.[\w.-]*)?|id_[a-z0-9]+(?:\.pub)?|[^/]*\.(?:pem|key|p12|pfx|keystore|jks)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.?credentials(?:\.json)?)$|(?:^|\/)\.(?:ssh|aws|gnupg|kube|docker)\/|(?:^|\/)\.config\/gh\/|(?:^|\/)Library\/Keychains\//iu;
-const secretFile = (path) => SECRET_FILE.test(String(path).replace(/^~(?=\/)/u, "/HOME"));
+export const secretFile = (path) => SECRET_FILE.test(String(path).replace(/^~(?=\/)/u, "/HOME"));
 const baseName = (word) => String(word ?? "").split("/").at(-1);
 const LISTED_PREFIXES = [...PREFIXES, "sudo", "doas", "busybox"];
 const bodiesOf = (text) => {
@@ -1253,12 +1255,119 @@ const writtenMakefile = (args, here, sinceMs) => {
     } catch {
       return false;
     }
-    if (!stats.isFile() || Math.max(stats.mtimeMs, stats.ctimeMs) < sinceMs) return false;
+    if (!stats.isFile() || !changedSinceRun(path, stats, sinceMs)) return false;
     const body = readScript(path);
     if (body === null) return true;
     return shellTextStarts(body, dirname(path));
   });
 };
+// 1.1.1 (backlog 9.190): a fresh checkout, such as a worktree the run made, gives tracked files a new time. A file
+// whose exact bytes were already stored as a git object before the run started is the project's own text, not a
+// script this run wrote. The check reads the object store directly and runs no git, so no config, filter, pathspec
+// or committer date the run could shape takes part: only a loose object or pack index whose change time (which a
+// process cannot set back on the project's own disk) is older than the run counts, and a loose object must hash to
+// its own name. An object on another disk, such as a volume the run mounted, never counts.
+const GIT_POINTER_BYTES = 4096;
+const MAX_LOOSE_OBJECT_BYTES = 8 * 1024 * 1024;
+const objectStore = (file) => {
+  for (let at = dirname(file); ; at = dirname(at)) {
+    const dotGit = join(at, ".git");
+    const stats = lstatSync(dotGit, { throwIfNoEntry: false });
+    if (stats) {
+      let gitDir = dotGit;
+      try {
+        if (stats.isFile() && stats.size <= GIT_POINTER_BYTES) {
+          const pointer = /^gitdir:[ \t]*(.+?)[ \t]*$/mu.exec(readFileSync(dotGit, "utf8"))?.[1];
+          if (!pointer) return null;
+          gitDir = resolve(at, pointer);
+        } else if (!stats.isDirectory()) return null;
+      } catch {
+        return null;
+      }
+      let common = gitDir;
+      try {
+        common = resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim());
+      } catch {
+        /* a main checkout has no commondir */
+      }
+      let format = "sha1";
+      try {
+        if (/^[ \t]*objectformat[ \t]*=[ \t]*sha256[ \t]*$/imu.test(readFileSync(join(common, "config"), "utf8"))) format = "sha256";
+      } catch {
+        /* sha1 unless the repository says otherwise */
+      }
+      return { objects: join(common, "objects"), format };
+    }
+    if (dirname(at) === at) return null;
+  }
+};
+const looseObjectBefore = ({ objects, format }, id, sinceMs) => {
+  const path = join(objects, id.slice(0, 2), id.slice(2));
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  if (!stats?.isFile() || stats.dev !== projectDevice || stats.ctimeMs >= sinceMs || stats.size > MAX_LOOSE_OBJECT_BYTES) return false;
+  try {
+    return createHash(format).update(inflateSync(readFileSync(path))).digest("hex") === id;
+  } catch {
+    return false;
+  }
+};
+// A version-2 pack index: magic, version, a 256-entry fan-out table, then the sorted object names.
+const indexLists = (path, want) => {
+  let fd;
+  try {
+    fd = openSync(path, "r");
+    const head = Buffer.alloc(8 + 1024);
+    if (readSync(fd, head, 0, head.length, 0) !== head.length || head.readUInt32BE(0) !== 0xff744f63 || head.readUInt32BE(4) !== 2) return false;
+    let low = want[0] ? head.readUInt32BE(8 + (want[0] - 1) * 4) : 0;
+    let high = head.readUInt32BE(8 + want[0] * 4);
+    const name = Buffer.alloc(want.length);
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (readSync(fd, name, 0, name.length, head.length + middle * name.length) !== name.length) return false;
+      const order = Buffer.compare(name, want);
+      if (order === 0) return true;
+      if (order < 0) low = middle + 1;
+      else high = middle;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+};
+const packedBefore = ({ objects }, id, sinceMs) => {
+  let names;
+  try {
+    names = readdirSync(join(objects, "pack"));
+  } catch {
+    return false;
+  }
+  const want = Buffer.from(id, "hex");
+  return names.some((name) => {
+    if (!name.endsWith(".idx")) return false;
+    const path = join(objects, "pack", name);
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    return stats?.isFile() === true && stats.dev === projectDevice && stats.ctimeMs < sinceMs && indexLists(path, want);
+  });
+};
+const storedBeforeRun = (path, sinceMs) => {
+  if (projectDevice === null) return false;
+  let real;
+  let bytes;
+  try {
+    real = realpathSync(path);
+    if (statSync(real).size > MAX_SCRIPT_BYTES) return false;
+    bytes = readFileSync(real);
+  } catch {
+    return false;
+  }
+  const store = objectStore(real);
+  if (!store) return false;
+  const id = createHash(store.format).update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  return looseObjectBefore(store, id, sinceMs) || packedBefore(store, id, sinceMs);
+};
+const changedSinceRun = (path, stats, sinceMs) => Math.max(stats.mtimeMs, stats.ctimeMs) >= sinceMs && !storedBeforeRun(path, sinceMs);
 const pythonModule = (here, name) => {
   if (!name || unresolvedWord(name) || name.split(/[\\/]/u).includes("..")) return null;
   const rel = name.replace(/\./gu, "/");
@@ -1279,7 +1388,7 @@ const writtenHit = (path, runner, sinceMs) => {
   } catch {
     return false;
   }
-  if (!stats.isFile() || Math.max(stats.mtimeMs, stats.ctimeMs) < sinceMs) return false;
+  if (!stats.isFile() || !changedSinceRun(path, stats, sinceMs)) return false;
   const body = readScript(path);
   if (body === null) return true;
   const shebang = /^#!.*\b(python[\d.]*|node|perl|ruby|php)\b/u.exec(body)?.[1];
@@ -1657,7 +1766,7 @@ const managerConfigWritten = (dir, sinceMs, writes) => {
     if (writtenNow(writes, path)) return true;
     try {
       const stats = statSync(path);
-      return Math.max(stats.mtimeMs, stats.ctimeMs) >= sinceMs;
+      return changedSinceRun(path, stats, sinceMs);
     } catch {
       return false;
     }
@@ -1681,7 +1790,7 @@ const packageScriptVerdict = (program, args, dir, sinceMs, writes, depth) => {
     } catch {
       return null;
     }
-    if (Math.max(stats.mtimeMs, stats.ctimeMs) < sinceMs) return null;
+    if (!changedSinceRun(path, stats, sinceMs)) return null;
     body = readScript(path);
   }
   if (body === null) return "unresolved";
@@ -1914,9 +2023,24 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
   }
   return unresolved ? "unresolved" : null;
 };
-export const runWrittenScriptStarts = (command, cwd, sinceMs, depth = 0) => scriptVerdict(command, cwd, sinceMs, depth) === "hit";
+// The disk the project lives on, for `storedBeforeRun`; null (nothing counts as stored) outside a guarded call.
+let projectDevice = null;
+const withProjectDevice = (projectRoot, read) => {
+  const saved = projectDevice;
+  try {
+    projectDevice = projectRoot ? statSync(projectRoot).dev : null;
+  } catch {
+    projectDevice = null;
+  }
+  try {
+    return read();
+  } finally {
+    projectDevice = saved;
+  }
+};
+export const runWrittenScriptStarts = (command, cwd, sinceMs, projectRoot = null) => withProjectDevice(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "hit");
 /** A script, makefile or find action whose operand is a variable or a glob. Park it; do not pretend it was read. */
-export const unresolvedScriptOperand = (command, cwd, sinceMs) => scriptVerdict(command, cwd, sinceMs) === "unresolved";
+export const unresolvedScriptOperand = (command, cwd, sinceMs, projectRoot = null) => withProjectDevice(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "unresolved");
 
 // A glob that can match a secret path (`.e*`, `.en?`, `*.pem`, `id_*`, `~/.ssh/*`) handed to a program that reads,
 // copies or sends a file.

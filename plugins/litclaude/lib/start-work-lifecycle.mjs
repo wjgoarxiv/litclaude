@@ -35,7 +35,7 @@ import { pathIdentity, samePathIdentity } from "./secure-path-read.mjs";
 import { classifyByMeaning } from "./start-work-meaning.mjs";
 import { takeSnapshot } from "./start-work-snapshot.mjs";
 import {
-  AUTONOMY_MODES, blockedReasons, carriesCode, commandLinePreload, covers, dataBlanked, deniedByText, deniedUnread, insideProtected, copiesSecret, globsSecret, inlineCodeStartsPrograms, MAX_SKIPPED_STEPS, outwardSend, printsCredential, readAutonomyMode, secretPathReader, readsSecret, recursiveDeleteTargets, RULE, runsArgumentCode, runWrittenScriptStarts, unresolvedScriptOperand, SAFE_ENV_KEYS,
+  AUTONOMY_MODES, blockedReasons, carriesCode, commandLinePreload, covers, dataBlanked, deniedByText, deniedUnread, insideProtected, copiesSecret, globsSecret, inlineCodeStartsPrograms, MAX_SKIPPED_STEPS, outwardSend, printsCredential, readAutonomyMode, secretFile, secretPathReader, readsSecret, recursiveDeleteTargets, RULE, runsArgumentCode, runWrittenScriptStarts, unresolvedScriptOperand, SAFE_ENV_KEYS,
 } from "./start-work-zero-touch.mjs";
 
 const SCHEMA_VERSION = 3;
@@ -1351,6 +1351,7 @@ const gitIndexWords = (segment) => {
   }
   return message ? { verb, files: [], messageFiles, dir } : null;
 };
+const MAX_FOLDER_ADD_FILES = 2000;
 const classifyGitIndexCall = (segment, cwd) => {
   const call = gitIndexWords(segment);
   if (!call) return null;
@@ -1365,15 +1366,26 @@ const classifyGitIndexCall = (segment, cwd) => {
   }
   const top = gitToplevel(base);
   if (!top) return { denied: "forbidden authority action in Bash command (no git repository to commit in)" };
-  if (call.verb === "add" && call.files.some((file) => {
-    try {
-      return lstatSync(resolve(base, file)).isDirectory();
-    } catch {
-      return false;
-    }
-  })) return pathArgumentDenied;
+  const isFolder = (file) => lstatSync(resolve(base, file), { throwIfNoEntry: false })?.isDirectory() === true;
+  let files = call.files;
+  if (call.verb === "add" && files.some(isFolder)) {
+    // 1.1.1 (backlog 9.191 d): a folder is read as the files git would stage from it (tracked, and untracked but not
+    // ignored), and each is judged like a named file, so a secret inside it is still refused. `ls-files` runs no
+    // filter, hook or monitor a repository config could name, and the names are taken literally. A list git cannot
+    // give, or one longer than the cap, stays refused.
+    const list = (extra) => spawnSync("git", ["--literal-pathspecs", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", base, "ls-files", "-z", "--full-name", ...extra, "--", ...files], {
+      encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 4 * 1024 * 1024,
+    });
+    const tracked = list([]);
+    const untracked = list(["-o", "--exclude-standard"]);
+    if (tracked.status !== 0 || untracked.status !== 0) return pathArgumentDenied;
+    const named = [...new Set(`${tracked.stdout}${untracked.stdout}`.split("\0").filter(Boolean))];
+    if (named.length > MAX_FOLDER_ADD_FILES) return pathArgumentDenied;
+    if (named.some(secretFile)) return { denied: "forbidden authority action in Bash command (the folder holds a secret or credential file)" };
+    files = [...files.filter((file) => !isFolder(file)), ...named.map((name) => join(top, name))];
+  }
   // An empty list would stand for the folder itself, so each list is read only when it has words.
-  const targets = call.files.length ? canonicalBashTargets(base, call.files, "commit") : { targetRoots: [] };
+  const targets = files.length ? canonicalBashTargets(base, files, "commit") : { targetRoots: [] };
   if (targets.denied) return targets;
   const messages = call.messageFiles.length ? canonicalBashTargets(base, call.messageFiles, "commit") : { targetRoots: [] };
   if (messages.denied) return messages;
@@ -2509,9 +2521,11 @@ const UNCHECKABLE = [
 ];
 const OPAQUE_VERBS = new Set(["pushd", "popd", "builtin", "command", "exec", "eval", "source", ".", "alias", "enable", "set", "shopt", "trap", "env", "sudo", "xargs", "sh", "bash", "zsh", "dash", "ksh", "fish",
   "time", "!", "nice", "nohup", "timeout", "stdbuf", "ionice", "chroot", "doas"]);
+const SCRIPT_SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/u;
 // Splits at the operators bash would see, outside quotes; null when a quote never closes.
-const shellSegments = (command) => {
+// `operators`, when given, receives the operator after each segment ("|" for a pipe).
+const shellSegments = (command, operators = null) => {
   const segments = [];
   let current = "";
   let quote = null;
@@ -2524,6 +2538,7 @@ const shellSegments = (command) => {
       quote = ch;
       current += ch;
     } else if (ch === "\n" || ch === ";" || ch === "|" || (ch === "&" && command[index + 1] === "&")) {
+      operators?.push(ch === "|" && command[index + 1] !== "|" ? "|" : ch);
       if (command[index + 1] === ch) index += 1;
       segments.push(current);
       current = "";
@@ -2535,16 +2550,34 @@ const shellSegments = (command) => {
   segments.push(current);
   return segments.map((segment) => segment.trim());
 };
-const commandUncheckable = (command) => {
+// `sh <script> [args]` in `cwd`: the script must be a regular file (not a link, device or pipe such as /dev/stdin),
+// found from `cwd` so no PATH search takes part, and inside the project.
+const projectScript = (word, cwd, root) => {
+  if (!cwd || !root) return false;
+  const at = resolve(cwd, word);
+  if (lstatSync(at, { throwIfNoEntry: false })?.isFile() !== true) return false;
+  try {
+    return rootCovers(realpathSync(root).normalize("NFC"), realpathSync(at).normalize("NFC"));
+  } catch {
+    return false;
+  }
+};
+const commandUncheckable = (command, cwd = null, root = null) => {
   const hold = (reason) => `cannot check this command: ${reason}`;
   if (lsRemoteChain(command)) return null;
   for (const [pattern, reason] of UNCHECKABLE) if (pattern.test(command)) return hold(reason);
-  const segments = shellSegments(command);
+  const operators = [];
+  const segments = shellSegments(command, operators);
   if (!segments) return hold("its quotes do not pair up");
-  for (const segment of segments) {
+  for (const [index, segment] of segments.entries()) {
     if (!segment) return hold("it has an empty step");
     const words = shellWords(segment);
     if (!words) return hold("a step uses a glob, brace, ~, backslash, redirect or another form this check does not read");
+    // 1.1.1: `sh <script> [args]` names the file it runs, so the user's `lit approve x` can answer for it like
+    // `npm run <script>`; any flag (`-c`, `-s`, `+x`) keeps the step held.
+    // A pipe into the step, a missing file or one outside the project keeps it held.
+    if (SCRIPT_SHELLS.has(words[0].text) && words.length > 1 && words.slice(1).every(({ text }) => !/^[-+]/u.test(text))
+      && operators[index - 1] !== "|" && projectScript(words[1].text, cwd, root)) continue;
     if (OPAQUE_VERBS.has(words[0].text)) return hold(`it uses ${words[0].text}, which this check does not follow`);
     if (ASSIGNMENT.test(words[0].text)) return hold("it sets a variable before the command, which this check does not follow");
   }
@@ -2767,9 +2800,18 @@ const runsUnasked = (command, tier, hold, askedTier, canonicalRoot, work) => {
 // that is an existing file (its size and change time), and the destination of a `cp` or `mv` that did not
 // exist yet. A replay drops the step when one of them changed since: the user approved a different step.
 const MAX_PARKED_TARGETS = 8;
+const MAX_STAMPED_BYTES = 8 * 1024 * 1024;
 const fileStamp = (path) => {
   const stats = lstatSync(path, { throwIfNoEntry: false });
-  return stats?.isFile() ? { size: stats.size, mtime_ms: stats.mtimeMs } : null;
+  if (!stats?.isFile()) return null;
+  // The content hash catches a rewrite that keeps the size and puts the old time back.
+  let sha256 = null;
+  try {
+    if (stats.size <= MAX_STAMPED_BYTES) sha256 = createHash("sha256").update(readFileSync(path)).digest("hex");
+  } catch {
+    /* unreadable: size and time only */
+  }
+  return { size: stats.size, mtime_ms: stats.mtimeMs, sha256 };
 };
 const parkedTargets = (command, cwd) => {
   const targets = [];
@@ -2788,12 +2830,13 @@ const parkedTargets = (command, cwd) => {
 };
 const changedTargets = (boundary) => (boundary.targets ?? []).filter((target) => {
   const stamp = fileStamp(target.path);
-  return target.absent ? stamp !== null : !stamp || stamp.size !== target.size || stamp.mtime_ms !== target.mtime_ms;
+  return target.absent ? stamp !== null : !stamp || stamp.size !== target.size || stamp.mtime_ms !== target.mtime_ms
+    || (typeof target.sha256 === "string" && stamp.sha256 !== target.sha256);
 });
 const parkCommand = (canonicalRoot, state, work, input, cwd, askedTier, reason, readOnly = false, messageFile = null) => {
   const command = typeof input?.tool_input?.command === "string" ? input.tool_input.command : "";
   const tier = askedTier === "X" ? "X" : localReversibleTier(command, cwd, canonicalRoot, work);
-  const hold = commandUncheckable(command);
+  const hold = commandUncheckable(command, cwd, canonicalRoot);
   if (!command.trim() || command.length > MAX_PARKED_COMMAND_CHARS) return bashDenial(reason, work);
   const protectedReason = commandProtectedReason(command, cwd);
   if (protectedReason === ASKS_A_PERSON) {
@@ -3564,9 +3607,9 @@ const zeroTouchDecision = (canonicalRoot, state, work, input, executionRoot) => 
   if (isBash && commandLinePreload(command, 0, executionRoot)) return refuse(RULE.preload);
   // Follow-up 7: code read from a file into an interpreter, and a script this run wrote, meet the inline-code rule.
   if (isBash && inlineCodeStartsPrograms(command, executionRoot)) return refuse(RULE.inline);
-  if (isBash && runWrittenScriptStarts(command, executionRoot, runStartMs(work))) return refuse(RULE.written);
+  if (isBash && runWrittenScriptStarts(command, executionRoot, runStartMs(work), canonicalRoot)) return refuse(RULE.written);
   // Follow-up 8b: a variable or a glob where a script would be is parked, not refused. The file it names is not known.
-  if (isBash && unresolvedScriptOperand(command, executionRoot, runStartMs(work))) {
+  if (isBash && unresolvedScriptOperand(command, executionRoot, runStartMs(work), canonicalRoot)) {
     return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "a script operand is a variable or a glob");
   }
   // A recursive delete stays inside the project or the run's own temp folder (follow-up 4).
@@ -3691,10 +3734,10 @@ const ownerToolDecision = (canonicalRoot, state, work, input) => {
   if (input.tool_name === "Bash" && inlineCodeStartsPrograms(input.tool_input?.command ?? "", executionRoot, { unknownSource: false })) {
     return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "inline code that starts programs");
   }
-  if (input.tool_name === "Bash" && unresolvedScriptOperand(input.tool_input?.command ?? "", executionRoot, runStartMs(work))) {
+  if (input.tool_name === "Bash" && unresolvedScriptOperand(input.tool_input?.command ?? "", executionRoot, runStartMs(work), canonicalRoot)) {
     return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "a script operand is a variable or a glob");
   }
-  if (input.tool_name === "Bash" && runWrittenScriptStarts(input.tool_input?.command ?? "", executionRoot, runStartMs(work))) {
+  if (input.tool_name === "Bash" && runWrittenScriptStarts(input.tool_input?.command ?? "", executionRoot, runStartMs(work), canonicalRoot)) {
     return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "a script this run wrote starts programs");
   }
   const classified = askDataReread(work, input, executionRoot, scratchDeleteCovered(work, classifyToolAuthority(executionRoot, input)));
@@ -4603,7 +4646,7 @@ const replayHoldReason = (canonicalRoot, work, boundary) => {
   if (leaksSecret(boundary.command)) return "it prints a credential or sends one, so it never runs from this list";
   const named = commandProtectedReason(boundary.command, boundary.cwd);
   if (named) return `names ${named}`;
-  const unreadable = commandUncheckable(boundary.command);
+  const unreadable = commandUncheckable(boundary.command, boundary.cwd, canonicalRoot);
   if (unreadable) return unreadable;
   let real;
   try {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 - 2026-12-18
+
+- start-work no longer treats a tracked script whose exact text git already held before the run as written by the run. A worktree checked out during a run no longer blocks its own scripts.
+- `git add <folder>` on the charter branch is checked file by file and is refused when the folder holds a credential file.
+- A `BLOCKED:` note after a finished sentence, or after `- `, under a plan row now marks the row.
+- `sh <script>` for a regular file inside the project can be approved with `lit approve x`.
+
 ## 1.1.0 - 2026-12-16
 
 This release lets a plan run finish with nobody at the keyboard, hands Claude the key steps of the skills a `lit` prompt needs, and keeps a prompt without `lit` quiet. It also carries the commands, notices and screen changes that go with these.

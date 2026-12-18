@@ -26,10 +26,14 @@ export const planLinesOutsideFences = (text) => {
 };
 
 // A task waits on the user when its line holds `BLOCKED:` outside inline code, or an indented body
-// line under it starts with `BLOCKED:`. A mention such as `BLOCKED:` in backticks is not a marker.
+// line under it starts with `BLOCKED:` or has it right after a finished sentence ("Committed abc. BLOCKED: …").
+// A mention such as `BLOCKED:` in backticks, one inside a sentence, or one after "e.g." or "(notes)" is not a marker.
 // `IMPOSSIBLE: <reason>` marks the same way and also says no answer from the user can unblock it.
 const blockedLine = (line) => /\b(?:BLOCKED|IMPOSSIBLE):/u.test(line.replace(/`[^`]*`/gu, ""));
-const blockedBodyLine = (line) => /^[ \t]+(?:[-*][ \t]+)?(?:BLOCKED|IMPOSSIBLE):/u.test(line);
+const blockedBodyLine = (line) => {
+  const visible = line.replace(/`[^`]*`/gu, "");
+  return /^[ \t]+(?:[-*][ \t]+)?(?:BLOCKED|IMPOSSIBLE):/u.test(visible) || /^[ \t]+\S.*?(?<!\b(?:e\.g|i\.e|etc|cf|vs))(?:[.;!?]|\.\))[ \t]+(?:BLOCKED|IMPOSSIBLE):/u.test(visible);
+};
 const impossibleReason = (line) => /\bIMPOSSIBLE:[ \t]*(.*)$/u.exec(line.replace(/`[^`]*`/gu, ""))?.[1]?.trim() || null;
 
 /** Parse the exact column-zero checkbox grammar consumed by start-work. */

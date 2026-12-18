@@ -13,7 +13,7 @@ export const canonicalSkillResourceManifest = Object.freeze(
     ["lib/npm-invocation.mjs", "8d7b98e65836f5400b33163083cfa842fcbbf0659923290b0c680395737d3716"],
     ["lib/output_mark.py", "f6f9a06361f8cf515a19053f59156a1807ddd686632b2f3cccb1e9a0b046d9ae"],
     ["lib/owner-lock.mjs", "05908fae381c5a04b9f2abc3b9364b14c7840168966f771908479d9b1f84a501"],
-    ["lib/plan-task-rows.mjs", "af7f9f213128f1eeefa3540dca97b21babc55a1088571c1178bcb8a0e51aafb5"],
+    ["lib/plan-task-rows.mjs", "28e480d49d75773896e32ac2f94abc9b0d3dce0fd15e4af554b4f0419cc166d2"],
     ["lib/rename-aliases.mjs", "3ee93aec10d0dbe785c554ab3040173ee94fde27da1b440a54b0513e5d11a508"],
     ["lib/rewind/board.mjs", "ffa87617aaecca9dee2bbedd12d7e249ad26f91b45c1fd6bbf868c787324d038"],
     ["lib/rewind/brief.mjs", "20c8bf23597a8c754e6417f2c180e0030ae2099bf53190ca7d3581c08959acb2"],

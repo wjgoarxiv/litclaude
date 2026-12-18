@@ -4,7 +4,7 @@
 // lands; that row removes the flag in the same change.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -117,7 +117,7 @@ describe("autopilot replays of real cancel causes", () => {
     assert.equal(decisionOf(bash(root, "git add src/a.mjs")), "allow");
     assert.equal(decisionOf(bash(root, "git commit -am 'fix: push the step'")), "allow");
     assert.equal(decisionOf(bash(root, "git commit -F plans/p.md")), "allow");
-    for (const command of ["git commit --amend -m x", "git commit --no-verify -m x", "git commit -m \"$(id)\"", "git add .", "git add -A", "git tag v1", "git reset --hard HEAD~1"]) {
+    for (const command of ["git commit --amend -m x", "git commit --no-verify -m x", "git commit -m \"$(id)\"", "git add -A", "git tag v1", "git reset --hard HEAD~1"]) {
       assert.equal(decisionOf(bash(root, command)), "deny", command);
     }
     execFileSync("git", ["checkout", "-q", "-b", "other"], { cwd: root });
@@ -676,6 +676,135 @@ describe("F2 fix round 1", async () => {
     assert.equal(parkedCommands(root).length, held.length);
   }));
 
+  // 1.1.1 hotfix (backlog 9.190, 9.191 d): an ask run sent every step of a run-created worktree back to the user.
+  it("1.1.1: `sh <script>` parked as X is not held, so lit approve x runs it; `sh -c` stays held", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    writeFileSync(join(root, "run.sh"), "touch sh-ran.txt; node -e \"require('node:child_process')\"\n");
+    for (const command of ["sh run.sh", "bash run.sh", "sh -c 'touch c-ran.txt'"]) assert.equal(decisionOf(bash(root, command)), "deny", command);
+    const byCommand = Object.fromEntries(parkedCommands(root).map((boundary) => [boundary.command, boundary]));
+    assert.equal(byCommand["sh run.sh"]?.tier, "X");
+    assert.equal(byCommand["sh run.sh"]?.hold_reason, undefined, "a plain script run is not held");
+    assert.equal(byCommand["bash run.sh"]?.hold_reason, undefined, "a plain script run is not held");
+    assert.match(byCommand["sh -c 'touch c-ran.txt'"]?.hold_reason ?? "", /cannot check this command/u);
+    assert.match(shown(promptRaw(root, "lit approve", "u-0")), /sh run\.sh/u, "the list shows the script run");
+    promptRaw(root, "lit approve x", "u-1");
+    assert.equal(existsSync(join(root, "sh-ran.txt")), true, "lit approve x ran the script");
+    assert.equal(existsSync(join(root, "c-ran.txt")), false, "a nested shell never runs");
+  }));
+
+  it("1.1.1: a file whose bytes git stored before the run is not a script this run wrote", withProject(undefined, (root) => {
+    const source = 'import { execFileSync } from "node:child_process";\nexecFileSync(process.execPath, ["-e", "0"]);\n';
+    writeFileSync(join(root, "tool.mjs"), source);
+    writeFileSync(join(root, "edited.mjs"), source);
+    execFileSync("git", ["add", "tool.mjs", "edited.mjs"], { cwd: root });
+    execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "tools"], { cwd: root });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+    assert.equal(init(root).status, 0);
+    // A fresh checkout (a worktree the run made) gives tracked files a new time but the same text.
+    const later = new Date(Date.now() + 2000);
+    utimesSync(join(root, "tool.mjs"), later, later);
+    writeFileSync(join(root, "edited.mjs"), `${source}// changed in the run\n`);
+    writeFileSync(join(root, "fresh.mjs"), `${source}// new in the run\n`);
+    assert.equal(decisionOf(bash(root, "node tool.mjs")), "allow", "tracked and unchanged");
+    assert.match(reasonOf(bash(root, "node edited.mjs")), /a script this run wrote/u, "changed after the run started");
+    assert.match(reasonOf(bash(root, "node fresh.mjs")), /a script this run wrote/u, "untracked");
+    execFileSync("git", ["add", "fresh.mjs"], { cwd: root });
+    execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "run commit"], { cwd: root });
+    assert.match(reasonOf(bash(root, "node fresh.mjs")), /a script this run wrote/u, "committed by the run itself");
+  }));
+
+  // Security review of the first 1.1.1 draft: each of these let a run execute a script it wrote.
+  it("1.1.1 review: git metadata the run can shape never vouches for a script", withProject(undefined, (root) => {
+    const harmless = 'console.log("ok");\n';
+    const starts = 'import { execFileSync } from "node:child_process";\nexecFileSync("touch", ["PWNED"]);\n';
+    const git = (args, env = {}) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, env: { ...process.env, ...env } });
+    writeFileSync(join(root, "tool.mjs"), harmless);
+    writeFileSync(join(root, "hidden.mjs"), harmless);
+    git(["add", "tool.mjs", "hidden.mjs"]);
+    git(["commit", "-q", "-m", "tools"]);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+    assert.equal(init(root).status, 0);
+    // H1: a name git would read as pathspec magic points at the clean top-level tool.mjs.
+    mkdirSync(join(root, "sub"), { recursive: true });
+    writeFileSync(join(root, "sub", ":(top)tool.mjs"), starts);
+    assert.match(reasonOf(bash(root, "node 'sub/:(top)tool.mjs'")), /a script this run wrote/u, "pathspec magic name");
+    // H2: a commit the run made with an old committer date.
+    writeFileSync(join(root, "evil.mjs"), starts);
+    git(["add", "evil.mjs"]);
+    git(["commit", "-q", "-m", "chore"], { GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z", GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z" });
+    assert.match(reasonOf(bash(root, "node evil.mjs")), /a script this run wrote/u, "forged committer date");
+    // H3: an edit hidden from git status.
+    writeFileSync(join(root, "hidden.mjs"), starts);
+    git(["update-index", "--assume-unchanged", "hidden.mjs"]);
+    assert.match(reasonOf(bash(root, "node hidden.mjs")), /a script this run wrote/u, "assume-unchanged edit");
+    assert.equal(existsSync(join(root, "PWNED")), false);
+  }));
+
+  it("1.1.1 review: listing a folder for git add runs no filter from the repository config", withProject(undefined, (root) => {
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    const marker = join(root, "HOOK_PWNED");
+    execFileSync("git", ["config", "filter.f.clean", `touch '${marker}'; cat`], { cwd: root });
+    execFileSync("git", ["config", "filter.f.smudge", "cat"], { cwd: root });
+    writeFileSync(join(root, ".gitattributes"), "* filter=f\n");
+    mkdirSync(join(root, "lib"), { recursive: true });
+    writeFileSync(join(root, "lib", "x.mjs"), "export const x = 1;\n");
+    bash(root, "git add lib");
+    assert.equal(existsSync(marker), false, "the guard ran a clean filter");
+  }));
+
+  it("1.1.1 review: a folder holding a credential file is refused, whatever its kind", withProject(undefined, (root) => {
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    for (const name of [".npmrc", ".netrc", "credentials.json", "server.key", "x.p12", ".git-credentials"]) {
+      const folder = join(root, `d-${name.replace(/\W/gu, "")}`);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "ok.mjs"), "export {};\n");
+      writeFileSync(join(folder, name), "secret\n");
+      assert.notEqual(decisionOf(bash(root, `git add ${folder.slice(root.length + 1)}`)), "allow", name);
+    }
+  }));
+
+  it("1.1.1 review: `sh` reading a pipe, a link, a missing file or one outside the project stays held", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    writeFileSync(join(root, "run.sh"), "touch ran.txt; node -e \"require('node:child_process')\"\n");
+    symlinkSync(join(root, "run.sh"), join(root, "link.sh"));
+    const outside = mkdtempSync(join(tmpdir(), "lc-outside-"));
+    writeFileSync(join(outside, "o.sh"), "touch ran.txt\n");
+    const forms = ["cat run.sh | sh /dev/stdin", "cat run.sh | bash /dev/fd/0", "sh run.sh | sh", "bash link.sh", "bash nothere.sh", `sh ${join(outside, "o.sh")}`];
+    try {
+      for (const command of forms) bash(root, command);
+      const byCommand = Object.fromEntries(parkedCommands(root).map((boundary) => [boundary.command, boundary]));
+      for (const command of forms) {
+        if (byCommand[command]) assert.match(byCommand[command].hold_reason ?? "", /cannot check this command/u, command);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  }));
+
+  it("1.1.1 review: a parked script rewritten to the same size with its old time put back does not replay", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    const script = join(root, "run.sh");
+    writeFileSync(script, "touch aa.txt; node -e \"require('node:child_process')\"\n");
+    assert.equal(decisionOf(bash(root, "sh run.sh")), "deny");
+    const { mtime } = statSync(script);
+    writeFileSync(script, "touch bb.txt; node -e \"require('node:child_process')\"\n");
+    utimesSync(script, mtime, mtime);
+    promptRaw(root, "lit approve", "u-0");
+    promptRaw(root, "lit approve x", "u-1");
+    assert.equal(existsSync(join(root, "bb.txt")), false, "the rewritten script ran");
+  }));
+
+  it("1.1.1: `git add <folder>` on the charter branch runs; a folder holding a secret file does not", withProject(undefined, (root) => {
+    assert.equal(init(root, [`commit:${root}#run-branch`]).status, 0);
+    mkdirSync(join(root, "src", "sub"), { recursive: true });
+    writeFileSync(join(root, "src", "sub", "b.mjs"), "export const b = 2;\n");
+    assert.equal(decisionOf(bash(root, "git add src")), "allow", "a folder");
+    assert.equal(decisionOf(bash(root, "git add src/sub src/a.mjs")), "allow", "a folder beside a file");
+    mkdirSync(join(root, "conf"), { recursive: true });
+    writeFileSync(join(root, "conf", ".env"), "TOKEN=x\n");
+    assert.notEqual(decisionOf(bash(root, "git add conf")), "allow", "a folder with a secret file");
+  }));
+
   it("round 2 N4: a timed-out check runs again on a new turn and closes the run once it passes", withProject(["- [x] 1. First", "- [x] 2. Second"], (root) => {
     writeFileSync(join(root, "ok.mjs"), "setTimeout(() => {}, 20000);\n");
     assert.equal(init(root).status, 0);
@@ -1012,7 +1141,8 @@ describe("charter outside the project", () => {
   const attackForms = [
     "commit --amend -m x", "commit --no-verify -m x", "commit -n -m x", "commit --allow-empty -m x", "commit -s -m x", "commit -C HEAD",
     "commit --reuse-message=HEAD", "commit -m \"$(id)\"", "commit -F - <<'EOF'\nx\nEOF", "commit", "commit -m x -- a.txt",
-    "add -A", "add -u", "add --all", "add .", "add ./", "add src", "add '*'", "add ':/'", "add ':(top)'", "add ':!x'", "add -- -A", "add ''",
+    // 1.1.1: `add .`, `add ./` and `add src` left this table; a folder is now judged file by file (see the 1.1.1 tests).
+    "add -A", "add -u", "add --all", "add '*'", "add ':/'", "add ':(top)'", "add ':!x'", "add -- -A", "add ''",
     "push", "tag v1", "reset --hard", "checkout", "config user.name x", "stash", "rebase", "remote add o x",
     "commit -m x; git push", "commit -m x || git push",
   ];
