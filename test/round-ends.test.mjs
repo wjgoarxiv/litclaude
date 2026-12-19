@@ -158,7 +158,7 @@ test("one set of words: environment, saved choice, card option", async () => {
 });
 
 test("the docs give the glyphs fix as a command that runs as it stands", () => {
-  for (const path of ["README.md", "README_ko-KR.md", "docs/guide.md", "docs/guide_ko-KR.md"]) {
+  for (const path of ["docs/reference.md", "docs/reference_ko-KR.md", "docs/guide.md", "docs/guide_ko-KR.md"]) {
     const text = readFileSync(join(root, path), "utf8");
     assert.doesNotMatch(text, /`update --glyphs/u, path);
     assert.match(text, /`npx --yes @litfamily\/litclaude@latest update --yes --glyphs square`/u, path);
@@ -168,7 +168,7 @@ test("the docs give the glyphs fix as a command that runs as it stands", () => {
 test("no hint says a terminal finds the symbols font by itself", () => {
   for (const program of ["Apple_Terminal", "iTerm.app", "vscode", ""]) assert.doesNotMatch(terminalFontHint({ TERM_PROGRAM: program }), /fallback usually|usually finds/u);
   assert.match(terminalFontHint({ TERM_PROGRAM: "Apple_Terminal" }), /no fallback font setting.*full Nerd Font/u);
-  for (const path of ["README.md", "README_ko-KR.md", "docs/hooks.md", "docs/guide.md", "docs/guide_ko-KR.md"]) assert.doesNotMatch(readFileSync(join(root, path), "utf8"), /system font fallback/u, path);
+  for (const path of ["docs/reference.md", "docs/reference_ko-KR.md", "docs/hooks.md", "docs/guide.md", "docs/guide_ko-KR.md"]) assert.doesNotMatch(readFileSync(join(root, path), "utf8"), /system font fallback/u, path);
 });
 
 test("a licence that cannot be written leaves no font behind that uninstall would not know", () => {

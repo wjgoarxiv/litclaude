@@ -132,7 +132,7 @@ describe("LitClaude handoff skill payload", () => {
   });
 
   it("enrolls handoff in docs and doctor checks", () => {
-    for (const file of ["README.md", "README_ko-KR.md", "docs/hooks.md", "docs/workflow-compatibility-audit.md"]) {
+    for (const file of ["docs/reference.md", "docs/reference_ko-KR.md", "docs/hooks.md", "docs/workflow-compatibility-audit.md"]) {
       assert.match(readFileSync(join(root, file), "utf8"), /lit-handoff/u, `${file} must list lit-handoff`);
     }
     const doctor = readFileSync(join(root, "scripts", "doctor.mjs"), "utf8");

@@ -217,7 +217,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 | `lit ultra-brainstorm <topic>`, `ultra-brainstorm <topic>` | 시작 질문을 한 번만 묻고(아이디어 에이전트 30·100·300개, 토큰 비용과 함께) Claude Code Workflow로 브레인스토밍을 돌려 점수를 매긴 상위 10개를 돌려줍니다. `$ultra-brainstorm`, `/litclaude:ultra-brainstorm`도 됩니다. |
 | `lit team <goal>`, `lit teammates` | 이 세션이 오케스트레이터가 됩니다. 서브에이전트, Workflow, herdr 창, worktree 중에서 고르고, 팀 문서를 쓰고, 팀원을 띄워 지켜본 뒤 결과를 합쳐 다시 확인하고 알려 줍니다. 팀원은 커밋하지 않고, 저마다 따로 쓰는 임시 폴더를 받습니다. |
 | `$deep-interview`, `/deep-interview` | 모호한 요청을 바로 결정할 수 있는 요구서로 다듬습니다. |
-| `lit adhd recap [session]` | 파일을 건드리지 않고 세션을 요약합니다. 예전 `lit recap`, `litrecap`, `/litclaude:lit-recap`도 그대로 되며, lit-recap이 lit-adhd로 옮겨 갔다는 안내와 함께 이 화면을 엽니다. |
+| `lit adhd recap [session]` | 파일을 건드리지 않고 지나온 길을 지도로 그립니다. 끝낸 계획, 지금 도는 일, 나를 기다리는 일, 목표까지 남은 거리, 다음 한 걸음이 나오고, 세션을 적으면 그 세션의 카드가 나옵니다. 예전 `lit recap`, `litrecap`, `/litclaude:lit-recap`도 그대로 되며, lit-recap이 lit-adhd로 옮겨 갔다는 안내와 함께 이 화면을 엽니다. |
 | `lit adhd`, `lit rewind`, `$lit-adhd`, `$lit-rewind`, `/litclaude:lit-adhd`, `/litclaude:lit-rewind` | 여섯 줄짜리 한국어 판정 카드입니다(`--en`이면 영어). 마지막으로 본 뒤 바뀐 것, 지금 할 한 가지, 얼마나 읽었는지를 보여 줍니다. `lit adhd 자세히`(또는 `detail`)는 이 저장소의 최근 세션을 담은 KPI 보드 전체를 엽니다. 맨 위에 지금 할 일 하나와 입력할 말이 있고, 끝남·진행 중·나를 기다림·남음 개수와 전체 진행 막대, 마일스톤 표, 최근 끝낸 일, 계획 순서대로 남은 일, `할 일 → 할 행동` 꼴의 알림(커밋 안 된 변경, 푸시 안 된 커밋, 아직 일하는 레인, 일주일 넘게 멈춘 계획)이 이어집니다. 세션별 카드는 `lit adhd 자세히`라고 하면 보드 아래에 붙고, `go`라고 하면 그 단계를 이어 갑니다. 파일은 건드리지 않습니다(`lit-rewind`는 계속 쓰는 별칭). |
 | `handoff`, `/litclaude:lit-handoff` | 확인을 거친 이어가기 파일을 씁니다. |
 | `lit-handoff auto on <퍼센트>`(끝에 `compact`를 붙이면 압축도 LitClaude가 시작), `auto compact off`, `auto off`, `auto status` | [자동 핸드오프](#자동-핸드오프)를 정한 퍼센트에서 켜고, 압축만 끄고, 끄고, 상태를 보여 줍니다. |
@@ -688,6 +688,7 @@ lit-loop, litwork, start-work를 돌리는 동안 LitClaude는 테스트 명령�
 | `mark` | `on`, `meta`, `off` | 엔진이 쓰는 파일에 LitClaude의 표시를 남길지 |
 | `agentFile` | `on`, `off` | 전역 `CLAUDE.md`의 짧은 LitFamily 구역 |
 | `attribution` | `keep`, `off` | Claude Code의 Co-Authored-By 줄과 PR 줄을 두거나 숨김 |
+| `spinner` | `on`, `off` | Claude Code 진행 표시의 불 단어(`spinnerVerbs` 설정). 직접 정한 목록은 건드리지 않음 |
 
 브랜드 알약과 설치 화면은 청록에서 빨강으로 이어지는 Tokyo Night 색을 쓰고, 이것을 바꾸는 설정은 없습니다. `look` 설정은 데스크톱 앱의 움직이는 배경만 바꿉니다.
 
@@ -783,13 +784,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 설치를 재현하려면 registry에서 현재 package version을 조회한 뒤 고정합니다.
 
 ```bash
-npm view @litfamily/litclaude@1.1.3 version
+npm view @litfamily/litclaude@1.1.4 version
 ```
 
-조회 결과가 `1.1.3`이면 exact install을 사용할 수 있습니다.
+조회 결과가 `1.1.4`이면 exact install을 사용할 수 있습니다.
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.3 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.4 -- litclaude install
 ```
 
 그렇지 않으면 명시적인 human publication을 기다립니다. Pin은 그 뒤에 사용합니다.

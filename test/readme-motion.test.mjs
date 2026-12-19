@@ -15,7 +15,7 @@ const coverAlts = {
   install: "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.",
   설치: "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.",
 };
-// Pictures that only the GitHub READMEs show. package.json "files" does not name them, so they never reach the tarball.
+// Pictures that only the GitHub reference pages show. package.json "files" does not name them, so they never reach the tarball.
 const githubOnlyPictures = {
   diagrams: ["core-extensions", "install-writes", "lit-route"].flatMap((name) => ["en", "ko"].flatMap((lang) => [`${name}.${lang}.dark.png`, `${name}.${lang}.light.png`])),
   schematic: ["en", "ko"].flatMap((lang) => [`lit-column.${lang}.png`, `lit-column.${lang}.dark.png`, `lit-column-loop.${lang}.webp`, `lit-column-loop.${lang}.dark.webp`, `lit-plant.${lang}.png`, `lit-plant.${lang}.dark.png`]),
@@ -107,9 +107,11 @@ function assertAssetsUsed(lang) {
     const name = path.slice(path.lastIndexOf("/") + 1);
     assert.ok(!new RegExp(`assets/(?:readme/)?${name.replaceAll(".", "\\.")}`, "u").test(pages), `${name} is retired and must not be shown (${lang})`);
   }
-  const guide = read(`docs/guide${suffix}.md`);
-  for (const [, target] of guide.matchAll(/\b(?:src|srcset|href)="(\.\/[^"#]+)"|\]\((\.\.?\/[^)\s#]+)/gu)) {
-    if (target) assert.ok(lstatSync(new URL(target, new URL("docs/", root))).isFile(), `guide target must exist on disk: ${target}`);
+  for (const page of ["guide", "reference"]) {
+    for (const [, inTag, inLink] of read(`docs/${page}${suffix}.md`).matchAll(/\b(?:src|srcset|href)="(\.\.?\/[^"#]+)"|\]\((\.\.?\/[^)\s#]+)/gu)) {
+      const target = inTag ?? inLink;
+      assert.ok(lstatSync(new URL(target, new URL("docs/", root))).isFile(), `${page} target must exist on disk: ${target}`);
+    }
   }
 }
 
@@ -193,7 +195,7 @@ test("README assets retain the approved outlined mark, motion bytes, and used ic
     assert.ok(lstatSync(path).isFile(), `${name} must be a regular file`);
     assert.equal(createHash("sha256").update(readFileSync(path)).digest("hex"), expected, name);
   }
-  const readmes = read("README.md") + read("README_ko-KR.md");
+  const references = read("docs/reference.md") + read("docs/reference_ko-KR.md");
   const packageFiles = JSON.parse(read("package.json")).files;
   for (const [folder, names] of Object.entries(githubOnlyPictures)) {
     assert.deepEqual(readdirSync(new URL(`${folder}/`, assetRoot)).sort(), [...names].sort(), `docs/assets/readme/${folder}`);
@@ -202,7 +204,7 @@ test("README assets retain the approved outlined mark, motion bytes, and used ic
       const path = new URL(`${folder}/${name}`, assetRoot);
       assert.ok(lstatSync(path).isFile(), `${folder}/${name} must be a regular file`);
       assert.ok(lstatSync(path).size <= 2_621_440, `${folder}/${name} must stay under 2.5 MiB`);
-      assert.ok(readmes.includes(`./docs/assets/readme/${folder}/${name}"`), `${folder}/${name} is shown by a README`);
+      assert.ok(references.includes(`./assets/readme/${folder}/${name}"`), `${folder}/${name} is shown by a reference page`);
     }
   }
   const svg =read("docs/assets/readme/ascii-readme.svg");

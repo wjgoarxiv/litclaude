@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 33918,
-        "sha256": "49b238241ddfce050a694f0bd285bbb464e5d6e10e01e4ed882c76ed97ae3ead"
+        "bytes": 34007,
+        "sha256": "053abd0254a1eff380013b34b55f0c77b26ed0ab3a4afb37ae6a204d6ed226eb"
       },
       "files": 4,
-      "bytes": 47164,
-      "sha256": "2f7c05fbe130678abb3480a3efbaed121b9c74a6095b08abf7d34f2bd89f93ef"
+      "bytes": 47253,
+      "sha256": "9f86b92d8eb93a9a44e75d5fad2ee199129d0ca5ff17ffc355363d631fbcba88"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -955,6 +955,7 @@
     "plugins/litclaude/lib/skill-plan-gate.mjs",
     "plugins/litclaude/lib/skill-plan.mjs",
     "plugins/litclaude/lib/skill-resource-integrity.mjs",
+    "plugins/litclaude/lib/spinner-verbs.mjs",
     "plugins/litclaude/lib/start-work-cli.mjs",
     "plugins/litclaude/lib/start-work-continuation.mjs",
     "plugins/litclaude/lib/start-work-lifecycle.mjs",

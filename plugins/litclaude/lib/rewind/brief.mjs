@@ -121,7 +121,7 @@ const WORDS = {
       "resume-frame": ({ skill, stage }) => `멈춘 ${skill}(${stage}) 이어가기`,
       "approve-boundary": ({ plan, action, root }) => `start-work(${plan})가 ${root} ${action} 권한을 기다림`,
       "continue-work": ({ plan }) => `${plan} 계속 진행`,
-      "start-plan": ({ plan }) => `${plan}을 start-work로 시작`,
+      "start-plan": ({ plan }) => `start-work로 "${plan}" 시작`,
       none: () => "기록된 다음 단계 없음",
     },
     suggest: {

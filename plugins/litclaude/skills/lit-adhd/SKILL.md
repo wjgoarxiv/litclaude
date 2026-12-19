@@ -158,8 +158,8 @@ accents appear only on a terminal, never with `NO_COLOR` or `TERM=dumb`, and nev
   that exist, no gauge), and the open plan changed last (○). The name is the plan's `# ` title without
   the scaffold's ` — Work Plan` and date prefix; with `--lang ko` a `Summary-ko: …` line in the plan's
   first 40 lines is used instead. Titles are never translated.
-- **② Running**: this session and its stage, other active sessions, the running run, the lanes, and a
-  start-work run cancelled as the last run to end (✕).
+- **② Running**: this session and its stage, other active sessions and herdr agents at work in this
+  folder (those ⑤ waits for), the running run, the lanes, and a start-work run cancelled as the last run to end (✕).
 - **③ Waiting on you**: commits not pushed in each worktree read and each `.worktrees/<dir>` the HANDOFF
   names (a question, never the action), sessions that asked something, parked steps, HANDOFF Next Steps
   items that start with "Ask", and the cancelled run as "start it again?".
@@ -168,7 +168,7 @@ accents appear only on a terminal, never with `NO_COLOR` or `TERM=dumb`, and nev
   table names (`row N`) is ticked; a measure that names no row makes the count unknown (`모름`), and no
   section prints `북극성 기록 없음`. The roadmap bar is the open plans' ticked rows. Open plans untouched
   for 3 days or more are listed at 100 columns. A plan whose first 40 lines hold `Status: dropped` (or
-  `abandoned`, `superseded`, `cancelled`) is not open work: it leaves the roadmap, the stale list and
+  `abandoned`, `superseded`, `cancelled`) is not open work: it supplies no north star and leaves the roadmap, the stale list and
   every board count, and the map lists it once as dropped.
 - **⑤ Next step**: the code's next step; else the first open HANDOFF Next Steps item (an item that ends
   in a colon carries its sub-items). A first item about the lane reports is skipped, and the map says

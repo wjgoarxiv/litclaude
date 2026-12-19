@@ -52,6 +52,7 @@ import {
   storedAttributionMode,
   writeAttributionMode,
 } from "../plugins/litclaude/lib/agent-file/attribution.mjs";
+import { applySpinnerVerbs, readSpinnerMode, removeSpinnerVerbs, SPINNER_MODES, writeSpinnerMode } from "../plugins/litclaude/lib/spinner-verbs.mjs";
 import { officialBuildLines } from "../plugins/litclaude/lib/official-build.mjs";
 import { extensionLeftovers, extensionsNoticeLines, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
 import { FAMILIES as EXTENSION_FAMILIES, askYesNo, extensionsDoctorLine, readExtensionsState, runExtensionsCli } from "./extensions.mjs";
@@ -118,6 +119,8 @@ Commands:
                 block in the global CLAUDE.md; your own text there is never touched.
                 \`config attribution <keep|off>\` keeps or hides Claude Code's
                 Co-Authored-By and pull request line (keep is the default).
+                \`config spinner <on|off>\` shows fire words (Igniting, Kindling, ...)
+                while Claude works (on is the default; your own list is never touched).
                 \`config receiptGate <off|shadow|enforce>\` sets what Stop does when
                 code changed after the last passing check (shadow warns, the default).
                 \`config verifyNudge <on|off>\` makes Stop ask once for a check after
@@ -1071,16 +1074,27 @@ const refreshAgentFile = () => {
   return writeAgentFile("install");
 };
 
-// Claude Code's own `attribution` setting: `off` hides it, `keep` puts back what LitClaude replaced.
-const setAttribution = (mode, home = claudeHome()) => {
+// Runs `change(settings, record)` on Claude Code's settings and LitClaude's own entry in them, and saves a difference.
+const changeSettings = (change, home = claudeHome()) => {
   const settings = readClaudeSettings(home);
   const before = JSON.stringify(settings);
   const record = { ...(settings[litClaudeSettingsKey] ?? {}) };
-  const result = mode === "off" ? applyAttribution(settings, record) : (restoreAttribution(settings, record), "restored");
+  const result = change(settings, record);
   if (Object.keys(record).length > 0) settings[litClaudeSettingsKey] = record;
   else delete settings[litClaudeSettingsKey];
   if (JSON.stringify(settings) !== before) writeClaudeSettings(settings, home);
   return result;
+};
+
+// Claude Code's own `attribution` setting: `off` hides it, `keep` puts back what LitClaude replaced.
+const setAttribution = (mode, home) => changeSettings((settings, record) => (mode === "off" ? applyAttribution(settings, record) : (restoreAttribution(settings, record), "restored")), home);
+
+// Claude Code's own `spinnerVerbs` setting, as the saved `spinner` choice says.
+const spinnerLine = (state) => `SPINNER: ${state === "user" ? "your own spinnerVerbs in settings.json were left as they are" : `${state} (fire words while Claude works; change: litclaude-ai config spinner <on|off>)`}`;
+const setSpinner = (home) => spinnerLine(changeSettings(readSpinnerMode(litHome()) === "off" ? removeSpinnerVerbs : applySpinnerVerbs, home));
+const spinnerState = (home = claudeHome()) => {
+  const settings = readClaudeSettings(home);
+  return applySpinnerVerbs(settings, { ...(settings[litClaudeSettingsKey] ?? {}) }) === "user" ? "user" : readSpinnerMode(litHome());
 };
 
 const ATTRIBUTION_QUESTION = "Keep Claude Code's Co-Authored-By line in commits and pull requests? [Y/n] ";
@@ -1263,6 +1277,7 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`${"mark".padEnd(7)} ${readMarkMode({ litHome: litHome() }).padEnd(7)} (${MARK_MODES.join(", ")})\n`);
     process.stdout.write(`agentFile ${readAgentFileMode({ litHome: litHome() }).padEnd(5)} (${AGENT_FILE_MODES.join(", ")})\n`);
     process.stdout.write(`attribution ${readAttributionMode({ litHome: litHome() }).padEnd(4)} (${ATTRIBUTION_MODES.join(", ")})\n`);
+    process.stdout.write(`${"spinner".padEnd(7)} ${readSpinnerMode(litHome()).padEnd(7)} (${SPINNER_MODES.join(", ")})\n`);
     process.stdout.write(`receiptGate ${readReceiptGateMode({ litHome: litHome() }).padEnd(7)} (${RECEIPT_GATE_MODES.join(", ")})\n`);
     process.stdout.write(`verifyNudge ${readVerifyNudgeMode({ litHome: litHome() }).padEnd(7)} (${VERIFY_NUDGE_MODES.join(", ")})\n`);
     process.stdout.write(`autonomy ${readAutonomyMode({ litHome: litHome() }).padEnd(10)} (${AUTONOMY_MODES.join(", ")})\n`);
@@ -1344,7 +1359,19 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`ATTRIBUTION: ${value}\n${block ? `${agentFileLine(block)}\n` : ""}`);
     return;
   }
-  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "receiptGate", "verifyNudge", "autonomy"].join(", ")}`, 64);
+  // `spinner` writes or removes Claude Code's own `spinnerVerbs` setting.
+  if (key === "spinner") {
+    const value = String(raw ?? "").trim().toLowerCase();
+    if (!SPINNER_MODES.includes(value) || rest.length > 2) fail(`spinner takes one of: ${SPINNER_MODES.join(", ")}`, 64);
+    try {
+      writeSpinnerMode(litHome(), value);
+    } catch (error) {
+      fail(error.message);
+    }
+    process.stdout.write(`${setSpinner(home)}\n`);
+    return;
+  }
+  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "spinner", "receiptGate", "verifyNudge", "autonomy"].join(", ")}`, 64);
   const value = String(raw ?? "").trim().toLowerCase();
   if (!MOD_CHOICES[key].includes(value) || rest.length > 2) fail(`${key} takes one of: ${MOD_CHOICES[key].join(", ")}`, 64);
   process.stdout.write(`MOD_OPTIONS: ${modOptionsLine(setModOption(key, value, home))}\n`);
@@ -1929,6 +1956,7 @@ const SUMMARY_NOTES = [
   [/^ICON_FONT_(?:INSTALLED|PRESENT): /u, "Icon font", "done"],
   [/^ICON_FONT_(?:CACHE|HINT): /u, "Icon font", "note"],
   [/^ATTRIBUTION: /u, "Co-Authored-By", "done"],
+  [/^SPINNER: /u, "Spinner words", "done"],
   [/^AGENT_FILE: (?=symlink|not-file|not-utf8)/u, "CLAUDE.md", "warn"],
   [/^AGENT_FILE: /u, "CLAUDE.md", "done"],
   [/^EXTENSIONS_FAILED: /u, "Skill pack", "warn"],
@@ -1942,7 +1970,7 @@ const SUMMARY_NOTES = [
 const writeInstallSummary = ({ home, hudAccent, hudManaged, permissionMode, localMarketplace, outputStyleChoice, preservedPath, ends }) => {
   const notes = installNotes.map((line) => {
     const [pattern, label, mark] = SUMMARY_NOTES.find(([candidate]) => candidate.test(line)) ?? [/^/u, "Note", "warn"];
-    return { mark: /left as it is|user-changed|your own attribution/u.test(line) && mark === "done" ? "note" : mark, label, value: line.replace(pattern, "").replaceAll(`${homedir()}${sep}`, `~${sep}`) };
+    return { mark: /left as (?:it is|they are)|user-changed|your own attribution/u.test(line) && mark === "done" ? "note" : mark, label, value: line.replace(pattern, "").replaceAll(`${homedir()}${sep}`, `~${sep}`) };
   });
   const answered = (label) => notes.some((note) => note.label === label);
   installUi.setAccent(hudAccent);
@@ -2040,6 +2068,7 @@ const install = async ({ dryRun, rest }) => {
     } else {
       process.stdout.write("Icon font: not requested (pass --icon-font)\n");
     }
+    process.stdout.write(`Spinner words: ${spinnerState(home) === "on" ? `would write fire words to spinnerVerbs in ${claudeSettingsPath(home)}` : "left as they are"}\n`);
     if (glyphs) process.stdout.write(`Would save the glyphs choice: ${glyphs} (${claudeSettingsPath(home)})\n`);
     process.stdout.write(!agentFile || readAgentFileMode({ litHome: litClaudeHome }) === "off"
       ? `Agent file: off (${agentFilePath(home)} left as it is)\n`
@@ -2179,6 +2208,7 @@ const install = async ({ dryRun, rest }) => {
         card.finish("Icon font files", ok ? "installed" : "not installed; the summary says why", ok);
       }
       await installAttribution({ assumeYes, tag: tag("attribution") });
+      say(setSpinner(home));
       await installAgentFile({ assumeYes, agentFile, tag: tag("agentFile") });
       await offerExtensionPack({ offer: packOffer, assumeYes, tag: tag("extensions") });
     } finally {
@@ -2201,6 +2231,7 @@ const install = async ({ dryRun, rest }) => {
   if (wantsIconFont) fontProblem = await runIconFontInstall();
   if (round) forgetNerdFont();
   await installAttribution({ assumeYes });
+  say(setSpinner(home));
   await installAgentFile({ assumeYes, agentFile });
   const leftovers = extensionLeftovers({
     claudeHome: home,
@@ -2323,6 +2354,7 @@ const doctor = async ({ dryRun }) => {
   const agentFileMode = readAgentFileMode({ litHome: litHome() });
   process.stdout.write(`AGENT_FILE: ${agentFileMode === "off" ? "off" : agentFileState({ path: agentFilePath(), version })} (${agentFilePath()}; change: litclaude-ai config agentFile <on|off>)\n`);
   process.stdout.write(`ATTRIBUTION: ${readAttributionMode({ litHome: litHome() })} (change: litclaude-ai config attribution <keep|off>)\n`);
+  process.stdout.write(`${spinnerLine(spinnerState())}\n`);
   process.stdout.write(`${extensionsDoctorLine(extensionsContext())}\n`);
   for (const line of officialBuildLines(packageJson)) process.stdout.write(`${line}\n`);
 
@@ -2452,6 +2484,7 @@ const uninstall = ({ dryRun }) => {
   removeEmptyDirectory(updateNotifierRoot);
   // Before LitClaude's settings record goes: it holds the attribution value to put back.
   setAttribution("keep");
+  changeSettings(removeSpinnerVerbs);
   unregisterClaudePlugin();
   unregisterMarketplace();
   uninstallHudStatusLine();

@@ -114,7 +114,7 @@ test("the README demo loops are animated WebP files that stay out of the package
 });
 
 
-// The LIT card in its four states, drawn by the card's own renderer; both READMEs show them.
+// The LIT card in its four states, drawn by the card's own renderer; both reference pages show them.
 const cardShots = {
   "idle.webp": "52d9cc243ab509260019e14ac77a6f582fa30409d489dd1c4eb290a03e036726",
   "working.webp": "6fd832470ae0e2029378d70e15ab25c7b0418486a6b7edd01bc3d54dd1ac407c",
@@ -128,7 +128,7 @@ const cardQuotes = {
   after: ["idle", "review-work", "done", "complete", "1w"],
 };
 
-test("both READMEs show the LIT card in its idle, working, threads and after states", () => {
+test("both reference pages show the LIT card in its idle, working, threads and after states", () => {
   const cardRoot = new URL("docs/assets/card/", root);
   assert.deepEqual(readdirSync(cardRoot).sort(), Object.keys(cardShots).sort());
   for (const [name, expected] of Object.entries(cardShots)) {
@@ -138,12 +138,12 @@ test("both READMEs show the LIT card in its idle, working, threads and after sta
     assert.ok(!bytes.includes(Buffer.from("ANIM")), `card/${name} is a still picture`);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), expected, `card/${name}`);
   }
-  for (const [readme, heading] of [["README.md", "## The LIT card"], ["README_ko-KR.md", "## LIT 카드"]]) {
+  for (const [readme, heading] of [["docs/reference.md", "## The LIT card"], ["docs/reference_ko-KR.md", "## LIT 카드"]]) {
     const content = read(readme);
     assert.equal(content.split("\n").filter((line) => line === heading).length, 1, `${readme} has one card section`);
     const start = content.indexOf(heading);
     const section = content.slice(start, content.indexOf("\n## ", start + 4));
-    const pictures = [...section.matchAll(/<img src="\.\/docs\/assets\/card\/([\w-]+)\.webp" width="960" alt="([^"]{60,})" \/>/gu)];
+    const pictures = [...section.matchAll(/<img src="\.\/assets\/card\/([\w-]+)\.webp" width="960" alt="([^"]{60,})" \/>/gu)];
     assert.deepEqual(pictures.map((m) => m[1]), ["idle", "working", "threads", "after"], `${readme} shows the four pictures in order`);
     for (const [, name, alt] of pictures) {
       for (const quote of cardQuotes[name]) {
@@ -152,7 +152,7 @@ test("both READMEs show the LIT card in its idle, working, threads and after sta
     }
     assert.ok(section.includes("2.1.287"), `${readme} names the Claude Code version the card needs`);
     assert.match(section, /`band`[\s\S]*`auto`[\s\S]*`off`/u, `${readme} names the band setting`);
-    assert.ok(section.includes("(./docs/hooks.md#the-lit-band-claude-code-mod)"), `${readme} links the card reference`);
+    assert.ok(section.includes("(./hooks.md#the-lit-band-claude-code-mod)"), `${readme} links the card reference`);
   }
   const files = JSON.parse(read("package.json")).files;
   assert.equal(files.some((entry) => /^docs\/assets\/card/u.test(entry)), false, "card pictures stay out of the npm tarball");
@@ -174,7 +174,7 @@ const handoffQuotes = {
   env: ["LITCLAUDE_AUTO_HANDOFF=1", "LITCLAUDE_AUTO_HANDOFF_PERCENT=65", "npx @litfamily/litclaude@latest doctor", "Auto-handoff: on at 65%"],
 };
 
-test("both READMEs show automatic handoff with the strings LitClaude really prints", () => {
+test("both reference pages show automatic handoff with the strings LitClaude really prints", () => {
   const source = read("plugins/litclaude/lib/auto-handoff.mjs");
   for (const line of ["`Automatic handoff is on at ${resolved.percent}%.`", '"Automatic handoff is off."', "`Auto-handoff: on at ${resolved.percent}%`"]) {
     assert.ok(source.includes(line), `auto-handoff.mjs still prints ${line}`);
@@ -190,12 +190,12 @@ test("both READMEs show automatic handoff with the strings LitClaude really prin
     assert.ok(!bytes.includes(Buffer.from("ANIM")), `handoff/${name} is a still picture`);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), expected, `handoff/${name}`);
   }
-  for (const [readme, heading, guide] of [["README.md", "## Automatic handoff", "(./docs/guide.md#automatic-handoff)"], ["README_ko-KR.md", "## 자동 핸드오프", "(./docs/guide_ko-KR.md#자동-핸드오프)"]]) {
+  for (const [readme, heading, guide] of [["docs/reference.md", "## Automatic handoff", "(./guide.md#automatic-handoff)"], ["docs/reference_ko-KR.md", "## 자동 핸드오프", "(./guide_ko-KR.md#자동-핸드오프)"]]) {
     const content = read(readme);
     assert.equal(content.split("\n").filter((line) => line === heading).length, 1, `${readme} has one automatic handoff section`);
     const start = content.indexOf(heading);
     const section = content.slice(start, content.indexOf("\n## ", start + 4));
-    const pictures = [...section.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/docs\/assets\/handoff\/(\w+)-dark\.webp" \/><img src="\.\/docs\/assets\/handoff\/(\w+)-light\.webp" width="686" alt="([^"]{60,})" \/><\/picture>/gu)];
+    const pictures = [...section.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/assets\/handoff\/(\w+)-dark\.webp" \/><img src="\.\/assets\/handoff\/(\w+)-light\.webp" width="686" alt="([^"]{60,})" \/><\/picture>/gu)];
     assert.deepEqual(pictures.map((m) => m[1]), ["settings", "compact", "env"], `${readme} shows the three previews in order`);
     for (const [, dark, light, alt] of pictures) {
       assert.equal(dark, light, `${readme}: ${dark} pairs its dark and light files`);

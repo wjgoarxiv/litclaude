@@ -235,9 +235,15 @@ export const buildJourney = (data, { folder = "unknown", now = Date.parse(data.g
   // What runs now.
   const self = (data.sessions ?? []).find((session) => session.self) ?? null;
   const frame = (data.workflows ?? []).filter((item) => item.self).at(-1) ?? null;
+  // The herdr agents the wait step counts, less those already listed as a session here.
+  const listed = new Set((data.sessions ?? []).filter((session) => ["active", "waiting-on-user"].includes(session.status)).map((session) => session.id8));
+  const agents = (data.herdr?.agents ?? []).filter((agent) => !agent.self && ["working", "blocked"].includes(agent.status) && !listed.has(agent.id8));
   const running = {
     self: self ? { title: flat(self.title ?? "unknown"), skill: frame?.skill ?? null, stage: frame && frame.stage !== "unknown" ? frame.stage : null } : null,
-    sessions: (data.sessions ?? []).filter((session) => !session.self && session.status === "active").slice(0, 3).map((session) => flat(session.title ?? "unknown")),
+    sessions: [
+      ...(data.sessions ?? []).filter((session) => !session.self && session.status === "active").map((session) => flat(session.title ?? "unknown")),
+      ...agents.map((agent) => flat([agent.agent, agent.title].filter(Boolean).join(" · "))),
+    ].slice(0, 3),
     runs: now_.filter((station) => station.kind === "run").map(({ plan, title, summaryKo, done, total }) => ({ plan, title, summaryKo, done, total })),
     lanes: lanes.length ? { total: lanes.length, reports, unknown: lanes.filter((lane) => lane.report === null).length, names: lanes.map((lane) => lane.work || lane.id) } : null,
     cancelled: restartable,
@@ -391,7 +397,7 @@ const WORDS = {
       "resume-frame": ({ skill, stage }) => `멈춘 ${skill}(${stage}) 이어가기`,
       "approve-boundary": ({ title }) => `${title}의 멈춘 단계 승인 또는 거절`,
       "continue-work": ({ title }) => `${title} 계속 실행`,
-      "start-plan": ({ title }) => `${title}을 start-work로 시작`,
+      "start-plan": ({ title }) => `start-work로 "${title}" 시작`,
     },
     unread: (list) => `못 읽음: ${list}`,
     allRead: "모든 기록 읽음",

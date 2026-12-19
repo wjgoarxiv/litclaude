@@ -569,12 +569,12 @@ export const collectRewind = ({
   const orderedPlans = (plans ?? []).filter((plan) => !plan.complete && !plan.dropped && recent(plan)).sort((a, b) => Number(b.local) - Number(a.local) || (b.changedMs ?? 0) - (a.changedMs ?? 0));
   const shownPlans = orderedPlans.slice(0, PLAN_LIMIT);
   const localGoals = (litgoal ?? []).filter((goal) => goal.local);
-  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.map((goal) => goal.progress)];
+  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.filter((goal) => goal.status !== "complete").map((goal) => goal.progress)];
   // The north star: the plan a HANDOFF `north-star:` line names, else the newest plan with a
-  // north-star section. Only this folder's plans count.
+  // north-star section. Only this folder's plans count, and a dropped or superseded one sets no star.
   const handoffText = readSmallFile(join(start, "HANDOFF.md"), budget);
   const handoffJourney = handoffText === null ? null : parseHandoffJourney(handoffText);
-  const starPlans = (plans ?? []).filter((plan) => plan.local && plan.northStar);
+  const starPlans = (plans ?? []).filter((plan) => plan.local && !plan.dropped && plan.northStar);
   const pointed = handoffJourney?.northStarPointer ? starPlans.find((plan) => plan.plan === handoffJourney.northStarPointer) : null;
   const starPlan = pointed ?? [...starPlans].sort((a, b) => (b.changedMs ?? 0) - (a.changedMs ?? 0))[0] ?? null;
   const northStar = starPlan ? { plan: starPlan.plan, title: starPlan.title, ...starPlan.northStar } : null;
@@ -642,7 +642,9 @@ export const collectRewind = ({
     delete work.sessionId;
   }
   data.board = buildBoard(data);
-  data.journey = buildJourney(data, {
+  // A herdr nobody runs is not a source that failed to read.
+  const sources = Object.fromEntries(Object.entries(data.sources).filter(([name]) => name !== "herdr" || env.HERDR_ENV === "1"));
+  data.journey = buildJourney({ ...data, sources }, {
     folder: redact(basename(start)),
     now,
     sinceMs,

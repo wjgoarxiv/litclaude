@@ -45,9 +45,9 @@ One row per skill: what it looks like, the route that starts it, and what you ge
 <td>Sets and keeps the finish line: one objective with checkable criteria, kept on disk. <code>lit-loop</code> and <code>start-work</code> run toward it.</td>
 </tr>
 <tr>
-<td><img src="./assets/skills/lit-adhd.webp" width="240" alt="A six-line card in Korean (--en for English): what changed since you last looked and the one thing to do now. lit adhd detail opens the full board; lit adhd recap is the session recap that lit-recap used to give." /></td>
+<td><img src="./assets/skills/lit-adhd.webp" width="240" alt="A six-line card in Korean (--en for English): what changed since you last looked and the one thing to do now. lit adhd detail opens the full board; lit adhd recap draws a map of what you finished, what waits and the next step." /></td>
 <td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>lit-rewind</code></sub></td>
-<td>A six-line card in Korean (<code>--en</code> for English): what changed since you last looked and the one thing to do now. <code>lit adhd detail</code> opens the full board; <code>lit adhd recap</code> is the session recap that lit-recap used to give.</td>
+<td>A six-line card in Korean (<code>--en</code> for English): what changed since you last looked and the one thing to do now. <code>lit adhd detail</code> opens the full board; <code>lit adhd recap</code> draws a map of what you finished, what waits and the next step.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-handoff.webp" width="240" alt="Type handoff to get a continuation file the next session can read and resume from." /></td>

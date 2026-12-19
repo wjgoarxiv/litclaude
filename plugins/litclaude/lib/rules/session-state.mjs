@@ -55,7 +55,11 @@ const safeStateDirectory = (projectRoot, { create }) => {
       stats = lstatSync(current);
     } catch (error) {
       if (error?.code !== "ENOENT" || !create) throw error;
-      mkdirSync(current, { mode: 0o700 });
+      try {
+        mkdirSync(current, { mode: 0o700 });
+      } catch (mkdirError) {
+        if (mkdirError?.code !== "EEXIST") throw mkdirError;
+      }
       stats = lstatSync(current);
     }
     if (stats.isSymbolicLink() || !stats.isDirectory()) throw new Error("unsafe state directory");

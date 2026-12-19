@@ -1,14 +1,14 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다." /></picture></p>
 
 <h1 align="center">LitClaude</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 <p align="center">LitClaude는 Claude Code에 붙이는 추가 기능입니다. Claude가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이어서 시작할 수 있도록 기록을 남기게 합니다.</p>
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/assets/readme/badge-version.svg" alt="1.1.3" />
-  <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
+  <img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/readme/badge-version.svg" alt="1.1.4" />
+  <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 </p>
 <p align="center">
-  <a href="https://github.com/wjgoarxiv/litclaude/blob/main/README_ko-KR.md">전체 안내와 스킬 갤러리는 GitHub에서</a> · <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/README.md">English</a>
+  <a href="https://github.com/wjgoarxiv/litclaude/blob/main/README_ko-KR.md">전체 안내와 스킬 갤러리는 GitHub에서</a> · <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/README.md">English</a>
 </p>
 
 Claude에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보니 테스트는 한 번도 돌지 않았습니다. 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다.
@@ -51,7 +51,7 @@ npx @litfamily/litclaude@latest install
 등록하고 LitClaude 상태 줄을 붙인 뒤, 짧은 질문을 최대 여섯 개까지 카드로 묻습니다(상태 줄 색상, 출력
 스타일, 아이콘 글꼴, Co-Authored-By 줄, `CLAUDE.md` 구역, 스킬 팩). Enter는 표시된 기본값을 고르고, 스킬 팩의 기본값은 아니요입니다. 새로
 설치하면 권한 규칙을 더하지 않는 `safe` 권한 모드로 시작하고 나머지 Claude 설정은 그대로 둡니다.
-영상 스킬에 필요한 렌더링 엔진과 글꼴도 미리 받아 둡니다. 설치가 끝나면 플러그인이 로드되도록
+Claude가 일하는 동안 Claude Code 진행 표시에는 `🔥 Kindling…` 같은 불 단어가 나오고, `config spinner off`로 원래 단어로 돌아갑니다. 설치가 끝나면 플러그인이 로드되도록
 Claude Code를 다시 시작하세요.
 
 질문 없이 기본값으로 가고 싶다면 `install` 뒤에 `--yes`를 붙이고, 바뀔 내용을 먼저 보고 싶다면
@@ -82,6 +82,7 @@ Claude Code를 다시 시작하세요.
 | `lit hijack <자료> into <스킬>` | 남이 공개한 기법을 내 스킬로 옮기고 증명한 결과 |
 | `lit ultra-brainstorm <주제>` | 아이디어 에이전트 30~300개가 낸 것 중 점수 매긴 상위 10개 |
 | `lit team <목표>` | 이 세션이 팀을 굴리고 결과를 알려 줌 |
+| `lit adhd recap` | 끝낸 일, 돌아가는 일, 나를 기다리는 일, 다음 한 걸음을 그린 지도 |
 | `lit adhd`(또는 `lit rewind`), 이어서 `go` | 지금 할 한 가지를 담은 여섯 줄 카드, 그리고 그 일 |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | 수식이 살아 있는 Excel 통합 문서(`sheets` 확장) |
 | `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | 긴 작업이 모아 둔 받은편지함에 대한 답 |
@@ -118,7 +119,7 @@ npx @litfamily/litclaude@latest uninstall
 ## 더 보기
 
 - [전체 안내와 스킬 갤러리 (GitHub)](https://github.com/wjgoarxiv/litclaude/blob/main/README_ko-KR.md)
-- [개인정보와 네트워크 동작](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/privacy.md)
-- [이전과 소유권 충돌](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/docs/migration.md)
-- [변경 이력](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/CHANGELOG.md)
-- [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.3/LICENSE)
+- [개인정보와 네트워크 동작](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/privacy.md)
+- [이전과 소유권 충돌](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/migration.md)
+- [변경 이력](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/CHANGELOG.md)
+- [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/LICENSE)

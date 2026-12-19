@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.4 - 2026-12-19
+
+- Claude Code's spinner burns while Claude works: install and update fill its `spinnerVerbs` setting with 32 fire words (`🔥 Igniting`, `🔥 Kindling`, `🔥 Fanning the flames`, …). A list you set yourself is never changed, `litclaude-ai config spinner off` brings Claude Code's own words back, and uninstall takes the list out. A plugin added through the marketplace has no installer, so it does not get them.
+- `lit adhd recap` no longer takes its north star from a plan with a `Status: dropped` (or superseded, abandoned, cancelled) line, and a finished litgoal no longer counts as an open roadmap row.
+- "Running now" names the herdr agents at work in the project, so "another session is working" in the next step always has a name. A herdr that is not in use is no longer listed as unread, and the Korean next step reads right after any plan title.
+- The README is short: install, first use, what you see and the extensions. Everything else moved to the new [reference](./docs/reference.md), in English and Korean.
+- Two Claude Code sessions that start at the same moment in a new project no longer trip over the rules folder that both create.
+
 ## 1.1.3 - 2026-12-19
 
 - `lit adhd recap` (and `lit recap`) now draws a journey map: the plans finished in the window as stations on one route in date order (◐ when only `IMPOSSIBLE:` rows are left), what runs now, what waits on you (unpushed commits of the worktrees HANDOFF names, parked steps, HANDOFF "Ask" steps, a cancelled run), how many north-star bars have a ticked measuring row, and one next step. It fits 100 columns and turns vertical below that; colour only on a terminal without `NO_COLOR`. `--json` carries it under `journey`, and `lit adhd recap <session>` still draws that session's card.
