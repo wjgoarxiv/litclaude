@@ -162,7 +162,18 @@ const withoutHostNotifications = (text) => HOST_NOTIFICATION_OPENING.test(text) 
   .replace(/<task-notification>[\s\S]*?<\/task-notification>/gu, " ")
   .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/gu, " ")
   .replace(/<cross-session-message(?:\s[^>]*)?>[\s\S]*?<\/cross-session-message>/gu, " "));
-const rawTriggerText = (text) => withoutCode(withoutHostNotifications(text)).toLowerCase();
+// A line that reports a `lit` prompt instead of typing one is not a request (9.192, observed 2026-12-18: test
+// results such as `lit brainstorm names for a cafe -> [Image #7]` routed the whole message to lit-brainstorm).
+// Such a line starts with `lit` after a quote mark (`>`), after a list marker, or carries a result arrow. The
+// first line of the message is the user's own request unless it is quoted; `lit` mid-sentence still routes.
+const quotedLitLine = /^[ \t]*(?:>[ \t]*)+lit(?:work)?\b/u;
+const reportedLitLine = /^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+lit(?:work)?\b|^[ \t]*lit(?:work)?[ \t].*?(?:->|→|=>|⇒)/u;
+const withoutReportedLitLines = (text) => {
+  const lines = text.split(/\r\n|[\n\r]/u);
+  const first = lines.findIndex((line) => line.trim());
+  return lines.map((line, index) => (quotedLitLine.test(line) || (index > first && reportedLitLine.test(line)) ? "" : line)).join("\n");
+};
+const rawTriggerText = (text) => withoutReportedLitLines(withoutCode(withoutHostNotifications(text)).toLowerCase());
 const normalizedTriggerText = (text) => rawTriggerText(text).replace(/[_-]+/gu, " ");
 
 const isPlainWordBoundary = (value) => value === undefined || !plainWordBoundary.test(value);

@@ -127,12 +127,14 @@ export const requestGoalClear = (cwd, why) => {
       // No session folders yet.
     }
   }
-  // A goal armed or asked but not yet set dies with the cancel too, so the mod never sets it later.
+  // A goal armed or asked but not yet set dies with the cancel too, so the mod never sets it later. A
+  // question whose start was refused (another run was open) stays: that cancel is what lets it start.
   let dropped = false;
   for (const dir of dirs) {
     for (const name of ["intent.json", "consent.json"]) {
       try {
-        if (readJson(join(dir, name))) { rmSync(join(dir, name), { force: true }); dropped = true; }
+        const record = readJson(join(dir, name));
+        if (record && !(name === "consent.json" && record.refused === true)) { rmSync(join(dir, name), { force: true }); dropped = true; }
       } catch {
         // Nothing to drop.
       }

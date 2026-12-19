@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.3 - 2026-12-19
+
+- `lit adhd recap` (and `lit recap`) now draws a journey map: the plans finished in the window as stations on one route in date order (◐ when only `IMPOSSIBLE:` rows are left), what runs now, what waits on you (unpushed commits of the worktrees HANDOFF names, parked steps, HANDOFF "Ask" steps, a cancelled run), how many north-star bars have a ticked measuring row, and one next step. It fits 100 columns and turns vertical below that; colour only on a terminal without `NO_COLOR`. `--json` carries it under `journey`, and `lit adhd recap <session>` still draws that session's card.
+- A plan's `Summary-ko: …` line names it in the Korean recap, and a HANDOFF line `north-star: plans/<file>.md` picks the north-star plan.
+- In a terminal the recap wears the LIT look: the `🔥 LIT` pill, section frames and a route in the Tokyo Night colours, gradient gauges, bold counts, orange waits and red cancels; truecolor when the terminal says so, 256 colours otherwise, plain with `NO_COLOR`. `--glyphs ascii`, or a locale that is not UTF-8, draws it in ASCII. In chat it runs as `--format md`: the same sections as markdown with tables, emoji states and bars.
+- A plan with a `Status: dropped` (or `abandoned`, `superseded`, `cancelled`) line no longer counts as open work in lit-adhd.
+- lit-adhd counts emoji such as ⏳ and ✅ as two columns, as terminals draw them.
+- A plan row that shows `<version>` inside inline code no longer makes lit-adhd skip the plan as an unfilled scaffold.
+- A `lit <word>` line quoted with `>`, written as a list item, or followed by a result arrow (`lit plan a weekend trip -> [Image]`) no longer routes the message, unless it is the message's first line. `lit` at the start of a message and mid-sentence routes as before, in Claude Code and in the app edition's Cowork hook.
+- A reply that starts with `WAITING-ON-USER:` while a plan row is `BLOCKED:` or a step is parked ends the start-work continuation at that stop; rows nobody marked are listed in the wrap-up instead of being named as the next task again.
+- A `yes` or `yes goal` refused because another start-work run was open keeps the approval question armed through the `lit cancel` that ends that run, so the same answer starts the plan afterwards without running goal-propose again.
+
 ## 1.1.2 - 2026-12-19
 
 - LitClaude for the Claude app and Duet. `npm run build:app-edition` writes `plugins/litclaude-app`, a hook-free copy of the skills that work in a chat. Upload its zip in Customize > Plugins; `lit` anywhere in a message starts the reply with the LIT banner. Skill descriptions there carry no angle brackets, because the app refuses an upload whose description holds an XML tag.

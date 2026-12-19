@@ -55,6 +55,8 @@ export const aggregateProgress = (items) => {
 const charWidth = (codePoint) => {
   if (codePoint === 0 || codePoint < 32 || (codePoint >= 0x7f && codePoint < 0xa0)) return 0;
   if (/\p{Mn}|\p{Me}|\p{Cf}/u.test(String.fromCodePoint(codePoint)) || (codePoint >= 0x1160 && codePoint <= 0x11ff)) return 0;
+  // Emoji drawn as emoji by default (⏳, ✅, ⭐) are East Asian wide.
+  if (/\p{Emoji_Presentation}/u.test(String.fromCodePoint(codePoint))) return 2;
   if (
     (codePoint >= 0x1100 && codePoint <= 0x115f)
     || (codePoint >= 0x2e80 && codePoint <= 0xa4cf)

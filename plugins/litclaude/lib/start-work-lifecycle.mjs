@@ -4361,6 +4361,10 @@ export const handleStartWorkStop = (root, input) => {
       if (streak >= STOP_BLOCK_BUDGET) budgetOut = true;
       else continuation.block_streak = streak + 1;
     }
+    // A reply that starts with WAITING-ON-USER: while a row is BLOCKED or a step is parked is the answer the
+    // continuation asks for, so it is not asked again; rows nobody marked show up in the wrap-up (9.191).
+    const waitingReply = typeof input.last_assistant_message === "string" && /^\s*WAITING-ON-USER:/u.test(input.last_assistant_message);
+    if (decision === "continue" && progress.next_task && waitingReply && (progress.blocked_tasks.length || parked.length)) budgetOut = true;
     if (budgetOut) decision = "wrap-up";
     // Zero-touch has nothing to ask: a wrap-up or an impossible stop ends the run with one report.
     if (decision !== "continue" && zeroTouch(work)) {

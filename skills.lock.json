@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 29547,
-        "sha256": "a66c5972e9270b03aafd023a907f8040f0a454e385c419f9ee60ea41297af7c4"
+        "bytes": 33918,
+        "sha256": "49b238241ddfce050a694f0bd285bbb464e5d6e10e01e4ed882c76ed97ae3ead"
       },
       "files": 4,
-      "bytes": 42793,
-      "sha256": "33511cffda410880082d22fe566fec13dbd2b3e1117ea11b522475c655c12c6e"
+      "bytes": 47164,
+      "sha256": "2f7c05fbe130678abb3480a3efbaed121b9c74a6095b08abf7d34f2bd89f93ef"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -925,6 +925,7 @@
     "plugins/litclaude/lib/rewind/brief.mjs",
     "plugins/litclaude/lib/rewind/collect.mjs",
     "plugins/litclaude/lib/rewind/gauge.mjs",
+    "plugins/litclaude/lib/rewind/journey.mjs",
     "plugins/litclaude/lib/rewind/next-step.mjs",
     "plugins/litclaude/lib/rewind/redact.mjs",
     "plugins/litclaude/lib/rewind/suggest.mjs",

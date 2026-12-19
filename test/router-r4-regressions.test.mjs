@@ -127,6 +127,30 @@ describe("R4 router regressions", () => {
     assert.match(route("lit build the pricing page"), /frontend-ui-ux/u, "with lit, a build request still routes");
   });
 
+  // 9.192: a message that reported app test results, one `lit <word> -> [Image]` line per test, went to
+  // lit-brainstorm, though the user's own request was the last line.
+  const REPORT = "# LITCLAUDE on Claude app \n\nlit plan a weekend trip -> [Image #6]\nlit brainstorm names for a cafe -> [Image #7]\nlit goal: finish my reading list -> [Image #8]\n\n---\n\nJudge whether the app is normally working now.";
+
+  it("9.192: lit words in quoted or listed test lines do not route the prompt", () => {
+    for (const prompt of [
+      REPORT,
+      "Results:\n- lit plan a weekend trip: PASS\n- lit brainstorm names for a cafe: FAIL\nWhy did the second one fail?",
+      "Results:\n1. lit plan a weekend trip\n2. lit review this paragraph\nBoth looked fine.",
+      "> lit brainstorm names for a cafe\nIs this reply any good?",
+    ]) {
+      assert.equal(findWorkflowTrigger(prompt), undefined, prompt);
+      assert.doesNotMatch(route(prompt), /LIT IGNITED/u, prompt);
+    }
+  });
+
+  it("9.192: lit at the start of the request, mid-sentence or on a later plain line still routes", () => {
+    assert.equal(findWorkflowTrigger("lit plan a weekend trip -> [Image #6]")?.skillId, "lit-plan", "the first line is the request");
+    assert.equal(findWorkflowTrigger("lit plan the move\n- pack the books\n- book the van")?.skillId, "lit-plan");
+    assert.equal(findWorkflowTrigger("please lit plan x")?.skillId, "lit-plan");
+    assert.equal(findWorkflowTrigger("Context: the app shipped.\n\nlit brainstorm names for a cafe")?.skillId, "lit-brainstorm");
+    assert.match(route("lit brainstorm names for a cafe"), /LIT IGNITED · lit-brainstorm/u);
+  });
+
   it("R6: a stub reached from wording alone tells the model to do the task when the guess is wrong", () => {
     const context = route("design a new settings page UI");
     assert.match(context, /matched from the wording alone/u);

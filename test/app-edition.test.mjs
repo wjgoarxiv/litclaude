@@ -300,6 +300,10 @@ describe("LitClaude App edition", () => {
     const fallback = runHook("route.mjs", JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "please lit plan x" }), home);
     assert.equal(fallback.status, 0, fallback.stderr);
     assert.match(contextOf(fallback.stdout), /litclaude-app:lit-plan\b/u);
+    // 9.192: test-result lines that quote lit words are not a request; the shared matcher drops them here too.
+    const report = runHook("route.mjs", JSON.stringify({ prompt: "# Results\n\nlit plan a weekend trip -> [Image #6]\nlit brainstorm names for a cafe -> [Image #7]\n\nJudge whether the app works." }), home);
+    assert.equal(report.status, 0, report.stderr);
+    assert.equal(report.stdout, "");
     for (const input of ["", "not json", "{\"prompt\": 42}", JSON.stringify({ prompt: "plain question without the word" })]) {
       const run = runHook("route.mjs", input, home);
       assert.equal(run.status, 0, input);

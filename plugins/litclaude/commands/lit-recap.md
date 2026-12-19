@@ -16,7 +16,7 @@ Reader mode is the default conversational projection: return the result, materia
 risk, required action, and explicitly requested detail. Keep detailed DoneClaims,
 evidence, ledgers, and handoffs internal; material failure, risk, or uncertainty
 always remains visible. Technical and audit detail is included only when the
-current authoritative request asks for it. The recap's drawn cards are the requested
+current authoritative request asks for it. The recap's drawn map is the requested
 content, not an invitation to append unrelated operational metadata.
 
 lit-recap moved into lit-adhd. This command stays as an alias: use `Skill(lit-adhd)`
@@ -25,14 +25,16 @@ in its recap view and start the reply with the one line
 
 Procedure:
 
-- Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" rewind --recap [<session>] --lang <ko|en>`
+- Run `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" rewind --recap [<session>] --lang <ko|en> --format md`
   once, `ko` for a Korean prompt or with no language cue, `en` with `--en`
   (`${CLAUDE_PLUGIN_ROOT}` is the plugin folder; the Bash tool leaves it unset,
   so write its absolute path; a bare `litclaude-ai` on PATH can be an older
   global copy, so it is not used here; or `node <skill-root>/scripts/rewind.mjs`
   with the same flags when the bin rejects a flag). Pass a session id only when the user gave one.
-- Print the recap it draws, exactly as drawn: per-session cards with what each
-  session was asked, what it did, what waits on the user and what is next.
+- Print the markdown it draws as the reply, exactly as drawn: the journey map
+  (finished plans on a route, what runs now, what waits on the user, the distance
+  to the north star, one next step), or with a session id that session's card.
+  Translate nothing and leave an unknown unknown.
 - The recap is read-only: no ledger writes, no litgoal or start-work calls, no
   file edits. If the collector fails, reply `BLOCKED:` with its reason and stop.
 

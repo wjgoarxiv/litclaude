@@ -151,6 +151,24 @@ describe("the two answers", () => {
     assert.equal(existsSync(intentPath(cwd)), false);
   });
 
+  // Backlog 9.191 (a): the refusal tells the user to type `lit cancel`, and that cancel used to drop the
+  // question too, so the next `yes goal` did nothing until goal-propose ran again.
+  it("a start refused by another open run keeps the question armed through `lit cancel`", () => {
+    const cwd = project("refused-then-cancel");
+    writeFileSync(join(cwd, "plans", "a.md"), PLAN);
+    proposeGoal({ cwd, planArg: "plans/a.md", sessionId: "s-goal" });
+    assert.match(hook(cwd, "yes"), started);
+    const { consent } = proposeGoal({ cwd, planArg: "plans/p.md", sessionId: "s-goal" });
+    const refused = hook(cwd, "yes goal");
+    assert.doesNotMatch(refused, started);
+    assert.match(refused, /is already running here/u);
+    assert.match(hook(cwd, "lit cancel"), /cancelled start-work/u);
+    const again = hook(cwd, "yes goal");
+    assert.match(again, started);
+    assert.ok(again.includes(GOAL_STATUS.armed(consent.goal_option.id)), again);
+    assert.equal(JSON.parse(readFileSync(intentPath(cwd), "utf8")).plan, "plans/p.md");
+  });
+
   it("relayed text and a payload of another event do not answer the question", () => {
     const cwd = project("relayed");
     proposeGoal({ cwd, planArg: "plans/p.md" });

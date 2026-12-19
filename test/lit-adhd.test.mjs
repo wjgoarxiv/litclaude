@@ -65,7 +65,7 @@ describe("lit-adhd language (Korean by default, --en for English)", () => {
       ["lit adhd --en", "--verdict --lang en"],
       ["lit adhd in English", "--verdict --lang en"],
       ["lit adhd detail", "--brief --detail --lang ko"],
-      ["lit adhd recap --en", "--recap --lang en"],
+      ["lit adhd recap --en", "--recap --lang en --format md"],
     ]) {
       const context = runHook(prompt, cwd).hookSpecificOutput.additionalContext;
       assert.ok(context.includes(`rewind.mjs" ${flags}\``), `${prompt} -> ${flags}`);

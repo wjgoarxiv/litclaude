@@ -419,6 +419,30 @@ describe("zero-touch: snapshot and restore", () => {
   }));
 });
 
+// Backlog 9.191 (c): the rows were BLOCKED and the reply said WAITING-ON-USER:, but a success-criteria row nobody
+// marks kept the Stop continuation naming a next task, turn after turn.
+describe("a WAITING-ON-USER: reply while something waits on the user", () => {
+  const ROWS = ["- [x] 1. First", "- [ ] 2. Second\n  Committed 4e2775b. BLOCKED: the guard holds the test run.", "\n## Success criteria\n", "- [ ] C001 | channel: tmux | scenario: the suite passes"];
+  const stop = (root, message) => handleStartWorkStop(root, { session_id: "owner", prompt_id: `s-${message.length}`, stop_hook_active: false, last_assistant_message: message }).output;
+
+  it("ends the continuation", withProject((root) => {
+    init(root, "ask");
+    const output = stop(root, "WAITING-ON-USER: row 2 waits on the test run.");
+    assert.equal(output.decision, undefined, JSON.stringify(output));
+    assert.equal(output.stop_decision, "wrap-up");
+  }, ROWS));
+
+  it("any other reply still gets the next task", withProject((root) => {
+    init(root, "ask");
+    assert.equal(stop(root, "Row 2 is blocked.").decision, "block");
+  }, ROWS));
+
+  it("with nothing blocked or parked, the next task still comes", withProject((root) => {
+    init(root, "ask");
+    assert.equal(stop(root, "WAITING-ON-USER: done for now.").decision, "block");
+  }, ["- [ ] 1. First", "- [ ] 2. Second"]));
+});
+
 describe("zero-touch: the answer-free end", () => {
   const BLOCKED_ROWS = ["- [x] 1. First", "- [ ] 2. Second\n  BLOCKED: needs the release token"];
 
