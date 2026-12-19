@@ -347,8 +347,8 @@ Claude 설정을 건드리게 두기 전에, 설치 프로그램이 어디에 �
 ### Claude 앱이나 Duet에서
 
 Claude 앱(데스크톱과 웹)과 Duet에는 hook, 상태 줄, 명령줄이 없습니다. 그래서 따로 만든 `litclaude-app`을 씁니다.
-같은 스킬을 채팅에서 돌아가는 부분만 남겨 묶은 판입니다. [app-v1.1.1 릴리스](https://github.com/wjgoarxiv/litclaude/releases/tag/app-v1.1.1)에서
-[litclaude-app-1.1.1.zip](https://github.com/wjgoarxiv/litclaude/releases/download/app-v1.1.1/litclaude-app-1.1.1.zip)을 받은 뒤 Customize > Plugins > Upload plugin에서 고르면 됩니다. 올리고 나면 Duet 목록에도 나타납니다.
+같은 스킬을 채팅에서 돌아가는 부분만 남겨 묶은 판입니다. 가장 최근 [앱 릴리스](https://github.com/wjgoarxiv/litclaude/releases?q=app-v&expanded=true)에서
+`litclaude-app` zip을 받은 뒤 Customize > Plugins > Upload plugin에서 고르면 됩니다. 올리고 나면 Duet 목록에도 나타납니다.
 
 메시지 어디에든 `lit`을 넣으면 답이 LIT 배너로 시작하고, Claude가 일을 한 뒤 결과를 확인합니다.
 오래 혼자 도는 작업(start-work, litgoal, lit-team)은 Claude Code에서만 됩니다.
