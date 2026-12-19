@@ -1670,7 +1670,7 @@ describe("design-production routes", () => {
       assert.equal(result.status, 0, result.stderr);
       const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
       assert.match(context, /Skill\(readme-studio\)/u);
-      assert.match(context, /video-covers@wjgoarxiv-skills/u, "the stub route carries the install line");
+      assert.match(context, /npx @litfamily\/litclaude extensions install video-covers --yes/u, "the stub route carries the y/N install offer");
       assert.match(context, /same-name pointer stub/u);
     }
     for (const prompt of ["Explain the readme-studio identifier", "`readme-studio`", "readme-studioish create this", "Please quote readme-studio, do not run it"]) {

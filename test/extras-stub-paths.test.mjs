@@ -49,7 +49,7 @@ test("each extras stub checks for a same-name skill of the user's own before the
     assert.ok(moved.includes(`would load beside \`${family}:${id}\` and compete with it`), `${id} says why`);
     const procedure = text.slice(text.indexOf("## Procedure\n"), text.indexOf("## Outputs\n"));
     assert.ok(procedure.includes(`check, reading only, whether \`~/.claude/skills/${id}\` or \`.claude/skills/${id}\` exists`), `${id} procedure checks`);
-    assert.ok(procedure.includes("Never move it yourself."), `${id} never moves it`);
+    assert.ok(procedure.includes("Move it only as the first step of an install the user said yes to."), `${id} moves it only on a yes`);
   }
 });
 
@@ -63,11 +63,11 @@ test("each extras stub gives the update lines and says what the host really refr
   }
 });
 
-test("each prompt-hook stub reply names a same-name personal skill and never moves it", () => {
+test("each prompt-hook stub reply names a same-name personal skill and moves it only on a yes", () => {
   const hook = readFileSync(new URL("../plugins/litclaude/bin/litclaude-hook.js", import.meta.url), "utf8");
   for (const [id, family] of Object.entries(stubs)) {
     const contract = hook.split("\n").find((line) => line.startsWith(`  "${id}": "Mode contract:`)) ?? "";
-    assert.ok(contract.includes(`If ~/.claude/skills/${id} or .claude/skills/${id} exists, name it and say it competes with ${family}:${id} and should be moved out of the skills folder first (the stub has the line); never move it yourself.`), `${id} hook contract`);
+    assert.ok(contract.includes(`If ~/.claude/skills/${id} or .claude/skills/${id} exists, name it and say it competes with ${family}:${id} and should be moved out of the skills folder first (the stub has the line); move it aside only on the user's yes to the install.`), `${id} hook contract`);
   }
 });
 
@@ -75,7 +75,7 @@ test("each extras stub names the extensions verbs after the update lines, keepin
   for (const [id, family] of Object.entries(stubs)) {
     const text = readFileSync(new URL(`../plugins/litclaude/skills/${id}/SKILL.md`, import.meta.url), "utf8");
     const moved = text.slice(text.indexOf("## What moved"));
-    const verbs = `In your own terminal, \`npx @litfamily/litclaude extensions install ${family}\` runs these lines for you: it prints\nthe plan, stops at a same-name skill of your own, and runs it with \`--yes\`. \`update\`, \`remove\` and \`check\` work alike.`;
+    const verbs = `In your own terminal, \`npx @litfamily/litclaude extensions install ${family}\` runs these lines for you: it prints\nthe plan and asks \`Install now? [y/N]\`, stops at a same-name skill of your own, and \`--yes\` skips the question. \`update\`, \`remove\` and \`check\` work alike.`;
     assert.ok(moved.includes(verbs), `${id} verbs`);
     assert.ok(moved.indexOf(`claude plugin update ${family}@wjgoarxiv-skills`) < moved.indexOf(verbs), `${id}: verbs after the update lines`);
   }

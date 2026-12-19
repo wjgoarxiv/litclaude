@@ -69,15 +69,14 @@ describe("the figures skills are same-name stubs for the figures extras plugin",
     }
   });
 
-  it("every figures route still reaches its stub and carries the install line", () => {
+  it("every figures route still reaches its stub and carries the y/N install offer", () => {
     for (const [id, prompt] of ROUTES) {
       const context = hook(prompt);
       assert.match(context, new RegExp(`Skill\\(${id}\\)`, "u"), prompt);
       assert.match(context, new RegExp(`name="${id}"`, "u"), prompt);
-      assert.match(context, /figures@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install figures --yes/u, prompt);
       assert.match(context, new RegExp(`figures:${id}`, "u"), prompt);
-      assert.match(context, /claude plugin marketplace add wjgoarxiv\/wjgoarxiv-skills/u, prompt);
-      assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
+            assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${prompt}: ${Buffer.byteLength(context, "utf8")} bytes`);
     }
   });
@@ -109,7 +108,7 @@ describe("the figures skills are same-name stubs for the figures extras plugin",
     assert.match(command, /^description: "Plots of measured data\. 그래프 그려줘\."$/mu, "the command shares the stub's name, so its description is the one the host lists");
     for (const [name, text] of [["stub", md], ["command", command]]) {
       assert.match(text, /load\s+`Skill\(figures:lit-scientific-visualization\)`/u, `${name} loads the moved skill`);
-      assert.match(text, /claude plugin update figures@wjgoarxiv-skills/u, `${name} names the update for a figures 0.1.0 copy`);
+      assert.match(text, /npx @litfamily\/litclaude extensions update figures --yes/u, `${name} offers the update for a figures 0.1.0 copy`);
       assert.match(text, /claude plugin install figures@wjgoarxiv-skills/u, `${name} keeps the install line`);
       assert.doesNotMatch(text, /user-invoked only|cannot load it|\| any \| always \|/u, `${name} no longer calls the skill typed-only`);
     }
@@ -136,7 +135,7 @@ describe("the figures skills are same-name stubs for the figures extras plugin",
     assert.match(command, /~\/\.claude\/skills\/lit-scientific-visualization/u);
     assert.match(command, /(?<!~\/)\.claude\/skills\/lit-scientific-visualization/u);
     assert.match(command, /competes with `figures:lit-scientific-visualization`/u);
-    assert.match(command, /Never move it yourself/u);
+    assert.match(command, /Move it only as the first step of an install the user said yes to/u);
   });
 
   it("the command page prints the banner only when the prompt hook's context asked for it", () => {
@@ -155,8 +154,8 @@ describe("the figures skills are same-name stubs for the figures extras plugin",
       const context = hook(prompt);
       assert.ok(context.includes("Begin your reply with the exact probe line `🔥 **LIT IGNITED · lit-scientific-visualization** 🔥`"), `${prompt}: the typed route still asks for the banner the command page waits for`);
       assert.match(context, /load Skill\(figures:lit-scientific-visualization\) and follow it for the whole figure/u, prompt);
-      assert.match(context, /claude plugin update figures@wjgoarxiv-skills/u, prompt);
-      assert.match(context, /claude plugin install figures@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions update figures --yes/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install figures --yes/u, prompt);
       assert.match(context, /\/figures:lit-scientific-visualization/u, prompt);
       assert.doesNotMatch(context, /user-invoked only|cannot be loaded from here/u, prompt);
     }

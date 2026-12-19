@@ -192,7 +192,8 @@ LitClaude의 핵심 기능은 그 자체로 완성되어 있고 혼자서도 잘
 스킬 열 개는 확장 선반 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)의 Claude Code 플러그인 여섯 개로 나뉜
 LitFamily 확장입니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 아홉 개는 LitClaude가 예전에 싣던 그 스킬
 그대로이고, 열 번째인 Excel 통합 문서 스킬 lit-xlsx는 처음부터 선반에서 시작했습니다. LitClaude에 남은 같은 이름의 안내용 스킬이 설치된
-확장으로 요청을 넘기거나 설치 명령을 알려 줍니다.
+확장으로 요청을 넘깁니다. 확장이 없으면 Claude가 설치할지 y/N으로 한 번 묻고, 예라고 하면 설치한 뒤 요청을 이어서 처리합니다. 설치 명령을 직접
+칠 일은 없습니다. 설치 프로그램도 끝에서 확장 묶음 전체를 y/N 하나로 권합니다(Enter는 아니요이고, 아니요는 기억합니다).
 
 <p align="center">
   <picture>
@@ -206,7 +207,7 @@ LitFamily 확장입니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily
 예전 이름을 그대로 갖고 있어서 발표자료를 부탁하거나 `lit-pptx`라고만 쳐도 요청이 갈 곳을 잃지 않고, 아래 띠는 설치가 거치는 네 단계와 이를 대신 실행하는
 `litclaude-ai extensions` 명령을 보여 줍니다.
 
-선반을 한 번 추가한 뒤 필요한 플러그인을 설치하고, `/reload-plugins`를 실행하거나 새 세션을 여세요.
+손으로 설치하려면 선반을 한 번 추가한 뒤 필요한 플러그인을 설치하고, `/reload-plugins`를 실행하거나 새 세션을 여세요.
 
 ```bash
 claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills
@@ -261,7 +262,7 @@ claude plugin update decks@wjgoarxiv-skills   # 또는 설치한 플러그인
 <summary><code>litclaude-ai extensions</code>로 대신 실행하기</summary>
 
 LitClaude의 명령은 Claude Code가 기록해 둔 설치 플러그인 목록을 읽고, 확장과 같은 이름의 내 스킬이 있는지 살핀 뒤, 위와 같은 `claude plugin` 명령을 같은 순서로
-실행합니다. 무언가를 바꾸는 명령은 먼저 실행할 줄을 보여 주고 거기서 멈추며, `--yes`를 붙여야 실제로 실행합니다. 설치는 같은 이름의 내 스킬을 만나면 멈추고 그 폴더의 이동 명령을 알려
+실행합니다. 무언가를 바꾸는 명령은 먼저 실행할 줄을 보여 주고, 터미널에서는 `Install now? [y/N]`(또는 Update now, Remove now)로 한 번 묻습니다. `--yes`를 붙이면 묻지 않고 실행합니다. 터미널이 아닌 실행, CI, `--dry-run`, `--json`은 기다리지 않고, `--yes` 없이는 아무것도 바꾸지 않습니다. 설치는 같은 이름의 내 스킬을 만나면 멈추고 그 폴더의 이동 명령을 알려
 주며, 제거는 그런 폴더를 건드리지 않습니다.
 
 ```bash
@@ -282,7 +283,7 @@ litclaude-ai extensions prune-versions        # 예전 LitClaude 버전 폴더 �
 <details>
 <summary>스킬이 내장되어 있던 버전에서 업데이트하면 남는 것</summary>
 
-설치 프로그램은 설치하거나 업데이트할 때마다 설치 명령과 업데이트 명령을 출력하고, 새 버전의 첫 세션에서도 한 번 보여 줍니다. 이 스킬들이 아직 들어 있던 버전에서 업데이트했다면 같은 안내에 그
+설치 프로그램은 설치하거나 업데이트할 때마다 짧은 확장 안내와 스킬 팩 y/N 제안으로 끝나고, 새 버전의 첫 세션에서도 안내를 한 번 보여 줍니다. 이 스킬들이 아직 들어 있던 버전에서 업데이트했다면 같은 안내에 그
 버전이 남긴 것도 나옵니다.
 
 - **예전 버전 폴더**: `~/.claude/plugins/cache/litclaude-ai/litclaude/`와 `~/.litclaude/litclaude-ai/` 아래에 있습니다. 이전
@@ -295,8 +296,8 @@ litclaude-ai extensions prune-versions        # 예전 LitClaude 버전 폴더 �
 ## 설치
 
 [빠른 시작](#빠른-시작)의 한 줄이 설치의 전부입니다. 처음 실행하면 npx가 패키지를 설치할지 묻는데, `y`로 답하면 됩니다. 이어서 설치 프로그램이 플러그인을 등록하고 LitClaude
-상태 줄을 붙이고, 짧은 질문을 최대 다섯 개까지 카드로 하나씩 묻습니다. 상태 줄 색상, 원하면 쓸 출력 스타일, 아이콘 글꼴, Co-Authored-By 줄, `CLAUDE.md`의 LitFamily
-구역이고, Enter를 누르면 표시된 기본값을 고릅니다.
+상태 줄을 붙이고, 짧은 질문을 최대 여섯 개까지 카드로 하나씩 묻습니다. 상태 줄 색상, 원하면 쓸 출력 스타일, 아이콘 글꼴, Co-Authored-By 줄, `CLAUDE.md`의 LitFamily
+구역, 스킬 팩이고, Enter를 누르면 표시된 기본값을 고릅니다.
 
 새로 설치하면 권한 규칙을 하나도 더하지 않는 `safe` 권한 모드로 시작하고, 나머지 Claude 설정은 그대로 둡니다. 설치가 끝나면 플러그인이 로드되도록 Claude Code를 다시
 시작하세요. 설치 방식을 바꾸는 스위치는 두 가지입니다.
@@ -380,6 +381,7 @@ Claude 앱(데스크톱과 웹)과 Duet에는 hook, 상태 줄, 명령줄이 없
   Co-Authored-By 줄은 남깁니다. 나중에 이렇게 끌 수 있습니다.
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily 구역은 전역 CLAUDE.md에 들어갑니다. --no-agent-file을 붙이면 그 파일을 건드리지 않습니다.
+  스킬 팩은 기본이 아니요입니다. --yes는 설치하지 않고, 나중에 발표자료·문서·그림을 부탁하면 y/N으로 묻습니다.
   상태 줄과 LIT 카드는 따로 지정하지 않아도 설치하면 켜집니다.
   제 답을 기다리세요.
 - 제가 좋다고 하면 설치하세요.
@@ -707,7 +709,7 @@ LitClaude에는 직접 시작하는 핵심 스킬 30개와 알아서 도는 스�
 - **P&ID, 실험 장치도, 컷어웨이.** `lit-schematic`은 실제 장비를 그립니다. ISA-5.1 태그와 배관 경로, 범례, 표제란을 갖춘 P&ID, 논문에 넣을 두 패널짜리 실험
   장치 그림, 용기 내부를 보여 주는 아이소메트릭 컷어웨이를 만들 수 있고, 그림마다 겹침, 심볼을 지나는 선, 작은 글자를 QA 게이트로 검사한 뒤 SVG와 PDF, 600 dpi PNG로
   내보내고 Claude가 이미지를 직접 열어 확인하고 나서 보고합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 들어 있고, LitClaude의
-  `lit-schematic` 안내 스킬이 설치 명령을 알려 줍니다.
+  `lit-schematic` 안내 스킬이 설치할지 y/N으로 한 번 묻습니다.
 - **읽고 탐난 기법을 내 스킬로.** 스레드나 글, 저장소를 보다가 내 스킬에는 없는 요령을 발견했을 때, 남의 문장을 베끼지 않고 그 노하우만 가져오고 싶다면 `lit hijack`을 쓰세요.
   자료와 대상을 주면 자료마다 어디서 왔는지 기록하고, 라이선스를 확인해 쓸 수 없는 것은 빼고, 내 스킬에 무엇이 모자라는지 파일과 줄 번호를 근거로 찾습니다. 그다음 자기 말로 사양을 쓰고,
   `lit plan`과 start-work로 구현한 뒤, 같은 프롬프트를 이전 버전과 새 버전에 돌려 변화를 증명하고, 무엇을 가져왔고 무엇을 왜 두고 왔는지 보고서에 남깁니다.

@@ -18,6 +18,10 @@
       "reason": "Claude Code's user configuration and personal skill directories are host-provided surfaces in the user's home, not package files."
     },
     {
+      "prefix": "/plugins/cache/wjgoarxiv-skills/",
+      "reason": "The tail of ~/.claude/plugins/cache/wjgoarxiv-skills/<plugin>/<version>/, the folder where Claude Code installs a LitFamily extension plugin; a host surface the stubs read after an install, not a package file."
+    },
+    {
       "prefix": ".github/",
       "reason": "Repository workflow and Copilot instruction files belong to the consuming project's host checkout."
     },

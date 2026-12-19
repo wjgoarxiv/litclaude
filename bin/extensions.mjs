@@ -2,8 +2,10 @@
 // extensions are plugins of the wjgoarxiv-skills marketplace, so Claude Code itself installs, updates and removes
 // them (its plugin cache is the destination, and its installed_plugins.json record is the receipt). These verbs
 // read that record, look for a skill of the user's own with an extension's name, and run Claude Code's own plugin
-// commands in the order the stubs give them. Every write verb only prints its plan until `--yes` is given.
-import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
+// commands in the order the stubs give them. Every write verb prints its plan; in a terminal install, update and
+// remove then ask once (`Install now? [y/N]`, default No), and `--yes` runs the plan without asking.
+import { createInterface } from "node:readline";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -249,7 +251,7 @@ const usageText = `Usage: ${CLI} <list|check|install|update|remove|prune-backups
   remove <id|plugin...>             claude plugin uninstall; never touches a skill folder of your own
   prune-backups [--older-than <days>]  list dated backups in extension-backups; delete them with --yes
   prune-versions                    list the version folders older LitClaude installs left; delete them with --yes
-Write verbs only print their plan; add --yes to run it. --from <path> uses a local wjgoarxiv-skills clone,
+Write verbs print their plan; in a terminal install, update and remove then ask y/N, and --yes runs it. --from <path> uses a local wjgoarxiv-skills clone,
 and --allow-shadow lets install go on beside a same-name skill of your own (with a warning).
 `;
 
@@ -358,9 +360,33 @@ const listLines = (state) => {
   return lines;
 };
 
+// One y/N answer; only an explicit y or yes counts. Enter, end of input or anything else is No.
+export const askYesNo = (question, { stdin = process.stdin, stdout = process.stdout } = {}) => new Promise((done) => {
+  const rl = createInterface({ input: stdin, output: stdout, terminal: false });
+  let settled = false;
+  const settle = (answer) => {
+    if (settled) return;
+    settled = true;
+    rl.close();
+    done(/^\s*y(?:es)?\s*$/iu.test(answer));
+  };
+  rl.once("line", settle);
+  rl.once("close", () => settle(""));
+  stdout.write(question);
+});
+
+// A person at a terminal: both ends are TTYs and this is not CI. LITCLAUDE_EXTENSIONS_PROMPT=1/0 forces it, as the
+// installer's other *_PROMPT switches do. --yes, --dry-run and --json never ask.
+export const extensionsMayAsk = (options, { env = process.env, stdin = process.stdin, stdout = process.stdout } = {}) => {
+  if (options.yes || options.dryRun || options.json) return false;
+  if (env.LITCLAUDE_EXTENSIONS_PROMPT === "1") return true;
+  if (env.LITCLAUDE_EXTENSIONS_PROMPT === "0") return false;
+  return Boolean(stdin.isTTY && stdout.isTTY && !Object.hasOwn(env, "CI"));
+};
+
 export const runExtensionsCli = (args, {
   env = process.env, cwd = process.cwd(), claudeHome, litHome, cacheHome, currentVersion,
-  stdout = process.stdout, stderr = process.stderr,
+  stdout = process.stdout, stderr = process.stderr, stdin = process.stdin,
 } = {}) => {
   const home = env.HOME || homedir();
   const write = (line = "") => stdout.write(`${line}\n`);
@@ -377,7 +403,7 @@ export const runExtensionsCli = (args, {
     stdout.write(usageText);
     return options.verb && !["help", "--help", "-h"].includes(options.verb) ? 64 : 0;
   }
-  const context = { env, cwd };
+  const context = { env, cwd, stdin, stdout };
 
   if (options.verb === "list") {
     const state = readExtensionsState({ claudeHome, cwd, home });
@@ -385,7 +411,7 @@ export const runExtensionsCli = (args, {
       write(JSON.stringify({ marketplace: state.marketplace, extensions: state.extensions.map(({ others, ...row }) => ({ ...row, others: others.map(({ scope, path, move }) => ({ scope, path, move })) })) }, null, 2));
     } else {
       for (const line of listLines(state)) write(line);
-      write(`  Change them with: ${CLI} install|update|remove <plugin> (prints its plan; --yes runs it)`);
+      write(`  Change them with: ${CLI} install|update|remove <plugin> (shows its plan and asks y/N; --yes runs it)`);
     }
     return 0;
   }
@@ -572,7 +598,10 @@ export const runExtensionsCli = (args, {
   return finish({ verb: options.verb, plan, notes, options, context, write, warn, claudeHome, cwd, home, families, before: state, shelfStep: shelf.steps.length > 0 });
 };
 
-function finish({ verb, plan, notes, options, context, write, warn, claudeHome, cwd, home, families, before, shelfStep, exitOnRefuse = false }) {
+const QUESTION = { install: "Install now? [y/N] ", update: "Update now? [y/N] ", remove: "Remove now? [y/N] " };
+
+function finish(input) {
+  const { verb, plan, notes, options, context, write, exitOnRefuse = false } = input;
   write(`LitFamily extensions ${verb}`);
   for (const note of notes) write(note);
   const pluginSteps = plan.filter((step) => step[1] !== "marketplace");
@@ -580,12 +609,22 @@ function finish({ verb, plan, notes, options, context, write, warn, claudeHome, 
     write("  Nothing to run.");
     return exitOnRefuse ? 1 : 0;
   }
-  if (!options.yes) {
-    write("  Would run, in this order:");
-    for (const step of plan) write(`    ${shownLine(step)}`);
+  if (options.yes) return runPlan(input);
+  write("  Would run, in this order:");
+  for (const step of plan) write(`    ${shownLine(step)}`);
+  // A refused same-name skill or a non-terminal run never asks; the plan stays a plan.
+  if (exitOnRefuse || !extensionsMayAsk(options, context)) {
     write("  Nothing changed. Add --yes to run these.");
     return exitOnRefuse ? 1 : 0;
   }
+  return askYesNo(`  ${QUESTION[verb]}`, context).then((yes) => {
+    if (yes) return runPlan(input);
+    write("  Nothing changed.");
+    return 0;
+  });
+}
+
+function runPlan({ verb, plan, options, context, write, warn, claudeHome, cwd, home, families, before, shelfStep, exitOnRefuse = false }) {
   if (!hostAvailable(context)) {
     warn("Claude Code (`claude`) is not on PATH, so LitClaude cannot run its plugin commands. Nothing changed.");
     return 1;
@@ -599,12 +638,23 @@ function finish({ verb, plan, notes, options, context, write, warn, claudeHome, 
   }
   const after = readExtensionsState({ claudeHome, cwd, home });
   let changed = verb === "install";
+  let missing = false;
   for (const family of families) {
     if (!plan.some((step) => step[2] === pluginId(family))) continue;
     const now = after.installed[family]?.find((entry) => appliesHere(entry, cwd));
     if (verb === "remove") write(now ? `  ${pluginId(family)} is still recorded; see claude plugin list.` : `  removed ${pluginId(family)}`);
     else if (verb === "install") {
-      if (now) write(`  installed ${pluginId(family)} ${now.version}`);
+      if (!now) {
+        warn(`  ${pluginId(family)} is not recorded as installed after the install ran; see claude plugin list.`);
+        missing = true;
+        continue;
+      }
+      write(`  installed ${pluginId(family)} ${now.version}`);
+      // The installed skill files, so an agent can read one in this session before /reload-plugins.
+      for (const id of idsOf(family)) {
+        const skill = now.installPath ? join(now.installPath, "skills", id, "SKILL.md") : null;
+        if (skill && existsSync(skill)) write(`    ${id}: ${skill}`);
+      }
     } else if (now) {
       const was = before.installed[family]?.[0]?.version;
       if (was !== now.version) changed = true;
@@ -613,7 +663,7 @@ function finish({ verb, plan, notes, options, context, write, warn, claudeHome, 
   }
   if (changed) write("  The change loads after /reload-plugins or in a new session.");
   if (shelfStep && verb === "update") write(`  The shelf now reads from ${after.marketplace?.source}.`);
-  return exitOnRefuse ? 1 : 0;
+  return exitOnRefuse || missing ? 1 : 0;
 }
 
 /** One doctor line: what is installed and whether `check` finds anything. */

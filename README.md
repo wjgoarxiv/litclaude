@@ -213,7 +213,9 @@ Korean prose all ship in this package. The ten skills that make files are LitFam
 Claude Code plugins on the extension shelf [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills),
 and installing the ones you use beside LitClaude gives you the full LitFamily experience. Nine are the same
 skills LitClaude used to ship; the tenth, lit-xlsx for Excel workbooks, started on the shelf. A same-name stub
-in LitClaude hands your request to each one once it is installed, or gives you the install line when it is not.
+in LitClaude hands your request to each one once it is installed. When it is not, Claude asks you once, y/N,
+and on a yes installs it and carries on with your request; you never type an install command. The installer
+also offers the whole pack with one y/N at its end (Enter is No, and a No is remembered).
 
 <p align="center">
   <picture>
@@ -229,7 +231,8 @@ package and keep the old skill names, so a deck request or a bare `lit-pptx` sti
 at the bottom shows the four steps an install takes and the `litclaude-ai extensions` commands that run them
 for you.
 
-Add the shelf once, then install the plugins you want, and run `/reload-plugins` or open a new session:
+To install by hand instead, add the shelf once, then install the plugins you want, and run `/reload-plugins` or
+open a new session:
 
 ```bash
 claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills
@@ -289,7 +292,9 @@ session, and updating LitClaude itself leaves the extension plugins alone.
 
 LitClaude's own CLI reads Claude Code's record of installed plugins, looks for a skill of your own with an
 extension's name, and then runs the same `claude plugin` lines in the same order. A command that would change
-something first prints the lines it would run and stops there; add `--yes` to run them. Install stops at a
+something first prints the lines it would run; in a terminal it then asks `Install now? [y/N]` (or Update now,
+Remove now), and `--yes` runs them without asking. A run with no terminal, CI, `--dry-run` or `--json` never
+waits and changes nothing without `--yes`. Install stops at a
 same-name skill of your own and prints its move line, and remove never touches such a folder.
 
 ```bash
@@ -311,8 +316,8 @@ one line about the extensions, and when the notice finds a same-name folder it a
 <details>
 <summary>What an upgrade from a built-in version leaves on disk</summary>
 
-The installer prints the install and update lines after every install or update, and the first session on a
-new version shows them once. After an upgrade from a version that still had these skills built in, the same
+The installer ends every install or update with a short extensions notice and the one y/N offer of the skill pack,
+and the first session on a new version shows the notice once. After an upgrade from a version that still had these skills built in, the same
 notice also lists what that version left on disk:
 
 - **Old version folders** under `~/.claude/plugins/cache/litclaude-ai/litclaude/` and
@@ -326,8 +331,8 @@ notice also lists what that version left on disk:
 
 The [Quick start](#quick-start) line is the whole install. The first time, npx asks whether to install the
 package; answer `y`. The installer registers the plugin, adds the LitClaude status line, and asks up to
-five short questions, one card at a time: the status-line colour, an optional output style, the icon font,
-the Co-Authored-By line and the LitFamily block in `CLAUDE.md`. Enter takes the marked default.
+six short questions, one card at a time: the status-line colour, an optional output style, the icon font,
+the Co-Authored-By line, the LitFamily block in `CLAUDE.md` and the skill pack. Enter takes the marked default.
 
 A new install starts in the `safe` permission mode, which adds no permission rules, and leaves the rest of
 your Claude settings as they are. Quit Claude Code and start it again afterwards so the plugin loads. Two
@@ -419,6 +424,7 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
   Co-Authored-By line: stays. I can turn it off later with
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily block: added to my global CLAUDE.md; --no-agent-file leaves that file alone.
+  Skill pack: No; --yes never installs it, and a later deck, document or figure request asks me y/N.
   The status line and the LIT card are on after the install, with no flag.
   Wait for my answer.
 - When I say yes, install:
@@ -815,7 +821,7 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
   routed lines, a legend and a title block, a two-panel journal figure of an experimental setup, or an
   isometric cutaway of a vessel. Each drawing passes a QA gate for overlaps, lines through symbols and small
   text, and is exported as SVG, PDF and a 600 dpi PNG that Claude opens before it reports. It now ships in the
-  `figures` plugin of wjgoarxiv-skills; LitClaude's `lit-schematic` stub gives the install line.
+  `figures` plugin of wjgoarxiv-skills; LitClaude's `lit-schematic` stub offers to install it with one y/N question.
 - **Bring in a technique you read about.** You read a thread, an article or a repository that does something
   your own skill does not, and you want that know-how without copying their text. `lit hijack` takes the
   sources and the target, records where each one came from, checks its licence and drops what may not be used,

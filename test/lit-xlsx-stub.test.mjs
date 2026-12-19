@@ -56,13 +56,13 @@ describe("lit-xlsx is a same-name stub for the sheets extras plugin", () => {
     assert.equal(findWorkflowTrigger("lit-xlsx build a budget with scenarios")?.skillId, "lit-xlsx");
   });
 
-  it("the hook context names the stub and carries the sheets install line", () => {
+  it("the hook context names the stub and carries the sheets install offer", () => {
     for (const prompt of ["lit 엑셀로 정리해줘", "lit make an xlsx report", "lit-xlsx build a budget with scenarios"]) {
       const context = hook(prompt);
       assert.match(context, /Skill\(lit-xlsx\)/u, prompt);
       assert.match(context, /name="lit-xlsx"/u, prompt);
       assert.match(context, /an \.xlsx workbook/u, prompt);
-      assert.match(context, /sheets@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install sheets --yes/u, prompt);
       assert.match(context, /sheets:lit-xlsx/u, prompt);
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${Buffer.byteLength(context, "utf8")} bytes`);
     }

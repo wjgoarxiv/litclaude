@@ -5,7 +5,7 @@
 LitClaude's core holds 30 skills you start yourself and three that run on their own. They ship in the
 plugin and need nothing else. Ten more skills are LitFamily extensions: they live on the wjgoarxiv-skills
 marketplace in six small plugins, and LitClaude keeps a same-name stub for each. With the extension
-installed, the stub hands the request over; without it, the stub gives you the install line. Each row shows
+installed, the stub hands the request over; without it, the stub asks you once, y/N, and installs it on a yes. Each row shows
 a picture of what the skill gives you, the prompt or command that starts it, and the result.
 
 ## Core skills
@@ -176,7 +176,7 @@ One row per skill: what it looks like, the route that starts it, and what you ge
 The extension skills live in six plugins you install beside LitClaude, one at a time, only for the work
 you do. In your own terminal, `npx @litfamily/litclaude extensions list` shows all six and whether each
 is installed. The install line under each plugin prints its install plan, stops if a skill of your own has
-the same name, and runs the plan when you add `--yes`.
+the same name, then asks `Install now? [y/N]`; `--yes` runs the plan without asking.
 
 ### decks
 

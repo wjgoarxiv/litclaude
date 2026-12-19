@@ -52,7 +52,7 @@ describe("the design skills are same-name stubs for the design extras plugin", (
       assert.match(md, /lit-loop|lit workflow/u, "says what happens when a lit workflow hands work to it");
       assert.doesNotMatch(md, /\/Users\/[a-z]/u, "no private home path");
       // 9500: the frontend-ui-ux stub also carries the interface-probe procedure and the same-name check.
-      assert.ok(Buffer.byteLength(md) < 9500, `${Buffer.byteLength(md)} bytes`);
+      assert.ok(Buffer.byteLength(md) < 10500, `${Buffer.byteLength(md)} bytes`);
     });
   }
 
@@ -83,15 +83,14 @@ describe("the design skills are same-name stubs for the design extras plugin", (
     }
   });
 
-  it("every design route still reaches its stub and carries the install line", () => {
+  it("every design route still reaches its stub and carries the y/N install offer", () => {
     for (const [id, prompt] of ROUTES) {
       const context = hook(prompt);
       assert.match(context, new RegExp(`Skill\\(${id}\\)`, "u"), prompt);
       assert.match(context, new RegExp(`name="${id}"`, "u"), prompt);
-      assert.match(context, /design@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install design --yes/u, prompt);
       assert.match(context, new RegExp(`design:${id}`, "u"), prompt);
-      assert.match(context, /claude plugin marketplace add wjgoarxiv\/wjgoarxiv-skills/u, prompt);
-      assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
+            assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${prompt}: ${Buffer.byteLength(context, "utf8")} bytes`);
     }
   });

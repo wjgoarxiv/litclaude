@@ -20,14 +20,13 @@ const NOTICE = [
   "Ten skills that make files (decks, documents, sheets, figures, design, video covers) are LitFamily",
   "extensions, kept on the extension shelf at github.com/wjgoarxiv/wjgoarxiv-skills.",
   "to get the full LitFamily experience",
-  "claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills",
-  "claude plugin install decks@wjgoarxiv-skills",
-  "To update an installed extension, refresh the shelf first and then the plugin.",
-  "claude plugin marketplace update wjgoarxiv-skills",
-  "claude plugin update decks@wjgoarxiv-skills",
-  "`litclaude-ai extensions list` shows what is installed;",
-  "`litclaude-ai extensions install decks` (or update, remove) prints what it would run, and --yes runs it.",
+  "You type no install command: when a",
+  "request needs one that is not installed, Claude asks you once, y/N, and installs it on a yes.",
+  "`litclaude-ai extensions install decks` (or update, remove) shows its plan and asks",
+  "`litclaude-ai extensions list` shows what is installed.",
 ];
+// The notice offers; it no longer hands over commands to copy (the manual lines stay in the stubs and README).
+const HANDED_OVER = ["claude plugin marketplace add", "claude plugin install", "claude plugin update", "--yes runs it"];
 const CHECK_LINE = "`litclaude-ai extensions check` lists every such folder with its fix line; nothing changes on its own.";
 const SAME_NAME = "A skill of your own has the name of an extension";
 const UPGRADE = "Older versions left these behind.";
@@ -111,8 +110,9 @@ describe("LitFamily extensions notice", () => {
     assert.doesNotMatch(text, /delete all of these/u);
   });
 
-  it("says the update lines refresh only a changed version, which loads after a reload", () => {
+  it("says a new version loads after a reload, and hands over no install command", () => {
     const text = extensionsNoticeLines().join(" ").replace(/\s+/gu, " ");
+    for (const line of HANDED_OVER) assert.ok(!text.includes(line), line);
     assert.match(text, /Claude Code installs a new copy only when the plugin's version has changed/u);
     assert.match(text, /\/reload-plugins or in a new session/u);
     assert.ok(!text.includes(SAME_NAME), "nothing to move on a clean machine");

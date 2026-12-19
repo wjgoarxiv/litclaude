@@ -33,28 +33,41 @@ Word document, that stub runs beside this one.
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `sheets:lit-xlsx` is in the skills list | Load `Skill(sheets:lit-xlsx)` and follow it for the whole request |
-| not installed | it is not | Tell the user where the skill lives and give the install lines; build nothing |
+| not installed | it is not | Ask y/N; on yes install it and go on, otherwise build nothing |
 
 ## Procedure
 
 1. Look at the skills this session lists. If `sheets:lit-xlsx` is there, load `Skill(sheets:lit-xlsx)` now and
    follow it for the whole request. This stub adds nothing to it.
-2. If it is not there, reply in the user's language with three things and stop:
+2. If it is not there, make nothing yet: ask the user one y/N question in their language (AskUserQuestion
+   when this session has it, else plain text; the default is No) that says:
    - one sentence on what lit-xlsx makes (an Excel workbook whose numbers come from live formulas, recalculated,
      audited for formula errors and checked as a picture of every sheet);
    - that it is a LitFamily extension: it ships in the `sheets` plugin of the wjgoarxiv-skills marketplace, beside
      LitClaude's core;
-   - the two install lines from "Where it lives" below, in a code block, and that the user runs `/reload-plugins`
-     or starts a new session afterwards, then asks again.
+   - that yes installs it from the public wjgoarxiv-skills marketplace on GitHub, and first moves a same-name
+     skill of the user's (below) into a dated backup folder, never deleting it.
+   Then follow "Install on yes" below.
 3. A request for slides or a Word document in the same prompt goes to that stub; answer every part in the same reply.
 
 In either mode, also check, reading only, whether `~/.claude/skills/lit-xlsx` or `.claude/skills/lit-xlsx` exists.
 Such a folder competes with `sheets:lit-xlsx`: name its path once and give its move line from "Where it lives".
-Never move it yourself.
+Move it only as the first step of an install the user said yes to.
+
+## Install on yes
+
+- Yes: move a same-name folder aside with its line from "Where it lives", then run
+  `npx @litfamily/litclaude extensions install sheets --yes` yourself; Claude Code's own permission prompt still
+  applies. Read the `SKILL.md` it prints
+  (`~/.claude/plugins/cache/wjgoarxiv-skills/sheets/<version>/skills/lit-xlsx/SKILL.md`), use that plugin folder for its
+  plugin-root variable (CLAUDE_PLUGIN_ROOT), and carry on with the original request. `/reload-plugins` loads it natively.
+- No, or no clear answer: install nothing, make nothing in its place, and do not ask again this session.
+- A failed install: show its real error and the manual lines below; never call it installed.
+- Several missing extensions: one question and one command for all of them.
 
 ## Outputs
 
-Installed: the sheets skill's own outputs. Not installed: one short reply with the install lines, and no file.
+Installed: the sheets skill's own outputs. Not installed: the y/N question, then the installed skill's outputs or no file.
 
 ## Output channels
 
@@ -63,19 +76,19 @@ artifact_genre: client_deliverable
 limitations_channel: reply
 ```
 
-Reader mode is the default. The not-installed reply is a pointer, not an error report: what the skill makes, where
-it lives, and the two lines to run. It names no internal paths beyond the install lines. Technical and audit detail
+Reader mode is the default. The not-installed reply is a y/N question, not an error report: what the skill makes, where
+it lives, and what yes installs. It names no internal paths. Technical and audit detail
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the sheets plugin is listed but fails to load.
 
 ## Evidence
 
-The routing is checked by `test/lit-xlsx-stub.test.mjs`: the stub's install lines, the workbook route of the prompt
+The routing is checked by `test/lit-xlsx-stub.test.mjs`: the stub's y/N offer, the workbook route of the prompt
 hook, and that a Word request still reaches lit-docx.
 
 ## Hard stops
 
-- Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
+- Never install without the user's explicit yes, never add `--allow-shadow` unasked, never delete their skill.
 - Never build a workbook from memory, from another skill or with a library the stub does not ship: a sheet written
   without the recalculation and audit can hold `#REF!` or hardcoded numbers nobody sees.
 - Never edit an existing .xlsx by hand in its place.
@@ -83,7 +96,7 @@ hook, and that a Word request still reaches lit-docx.
 ## Anti-patterns
 
 - Writing an .xlsx with openpyxl, pandas or a CSV renamed to .xlsx because the real skill is missing.
-- Treating the stub as an error: the user gets a working install line, not a failure.
+- Treating the stub as an error: the user gets a one-answer install, not a failure.
 
 ## Where it lives
 
@@ -130,6 +143,6 @@ claude plugin update sheets@wjgoarxiv-skills
 ```
 
 In your own terminal, `npx @litfamily/litclaude extensions install sheets` runs these lines for you: it prints
-the plan, stops at a same-name skill of your own, and runs it with `--yes`. `update`, `remove` and `check` work alike.
+the plan and asks `Install now? [y/N]`, stops at a same-name skill of your own, and `--yes` skips the question. `update`, `remove` and `check` work alike.
 
 <!-- LitClaude © 2026 wjgoarxiv · MIT · github.com/wjgoarxiv/litclaude · fp:edaa0dfebc6d -->

@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 - 2026-12-19
 
 - LitClaude for the Claude app and Duet. `npm run build:app-edition` writes `plugins/litclaude-app`, a hook-free copy of the skills that work in a chat. Upload its zip in Customize > Plugins; `lit` anywhere in a message starts the reply with the LIT banner. Skill descriptions there carry no angle brackets, because the app refuses an upload whose description holds an XML tag.
+- Extensions install from one y/N answer. In a terminal, `litclaude-ai extensions install`, `update` and `remove` show their plan and then ask `Install now? [y/N]` (`Update now?`, `Remove now?`); a `y` runs the plan, and Enter or anything else changes nothing. `--yes`, `--dry-run`, `--json`, CI and a run with no terminal never wait. A finished install names the installed `SKILL.md` of each skill, and a plugin the host does not record after its install is reported as a failure.
+- The installer ends with one more card, `Skill pack`, which offers the missing extension plugins with one y/N (default No). A No is remembered in `~/.litclaude/extensions-offer.json`, so the next update does not ask; the install's own `--yes` never installs the pack, and a run with no terminal prints one line. The extensions notice no longer lists `claude plugin` lines to copy; the manual lines stay in the README and in each stub.
+- In a session, a request for a deck, a document, a sheet, a figure, an interface or a film whose extension is missing gets one y/N question in your language (default No) instead of install lines to copy. On a yes Claude runs `npx @litfamily/litclaude extensions install <plugin> --yes` itself, under Claude Code's own permission prompt, reads the installed `SKILL.md` and carries on with the request; on a no it installs and makes nothing and does not ask again that session. A request that needs several missing extensions gets one question and one command. This covers all ten same-name stubs, their prompt-hook routes, the `lit` skill plan and the `/litclaude:lit-scientific-visualization` command, and the global LitFamily block in `CLAUDE.md` carries the rule in one line.
 
 ## 1.1.1 - 2026-12-18
 

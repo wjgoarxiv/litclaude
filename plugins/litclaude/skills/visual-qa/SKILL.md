@@ -33,33 +33,44 @@ fenced, mid-sentence and near-miss mentions stay inert.
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `design:visual-qa` is in the skills list | Load `Skill(design:visual-qa)` and follow it for the whole check |
-| missing, direct request | the user asked for a visual check | Tell the user what moved and give the install lines; the reply is the whole answer |
+| missing, direct request | the user asked for a visual check | Ask y/N; on yes install it and go on, otherwise the reply is the whole answer |
 | missing, lit workflow or reviewer | a workflow or reviewer reaches for visual-qa evidence | Record visual-qa as missing; the workflow's own surface rules decide the criterion |
 
 ## Procedure
 
 1. Look at the skills this session lists. If `design:visual-qa` is there, load `Skill(design:visual-qa)` now and
    follow it for the whole check. The moved skill carries the full procedure.
-2. If it is missing and the user asked you directly to check a built interface, reply in the user's language with
-   three things and stop:
+2. If it is missing and the user asked you directly to check a built interface, make nothing yet: ask the user one y/N question in their language (AskUserQuestion
+   when this session has it, else plain text; the default is No) that says:
    - one sentence on what visual-qa does (it exercises a built page or screen at several viewport sizes and states,
      captures screenshots, and reports visible breakage with that evidence or names exactly what blocked the check);
    - that it is now a LitFamily extension: it moved out of LitClaude into the `design` plugin of the wjgoarxiv-skills marketplace;
-   - the two install lines from "What moved" below, in a code block, and that the user runs `/reload-plugins` or
-     starts a new session afterwards, then asks again.
+   - that yes installs it from the public wjgoarxiv-skills marketplace on GitHub, and first moves a same-name
+     skill of the user's (below) into a dated backup folder, never deleting it.
+   Then follow "Install on yes" below.
 3. If it is missing and a lit workflow or a reviewer agent reached for it, the core skills already treat visual-qa
    as optional ("when it is available"). Record it as missing, keep the workflow's own real-surface rule (a browser
    criterion with no browser reachable is BLOCKED), and claim no visual-qa verdict. For a web interface, the
-   frontend-ui-ux stub's interface probe still runs. Give the install lines once in the final reply.
+   frontend-ui-ux stub's interface probe still runs. Offer it once, y/N, in the final reply.
 
 In either mode, also check, reading only, whether `~/.claude/skills/visual-qa` or `.claude/skills/visual-qa` exists.
 Such a folder competes with `design:visual-qa`: name its path once and give its move line from "What moved".
-Never move it yourself.
+Move it only as the first step of an install the user said yes to.
+
+## Install on yes
+
+- Yes: move a same-name folder aside with its line from "What moved", then run
+  `npx @litfamily/litclaude extensions install design --yes` yourself; Claude Code's own permission prompt still
+  applies. Read the `SKILL.md` it prints
+  (`~/.claude/plugins/cache/wjgoarxiv-skills/design/<version>/skills/visual-qa/SKILL.md`), use that plugin folder for its
+  plugin-root variable (CLAUDE_PLUGIN_ROOT), and carry on with the original request. `/reload-plugins` loads it natively.
+- No, or no clear answer: install nothing, make nothing in its place, and do not ask again this session.
+- A failed install: show its real error and the manual lines below; never call it installed.
+- Several missing extensions: one question and one command for all of them.
 
 ## Outputs
 
-Installed: the design skill's own outputs. Missing, direct request: one short reply with the install lines, and no
-file. Missing, lit workflow: one line in the workflow's report naming visual-qa as missing.
+Installed: the design skill's own outputs. Missing, direct request: the y/N question, then the installed skill's outputs or no file. Missing, lit workflow: one line in the workflow's report naming visual-qa as missing.
 
 ## Output channels
 
@@ -68,26 +79,26 @@ artifact_genre: client_deliverable
 limitations_channel: reply
 ```
 
-Reader mode is the default. The pointer reply says what moved, where, and the two lines to run; it is guidance for
-the user, and it names no internal paths beyond the install lines. Technical and audit detail appears only when the
+Reader mode is the default. The y/N question says what moved, where, and what yes installs; it is guidance for
+the user, and it names no internal paths. Technical and audit detail appears only when the
 current user asks; routing checks and evidence paths stay internal. A material failure or risk stays visible in the
 reply, for example when the design plugin is listed but fails to load.
 
 ## Evidence
 
-The routing is checked by `test/design-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to it,
+The routing is checked by `test/design-stubs.test.mjs`: the stub's y/N offer, the prompt hook's routes to it,
 and that the hook's context carries none of the old evidence procedure.
 
 ## Hard stops
 
-- Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
+- Never install without the user's explicit yes, never add `--allow-shadow` unasked, never delete their skill.
 - Never report a visual PASS from prose, an HTTP status or a file path in place of the moved skill's evidence.
 
 ## Anti-patterns
 
 - Writing an evidence manifest by hand because the real checker is missing.
 - Quoting the old visual-qa tiers and evidence rules from memory as if this stub still held them.
-- Treating the stub as an error: the user gets a working install line, not a failure.
+- Treating the stub as an error: the user gets a one-answer install, not a failure.
 
 ## What moved
 
@@ -133,6 +144,6 @@ claude plugin update design@wjgoarxiv-skills
 ```
 
 In your own terminal, `npx @litfamily/litclaude extensions install design` runs these lines for you: it prints
-the plan, stops at a same-name skill of your own, and runs it with `--yes`. `update`, `remove` and `check` work alike.
+the plan and asks `Install now? [y/N]`, stops at a same-name skill of your own, and `--yes` skips the question. `update`, `remove` and `check` work alike.
 
 <!-- LitClaude © 2026 wjgoarxiv · MIT · github.com/wjgoarxiv/litclaude · fp:4aa1e9a577ea -->

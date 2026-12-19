@@ -61,7 +61,8 @@ test("the guide is the same bytes everywhere, writes nothing and needs no host",
 test("a terminal gets the same bytes and is asked nothing", { skip }, () => inHome(({ pty, files }) => {
   const out = pty(["install", "--agent"]);
   assert.equal(out.exit, 0);
-  assert.equal(out.output.replaceAll("\r\n", "\n"), guide);
+  // A macOS pty can turn one newline into \r\r\n at an output-queue boundary; the bytes node wrote are still \n.
+  assert.equal(out.output.replace(/\r+\n/gu, "\n"), guide);
   assert.deepEqual(files(), []);
 }));
 
@@ -101,7 +102,7 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
     for (const phrase of [PILL, "ROUND_ENDS", "SymbolsNerdFontMono-Regular.ttf", "~/Library/Fonts", "~/.local/share/fonts", "--no-agent-file", "--icon-font", "--round", "Terminal.app", "iTerm2", "symbol_map"]) assert.ok(prompt.includes(phrase), `${path}: ${phrase}`);
   }
   for (const { title } of INSTALL_QUESTIONS) assert.ok(english.includes(title), `README.md asks about ${title}`);
-  for (const word of ["상태 줄 색상", "출력 스타일", "아이콘 글꼴", "Co-Authored-By", "LitFamily 구역"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
+  for (const word of ["상태 줄 색상", "출력 스타일", "아이콘 글꼴", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
   for (const text of [guide, english, korean]) {
     for (const command of commandsIn(text)) {
       const args = command.split(" ").slice(3);
@@ -125,7 +126,8 @@ test("drift: the guide's questions are the cards the installer really shows, in 
   assert.equal(out.exit, 0, out.output);
   const text = out.output.replace(/\x1b\[[0-9;?]*[A-Za-z]/gu, "");
   const asked = [];
-  for (const [, n, title] of text.matchAll(/LIT (\d)\/5 +· ([^[─\r\n]+?) *(?:\[[Yy]\/[Nn]\])? +─/gu)) if (asked[n - 1] === undefined) asked[n - 1] = title.trim();
+  const card = new RegExp(`LIT (\\d)/${INSTALL_QUESTIONS.length} +· ([^[─\r\n]+?) *(?:\\[[Yy]/[Nn]\\])? +─`, "gu");
+  for (const [, n, title] of text.matchAll(card)) if (asked[n - 1] === undefined) asked[n - 1] = title.trim();
   assert.deepEqual(asked, INSTALL_QUESTIONS.map(({ title }) => title));
 }));
 
@@ -142,7 +144,7 @@ test("--help, a run with no person and the first card point at the guide", { ski
     const second = text.lastIndexOf("Output style");
     assert.equal(text.slice(0, second).includes(POINTER), shown, `first card at ${size}`);
     assert.equal(text.slice(second).includes(POINTER), false, "only the first card");
-    assert.ok(text.includes("LIT 1/5") && text.includes("LIT 2/5"));
+    assert.ok(text.includes(`LIT 1/${INSTALL_QUESTIONS.length}`) && text.includes(`LIT 2/${INSTALL_QUESTIONS.length}`));
   }
   assert.equal(existsSync(join(home, ".claude/settings.json")), false);
 }));

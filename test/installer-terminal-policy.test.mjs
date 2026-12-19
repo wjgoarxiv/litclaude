@@ -34,6 +34,7 @@ const prompts = [
   ["Install the icon font for LitClaude's status band? (y/N) ", "n"],
   ["Keep Claude Code's Co-Authored-By line in commits and pull requests? [Y/n] ", "y"],
   ["Add the short LitFamily block to your global CLAUDE.md? Your own text stays as it is. [Y/n] ", "n"],
+  ["Install the LitFamily skill pack now?", "n"],
 ];
 
 // At a real terminal without the *_PROMPT hooks the questions are cards: a key each, then the helper's Enter.
@@ -43,6 +44,7 @@ const cards = [
   ["Icon font [y/N]", "n"],
   ["Co-Authored-By line [Y/n]", "y"],
   ["LitFamily block [Y/n]", "n"],
+  ["Skill pack [y/N]", "n"],
 ];
 
 function install({ env = {}, args = ["--yes"], replies = [], blocked = false, stageFailure = false } = {}) {
@@ -109,7 +111,7 @@ for (const [name, policy, blocks] of modes) {
       assert.equal(result.settings.outputStyle, explicit ? "LitClaude — ELI5" : undefined);
     }
     const prompted = install({
-      env: { ...policy, LITCLAUDE_SPINNER: "1", LITCLAUDE_HUD_ACCENT_PROMPT: "1", LITCLAUDE_OUTPUT_STYLE_PROMPT: "1", LITCLAUDE_ICON_FONT_PROMPT: "1", LITCLAUDE_ATTRIBUTION_PROMPT: "1", LITCLAUDE_AGENT_FILE_PROMPT: "1" },
+      env: { ...policy, LITCLAUDE_SPINNER: "1", LITCLAUDE_HUD_ACCENT_PROMPT: "1", LITCLAUDE_OUTPUT_STYLE_PROMPT: "1", LITCLAUDE_ICON_FONT_PROMPT: "1", LITCLAUDE_ATTRIBUTION_PROMPT: "1", LITCLAUDE_AGENT_FILE_PROMPT: "1", LITCLAUDE_EXTENSIONS_PROMPT: "1" },
       args: [], replies: prompts,
     });
     assert.doesNotMatch(prompted.output, /\x1b/u);

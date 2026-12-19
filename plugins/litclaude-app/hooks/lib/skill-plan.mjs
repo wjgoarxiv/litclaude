@@ -225,19 +225,21 @@ export const buildSkillPlan = ({ primary, companions = [], mentioned = [], force
   return { entries, dropped, forced: Boolean(forced), unknown: forced?.unknown ?? [], readOnly };
 };
 
-const entryLabel = (entry, named, primary) => {
+const entryLabel = (entry, primary) => {
   const lead = primary ? " (primary)" : "";
   if (!entry.plugin) return `${entry.id}${lead}`;
   if (entry.installed) return `${entry.plugin}:${entry.id}${lead}${entry.userInvoked ? ` (user types /${entry.plugin}:${entry.id})` : ""}`;
-  if (named.has(entry.plugin)) return `${entry.id}${lead} (not installed)`;
-  named.add(entry.plugin);
-  return `${entry.id}${lead} (not installed: npx @litfamily/litclaude extensions install ${entry.plugin})`;
+  return `${entry.id}${lead} (not installed)`;
 };
 
 /** The plan line, e.g. `Skill plan: 1 lit-loop (primary) → 2 figures:lit-scientific-visualization`. */
-export const skillPlanLine = (plan) => {
-  const named = new Set();
-  return `Skill plan: ${plan.entries.map((entry, index) => `${index + 1} ${entryLabel(entry, named, index === 0)}`).join(" → ")}`;
+export const skillPlanLine = (plan) => `Skill plan: ${plan.entries.map((entry, index) => `${index + 1} ${entryLabel(entry, index === 0)}`).join(" → ")}`;
+
+// Every missing extension plugin of a plan is offered once, with one question and one command: the user types none.
+const missingOfferLine = (plan) => {
+  const plugins = [...new Set(plan.entries.filter((entry) => entry.plugin && !entry.installed).map((entry) => entry.plugin))];
+  if (plugins.length === 0) return null;
+  return `Not installed: ${plugins.join(", ")}. Ask the user once, y/N (default No), whether to install ${plugins.length === 1 ? "it" : "them"} from the public wjgoarxiv-skills marketplace; on an explicit yes run \`npx @litfamily/litclaude extensions install ${plugins.join(" ")} --yes\` yourself, read each SKILL.md path it prints and go on. On no, install nothing, do not ask again this session, and skip ${plugins.length === 1 ? "it" : "them"}.`;
 };
 
 /** The skill ids of a plan, bare, for the LIT card's chips. */
@@ -309,7 +311,9 @@ export const skillPlanContext = (plan, installed = new Set()) => {
     lines.push("Every skill after the primary is required, not a suggestion: load it, or write one line `SKIP <skill-id>: <reason>` when it truly does not fit. Add one catalog skill only when the work clearly needs it.");
   }
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
-  lines.push("State the final plan right after the probe line in the same `Skill plan: 1 … → 2 …` form. The primary is active; load each other skill with the Skill tool when its part starts, never all up front. Not installed: give its install line once and go on. User-typed: tell the user its command when its part starts. At turn end LitClaude stops once to name a planned skill neither loaded nor skipped.");
+  const offer = missingOfferLine(plan);
+  if (offer) lines.push(offer);
+  lines.push("State the final plan right after the probe line in the same `Skill plan: 1 … → 2 …` form. The primary is active; load each other skill with the Skill tool when its part starts, never all up front. User-typed: tell the user its command when its part starts. At turn end LitClaude stops once to name a planned skill neither loaded nor skipped.");
   const wrap = (body) => `<litclaude-skill-plan>\n${body.join("\n")}\n</litclaude-skill-plan>`;
   const catalog = plan.forced ? [] : catalogLines(plan, installed);
   if (catalog.length === 0) return wrap(lines);

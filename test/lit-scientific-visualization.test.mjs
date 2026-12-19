@@ -44,7 +44,7 @@ describe("lit-scientific-visualization stub routes", () => {
       const payload = JSON.parse(result.stdout);
       const context = payload.hookSpecificOutput.additionalContext;
       assert.match(stripAnsi(payload.systemMessage ?? ""), /🔥 LIT IGNITED · lit-scientific-visualization 🔥/u, prompt);
-      assert.match(context, /figures@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install figures --yes/u, prompt);
       assert.doesNotMatch(context, /do-not-echo|iso\.csv/u, "the prompt is never echoed");
     }
   });

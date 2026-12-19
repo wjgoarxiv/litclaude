@@ -33,33 +33,45 @@ editing work and never reaches this stub.
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `video-covers:readme-studio` is in the skills list | Load `Skill(video-covers:readme-studio)` and follow it for the whole README |
-| missing, direct request | the user asked for a README build, a cover or a review | Tell the user what moved and give the install lines; write nothing |
-| missing, lit workflow | a lit workflow reached a README cover step | Mark that step blocked on the missing skill, keep plain text edits the plan already approved, give the install lines once |
+| missing, direct request | the user asked for a README build, a cover or a review | Ask y/N; on yes install it and go on, otherwise write nothing |
+| missing, lit workflow | a lit workflow reached a README cover step | Mark that step blocked on the missing skill, keep plain text edits the plan already approved, offer it once, y/N |
 
 ## Procedure
 
 1. Look at the skills this session lists. If `video-covers:readme-studio` is there, load
    `Skill(video-covers:readme-studio)` now and follow it for the whole README: its fact check, its interview, its
    cover and its render checks. This stub adds nothing to it.
-2. If it is missing and the user asked directly, reply in the user's language with three things and stop:
+2. If it is missing and the user asked directly, make nothing yet: ask the user one y/N question in their language (AskUserQuestion
+   when this session has it, else plain text; the default is No) that says:
    - one sentence on what readme-studio makes (a factual README with an inspected cover, outlined title type and,
      when asked, a local motion cover);
    - that it is now a LitFamily extension: it moved out of LitClaude into the `video-covers` plugin of the wjgoarxiv-skills marketplace, together
      with lit-typographic-motion, whose cover mode it uses for moving covers;
-   - the two install lines from "What moved" below, in a code block, and that the user runs `/reload-plugins` or
-     starts a new session afterwards, then asks again.
+   - that yes installs it from the public wjgoarxiv-skills marketplace on GitHub, and first moves a same-name
+     skill of the user's (below) into a dated backup folder, never deleting it.
+   Then follow "Install on yes" below.
 3. If it is missing and a lit workflow reached a README cover step, record that step as blocked on
    `video-covers:readme-studio`. Plain text edits to a README that the plan already approved stay ordinary editing
-   work; no cover, badge or rendered asset is made. Give the install lines once in the final reply.
+   work; no cover, badge or rendered asset is made. Offer it once, y/N, in the final reply.
 
 In either mode, also check, reading only, whether `~/.claude/skills/readme-studio` or `.claude/skills/readme-studio` exists.
 Such a folder competes with `video-covers:readme-studio`: name its path once and give its move line from "What moved".
-Never move it yourself.
+Move it only as the first step of an install the user said yes to.
+
+## Install on yes
+
+- Yes: move a same-name folder aside with its line from "What moved", then run
+  `npx @litfamily/litclaude extensions install video-covers --yes` yourself; Claude Code's own permission prompt still
+  applies. Read the `SKILL.md` it prints
+  (`~/.claude/plugins/cache/wjgoarxiv-skills/video-covers/<version>/skills/readme-studio/SKILL.md`), use that plugin folder for its
+  plugin-root variable (CLAUDE_PLUGIN_ROOT), and carry on with the original request. `/reload-plugins` loads it natively.
+- No, or no clear answer: install nothing, make nothing in its place, and do not ask again this session.
+- A failed install: show its real error and the manual lines below; never call it installed.
+- Several missing extensions: one question and one command for all of them.
 
 ## Outputs
 
-Installed: the moved skill's own outputs. Missing, direct request: one short reply with the install lines, and no
-file. Missing, lit workflow: one blocked line in the workflow's report.
+Installed: the moved skill's own outputs. Missing, direct request: the y/N question, then the installed skill's outputs or no file. Missing, lit workflow: one blocked line in the workflow's report.
 
 ## Output channels
 
@@ -68,19 +80,19 @@ artifact_genre: client_deliverable
 limitations_channel: reply
 ```
 
-Reader mode is the default. The pointer reply says what moved, where, and the two lines to run; it is guidance for
-the user, not an error report, and it names no internal paths beyond the install lines. Technical and audit detail
+Reader mode is the default. The y/N question says what moved, where, and what yes installs; it is guidance for
+the user, not an error report, and it names no internal paths. Technical and audit detail
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the video-covers plugin is listed but fails to load.
 
 ## Evidence
 
-The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to
+The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's y/N offer, the prompt hook's routes to
 it, and that the hook's context carries none of the old README procedure.
 
 ## Hard stops
 
-- Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
+- Never install without the user's explicit yes, never add `--allow-shadow` unasked, never delete their skill.
 - Never build a cover, outline type or render a preview by any other means because the real skill is missing.
 - Never invent facts, badges or screenshots for a README.
 
@@ -88,7 +100,7 @@ it, and that the hook's context carries none of the old README procedure.
 
 - Writing cover-source.json or readme-facts.json by hand as if the studio were still here.
 - Quoting the old interview, cover rules or renderer choices from memory as if this stub still held them.
-- Treating the stub as an error: the user gets a working install line, not a failure.
+- Treating the stub as an error: the user gets a one-answer install, not a failure.
 
 ## What moved
 
@@ -135,6 +147,6 @@ claude plugin update video-covers@wjgoarxiv-skills
 ```
 
 In your own terminal, `npx @litfamily/litclaude extensions install video-covers` runs these lines for you: it prints
-the plan, stops at a same-name skill of your own, and runs it with `--yes`. `update`, `remove` and `check` work alike.
+the plan and asks `Install now? [y/N]`, stops at a same-name skill of your own, and `--yes` skips the question. `update`, `remove` and `check` work alike.
 
 <!-- LitClaude © 2026 wjgoarxiv · MIT · github.com/wjgoarxiv/litclaude · fp:f487e12194ad -->

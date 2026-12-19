@@ -16,6 +16,7 @@ export const INSTALL_QUESTIONS = Object.freeze([
   { id: "font", title: "Icon font", other: "default No; --round adds it only when no icon font is here, --icon-font adds it in any case" },
   { id: "attribution", title: "Co-Authored-By line", other: `default keep; your user can choose it later with ${NPX} config attribution off` },
   { id: "agentFile", title: "LitFamily block", other: "default adds a short block to the global CLAUDE.md and leaves the other text as it is; --no-agent-file leaves the file alone" },
+  { id: "extensions", title: "Skill pack", other: "default No; --yes never installs it, and a later request for a deck, a document or a figure asks once, y/N, before it installs that one" },
 ].map(Object.freeze));
 export const questionTitle = (id) => INSTALL_QUESTIONS.find((question) => question.id === id).title;
 

@@ -34,31 +34,43 @@ mid-sentence and near-miss mentions stay inert, and UI animation wording with no
 | Mode | When | What happens |
 | --- | --- | --- |
 | installed | `video-covers:lit-typographic-motion` is in the skills list | Load `Skill(video-covers:lit-typographic-motion)` and follow it for the whole film |
-| missing, direct request | the user asked for a film or a cover loop | Tell the user what moved and give the install lines; render nothing |
-| missing, lit workflow | a lit-loop, litwork or start-work step needs a film | Mark that step blocked on the missing skill, finish the other steps, give the install lines once |
+| missing, direct request | the user asked for a film or a cover loop | Ask y/N; on yes install it and go on, otherwise render nothing |
+| missing, lit workflow | a lit-loop, litwork or start-work step needs a film | Mark that step blocked on the missing skill, finish the other steps, offer it once, y/N |
 
 ## Procedure
 
 1. Look at the skills this session lists. If `video-covers:lit-typographic-motion` is there, load
    `Skill(video-covers:lit-typographic-motion)` now and follow it for the whole film: its treatment, its board
    round, its renders, its look rounds and its gate. This stub adds nothing to it.
-2. If it is missing and the user asked directly, reply in the user's language with three things and stop:
+2. If it is missing and the user asked directly, make nothing yet: ask the user one y/N question in their language (AskUserQuestion
+   when this session has it, else plain text; the default is No) that says:
    - one sentence on what lit-typographic-motion makes (a finished short film or a silent, seamless README cover
      loop, planned as a treatment and checked by its own gate);
    - that it is now a LitFamily extension: it moved out of LitClaude into the `video-covers` plugin of the wjgoarxiv-skills marketplace;
-   - the two install lines from "What moved" below, in a code block, and that the user runs `/reload-plugins` or
-     starts a new session afterwards, then asks again.
+   - that yes installs it from the public wjgoarxiv-skills marketplace on GitHub, and first moves a same-name
+     skill of the user's (below) into a dated backup folder, never deleting it.
+   Then follow "Install on yes" below.
 3. If it is missing and a lit workflow reached a film step, record that step as blocked on
-   `video-covers:lit-typographic-motion`, keep the workflow's own evidence rules for everything else, and give the
-   install lines once in the final reply. Claim no film, frame or cover that was not rendered.
+   `video-covers:lit-typographic-motion`, keep the workflow's own evidence rules for everything else, and offer it once, y/N, in the final reply. Claim no film, frame or cover that was not rendered.
 
 In either mode, also check, reading only, whether `~/.claude/skills/lit-typographic-motion` or `.claude/skills/lit-typographic-motion` exists.
 Such a folder competes with `video-covers:lit-typographic-motion`: name its path once and give its move line from "What moved".
-Never move it yourself.
+Move it only as the first step of an install the user said yes to.
+
+## Install on yes
+
+- Yes: move a same-name folder aside with its line from "What moved", then run
+  `npx @litfamily/litclaude extensions install video-covers --yes` yourself; Claude Code's own permission prompt still
+  applies. Read the `SKILL.md` it prints
+  (`~/.claude/plugins/cache/wjgoarxiv-skills/video-covers/<version>/skills/lit-typographic-motion/SKILL.md`), use that plugin folder for its
+  plugin-root variable (CLAUDE_PLUGIN_ROOT), and carry on with the original request. `/reload-plugins` loads it natively.
+- No, or no clear answer: install nothing, make nothing in its place, and do not ask again this session.
+- A failed install: show its real error and the manual lines below; never call it installed.
+- Several missing extensions: one question and one command for all of them.
 
 ## Outputs
 
-Installed: the moved skill's own outputs. Missing, direct request: one short reply with the install lines, and no
+Installed: the moved skill's own outputs. Missing, direct request: the y/N question, then the installed skill's outputs, or no
 file and no output folder. Missing, lit workflow: one blocked line in the workflow's report.
 
 ## Output channels
@@ -68,21 +80,21 @@ artifact_genre: client_deliverable
 limitations_channel: reply
 ```
 
-Reader mode is the default. The pointer reply says what moved, where, and the two lines to run; it is guidance for
-the user, not an error report, and it names no internal paths beyond the install lines. Technical and audit detail
+Reader mode is the default. The y/N question says what moved, where, and what yes installs; it is guidance for
+the user, not an error report, and it names no internal paths. Technical and audit detail
 appears only when the current user asks; routing checks and evidence paths stay internal. A material failure or risk
 stays visible in the reply, for example when the video-covers plugin is listed but fails to load.
 
 ## Evidence
 
-The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's install lines, the prompt hook's routes to
+The routing is checked by `test/video-covers-stubs.test.mjs`: the stub's y/N offer, the prompt hook's routes to
 it (token, `$` token and the bare-lit film wording), and that the hook's context carries none of the old render
 procedure. LitClaude no longer holds a film turn at Stop: the done check belonged to the moved engine, so it left
 with it, and the moved skill's own gate is what decides whether a film is finished.
 
 ## Hard stops
 
-- Never run the install lines yourself: they change the user's Claude Code configuration. The user runs them.
+- Never install without the user's explicit yes, never add `--allow-shadow` unasked, never delete their skill.
 - Never render a film, a GIF or a cover loop by any other means because the real skill is missing: no hand-written
   ffmpeg pipeline, no screen capture of a page, no slideshow of stills.
 - Never install a renderer, a browser, fonts or Python packages for it.
@@ -91,7 +103,7 @@ with it, and the moved skill's own gate is what decides whether a film is finish
 
 - Writing treatment.json or a storyboard by hand as if the director were still here.
 - Quoting the old house styles, paths and look rounds from memory as if this stub still held them.
-- Treating the stub as an error: the user gets a working install line, not a failure.
+- Treating the stub as an error: the user gets a one-answer install, not a failure.
 
 ## What moved
 
@@ -141,6 +153,6 @@ claude plugin update video-covers@wjgoarxiv-skills
 ```
 
 In your own terminal, `npx @litfamily/litclaude extensions install video-covers` runs these lines for you: it prints
-the plan, stops at a same-name skill of your own, and runs it with `--yes`. `update`, `remove` and `check` work alike.
+the plan and asks `Install now? [y/N]`, stops at a same-name skill of your own, and `--yes` skips the question. `update`, `remove` and `check` work alike.
 
 <!-- LitClaude © 2026 wjgoarxiv · MIT · github.com/wjgoarxiv/litclaude · fp:10c6f3985f09 -->

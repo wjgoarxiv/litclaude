@@ -58,6 +58,17 @@ npm would pack is refused, so `git add` a new file before regenerating. Raise a 
 a skill grows on purpose; lowering a floor (for example for a same-name stub) is a hand edit in the
 same commit, never a regeneration.
 
+## Extensions install from one y/N answer
+
+A user never types or copies an extension install command. The ten moved-skill stubs, their prompt-hook mode
+contracts and the skill plan ask one y/N question (default No); on an explicit yes the agent runs
+`npx @litfamily/litclaude extensions install <plugin> --yes` itself and reads the installed `SKILL.md` from
+`~/.claude/plugins/cache/wjgoarxiv-skills/<plugin>/<version>/skills/<id>/SKILL.md`. In a terminal,
+`extensions install|update|remove` ask `Install now? [y/N]` after the plan, and the installer's last card offers the
+skill pack (a No is kept in `~/.litclaude/extensions-offer.json`). `--yes`, `--dry-run`, `--json`, CI and non-TTY
+never wait; the install's own `--yes` is not consent to the pack. The manual `claude plugin` lines stay in each stub's
+"What moved" and the README as the fallback. Tests: `test/extensions-yes-no.test.mjs`, `test/extensions-offer-stubs.test.mjs`.
+
 ## Do not touch
 
 - `HANDOFF_litclaude.md` is local, git-ignored continuation state (untracked since the 2026-09-05

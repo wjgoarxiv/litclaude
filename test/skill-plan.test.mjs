@@ -70,13 +70,15 @@ describe("S1 skill plan — one lit prompt, several fitting skills", () => {
     assert.equal(run("lit fix `a chart of data on a landing page` in the log").includes("<litclaude-skill-plan>"), false);
   });
 
-  it("an extension that is not installed is named once with its install line, never as plugin:id", () => {
-    const plan = planOf(run("lit build a landing page that shows a chart of our experiment data", { plugins: [] }));
-    assert.match(plan, /2 frontend-ui-ux \(not installed: npx @litfamily\/litclaude extensions install design\)/u);
-    assert.match(plan, /3 lit-scientific-visualization \(not installed: npx @litfamily\/litclaude extensions install figures\)/u);
+  it("an extension that is not installed is marked in the plan, never as plugin:id, and offered once with one command", () => {
+    const context = run("lit build a landing page that shows a chart of our experiment data", { plugins: [] });
+    const plan = planOf(context);
+    assert.match(plan, /2 frontend-ui-ux \(not installed\)/u);
+    assert.match(plan, /3 lit-scientific-visualization \(not installed\)/u);
     assert.doesNotMatch(plan, /design:|figures:/u);
+    assert.ok(context.includes("npx @litfamily/litclaude extensions install design figures --yes"), context);
     const twice = skillPlanLine(buildSkillPlan({ primary: "lit-loop", companions: ["lit-diagram-drawer", "lit-schematic"], installed: new Set() }));
-    assert.equal(twice.match(/extensions install figures/gu).length, 1, twice);
+    assert.doesNotMatch(twice, /extensions install/u, "the plan line names no command");
   });
 
   it("the catalog lists installed skills only", () => {

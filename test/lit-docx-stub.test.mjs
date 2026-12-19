@@ -58,10 +58,9 @@ describe("lit-docx is a same-name stub for the documents extras plugin", () => {
       const context = hook(prompt);
       assert.match(context, /Skill\(lit-docx\)/u, prompt);
       assert.match(context, /name="lit-docx"/u, prompt);
-      assert.match(context, /documents@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install documents --yes/u, prompt);
       assert.match(context, /documents:lit-docx/u, prompt);
-      assert.match(context, /claude plugin marketplace add wjgoarxiv\/wjgoarxiv-skills/u, prompt);
-      assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
+            assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${Buffer.byteLength(context, "utf8")} bytes`);
     }
   });
@@ -75,11 +74,11 @@ describe("lit-docx is a same-name stub for the documents extras plugin", () => {
     }
   });
 
-  it("a prompt for a deck and a document routes both stubs, each with its own install line", () => {
+  it("a prompt for a deck and a document routes both stubs, each with its own install offer", () => {
     const context = hook("lit 보고서랑 발표자료 둘 다 만들어줘");
     assert.match(context, /Skill\(lit-docx\)/u);
     assert.match(context, /Skill\(lit-pptx\)/u);
-    assert.match(context, /documents@wjgoarxiv-skills/u);
-    assert.match(context, /decks@wjgoarxiv-skills/u);
+    assert.match(context, /npx @litfamily\/litclaude extensions install documents --yes/u);
+    assert.match(context, /npx @litfamily\/litclaude extensions install decks --yes/u);
   });
 });

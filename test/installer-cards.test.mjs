@@ -16,6 +16,7 @@ const STYLE = "Output style";
 const FONT = "Icon font [y/N]";
 const CREDIT = "Co-Authored-By line [Y/n]";
 const BLOCK = "LitFamily block [Y/n]";
+const PACK = "Skill pack [y/N]";
 
 const session = (steps, { env = {}, size = [80, 40], prepare = () => {}, source = () => root } = {}) => {
   const home = mkdtempSync(join(tmpdir(), "litclaude-cards-"));
@@ -48,6 +49,7 @@ const session = (steps, { env = {}, size = [80, 40], prepare = () => {}, source 
       settings: JSON.parse(read(".claude/settings.json") ?? "null"),
       config: JSON.parse(read(".litclaude/config.json") ?? "{}"),
       claudeMd: read(".claude/CLAUDE.md"),
+      pack: JSON.parse(read(".litclaude/extensions-offer.json") ?? "{}").answer,
       installed: existsSync(join(home, ".claude/plugins/cache/litclaude-ai/litclaude", version)),
       fonts: existsSync(join(home, process.platform === "darwin" ? "Library/Fonts" : ".local/share/fonts")),
     };
@@ -57,7 +59,7 @@ const session = (steps, { env = {}, size = [80, 40], prepare = () => {}, source 
 };
 
 test("Enter all the way stores today's defaults and ends on the summary", { skip }, () => {
-  const run = session([[COLOUR, "\r"], [STYLE, "\r"], [FONT, "\r"], [CREDIT, "\r"], [BLOCK, "\r"]]);
+  const run = session([[COLOUR, "\r"], [STYLE, "\r"], [FONT, "\r"], [CREDIT, "\r"], [BLOCK, "\r"], [PACK, "\r"]]);
   assert.equal(run.exit, 0, run.text);
   assert.equal(run.settings.litclaude.hudAccent, "cyan");
   assert.equal(run.settings.outputStyle, undefined);
@@ -65,14 +67,15 @@ test("Enter all the way stores today's defaults and ends on the summary", { skip
   assert.deepEqual(run.config, { attribution: "keep" });
   assert.match(run.claudeMd, /LitFamily/u);
   assert.equal(run.fonts, false, "the icon font stays off by default");
-  for (const step of [1, 2, 3, 4, 5]) assert.ok(run.text.includes(`LIT ${step}/5`), `LIT ${step}/5`);
-  for (const fact of [`LitClaude ${version} is installed`, "litclaude@litclaude-ai", "~/.litclaude/marketplaces/litclaude-ai", "LitClaude status line, cyan", "Permissions", "motion full", "host-owned", "Desktop app", "launch with: claude", "claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills"]) assert.ok(run.text.includes(fact), fact);
+  assert.equal(run.pack, "no", "Enter on the skill pack is No, and it is remembered");
+  for (const step of [1, 2, 3, 4, 5, 6]) assert.ok(run.text.includes(`LIT ${step}/6`), `LIT ${step}/6`);
+  for (const fact of [`LitClaude ${version} is installed`, "litclaude@litclaude-ai", "~/.litclaude/marketplaces/litclaude-ai", "LitClaude status line, cyan", "Permissions", "motion full", "host-owned", "Desktop app", "launch with: claude", "Skill pack"]) assert.ok(run.text.includes(fact), fact);
   assert.match(run.text, /\nINSTALL_PASS: LitClaude \S+ installed\n/u);
   assert.doesNotMatch(run.text, /Choose LitClaude|INSTALL_STEP|Color 1-10/u);
 });
 
 test("arrows, digits and letters store what they chose", { skip }, () => {
-  const run = session([[COLOUR, "\x1b[B\x1b[B"], ["teal", "\r"], [STYLE, "3"], ["ELI5", "\r"], [FONT, "n"], [CREDIT, "n"], [BLOCK, "n"]], { size: [110, 50] });
+  const run = session([[COLOUR, "\x1b[B\x1b[B"], ["teal", "\r"], [STYLE, "3"], ["ELI5", "\r"], [FONT, "n"], [CREDIT, "n"], [BLOCK, "n"], [PACK, "n"]], { size: [110, 50] });
   assert.equal(run.exit, 0, run.text);
   assert.equal(run.settings.litclaude.hudAccent, "teal");
   assert.equal(run.settings.outputStyle, "LitClaude — ELI5");
@@ -103,7 +106,7 @@ test("Ctrl+C at a late question still reports the install that is already done",
 });
 
 test("the Enter people press after y or n does not answer the next question", { skip }, () => {
-  const run = session([[COLOUR, "\r"], [STYLE, "\r"], [FONT, "n\r"], [CREDIT, "n", 0.1], ["off", "\r", 0.6], [BLOCK, "n"]]);
+  const run = session([[COLOUR, "\r"], [STYLE, "\r"], [FONT, "n\r"], [CREDIT, "n", 0.1], ["off", "\r", 0.6], [BLOCK, "n"], [PACK, "n"]]);
   assert.equal(run.exit, 0, run.text);
   assert.deepEqual(run.config, { attribution: "off", agentFile: "off" });
 });
@@ -113,15 +116,17 @@ test("questions already settled are not asked, and the count says so", { skip },
     prepare: (home) => {
       mkdirSync(join(home, ".litclaude"));
       writeFileSync(join(home, ".litclaude/config.json"), `${JSON.stringify({ attribution: "keep", agentFile: "off" })}\n`);
+      writeFileSync(join(home, ".litclaude/extensions-offer.json"), `${JSON.stringify({ answer: "no" })}\n`);
     },
   });
   assert.equal(run.exit, 0, run.text);
   assert.ok(run.text.includes("LIT 3/3"));
   assert.match(run.text, /CLAUDE\.md +off/u);
+  assert.match(run.text, /Skill pack +not installed \(you said no before/u);
 });
 
 test("warnings reach the summary whole", { skip }, () => {
-  const run = session([[COLOUR, "\r"], [STYLE, "1"], ["ASD", "\r"], [FONT, "y"]], {
+  const run = session([[COLOUR, "\r"], [STYLE, "1"], ["ASD", "\r"], [FONT, "y"], [PACK, "\r"]], {
     size: [110, 50],
     env: { LITCLAUDE_ICON_FONT_SOURCE: "/dev/null" },
     prepare: (home) => {
@@ -161,17 +166,17 @@ test("a failed stage says where and why, and reports no success", { skip }, () =
 });
 
 test("NO_COLOR draws the cards without colour, and a C locale draws them in ASCII", { skip }, () => {
-  const steps = [[COLOUR, "\r"], [STYLE, "\r"], [FONT, "n"], [CREDIT, "y"], [BLOCK, "n"]];
+  const steps = [[COLOUR, "\r"], [STYLE, "\r"], [FONT, "n"], [CREDIT, "y"], [BLOCK, "n"], [PACK, "n"]];
   const plain = session(steps, { env: { NO_COLOR: "1" } });
   assert.equal(plain.exit, 0, plain.text);
-  assert.match(plain.text, /╭─ \[LIT 1\/5\] · Status-line colour/u);
+  assert.match(plain.text, /╭─ \[LIT 1\/6\] · Status-line colour/u);
   const ascii = session(steps, { env: { LC_ALL: "C" } });
   assert.equal(ascii.exit, 0, ascii.text);
-  assert.match(ascii.text, /\+- {2}LIT 1\/5 {2}- Status-line colour -+\+/u);
+  assert.match(ascii.text, /\+- {2}LIT 1\/6 {2}- Status-line colour -+\+/u);
   assert.deepEqual([...new Set(ascii.text.match(/[^\x09\x0a\x0d\x20-\x7e]/gu) ?? [])], []);
 });
 
-const DEFAULTS = [[COLOUR, "\r"], [STYLE, "\r"], [FONT, "\r"], [CREDIT, "\r"], [BLOCK, "\r"]];
+const DEFAULTS = [[COLOUR, "\r"], [STYLE, "\r"], [FONT, "\r"], [CREDIT, "\r"], [BLOCK, "\r"], [PACK, "\r"]];
 test("every card is round or every card is square, by the one rule", { skip }, () => {
   for (const [env, round] of [
     [{ LITCLAUDE_HUD_GLYPHS: "nerd" }, true],
@@ -185,7 +190,7 @@ test("every card is round or every card is square, by the one rule", { skip }, (
     const where = JSON.stringify(env);
     assert.equal(run.exit, 0, run.text);
     if (round) {
-      for (const pill of ["LIT 1/5", "LIT 2/5", "LIT 3/5", "LIT", "LIT 4/5", "LIT 5/5", `🔥LIT v${version}`]) assert.ok(run.text.includes(`\ue0b6${pill}\ue0b4`), `${where} ${pill}`);
+      for (const pill of ["LIT 1/6", "LIT 2/6", "LIT 3/6", "LIT", "LIT 4/6", "LIT 5/6", "LIT 6/6", `🔥LIT v${version}`]) assert.ok(run.text.includes(`\ue0b6${pill}\ue0b4`), `${where} ${pill}`);
       assert.match(run.text, /\ue0b6❯ No \(default\) *\ue0b4/u, where);
       assert.match(run.text, /ctx \ue0b6▌ {2}\ue0b4 18%\/1m │ 5h \ue0b6▏ \ue0b44%/u, `${where}: round preview gauges`);
       assert.doesNotMatch(run.text.slice(run.text.indexOf("Installs into")), /[░▒▓▯▄▀]|██|\[[▏▎▍▌▋▊▉█]/u, `${where}: nothing square`);

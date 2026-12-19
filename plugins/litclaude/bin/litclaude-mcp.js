@@ -9,7 +9,7 @@ import {
 } from "../lib/wikify-knowledge.mjs";
 
 const protocolVersion = "2024-11-05";
-const serverVersion = "1.1.1";
+const serverVersion = "1.1.2";
 
 const publicSourceReadTool = {
   name: "public_source_read",

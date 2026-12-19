@@ -3,6 +3,8 @@
 // install or update, and the SessionStart hook shows it once in the first session that runs a new
 // version (recorded in LitClaude's own home, beside the update-notifier state). On an upgrade it also
 // names what older versions left on disk, and any skill of the user's own that has an extension's name.
+// It names no install command to copy: a stub asks y/N in the session and the CLI asks y/N in a terminal
+// (the manual `claude plugin` lines stay in each stub's "What moved" and in the README as the fallback).
 // Plain text only: no colour, never in a JSON result.
 import { lstatSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -25,8 +27,6 @@ export const EXTENSION_SKILLS = Object.freeze({
 export const EXTENSIONS_SHELF = "github.com/wjgoarxiv/wjgoarxiv-skills";
 export const MARKETPLACE_LINE = "claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills";
 export const installLine = (plugin) => `claude plugin install ${plugin}@wjgoarxiv-skills`;
-export const MARKETPLACE_UPDATE_LINE = "claude plugin marketplace update wjgoarxiv-skills";
-export const updateLine = (plugin) => `claude plugin update ${plugin}@wjgoarxiv-skills`;
 
 const stableVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 const STATE_FILE = "extensions-notice.json";
@@ -144,16 +144,11 @@ export const extensionsNoticeLines = ({ leftovers = [], sameName = [] } = {}) =>
   "  LitClaude's core is complete and works on its own.",
   "  Ten skills that make files (decks, documents, sheets, figures, design, video covers) are LitFamily",
   `  extensions, kept on the extension shelf at ${EXTENSIONS_SHELF}. Install the ones`,
-  "  you use beside LitClaude to get the full LitFamily experience:",
-  `    ${MARKETPLACE_LINE}`,
-  `    ${installLine("decks")}   # or documents, sheets, figures, design, video-covers`,
-  "  To update an installed extension, refresh the shelf first and then the plugin. Claude Code installs a",
-  "  new copy only when the plugin's version has changed, and the new copy loads after /reload-plugins or",
-  "  in a new session:",
-  `    ${MARKETPLACE_UPDATE_LINE}`,
-  `    ${updateLine("decks")}   # or the plugin you installed`,
-  "  LitClaude can run these lines for you. `litclaude-ai extensions list` shows what is installed;",
-  "  `litclaude-ai extensions install decks` (or update, remove) prints what it would run, and --yes runs it.",
+  "  you use beside LitClaude to get the full LitFamily experience. You type no install command: when a",
+  "  request needs one that is not installed, Claude asks you once, y/N, and installs it on a yes.",
+  "  In a terminal, `litclaude-ai extensions install decks` (or update, remove) shows its plan and asks",
+  "  the same y/N; `litclaude-ai extensions list` shows what is installed. Claude Code installs a new copy",
+  "  only when the plugin's version has changed, and it loads after /reload-plugins or in a new session.",
   ...(sameName.length === 0 ? [] : [
     "  A skill of your own has the name of an extension, so Claude Code loads it beside the extension and",
     "  the two compete for the same requests. Move it whole into a dated folder Claude Code does not read:",

@@ -223,12 +223,12 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 | `lit-handoff auto on <퍼센트>`(끝에 `compact`를 붙이면 압축도 LitClaude가 시작), `auto compact off`, `auto off`, `auto status` | [자동 핸드오프](#자동-핸드오프)를 정한 퍼센트에서 켜고, 압축만 끄고, 끄고, 상태를 보여 줍니다. |
 | `lit invite @<github-id>`, `lit invite` | 누가 초대했는지 남깁니다. 프롬프트 전체로 입력해야 합니다. Claude 턴 없이 바로 답하고, 아이디를 이 컴퓨터의 `~/.litclaude/invite.json`에만 저장하고, 쉬고 있는 카드를 클럽 룩으로 바꿉니다(`config club off`로 끕니다). 아이디 없이 입력하면 친구에게 보낼 문장을 보여 줍니다. `litclaude-ai invite`도 같습니다. |
 | `lit prune` | 세션마다 읽히는 글(내 `~/.claude/CLAUDE.md`, 프로젝트의 `CLAUDE.md`, `AGENTS.md`, 규칙 파일)을 읽기만 하고 보고합니다. 파일별 토큰 수, 코드가 이미 말하는 줄(폴더 트리, 파일 목록, `package.json` 스크립트), 테스트나 린트로 옮길 수 있는 줄을 짚고, 나머지는 ablation-style 확인(같은 작업을 파일 그대로, 그 절을 뺀 채로, 그 절을 한 줄로 줄인 채로 돌려 비교)을 권합니다. 파일은 하나도 바꾸지 않으니, 무엇을 뺄지는 직접 정합니다. `litclaude-ai prune [--json]`도 같습니다. |
-| `lit-scientific-visualization` | 논문에 넣을 그림을 준비합니다. `/litclaude:lit-scientific-visualization`도 됩니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있습니다. 설치돼 있으면 LitClaude의 같은 이름 안내 스킬이 `figures:lit-scientific-visualization`을 불러오고(`/figures:lit-scientific-visualization`을 직접 입력해도 됩니다), 없으면 설치 명령을 알려 줍니다. |
-| `/litclaude:lit-diagram-drawer <요청>` | 개념 다이어그램을 그리고 검사한 뒤 내보냅니다. `lit-diagram-drawer`와 `$lit-diagram-drawer`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
-| `lit <P&ID 그려줘 …>`, `/litclaude:lit-schematic <요청>` | 실제 장비의 P&ID, PFD, 실험 장치 그림, 아이소메트릭 컷어웨이를 그립니다. `lit-schematic`과 `$lit-schematic`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
-| `<발표자료 만들어줘 …> lit`, `/litclaude:lit-pptx` | 요청이나 자료로 `.pptx` 발표자료를 만듭니다. `lit-pptx`와 `$lit-pptx`도 지원합니다. 스킬 본체는 wjgoarxiv-skills의 `decks` 플러그인으로 옮겼고, LitClaude의 같은 이름 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
-| `<보고서 써줘 …> lit`, `/litclaude:lit-docx` | 보고서·기획서·제안서·논문 원고를 `.docx`로 만듭니다. `lit-docx`와 `$lit-docx`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `documents` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
-| `lit 엑셀로 정리해줘`, `lit make an xlsx report`, `/litclaude:lit-xlsx` | 수식이 살아 있는 `.xlsx` 통합 문서를 만들고, 다시 계산하고, 수식을 점검하고, 시트를 렌더링해 확인합니다. `lit-xlsx`와 `$lit-xlsx`도 지원합니다. 이 스킬은 wjgoarxiv-skills의 `sheets` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치 명령을 알려 줍니다. |
+| `lit-scientific-visualization` | 논문에 넣을 그림을 준비합니다. `/litclaude:lit-scientific-visualization`도 됩니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있습니다. 설치돼 있으면 LitClaude의 같은 이름 안내 스킬이 `figures:lit-scientific-visualization`을 불러오고(`/figures:lit-scientific-visualization`을 직접 입력해도 됩니다), 없으면 설치할지 y/N으로 한 번 묻습니다. |
+| `/litclaude:lit-diagram-drawer <요청>` | 개념 다이어그램을 그리고 검사한 뒤 내보냅니다. `lit-diagram-drawer`와 `$lit-diagram-drawer`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치할지 y/N으로 한 번 묻습니다. |
+| `lit <P&ID 그려줘 …>`, `/litclaude:lit-schematic <요청>` | 실제 장비의 P&ID, PFD, 실험 장치 그림, 아이소메트릭 컷어웨이를 그립니다. `lit-schematic`과 `$lit-schematic`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `figures` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치할지 y/N으로 한 번 묻습니다. |
+| `<발표자료 만들어줘 …> lit`, `/litclaude:lit-pptx` | 요청이나 자료로 `.pptx` 발표자료를 만듭니다. `lit-pptx`와 `$lit-pptx`도 지원합니다. 스킬 본체는 wjgoarxiv-skills의 `decks` 플러그인으로 옮겼고, LitClaude의 같은 이름 스킬이 그쪽으로 보내거나 설치할지 y/N으로 한 번 묻습니다. |
+| `<보고서 써줘 …> lit`, `/litclaude:lit-docx` | 보고서·기획서·제안서·논문 원고를 `.docx`로 만듭니다. `lit-docx`와 `$lit-docx`도 지원합니다. 이 스킬은 이제 wjgoarxiv-skills의 `documents` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치할지 y/N으로 한 번 묻습니다. |
+| `lit 엑셀로 정리해줘`, `lit make an xlsx report`, `/litclaude:lit-xlsx` | 수식이 살아 있는 `.xlsx` 통합 문서를 만들고, 다시 계산하고, 수식을 점검하고, 시트를 렌더링해 확인합니다. `lit-xlsx`와 `$lit-xlsx`도 지원합니다. 이 스킬은 wjgoarxiv-skills의 `sheets` 플러그인에 있고, LitClaude의 같은 이름 안내 스킬이 그쪽으로 보내거나 설치할지 y/N으로 한 번 묻습니다. |
 | `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | start-work 작업의 받은편지함에 답합니다. 목록의 로컬 [B] 단계를 순서대로 실행하거나, 목록의 [X] 단계(push·publish·tag·버전 올리기와 로컬이라고 확인되지 않은 명령)를 실행하거나, 세워 둔 단계를 버리거나(거절은 남기지 않고 비우려면 `lit clear`), 기다리는 행(또는 N번 행)을 건너뜁니다. [혼자 끝까지 가는 긴 작업](#혼자-끝까지-가는-긴-작업)을 보세요. |
 | `lit pause`, `lit resume` | start-work 작업을 그 자리에 멈춰 두었다가 다시 이어 갑니다. `lit 멈춤`, `lit 일시정지`, `lit 재개`도 됩니다. |
 | `litclaude wikify <capture/save/review/query/config>` | 검토를 거친 프로젝트 지식을 로컬에 정리합니다. |
@@ -444,7 +444,7 @@ Claude Code 설정이 허락하는 만큼입니다. 실제로 무엇이 끝났�
 올라옵니다. 처음 설치하기 전에는 같은 이름의 내 스킬을 `~/.claude/skills`나 `.claude/skills` 밖으로
 옮겨 두세요. 그대로 두면 확장과 다툽니다. 안내용 스킬마다 그런 폴더를 찾는 명령과
 `~/.claude/extension-backups/`로 옮기는 명령을 알려 줍니다. 설치 프로그램은 설치하거나 업데이트할
-때마다 설치 명령과 업데이트 명령을 출력하고, 새 버전의 첫 세션에서도 한 번 보여 줍니다. 업데이트한 경우에는 예전 버전이 남긴 버전 폴더와 런타임
+때마다 짧은 확장 안내와 스킬 팩 y/N 제안으로 끝나고, 새 버전의 첫 세션에서도 안내를 한 번 보여 줍니다. 업데이트한 경우에는 예전 버전이 남긴 버전 폴더와 런타임
 캐시도 함께 알려 줍니다. 예전 버전 폴더는 이전 세션을 닫은 뒤 지워도 되고, 런타임 캐시는 확장이
 다시 쓰므로 확장을 설치하지 않을 때만 지우세요.
 
@@ -512,12 +512,12 @@ LitClaude 안에 있던 적이 없는 유일한 확장이고, 같은 이름의 �
 끝난 것이므로, 스킬은 작은 도구 묶음 하나로 시트를 만들고, LibreOffice가 버리는 프로필에서 파일을 다시 계산하게 한 뒤,
 수식 오류와 수식 자리에 박아 넣은 숫자를 점검하고, 시트마다 PNG로 렌더링해 눈으로 확인한 다음 넘깁니다. 기본 모양은
 절제되어 있고, `dashboard` 프리셋은 KPI 띠와 차트를 더합니다. Python 런타임은 처음 쓸 때 자체 캐시에 설치됩니다.
-플러그인이 없으면 통합 문서 요청에는 파일 대신 설치 명령이 돌아옵니다.
+플러그인이 없으면 통합 문서 요청에는 파일 대신 설치할지 묻는 y/N 질문이 돌아옵니다.
 
 `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`은 이제 같은 마켓플레이스의 `figures`
 플러그인으로 설치합니다(`claude plugin install figures@wjgoarxiv-skills`). scientific-visualization 원본과
 그 doctor도 함께 옮겼으므로 `litclaude doctor`는 더 이상 그 검사를 하지 않습니다. 플러그인이 없으면
-그림 요청에는 파일 대신 설치 명령이 돌아옵니다. 아래 두 문단은 figures 플러그인에 담긴 스킬을 설명합니다.
+그림 요청에는 파일 대신 설치할지 묻는 y/N 질문이 돌아옵니다. 아래 두 문단은 figures 플러그인에 담긴 스킬을 설명합니다.
 
 슬라이드와 문서에 넣을 구조도, 흐름도, 스키마, 일정표 같은 개념 다이어그램은
 `/litclaude:lit-diagram-drawer <요청>`으로 그립니다. 프롬프트를 `lit-diagram-drawer`나
@@ -539,7 +539,7 @@ LitClaude 안에 있던 적이 없는 유일한 확장이고, 같은 이름의 �
 
 `frontend-ui-ux`와 `visual-qa`는 이제 같은 마켓플레이스의 `design` 플러그인으로 설치합니다
 (`claude plugin install design@wjgoarxiv-skills`). 플러그인이 없으면 화면 요청이나 시각 검사 요청에
-페이지 대신 설치 명령이 돌아옵니다. frontend-ui-ux 안내 스킬에는 인터페이스 프로브가 남아 있어서,
+페이지 대신 설치할지 묻는 y/N 질문이 돌아옵니다. frontend-ui-ux 안내 스킬에는 인터페이스 프로브가 남아 있어서,
 웹 페이지를 고친 lit-loop나 litwork 차례는 끝나기 전에 계속 프로브를 실행합니다. 아래 문단은 design
 플러그인에 들어 있는 스킬을 설명합니다.
 
@@ -549,7 +549,7 @@ LitClaude 안에 있던 적이 없는 유일한 확장이고, 같은 이름의 �
 
 `readme-studio`와 `lit-typographic-motion`은 이제 같은 마켓플레이스의 `video-covers` 플러그인으로
 설치합니다(`claude plugin install video-covers@wjgoarxiv-skills`). 플러그인이 없으면 README나 영상
-요청에는 표지나 영상 대신 설치 명령이 돌아옵니다. LitClaude는 더 이상 렌더가 끝날 때까지 영상 차례를
+요청에는 표지나 영상 대신 설치할지 묻는 y/N 질문이 돌아옵니다. LitClaude는 더 이상 렌더가 끝날 때까지 영상 차례를
 Stop에서 붙잡지 않고, 끝났는지는 옮겨 간 스킬의 검사가 정합니다. 아래 문단은 video-covers 플러그인에
 들어 있는 readme-studio를 설명합니다.
 
@@ -783,13 +783,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 설치를 재현하려면 registry에서 현재 package version을 조회한 뒤 고정합니다.
 
 ```bash
-npm view @litfamily/litclaude@1.1.1 version
+npm view @litfamily/litclaude@1.1.2 version
 ```
 
-조회 결과가 `1.1.1`이면 exact install을 사용할 수 있습니다.
+조회 결과가 `1.1.2`이면 exact install을 사용할 수 있습니다.
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.1 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.2 -- litclaude install
 ```
 
 그렇지 않으면 명시적인 human publication을 기다립니다. Pin은 그 뒤에 사용합니다.
@@ -923,7 +923,7 @@ flowchart LR
 ```
 
 새로 설치한 컴퓨터에서도 모든 핵심 스킬이 작동하는 것은 패키지가 스킬마다 필요한 것을 함께 싣기
-때문입니다. 확장 스킬 열 개는 wjgoarxiv-skills 플러그인이 있어야 하고, 그 전에는 안내용 스킬이 설치 명령을 알려 줍니다. 배포 전 검사가 이를 확인합니다. 참고 자료가 필요한 스킬은 그 자료를 패키지 묶음
+때문입니다. 확장 스킬 열 개는 wjgoarxiv-skills 플러그인이 있어야 하고, 그 전에는 안내용 스킬이 설치할지 y/N으로 묻고 예라고 하면 설치합니다. 배포 전 검사가 이를 확인합니다. 참고 자료가 필요한 스킬은 그 자료를 패키지 묶음
 안에서 찾아야 하고, 자료 없이 도는 스킬은 그 이유를 허용 목록에 적어 두어야 합니다. 그래서
 개발자의 checkout에만 있는 파일 때문에 설치한 컴퓨터에서 오류가 나는 일을 막습니다.
 

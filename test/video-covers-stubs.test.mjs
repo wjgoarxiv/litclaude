@@ -50,7 +50,7 @@ describe("the video-covers skills are same-name stubs for the video-covers extra
       assert.match(md, /lit workflow/u, "says what happens when a lit workflow reaches it");
       assert.match(md, /fp:[0-9a-f]{12} -->\n$/u, "keeps the notice line with its fingerprint");
       assert.doesNotMatch(md, /\/Users\/[a-z]/u, "no private home path");
-      assert.ok(Buffer.byteLength(md) < 9000, `${Buffer.byteLength(md)} bytes`);
+      assert.ok(Buffer.byteLength(md) < 10000, `${Buffer.byteLength(md)} bytes`);
     });
 
     it(`${id} is SKILL.md alone`, () => {
@@ -86,15 +86,14 @@ describe("the video-covers skills are same-name stubs for the video-covers extra
     assert.doesNotMatch(`${run.stdout}${run.stderr}`, /motion-runtime/u);
   });
 
-  it("every video-covers route still reaches its stub and carries the install line", () => {
+  it("every video-covers route still reaches its stub and carries the y/N install offer", () => {
     for (const [id, prompt] of ROUTES) {
       const context = hook(prompt);
       assert.match(context, new RegExp(`Skill\\(${id}\\)`, "u"), prompt);
       assert.match(context, new RegExp(`name="${id}"`, "u"), prompt);
-      assert.match(context, /video-covers@wjgoarxiv-skills/u, prompt);
+      assert.match(context, /npx @litfamily\/litclaude extensions install video-covers --yes/u, prompt);
       assert.match(context, new RegExp(`video-covers:${id}`, "u"), prompt);
-      assert.match(context, /claude plugin marketplace add wjgoarxiv\/wjgoarxiv-skills/u, prompt);
-      assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
+            assert.doesNotMatch(context, /not published yet|<path to your wjgoarxiv-skills clone>/u, prompt);
       assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${prompt}: ${Buffer.byteLength(context, "utf8")} bytes`);
     }
   });

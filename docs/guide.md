@@ -243,12 +243,12 @@ compare it with the files as they are now, and then carry on.
 | `lit-handoff auto on <percent>` (add `compact` to let LitClaude start the compaction), `auto compact off`, `auto off`, `auto status` | Turn [automatic handoff](#automatic-handoff) on at your percent, turn only its compaction off, turn it off, or show its state |
 | `lit invite @<github-id>`, `lit invite` | Say who invited you, as the whole prompt: LitClaude answers without a Claude turn, saves the id in `~/.litclaude/invite.json` on this machine only and gives the resting card the club look (`config club off` turns it off). Alone, it prints the line to share with friends. Also `litclaude-ai invite` |
 | `lit prune` | A read-only report on the text every session loads (your `~/.claude/CLAUDE.md`, the project's `CLAUDE.md`, `AGENTS.md` and rules files): tokens per file, lines that restate the code (a folder tree, a file index, a `package.json` script), lines a test or lint could enforce, and an ablation-style check for the rest (the same tasks run with the file as is, without the section, and with the section cut to one line). It changes no file; you decide what to cut. Also `litclaude-ai prune [--json]` |
-| `lit-scientific-visualization` | Prepare publication figures; also `/litclaude:lit-scientific-visualization`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; with it installed, LitClaude's same-name stub loads `figures:lit-scientific-visualization` (typing `/figures:lit-scientific-visualization` works too), and otherwise it gives the install line |
-| `/litclaude:lit-diagram-drawer <brief>` | Draw, check, and export a conceptual diagram; also `lit-diagram-drawer` and `$lit-diagram-drawer`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
-| `lit <draw a P&ID …>`, `/litclaude:lit-schematic <brief>` | Draw a P&ID, PFD, apparatus figure or isometric cutaway of real equipment; also `lit-schematic` and `$lit-schematic`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
-| `<make slides …> lit`, `/litclaude:lit-pptx` | Build a `.pptx` deck from a request or sources; also `lit-pptx` and `$lit-pptx`. The skill now lives in the `decks` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
-| `<write a report …> lit`, `/litclaude:lit-docx` | Build a `.docx` report, plan, proposal, or manuscript; also `lit-docx` and `$lit-docx`. The skill now lives in the `documents` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
-| `lit <엑셀로 정리해줘 …>`, `lit make an xlsx report`, `/litclaude:lit-xlsx` | Build an `.xlsx` workbook with live formulas, recalculated, audited and checked as rendered sheets; also `lit-xlsx` and `$lit-xlsx`. The skill lives in the `sheets` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or gives the install line |
+| `lit-scientific-visualization` | Prepare publication figures; also `/litclaude:lit-scientific-visualization`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; with it installed, LitClaude's same-name stub loads `figures:lit-scientific-visualization` (typing `/figures:lit-scientific-visualization` works too), and otherwise it offers to install it with one y/N question |
+| `/litclaude:lit-diagram-drawer <brief>` | Draw, check, and export a conceptual diagram; also `lit-diagram-drawer` and `$lit-diagram-drawer`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or offers to install it with one y/N question |
+| `lit <draw a P&ID …>`, `/litclaude:lit-schematic <brief>` | Draw a P&ID, PFD, apparatus figure or isometric cutaway of real equipment; also `lit-schematic` and `$lit-schematic`. The skill now lives in the `figures` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or offers to install it with one y/N question |
+| `<make slides …> lit`, `/litclaude:lit-pptx` | Build a `.pptx` deck from a request or sources; also `lit-pptx` and `$lit-pptx`. The skill now lives in the `decks` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or offers to install it with one y/N question |
+| `<write a report …> lit`, `/litclaude:lit-docx` | Build a `.docx` report, plan, proposal, or manuscript; also `lit-docx` and `$lit-docx`. The skill now lives in the `documents` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or offers to install it with one y/N question |
+| `lit <엑셀로 정리해줘 …>`, `lit make an xlsx report`, `/litclaude:lit-xlsx` | Build an `.xlsx` workbook with live formulas, recalculated, audited and checked as rendered sheets; also `lit-xlsx` and `$lit-xlsx`. The skill lives in the `sheets` plugin of wjgoarxiv-skills; LitClaude's same-name stub routes to it or offers to install it with one y/N question |
 | `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | Answer a start-work run's inbox: replay the listed local [B] steps in order, replay the listed [X] steps (push, publish, tag, bumps and anything not known to be local), drop the parked steps (`lit clear` drops them without refusing them), or skip the waiting rows (or row N). See [Long runs that finish themselves](#long-runs-that-finish-themselves) |
 | `lit pause`, `lit resume` | Hold a start-work run where it is, then let it go on; also `lit 멈춤`, `lit 일시정지` and `lit 재개` |
 | `litclaude wikify <capture/save/review/query/config>` | Manage reviewed local structured knowledge |
@@ -499,9 +499,9 @@ then `claude plugin update <plugin>@wjgoarxiv-skills`; Claude Code installs a ne
 plugin's version has changed, and it loads after `/reload-plugins` or in a new session. Before the
 first install, move any skill of your own that has the same name out of `~/.claude/skills` or
 `.claude/skills`, because it would compete with the extension; each stub gives the line that lists
-such a folder and the line that moves it into `~/.claude/extension-backups/`. The installer prints the
-install and update lines after every install or update, and the first session on a new version shows
-them once. After an upgrade they also list the old version folders
+such a folder and the line that moves it into `~/.claude/extension-backups/`. The installer ends
+every install or update with a short extensions notice and one y/N offer of the skill pack, and the first
+session on a new version shows the notice once. After an upgrade they also list the old version folders
 and runtime caches the earlier version left. The old version folders can be deleted once older
 sessions are closed; the extensions reuse the runtime caches, so delete those only if you do not
 install the extensions.
@@ -548,7 +548,7 @@ pages and checks them by eye.
 
 `lit-docx` now ships as the `documents` plugin of the same marketplace
 (`claude plugin install documents@wjgoarxiv-skills` after the marketplace line above). Without it,
-a document request gets the install lines back instead of a file. What follows describes the skill
+a document request gets one y/N install question instead of a file. What follows describes the skill
 as the documents plugin ships it.
 
 `lit-docx` has six looks for documents. A four-page briefing for someone who has to decide
@@ -576,8 +576,8 @@ its numbers are formulas that keep working after someone changes an input, so th
 sheets through one small kit, lets LibreOffice recalculate the file in a throwaway profile, audits it
 for formula errors and hardcoded results, renders every sheet to a PNG and looks at it before handing
 it over. The default look is restrained; a `dashboard` preset adds a KPI band and charts. Its Python
-runtime installs on first use into its own cache. Without the plugin, a workbook request gets the
-install lines back instead of a file.
+runtime installs on first use into its own cache. Without the plugin, a workbook request gets one
+y/N install question instead of a file.
 
 `lit-diagram-drawer`, `lit-schematic` and `lit-scientific-visualization` now ship as the `figures`
 plugin of the same marketplace (`claude plugin install figures@wjgoarxiv-skills`), with the
@@ -608,7 +608,7 @@ reporting. Without Chrome the SVG is still checked and you get the setup line.
 
 `frontend-ui-ux` and `visual-qa` now ship as the `design` plugin of the same marketplace
 (`claude plugin install design@wjgoarxiv-skills`). Without the plugin, an interface request or
-a visual check gets the install lines back instead of a page. The frontend-ui-ux stub keeps the
+a visual check gets one y/N install question instead of a page. The frontend-ui-ux stub keeps the
 interface probe, so a lit-loop or litwork turn that edits a web page still runs it before it
 ends. The paragraph below describes the skill as the design plugin ships it.
 
@@ -618,7 +618,7 @@ carries the answer into the build. A request to only review or plan stays read-o
 
 `readme-studio` and `lit-typographic-motion` now ship as the `video-covers` plugin of the same
 marketplace (`claude plugin install video-covers@wjgoarxiv-skills`). Without the plugin, a README
-or film request gets the install lines back instead of a cover or a film. LitClaude no longer
+or film request gets one y/N install question instead of a cover or a film. LitClaude no longer
 holds a film turn at Stop until a render is done; the moved skill's own gate decides that. The
 paragraph below describes readme-studio as the video-covers plugin ships it.
 
@@ -876,13 +876,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 For a reproducible install, pin the current package version:
 
 ```bash
-npm view @litfamily/litclaude@1.1.1 version
+npm view @litfamily/litclaude@1.1.2 version
 ```
 
-If that lookup returns `1.1.1`, the exact install is available:
+If that lookup returns `1.1.2`, the exact install is available:
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.1 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.2 -- litclaude install
 ```
 
 Otherwise, wait for explicit human publication before using that pin. Check the
@@ -1039,7 +1039,7 @@ flowchart LR
 ```
 
 Every core skill works on a fresh install because the package carries what each skill needs. The ten extension
-skills need their wjgoarxiv-skills plugin; until it is installed, their stub gives the install line.
+skills need their wjgoarxiv-skills plugin; until it is installed, their stub offers it with one y/N question and installs it on a yes.
 The release checks make sure of it. A skill that needs reference material must find it
 inside the packed tarball, and a skill that needs none must give a written reason in an
 allowlist. That way a file that exists only in a developer's checkout can't turn into a

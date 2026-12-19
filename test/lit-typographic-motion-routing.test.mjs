@@ -107,12 +107,12 @@ describe("lit-typographic-motion bare-lit routing (real hook)", () => {
     assert.equal(routeOf("lit-typographic-motion 봄 축제 오프닝"), "Skill(lit-typographic-motion)");
   });
 
-  it("the route context names the installed stub and the install line, within 4096 bytes", () => {
+  it("the route context names the installed stub and the y/N install offer, within 4096 bytes", () => {
     const context = contextFor("이 시 구절로 키네틱 타이포 영상 만들어줘 lit");
     assert.ok(Buffer.byteLength(context, "utf8") <= 4096, `${Buffer.byteLength(context, "utf8")} bytes`);
     assert.ok(context.includes(JSON.stringify(join(skillRoot, "SKILL.md"))), "installed SKILL.md path");
     assert.match(context, /same-name pointer stub/u);
-    assert.match(context, /video-covers@wjgoarxiv-skills/u);
+    assert.match(context, /npx @litfamily\/litclaude extensions install video-covers --yes/u);
     assert.doesNotMatch(context, /motion\.mjs|Soft-confirm/u);
   });
 });

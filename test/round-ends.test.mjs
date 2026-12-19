@@ -223,7 +223,7 @@ test("a blocked folder or a bad archive never fails the install, and the line sa
   const bad = run(["install", "--yes", "--round"], { LITCLAUDE_ICON_FONT_SOURCE: join(dir, "bad.zip") });
   assert.match(bad.stdout, /INSTALL_PASS/u);
   assert.match(bad.ends.join("|"), /^ROUND_ENDS: square \(font not installed \(the archive's SHA-256 is [0-9a-f]{64}, not the pinned .*\); /u);
-  const card = pty(["install", "--round"], { COLORTERM: "truecolor", LITCLAUDE_ICON_FONT_SOURCE: join(dir, "bad.zip") }, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4]]);
+  const card = pty(["install", "--round"], { COLORTERM: "truecolor", LITCLAUDE_ICON_FONT_SOURCE: join(dir, "bad.zip") }, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4], ["Skill pack", "\r", 0.4]]);
   assert.match(card.ends.join("|"), /^ROUND_ENDS: square \(font not installed \(the archive/u);
   const parent = join(home, process.platform === "darwin" ? "Library" : ".local");
   rmSync(parent, { recursive: true, force: true });
@@ -263,7 +263,7 @@ test("a kept font answer that cannot be dropped never cuts an install short", { 
     assert.equal(ends.length, 1);
   }
   assert.equal(existsSync(join(home, ".claude/CLAUDE.md")), true);
-  const card = pty(["update", "--round"], { COLORTERM: "truecolor" }, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4]]);
+  const card = pty(["update", "--round"], { COLORTERM: "truecolor" }, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4], ["Skill pack", "\r", 0.4]]);
   assert.match(card.text, /INSTALL_PASS/u);
   assert.equal(card.ends.length, 1);
 }));
@@ -325,8 +325,8 @@ test("at a terminal: --yes --round, the cards and a card update end on one true 
   if (systemFont) return t.skip("a Nerd Font is installed system-wide here");
   const colour = { COLORTERM: "truecolor" };
   assert.deepEqual(pty(["install", "--yes"], colour).ends, ["ROUND_ENDS: square (no icon font; npx --yes @litfamily/litclaude@latest update --yes --round)"]);
-  const cards = pty(["install", "--round"], colour, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4]]);
-  assert.ok(cards.text.includes("LIT 1/3"), "--round answers the icon-font question");
+  const cards = pty(["install", "--round"], colour, [["Status-line colour", "\r", 0.4], ["Output style", "\r", 0.4], ["Co-Authored-By line", "\r", 0.4], ["Skill pack", "\r", 0.4]]);
+  assert.ok(cards.text.includes("LIT 1/4"), "--round answers the icon-font question");
   assert.doesNotMatch(cards.text, /Icon font \[y\/N\]/u);
   assert.equal(existsSync(font), true);
   assert.equal(cards.ends.length, 1);

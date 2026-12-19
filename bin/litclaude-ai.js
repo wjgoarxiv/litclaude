@@ -54,7 +54,7 @@ import {
 } from "../plugins/litclaude/lib/agent-file/attribution.mjs";
 import { officialBuildLines } from "../plugins/litclaude/lib/official-build.mjs";
 import { extensionLeftovers, extensionsNoticeLines, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
-import { extensionsDoctorLine, runExtensionsCli } from "./extensions.mjs";
+import { FAMILIES as EXTENSION_FAMILIES, askYesNo, extensionsDoctorLine, readExtensionsState, runExtensionsCli } from "./extensions.mjs";
 import { verifyBundledSkillsIntegrity } from "../plugins/litclaude/lib/bundled-skills-integrity.mjs";
 import { verifyCanonicalRuntimeClosures } from "../plugins/litclaude/lib/canonical-runtime-closures.mjs";
 import { verifyCanonicalSkillResources } from "../plugins/litclaude/lib/skill-resource-integrity.mjs";
@@ -161,7 +161,8 @@ Commands:
                 Manage the LitFamily extensions (decks, documents, figures, design,
                 video-covers) through Claude Code's own plugin commands. list and
                 check only read; install, update and remove print the claude
-                plugin lines they would run and run them with --yes. install stops
+                plugin lines they would run, ask y/N in a terminal, and run them
+                with --yes. install stops
                 at a skill of your own with an extension's name and prints the line
                 that moves it aside. --from <path> uses a local wjgoarxiv-skills
                 clone. \`litclaude-ai extensions --help\` shows every option.
@@ -1118,6 +1119,89 @@ const installAttribution = async ({ assumeYes, tag }) => {
   const note = result === "user-changed" ? "; your own attribution setting in settings.json was left as it is" : "";
   say(`ATTRIBUTION: ${readAttributionMode({ litHome: litHome() })}${note} (change: litclaude-ai config attribution <keep|off>)`);
 };
+// The skill pack: the LitFamily extension plugins. At the end of an install or update in a terminal it is offered
+// with one y/N (default No); a No is remembered in LitClaude's own home so the next update does not ask. The
+// install's own --yes is not consent to it, and a run with no person at the terminal prints one line.
+const EXTENSIONS_OFFER_FILE = "extensions-offer.json";
+const PACK_LATER = "litclaude-ai extensions install --all";
+const PACK_QUESTION = "Install the LitFamily skill pack now? It adds the decks, documents, sheets, figures, design and video-covers plugins to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills. [y/N] ";
+
+const shouldPromptExtensions = () => {
+  if (process.env.LITCLAUDE_EXTENSIONS_PROMPT === "1") return true;
+  if (process.env.LITCLAUDE_EXTENSIONS_PROMPT === "0") return false;
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY && !Object.hasOwn(process.env, "CI"));
+};
+
+const extensionsDeclined = () => {
+  try {
+    return JSON.parse(readFileSync(join(litHome(), EXTENSIONS_OFFER_FILE), "utf8")).answer === "no";
+  } catch {
+    return false;
+  }
+};
+
+// The plugins the offer would install: not installed here and not blocked by a same-name skill of the user's
+// own (the notice names those with their move line; the offer never moves or deletes one). Null: nothing to offer.
+const extensionPackOffer = (home = claudeHome()) => {
+  let state;
+  try {
+    state = readExtensionsState({ claudeHome: home, cwd: process.cwd(), home: process.env.HOME || homedir() });
+  } catch {
+    return null;
+  }
+  const blocked = new Set(state.sameName.map((row) => row.plugin));
+  const missing = EXTENSION_FAMILIES.filter((family) => !state.installed[family] && !blocked.has(family));
+  return missing.length === 0 ? null : { missing, declined: extensionsDeclined() };
+};
+
+const offerExtensionPack = async ({ offer, assumeYes, tag }) => {
+  if (!offer) return;
+  if (offer.declined) {
+    say(`EXTENSIONS: not installed (you said no before; add them any time: ${PACK_LATER})`);
+    return;
+  }
+  if (assumeYes || !shouldPromptExtensions()) {
+    say(`EXTENSIONS: not installed; add the skill pack with: ${PACK_LATER}`);
+    return;
+  }
+  const yes = installUi
+    ? await installUi.confirm({
+      tag,
+      title: questionTitle("extensions"),
+      note: `Adds the ${offer.missing.join(", ")} plugins to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills. No, or Enter, skips it.`,
+      initial: false,
+      foldYes: "install",
+      foldNo: "later",
+    })
+    : await askYesNo(PACK_QUESTION);
+  if (!yes) {
+    try {
+      mkdirSync(litHome(), { recursive: true });
+      writeFileSync(join(litHome(), EXTENSIONS_OFFER_FILE), `${JSON.stringify({ answer: "no", version })}\n`);
+    } catch {
+      // Not remembered: the next update asks again, which is the safe side.
+    }
+    say(`EXTENSIONS: skipped; add them later: ${PACK_LATER}`);
+    return;
+  }
+  const args = ["install", ...offer.missing, "--yes"];
+  let status;
+  if (installUi) {
+    // The cards own the screen: a progress card while it runs, then only the host's error lines in the summary.
+    const errors = [];
+    const sink = { write: (text) => errors.push(...String(text).split("\n").map((line) => line.trim()).filter(Boolean)) };
+    const card = installUi.progress({ tag: "LIT", title: "Skill pack", steps: [{ name: "Pack", text: "add the shelf, then install each plugin" }] });
+    status = await card.run(0, () => runExtensionsCli(args, { ...extensionsContext(), stdout: { write: () => true }, stderr: sink }));
+    card.finish("Skill pack", status === 0 ? "installed" : "not installed; the summary says why", status === 0);
+    for (const line of errors) say(`EXTENSIONS_LOG: ${line}`);
+  } else {
+    status = await runExtensionsCli(args, extensionsContext());
+  }
+  say(status === 0
+    ? `EXTENSIONS: installed ${offer.missing.join(", ")}; they load after /reload-plugins or in a new session`
+    : `EXTENSIONS_FAILED: the skill pack was not installed, or only in part; the error is above. Try again: ${PACK_LATER}`);
+};
+
 const AGENT_FILE_QUESTION = "Add the short LitFamily block to your global CLAUDE.md? Your own text stays as it is. [Y/n] ";
 
 const shouldPromptAgentFile = () => {
@@ -1847,6 +1931,10 @@ const SUMMARY_NOTES = [
   [/^ATTRIBUTION: /u, "Co-Authored-By", "done"],
   [/^AGENT_FILE: (?=symlink|not-file|not-utf8)/u, "CLAUDE.md", "warn"],
   [/^AGENT_FILE: /u, "CLAUDE.md", "done"],
+  [/^EXTENSIONS_FAILED: /u, "Skill pack", "warn"],
+  [/^EXTENSIONS: (?=installed)/u, "Skill pack", "done"],
+  [/^EXTENSIONS: /u, "Skill pack", "note"],
+  [/^EXTENSIONS_LOG: /u, "Skill pack", "warn"],
 ];
 
 // The closing card: what is installed, the settings it runs with, what to do next. Every fact the plain
@@ -1969,6 +2057,7 @@ const install = async ({ dryRun, rest }) => {
     installUi.setAccent(requestedHudAccent);
   }
   const progress = createInstallProgress();
+  const packOffer = extensionPackOffer(home);
   // Which questions this run will ask, so each card can say `LIT 2/5`.
   const asks = [
     ["accent", !process.env.LITCLAUDE_HUD_ACCENT],
@@ -1976,6 +2065,7 @@ const install = async ({ dryRun, rest }) => {
     ["font", !iconFont && !round],
     ["attribution", storedAttributionMode(litClaudeHome) === undefined],
     ["agentFile", agentFile && readAgentFileMode({ litHome: litClaudeHome }) !== "off" && agentFileState({ path: agentFilePath(home), version }) === "absent"],
+    ["extensions", Boolean(packOffer && !packOffer.declined && shouldPromptExtensions())],
   ].filter(([, asked]) => asked).map(([name]) => name);
   const tag = (name) => `LIT ${asks.indexOf(name) + 1}/${asks.length}`;
   if (installUi) writeInstallOpening();
@@ -2090,6 +2180,7 @@ const install = async ({ dryRun, rest }) => {
       }
       await installAttribution({ assumeYes, tag: tag("attribution") });
       await installAgentFile({ assumeYes, agentFile, tag: tag("agentFile") });
+      await offerExtensionPack({ offer: packOffer, assumeYes, tag: tag("extensions") });
     } finally {
       // The install itself is done by now, so it is reported even when a late question was stopped.
       if (round) forgetNerdFont();
@@ -2119,6 +2210,7 @@ const install = async ({ dryRun, rest }) => {
   });
   const sameName = sameNameSkills({ claudeHome: home, cwd: process.cwd() });
   process.stdout.write(`\n${extensionsNoticeLines({ leftovers, sameName }).join("\n")}\n\n`);
+  await offerExtensionPack({ offer: packOffer, assumeYes });
   process.stdout.write("RESTART: quit Claude Code if it is open, then start it again so the plugin loads.\n");
   process.stdout.write("Launch with: claude\n");
   process.stdout.write(`${await roundEnds(fontProblem)}\n`);
@@ -2543,7 +2635,7 @@ const main = async () => {
       exitAfterFlush(runWhyCli(parsed.rest));
       break;
     case "extensions":
-      exitAfterFlush(runExtensionsCli(parsed.dryRun ? [...parsed.rest, "--dry-run"] : parsed.rest, extensionsContext()));
+      exitAfterFlush(await runExtensionsCli(parsed.dryRun ? [...parsed.rest, "--dry-run"] : parsed.rest, extensionsContext()));
       break;
     default:
       printUsage();
