@@ -11,7 +11,7 @@ export const FIRE_VERBS = Object.freeze([
   "Incinerating", "Preheating", "Superheating", "Autoigniting", "Deflagrating", "Oxidizing", "Pyrolyzing",
   "Catching fire", "Fanning the flames", "Feeding the fire", "Striking a match", "Lighting the fuse",
   "Raking the embers", "Burning bright",
-].map((verb) => `🔥 ${verb}`));
+].map((verb) => `🔥 ${verb.toUpperCase()}`));
 
 export const readSpinnerMode = (litHome) => (readLitConfigKey(litHome, "spinner") === "off" ? "off" : "on");
 export const writeSpinnerMode = (litHome, mode) => writeLitConfigKey(litHome, "spinner", mode);

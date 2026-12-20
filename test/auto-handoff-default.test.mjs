@@ -396,10 +396,18 @@ describe("the dial in the real installer", { skip }, () => {
   const BLOCK = "LitFamily block [Y/n]";
   const PACK = "Skill pack [y/N]";
 
+  // The environment a person's terminal has. A CI machine sets CI, which turns the cards off, and a developer
+  // shell may set colour or prompt variables, so the test sets all of it itself.
+  const terminalEnv = (w, env = {}) => {
+    const childEnv = cliEnv({ ...baseEnv(w.home), HOME: w.dir, USERPROFILE: w.dir, CLAUDE_CONFIG_DIR: join(w.dir, ".claude"), LC_ALL: "C.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "basic" });
+    for (const name of Object.keys(childEnv)) {
+      if (["NO_COLOR", "FORCE_COLOR", "CI", "NODE_OPTIONS"].includes(name) || /^LITCLAUDE_.*_PROMPT$/u.test(name)) delete childEnv[name];
+    }
+    return Object.assign(childEnv, env);
+  };
   const session = (t, steps, { stored, size = [90, 40], env = {} } = {}) => {
     const w = world(t, stored);
-    const childEnv = cliEnv({ ...baseEnv(w.home), HOME: w.dir, USERPROFILE: w.dir, CLAUDE_CONFIG_DIR: join(w.dir, ".claude"), LC_ALL: "C.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "basic", ...env });
-    delete childEnv.NO_COLOR;
+    const childEnv = terminalEnv(w, env);
     const result = spawnSync("python3", [join(root, "test/helpers/installer-keys.py"), process.execPath, cliPath, "install"], {
       cwd: w.dir, env: childEnv, encoding: "utf8", timeout: 60_000, input: JSON.stringify({ size, steps: steps.map(([text, keys, pause = 0.1]) => [text, keys, pause]) }),
     });
@@ -474,7 +482,7 @@ describe("the dial in the real installer", { skip }, () => {
     const w = world(t);
     const result = spawnSync("python3", [join(root, "test/helpers/installer-keys.py"), process.execPath, cliPath, "install", "--auto-handoff", "65"], {
       cwd: w.dir, encoding: "utf8", timeout: 60_000, input: JSON.stringify({ size: [90, 40], steps: [[COLOUR, "\r", 0.1], [STYLE, "\r", 0.1], [FONT, "\r", 0.1], [CREDIT, "\r", 0.1], [BLOCK, "\r", 0.1], [PACK, "\r", 0.1]] }),
-      env: cliEnv({ ...baseEnv(w.home), HOME: w.dir, USERPROFILE: w.dir, CLAUDE_CONFIG_DIR: join(w.dir, ".claude"), LC_ALL: "C.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "basic" }),
+      env: terminalEnv(w),
     });
     const run = JSON.parse(result.stdout);
     const text = strip(run.output).replaceAll("\r", "");

@@ -106,24 +106,6 @@ export const lintCondition = (condition, check) => {
   return { ok: reasons.length === 0, reasons };
 };
 
-/**
- * The dry run: the condition must be false right now, or the goal would be met on its first check.
- * Runs the allowlisted check once, time-boxed, with no shell. Unticked rows already make it false,
- * but the check still runs once so an unrunnable or hanging command is caught before it is a goal.
- */
-export const falsify = ({ cwd, plan, planText, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) => {
-  const rows = parsePlanTaskRows(planText);
-  const open = rows.filter((row) => !row.checked).length;
-  const [cmd, ...args] = check.split(/\s+/u);
-  const result = run(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "ignore", "ignore"], shell: false });
-  if (result.error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  // A check script the plan itself creates is missing until the work runs: that is false now, not broken.
-  const plannedScript = ["bash", "sh"].includes(cmd) && args.length === 1 && String(planText).includes(args[0]);
-  if (result.error || (result.status === 127 && !plannedScript)) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0 && open === 0) return { ok: false, reason: `the goal is already true (${plan} is all ticked and \`${check}\` exits 0)` };
-  return { ok: true, open, exit: result.status };
-};
-
 /** A lit-loop has no unticked rows to keep its goal false, so its check must fail right now. */
 export const falsifyLoop = ({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) => {
   const [cmd, ...args] = check.split(/\s+/u);

@@ -92,11 +92,19 @@ describe("ultra-brainstorm launch question cost line", () => {
     }
   });
 
-  it("an answer that is the picked option's full label counts as its number; two numbers ask again (R6)", () => {
+  it("the reply rule is strict: the whole reply is one count or one option label, and a refusal stops it", () => {
     // Claude Code's AskUserQuestion returns the label verbatim: `→ 100 (recommended)` on the real host.
-    const skill = readFileSync(join(skillDir, "SKILL.md"), "utf8");
-    assert.match(skill, /full label[^.]*`100 \(recommended\)`[^.]*counts as that number/u);
-    assert.match(skill, /names two counts[^.]*ask again/u);
+    const appSkill = join(root, "plugins", "litclaude-app", "skills", "ultra-brainstorm", "SKILL.md");
+    for (const [name, path] of [["skill", join(skillDir, "SKILL.md")], ["app edition", appSkill]]) {
+      const text = readFileSync(path, "utf8");
+      assert.doesNotMatch(text, /whatever words or marks/u, `${name}: no loose label rule`);
+      assert.match(text, /whole reply is one count or\s+one option's label/u, name);
+      assert.match(text, /exactly one whole number and\s+nothing else/u, name);
+      assert.match(text, /never pick a number out of a sentence/iu, name);
+      assert.match(text, /opens with a refusal[^.]*even when it names a number/u, name);
+      for (const example of ["`No, not ", "`취소해 ", "`no problem, ", "`maybe ", "`1.5`"]) assert.ok(text.includes(example), `${name}: lists ${example}`);
+      assert.match(text, /names two counts[^.]*is not a choice/u, name);
+    }
   });
 
   it("the skill quotes the estimator's own line", () => {

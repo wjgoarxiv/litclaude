@@ -1082,8 +1082,8 @@ When the plan carries a `Run charter: commit on <branch> in <repo>` line, the qu
 (see [Long runs that finish themselves](#long-runs-that-finish-themselves)). With `goal: native`, `lit plan`
 turns the plan's `## Done when` check into one condition, always ending with ", or the latest reply starts
 with WAITING-ON-USER:, or after 30 turns" so the goal ends by itself, and asks once:
-`Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. Before asking, it runs the
-check once to make sure the goal is not already met. An exact `yes` does two things at once: it
+`Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. Nothing from your
+project runs until you answer. An exact `yes` does two things at once: it
 starts start-work on that plan, with the same grants as typing `/litclaude:start-work <plan>`, and
 it arms the goal. If the start is refused (another run is active, or the plan is gone), no goal is
 set and you see `No goal set: start-work did not start (<why>)`. When no goal can be set, the

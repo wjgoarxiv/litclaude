@@ -240,7 +240,7 @@ export const canonicalSkillResourceManifest = Object.freeze(
     ["skills/litresearch/ATTRIBUTION.md", "1ed8b43d48a13d7fc106cbfd86bc1bac0316529bdac4e2e38043fafeae2a8e15"],
     ["skills/litwork/SKILL.md", "74a63efa2e68365c80264f3d3e85b95cd3f7b58b75977713f87846ab20627212"],
     ["skills/readme-studio/SKILL.md", "3e20b25b21b27456c1dcc790389a9b2b1ae7bb042f7e34159834ed71ba4b0c76"],
-    ["skills/ultra-brainstorm/SKILL.md", "5e0c4a355d13f8f1d119c8bc3e57bb808801a0a3a274f8cf45c700821cace6f0"],
+    ["skills/ultra-brainstorm/SKILL.md", "31bcd4caee0e11ac8d3524d160173f87580b4a1c8681b04435e5cb5c3910bfd4"],
     ["skills/ultra-brainstorm/references/lenses.md", "ebbbedc1ea8c9e8d8de73b4ebdf2463ea23340438df59cd4ffaa8d70df0bc48c"],
     ["skills/ultra-brainstorm/references/workflow-script.md", "aff8dbfda8edb28b6cbdf53f8d0e3777594027d66791f94b899f76b3a0c23d2d"],
     ["skills/ultra-brainstorm/scripts/estimate.mjs", "fd3a0254ade03e9b551b22d6c29c5116b35b377141f8bb2a069186d5e3ee636f"],

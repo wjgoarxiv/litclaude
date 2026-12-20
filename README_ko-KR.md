@@ -130,7 +130,7 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 여기 그림은 모두 지어낸 프로젝트를 두고 LitClaude 코드가 직접 그린 것입니다.
 
 **일하는 동안에는** 프롬프트 곁의 LIT 카드가 지금 단계, 옆에서 도는 도우미, 컨텍스트가 얼마나 찼는지를 보여 줍니다.
-Claude Code의 진행 표시도 함께 타오릅니다: `🔥 Kindling…`, `🔥 Fanning the flames…`.
+Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `🔥 FANNING THE FLAMES…`.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="LIT 카드. 실행 중인 lit-loop, 그 아래 GREEN 2/5에서 막힌 start-work, 도는 도우미 레인 셋(executor 3/6, librarian-researcher 1/4, lit-verifier 1/3), start-work와 lit-loop 스킬 알약, 컨텍스트 23%, 5h 31%, 1w 58%, 브랜치 main이 있고 오른쪽에 픽셀 노을이 있다." /><br /><b>LIT card</b> · 도우미 셋과 함께 도는 실행</td></tr>

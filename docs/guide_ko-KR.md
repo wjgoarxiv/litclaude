@@ -961,8 +961,8 @@ flowchart LR
 그 줄을 먼저 보여 줍니다([혼자 끝까지 가는 긴 작업](#혼자-끝까지-가는-긴-작업) 참고). `goal: native`가 있으면
 `lit plan`이 계획의 `## Done when` 검사를 조건 하나로 바꾸는데, 이 조건은 언제나 ", or the latest reply starts
 with WAITING-ON-USER:, or after 30 turns"로 끝나서 목표가 스스로 끝납니다. 그리고 한 번만 묻습니다.
-`Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. 묻기 전에 검사를 한 번 돌려
-목표가 이미 이뤄진 상태가 아닌지 확인합니다. 정확히 `yes`라고 답하면 두 가지가 한 번에 일어납니다.
+`Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. 답하기 전에는 프로젝트의
+어떤 명령도 실행하지 않습니다. 정확히 `yes`라고 답하면 두 가지가 한 번에 일어납니다.
 그 계획으로 start-work가 시작되고(`/litclaude:start-work <plan>`을 직접 입력할 때와 같은 권한), 목표가
 걸립니다. 다른 작업이 이미 돌고 있거나 계획 파일이 없어서 시작이 막히면 목표도 걸지 않고
 `No goal set: start-work did not start (<이유>)`라고 알려 줍니다. 목표를 걸 수 없는 계획이면

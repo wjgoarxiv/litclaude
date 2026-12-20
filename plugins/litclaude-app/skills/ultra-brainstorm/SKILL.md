@@ -95,7 +95,9 @@ Use it when the solution space is wide and the cost of missing a direction is hi
 
 Ask exactly one question and show the size in it. Options: **8 lenses (recommended)**, **16**, **32** (every lens in `references/lenses.md`), or a number up to 32 that the user types. Say what it means in plain words: each lens returns up to five ideas, so 8 lenses give up to 40 ideas before merging, and the run takes several screens of output. A token estimate is not available here.
 
-A plain `no` ends it at once (`no`, `아니`, `취소`, `cancel`, `stop`): say in one line that nothing ran, and do not ask again. A picked option's full label counts as that number, whatever words or marks surround it. A reply that names two counts (`8 or 16?`) is not a choice: ask again. Any other reply that is not a number or one of the options is not a yes: ask again once, then stop. Silence launches nothing.
+A plain `no` ends it at once (`no`, `아니`, `취소`, `cancel`, `stop`): say in one line that nothing ran, and do not ask again. A reply that opens with a refusal ends it the same way, even when it names a number (`No, not 16`, `don't run 16`, `아니요, 16은 싫어요`, `취소해 16`).
+
+Run only when the whole reply is one count or one option's label: `8`, `16.`, `32 lenses`, `16개`, `8 lenses (recommended)`. Take the label words away; exactly one whole number and nothing else must remain. Never pick a number out of a sentence. Anything else is not a yes (`16 is too many`, `maybe 8`, `why 16`, `no problem, 16`, `-8`, `1.5`, `16%`): ask again once, then stop. A reply that names two counts (`8 or 16?`) is not a choice either. Silence launches nothing.
 
 ## The passes
 

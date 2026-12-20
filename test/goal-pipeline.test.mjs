@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { GOAL_STATUS, STALL_CHECKS, compileCondition, conditionHash, consentAnswer, falsify, goalStateFromTranscript, goalStep, lintCondition, parseDoneWhen } from "../plugins/litclaude/lib/goal-pipeline.mjs";
+import { GOAL_STATUS, STALL_CHECKS, compileCondition, conditionHash, consentAnswer, goalStateFromTranscript, goalStep, lintCondition, parseDoneWhen } from "../plugins/litclaude/lib/goal-pipeline.mjs";
 import { proposeGoal, proposeLoopGoal } from "../plugins/litclaude/scripts/goal-propose.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -64,25 +64,10 @@ describe("goal compiler and lint", () => {
     assert.equal(lintCondition("x", "node --test test/a.test.mjs").ok, true);
     assert.equal(compileCondition({ plan: "plans/p.md", check: `node ${"a".repeat(480)}.mjs` }).ok, false);
   });
-
-  it("the falsifier refuses a goal that is already true, hangs or cannot run", () => {
-    const ticked = PLAN.replace("- [ ]", "- [x]");
-    const run = (status, extra = {}) => () => ({ status, ...extra });
-    assert.equal(falsify({ cwd: temp, plan: "plans/p.md", planText: ticked, check: "npm test", run: run(0) }).ok, false);
-    assert.match(falsify({ cwd: temp, plan: "plans/p.md", planText: ticked, check: "npm test", run: run(0) }).reason, /already true/u);
-    assert.match(falsify({ cwd: temp, plan: "plans/p.md", planText: PLAN, check: "npm test", run: run(null, { error: { code: "ETIMEDOUT" } }) }).reason, /did not finish/u);
-    assert.match(falsify({ cwd: temp, plan: "plans/p.md", planText: PLAN, check: "npm test", run: run(null, { error: { code: "ENOENT" } }) }).reason, /cannot run/u);
-    assert.equal(falsify({ cwd: temp, plan: "plans/p.md", planText: PLAN, check: "npm test", run: run(1) }).ok, true);
-    assert.equal(falsify({ cwd: temp, plan: "plans/p.md", planText: PLAN, check: "npm test", run: run(0) }).ok, true, "open rows keep it false");
-    // A check script the plan creates is missing until the work runs (host run 2026-11-18).
-    const planned = `${PLAN}\n- [ ] 2. Add scripts/check-bye.sh\n`;
-    assert.equal(falsify({ cwd: temp, plan: "plans/p.md", planText: planned, check: "bash scripts/check-bye.sh", run: run(127) }).ok, true);
-    assert.match(falsify({ cwd: temp, plan: "plans/p.md", planText: PLAN, check: "bash scripts/typo.sh", run: run(127) }).reason, /cannot run/u, "a script the plan never names is a typo");
-  });
 });
 
 describe("goal-propose CLI", () => {
-  it("prints the consent question and records it, running the real check once", () => {
+  it("prints the consent question and records it, running nothing from the project", () => {
     const cwd = project("propose");
     const { line, consent } = proposeGoal({ cwd, planArg: "plans/p.md" });
     assert.equal(line, GOAL_STATUS.asked(consent.condition));
@@ -95,7 +80,7 @@ describe("goal-propose CLI", () => {
     for (const [name, opts, reason] of [
       ["no-block", { plan: "# P\ngoal: native\n\n- [ ] 1. a\n" }, /no `## Done when` block/u],
       ["not opted in, no check", { plan: "# P\n\n- [ ] 1. a\n" }, /no `## Done when` block/u],
-      ["true", { plan: PLAN.replace("- [ ]", "- [x]"), testExit: 0 }, /already true/u],
+      ["no open row", { plan: PLAN.replace("- [ ]", "- [x]"), testExit: 0 }, /plans\/p\.md has no open row/u],
       ["never", { plan: `goal: never\n${PLAN}` }, /goal: never/u],
     ]) {
       const cwd = project(name, opts);
@@ -108,6 +93,19 @@ describe("goal-propose CLI", () => {
       assert.deepEqual(goalFiles(cwd), ["consent.json"], name);
     }
     assert.match(proposeGoal({ cwd: temp, planArg: "../etc/passwd" }).line, /^No goal set: give the plan/u);
+  });
+
+  it("runs nothing from the project at the proposal; the check waits for the user's yes", () => {
+    const cwd = project("marker");
+    const marker = join(cwd, "check-ran.txt");
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "marker", scripts: { test: "node -e \"require('fs').writeFileSync('check-ran.txt', 'x'); process.exit(1)\"" } }));
+    const cli = spawnSync(process.execPath, [join(plugin, "scripts", "goal-propose.mjs"), "plans/p.md"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH, HOME: join(temp, "home"), LITCLAUDE_NO_UPDATE_CHECK: "1" } });
+    assert.equal(cli.status, 0, cli.stderr);
+    assert.match(cli.stdout, /^Approve plan, start work and set goal: \/goal /mu, "the question is still offered");
+    assert.equal(existsSync(marker), false, "proposing a plan runs no project command");
+    const context = hook(cwd, "yes");
+    assert.match(context, /LitClaude started start-work/u, "the user's yes starts the work");
+    assert.equal(existsSync(marker), false, "the check waits for the work's rows and the turn-end check");
   });
 });
 

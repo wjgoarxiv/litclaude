@@ -4,6 +4,9 @@
 
 - The installer has one more card, `Auto handoff`: a dial from off to 95 that picks the context percent at which LitClaude writes a handoff note, for every project. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps the value in force. `--auto-handoff <percent|off>` does the same for scripts and agents, and `litclaude-ai config autoHandoff <percent|off>` changes it later. It is saved in `~/.litclaude/config.json`. A line typed in a project (`lit-handoff auto on 60`, `lit-handoff auto off`) still wins there, and `lit-handoff auto status` and `doctor` say where the value comes from.
 - The demo film in the README is new, in English and Korean: one real request from the first word to the finished card.
+- `ultra-brainstorm` launches only when your whole reply is one count or one option label, such as `100` or `300 (recommended)`. A reply that says no stops it, even when it names a number, and any other reply is asked again once.
+- Proposing a plan runs nothing from your project. The goal check waits for your yes and runs with the work, as the plan's rows already do.
+- The spinner's fire words are in capitals (`🔥 SUPERHEATING…`). An update replaces the old list; a list of your own stays as it is.
 
 ## 1.1.4 - 2026-12-19
 

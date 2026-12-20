@@ -111,10 +111,14 @@ It prints one line such as
 unchanged. The figure is a planning range from per-agent token counts measured on a real run (input with the host's system and tool prompt, plus output), never a bill.
 
 A plain `no` ends it at once (`no`, `아니`, `취소`, `cancel`, `stop`): say in one line that nothing ran, and do not ask
-again. The picked option's full label, as AskUserQuestion returns it (`100 (recommended)`, `300`), counts as that number,
-whatever words or marks surround it. A reply that names two counts (`100 or 300?`) is not a choice: ask again. Any
-other reply that is not a number or one of the options is not a yes: ask again once, then stop.
-Silence launches nothing.
+again. A reply that opens with a refusal ends it the same way, even when it names a number (`No, not 100 agents`,
+`don't launch 100`, `아니요, 100명은 싫어요`, `취소해 100`).
+
+Launch only when the whole reply is one count or one option's label: `100`, `100.`, `40 agents`, `100명`,
+`300 (recommended)`, `(Recommended) 100 (recommended minimum)`. Take the label words away; exactly one whole number and
+nothing else must remain. Never pick a number out of a sentence. Anything else is not a yes (`100 is too many`,
+`maybe 40`, `why 100`, `no problem, 100`, `-100`, `1.5`, `100%`, `100k`): ask again once, then stop. A reply that
+names two counts (`100 or 300?`) is not a choice either. Silence launches nothing.
 
 ## The fan-out
 

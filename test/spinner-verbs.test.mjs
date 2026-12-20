@@ -17,7 +17,7 @@ describe("spinner verbs on settings.json data", () => {
   it("ships a varied list of short, unique words, each with a flame, that replaces the built-in ones", () => {
     assert.ok(FIRE_VERBS.length >= 24);
     assert.equal(new Set(FIRE_VERBS).size, FIRE_VERBS.length);
-    for (const verb of FIRE_VERBS) assert.match(verb, /^🔥 [A-Z][a-z]+ing(?: [a-z]+){0,3}$/u);
+    for (const verb of FIRE_VERBS) assert.match(verb, /^🔥 [A-Z]+ING(?: [A-Z]+){0,3}$/u);
   });
 
   it("fills an empty setting, refreshes its own older list and takes it out again", () => {

@@ -135,7 +135,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 Every picture here is drawn by LitClaude's own code, from made-up projects.
 
 **While it works,** the LIT card sits by the prompt and shows the stage you are in, the helpers running beside it and how
-full the context is. Claude Code's own spinner burns along with it: `🔥 Kindling…`, `🔥 Fanning the flames…`.
+full the context is. Claude Code's own spinner burns along with it: `🔥 KINDLING…`, `🔥 FANNING THE FLAMES…`.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="The LIT card: lit-loop running, start-work blocked at GREEN 2/5 beneath it, three helper lanes running (executor at 3/6, librarian-researcher at 1/4, lit-verifier at 1/3), skill pills for start-work and lit-loop, context 23%, 5h 31%, 1w 58%, branch main, and a pixel sunset on the right." /><br /><b>LIT card</b> · a run with three helpers</td></tr>

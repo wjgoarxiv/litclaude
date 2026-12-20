@@ -1330,8 +1330,8 @@ never echoed.
 LitClaude sets a native goal only on the user's own answer. For a plan with a `goal: native` line, lit-plan runs
 `scripts/goal-propose.mjs plans/<slug>.md`, which compiles the plan's `## Done when` check
 into one condition of at most 500 characters, lints it (no judgment words, no push or publish
-as success, an allowlisted test command), runs the check once to prove the goal is not already
-met, and records `.litclaude/goal/consent.json`. The plan reply then asks
+as success, an allowlisted test command), and records `.litclaude/goal/consent.json`. Nothing from the
+project runs until you answer; an open row already keeps the goal from being met. The plan reply then asks
 `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. On the next prompt the
 UserPromptSubmit hook reads only an exact `yes`, `yes goal`, `edit` or `no` (a listed yes word such as
 `네` or `ok` counts as `yes`), typed as the whole prompt of a real prompt event, bound to the condition's
