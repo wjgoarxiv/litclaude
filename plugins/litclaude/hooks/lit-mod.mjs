@@ -31,7 +31,7 @@ import { accentFromSettings, effectiveMotion, normalizeModSettings, resolveGlyph
 import { composeSvgCard } from "../lib/mod/svg-card.mjs";
 import { chipStates, litSkillId, noteSkill } from "../lib/mod/skills.mjs";
 import { TOAST_GAP_MS, gateToast, statusChanges, statusOf } from "../lib/mod/toasts.mjs";
-import { detectIconFont, parseAutoHandoff, readGitBranch, readGuarded, readGuardedJson, readInvited, readLedgerTail, readLitSnapshot, readPluginVersions } from "../lib/mod/state.mjs";
+import { detectIconFont, parseAutoHandoff, readGitBranch, readInstallDefault, readGuarded, readGuardedJson, readInvited, readLedgerTail, readLitSnapshot, readPluginVersions } from "../lib/mod/state.mjs";
 import { settledSample } from "../lib/mod/timeline.mjs";
 import { GOAL_DIR, goalStep, sessionGoalDir, transcriptPathFor } from "../lib/mod/goal.mjs";
 import { COMPACT_REMINDER, MAX_HANDOFF_BYTES, compactInstructions, compactRecordPath, compactStep, firstLine, handoffCandidates, hasMarker, heldForLanesNote, resumePrompt, safeId, shouldResume } from "../lib/mod/compact.mjs";
@@ -317,11 +317,12 @@ async function compactTick($, live) {
     const stateRoot = live.snapshot?.stateRoot;
     if (!id || !stateRoot) return;
     const io = stateIo($);
-    const [settingsJson, session] = await Promise.all([
+    const [settingsJson, session, installDefault] = await Promise.all([
       readGuardedJson(io, stateRoot, ".litclaude/auto-handoff/settings.json", 4096),
       readGuardedJson(io, stateRoot, `.litclaude/auto-handoff/session-${id}.json`, 4096),
+      readInstallDefault(io, live.env),
     ]);
-    const settings = parseAutoHandoff(settingsJson, session, live.env);
+    const settings = parseAutoHandoff(settingsJson, session, live.env, installDefault);
     if (!settings?.compact || !settings.pending || !settings.nonce || !Number.isFinite(settings.firedAt)) return;
     const record = await readGuardedJson(io, stateRoot, `.litclaude/auto-handoff/compact-${id}.json`, 4096);
     if (record?.nonce === settings.nonce) return;

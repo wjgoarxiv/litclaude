@@ -102,7 +102,7 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
     for (const phrase of [PILL, "ROUND_ENDS", "SymbolsNerdFontMono-Regular.ttf", "~/Library/Fonts", "~/.local/share/fonts", "--no-agent-file", "--icon-font", "--round", "Terminal.app", "iTerm2", "symbol_map"]) assert.ok(prompt.includes(phrase), `${path}: ${phrase}`);
   }
   for (const { title } of INSTALL_QUESTIONS) assert.ok(english.includes(title), `README.md asks about ${title}`);
-  for (const word of ["상태 줄 색상", "출력 스타일", "아이콘 글꼴", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
+  for (const word of ["상태 줄 색상", "출력 스타일", "아이콘 글꼴", "자동 인계", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
   for (const text of [guide, english, korean]) {
     for (const command of commandsIn(text)) {
       const args = command.split(" ").slice(3);
@@ -114,7 +114,7 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
     }
     for (const [flag] of text.matchAll(/(?<![\w-])--[a-z-]+[a-z]/gu)) {
       if (["--agent", "--dry-run", "--yes"].includes(flag)) continue;
-      const result = run(["install", "--dry-run", flag, ...(flag === "--glyphs" ? ["round"] : [])]);
+      const result = run(["install", "--dry-run", flag, ...(flag === "--glyphs" ? ["round"] : flag === "--auto-handoff" ? ["80"] : [])]);
       assert.equal(result.status, 0, `${flag}: ${result.stderr}`);
     }
   }

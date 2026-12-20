@@ -425,3 +425,108 @@ test("wrap keeps every character", () => {
   }
   assert.deepEqual(wrap("", 10), [""]);
 });
+
+const DIAL = { tag: "LIT 4/7", title: "Auto handoff", note: "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?", initial: 80, suggest: 80 };
+// Opens the dial, sends each key on its own and gives back what the card shows just before Enter, and the answer.
+const turn = async (t, keys, spec = DIAL) => {
+  const result = t.ui.dial(spec);
+  result.catch(() => {});
+  await opened(t, spec.title);
+  for (const key of keys) { t.stdin.write(key); await tick(); }
+  const shown = t.stdout.text;
+  t.stdin.write("\r");
+  return { shown, value: await result };
+};
+
+test("a dial starts on the value in force and Enter keeps it", async () => {
+  for (const initial of [80, 10, 95, 99, null]) {
+    const { shown, value } = await turn(make(), [], { ...DIAL, initial });
+    assert.equal(value, initial, `initial ${initial}`);
+    assert.ok(shown.includes(initial === null ? "off" : `${initial}%`));
+    assert.match(shown, /◂ +off [─━●]+ 95 +▸/u);
+  }
+});
+
+test("a dial moves 5 points on left and right, 1 on up and down, and stops at both ends", async () => {
+  for (const [initial, keys, expected] of [
+    [80, [RIGHT], 85], [80, [RIGHT, RIGHT, RIGHT, RIGHT], 95], [95, [RIGHT, RIGHT], 95], [97, [RIGHT], 97],
+    [80, [LEFT], 75], [83, [LEFT], 80], [83, [RIGHT], 85], [12, [LEFT], 10], [10, [LEFT], null], [null, [LEFT, LEFT], null],
+    [null, [RIGHT], 10], [5, [RIGHT], 10], [97, [LEFT], 95],
+    [80, [UP], 81], [80, [DOWN, DOWN], 78], [99, [UP, UP], 99], [1, [DOWN], null], [null, [DOWN], null], [null, [UP], 1], [98, [UP, UP, UP], 99],
+  ]) assert.equal((await turn(make(), keys, { ...DIAL, initial })).value, expected, JSON.stringify([initial, keys]));
+});
+
+test("a dial takes a typed number, o for off, and ignores the rest", async () => {
+  for (const [keys, expected] of [
+    [["8", "3"], 83], [["7"], 7], [["0"], 80], [["0", "8"], 8], [["1", "2", "3"], 3], [["4", "0"], 40], [["9", "9"], 99], [["o"], null], [["O"], null],
+    [["o", "6", "5"], 65], [["6", RIGHT, "5"], 5], [["x", "q", " ", "\t"], 80], [["\x1b[F"], 80],
+  ]) assert.equal((await turn(make(), keys)).value, expected, JSON.stringify(keys));
+});
+
+test("a dial shows its value under the knob, folds to one line and stops on Ctrl+C", async () => {
+  const t = make();
+  t.stdout.write("before\r\n");
+  const { shown } = await turn(t, [LEFT]);
+  const rows = shown.split("\n");
+  const track = rows.findIndex((row) => /◂ +off /u.test(row));
+  assert.ok(track > 0 && /75%/u.test(rows[track + 1]), "the value sits on the row under the track");
+  const knob = [...rows[track]].indexOf("●");
+  const big = rows[track + 1];
+  assert.ok(Math.abs(big.indexOf("75%") + 1 - knob) <= 1, "and under the knob");
+  assert.equal(t.stdout.text.trimEnd(), "before\n\n ✓ Auto handoff         75%");
+  const off = make();
+  await turn(off, ["o"]);
+  assert.match(off.stdout.text.trimEnd(), /✓ Auto handoff +off$/u);
+  const stopped = make();
+  await assert.rejects(turn(stopped, ["\x03"]), { message: "Aborted with Ctrl+C" });
+  assert.match(stopped.stdout.text, /✗ Auto handoff +stopped/u);
+  assert.equal(stopped.stdin.modes.at(-1), false);
+});
+
+test("a dial fills up to the knob and the knob only reaches the ends at off and 95", async () => {
+  const at = async (initial) => {
+    const { shown } = await turn(make(), [], { ...DIAL, initial });
+    const row = shown.split("\n").find((line) => /◂ +off /u.test(line));
+    return [...row.slice(row.indexOf("off ") + 4, row.indexOf(" 95"))];
+  };
+  const low = await at(null);
+  assert.equal(low[0], "●");
+  const mid = await at(50);
+  const knob = mid.indexOf("●");
+  assert.ok(knob > 1 && knob < mid.length - 1);
+  assert.ok(mid.slice(0, knob).every((ch) => ch === "━") && mid.slice(knob + 1).every((ch) => ch === "─"));
+  const high = await at(95);
+  assert.equal(high.at(-1), "●");
+  assert.equal(await at(10).then((row) => row.indexOf("●") >= 1), true, "10 is never drawn on the off end");
+});
+
+test("a dial offers 80 while it is off, and shows a warning and the meaning when asked", async () => {
+  const off = await turn(make(), [], { ...DIAL, initial: null });
+  assert.match(off.shown, /Off for now\. 80 is a good start\./u);
+  const on = await turn(make(), [], { ...DIAL, extra: (value) => [`Writes the note at ${value}% and asks you to run /compact.`], warn: (value) => (value >= 80 ? "Claude Code compacts at 80% here." : null) });
+  assert.doesNotMatch(on.shown, /good start/u);
+  assert.match(on.shown, /! Claude Code compacts at 80% here\./u);
+  assert.match(on.shown, /Writes the note at 80% and asks you to run \/compact\./u);
+  const lower = await turn(make(), [LEFT], { ...DIAL, warn: (value) => (value >= 80 ? "Claude Code compacts at 80% here." : null) });
+  assert.doesNotMatch(lower.shown, /compacts at/u, "the warning follows the dial");
+});
+
+test("a dial fits narrow, short, ASCII and colourless windows", async () => {
+  for (const [name, options] of [
+    ["narrow", { cols: 40, rows: 30 }], ["short", { cols: 80, rows: 12 }], ["ascii", { env: { ...UTF8, LC_ALL: "C" } }],
+    ["no colour", { env: { ...UTF8, NO_COLOR: "1" } }], ["narrow ascii", { cols: 40, rows: 14, env: { ...UTF8, LC_ALL: "C" } }],
+  ]) {
+    const t = make(options);
+    const { shown, value } = await turn(t, ["6", "5"], { ...DIAL, warn: () => "Claude Code compacts at 60% here, so pick a lower number.", extra: () => ["Writes the note and asks you to run /compact."] });
+    assert.equal(value, 65, name);
+    const lines = shown.split("\n");
+    for (const line of lines) assert.ok(textWidth(line) <= (options.cols ?? 80), `${name}: ${line}`);
+    assert.ok(/65%/u.test(shown) && /off/u.test(shown), `${name}: value and track`);
+    if (name.includes("ascii")) {
+      assert.doesNotMatch(t.stdout.raw, /[^\x00-\x7f]/u, `${name}: ASCII only`);
+      assert.match(shown, /<  off [-=O]+ 95  >/u);
+    }
+    if (name === "no colour") assert.doesNotMatch(t.stdout.raw, /\x1b\[[0-9;]*m/u);
+    else assert.match(t.stdout.raw, /\x1b\[[0-9;]*m/u);
+  }
+});

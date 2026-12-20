@@ -251,8 +251,11 @@ files only:
 
 ## Automatic handoff
 
-Automatic handoff is off until the user turns it on and picks a percent. It has no default
-percent. The setting comes from the exact prompts `lit-handoff auto on <percent>` (with `compact`
+Automatic handoff is off until the user picks a percent. It has no built-in percent. The installer's
+**Auto handoff** dial (or `install --auto-handoff <percent|off>`, or `config autoHandoff <percent|off>`) saves one
+for every project as `autoHandoff` in `<litHome>/config.json`: a whole number from 1 to 99, or `"off"`. A value
+that is neither, a file that is not JSON, larger than 64 KB or a symbolic link, is ignored. A project's setting
+comes from the exact prompts `lit-handoff auto on <percent>` (with `compact`
 added at the end it also turns the compaction switch on), `lit-handoff auto compact off`,
 `lit-handoff auto off` and `lit-handoff auto status` (the prompt hook answers them with one
 line and starts no workflow), or from the environment:
@@ -264,9 +267,15 @@ line and starts no workflow), or from the environment:
 | `LITCLAUDE_AUTO_HANDOFF_COMPACT` | `1` turns the compaction switch on, `0` keeps it off whatever was saved; it has an effect only while automatic handoff is on. Any other value is treated as off and the doctor says so. |
 | `LITCLAUDE_AUTO_HANDOFF_WINDOW` | The model's context window in tokens. Only needed when the LitClaude status line is not installed: the Stop hook then turns the last assistant usage in the transcript into a percent. Without a window and without the status line the percent is unknown and nothing happens. |
 
-`lit-handoff auto on` with no number reuses the last percent the user saved and asks for one
-when none exists. `off` keeps the saved percent. A route with an invalid percent changes
-nothing and says so.
+`lit-handoff auto on` with no number reuses the last percent the user saved in the project, then the
+installer's percent, and asks for one when neither exists. `off` keeps the saved percent. A route with an
+invalid percent changes nothing and says so.
+
+The order is the environment, then what the project's `settings.json` says (`enabled` true or false, so a typed
+`off` is a choice and a missing file is not), then the installer's value. The Stop hook, the status line, the
+LitClaude mod (`lib/mod/state.mjs` reads `config.json` through its guarded reader), `lit-handoff auto status`
+and the doctor all read it through `pickAutoHandoff` in `lib/mod/compact.mjs`. `lit-handoff auto compact off`
+writes no `enabled` key into a project that never chose, so it does not hide the installer's value.
 
 The pieces, in the order they run:
 
@@ -337,7 +346,8 @@ The pieces, in the order they run:
    reading cannot keep the crossing spent.
 
 `litclaude doctor` prints `Auto-handoff: off` or `Auto-handoff: on at <percent>%` for the
-project it runs in, and, with the compaction switch on, a line `Auto-handoff compaction: on (...)`
+project it runs in, with `(install default)` when the installer's value decides and
+`(this project; install default is ...)` or `(environment; ...)` when something above it overrides a saved one, and, with the compaction switch on, a line `Auto-handoff compaction: on (...)`
 that says how to turn it off and that a headless session falls back to the reminder. The model still has to follow the block reason to write the file; the hook
 can require nothing more than that.
 

@@ -27,6 +27,42 @@ export const resolveCompactSwitch = ({ fileValue, envValue }) => {
   return { on: false, warnings: [`${COMPACT_FLAG} must be 1 or 0, so it is treated as off.`] };
 };
 
+// The install default for the automatic handoff: `autoHandoff` in `<litHome>/config.json`, a whole percent from 1 to
+// 99 or "off". Absent means the user never chose; anything else is ignored.
+export const USER_DEFAULT_KEY = "autoHandoff";
+
+export const parseUserDefault = (raw) => {
+  if (raw === undefined) return { state: "none", percent: null };
+  if (raw === "off") return { state: "off", percent: null };
+  const text = typeof raw === "number" ? String(raw) : raw;
+  return typeof text === "string" && /^[1-9]\d?$/u.test(text.trim())
+    ? { state: "on", percent: Number(text.trim()) }
+    : { state: "invalid", percent: null };
+};
+
+/**
+ * Who decides whether the handoff is on, and the raw percent that goes with it. The environment wins, then a choice typed
+ * in this project (`enabled` true or false in its settings file: an explicit off is a choice, a missing file is not),
+ * then the install default. `settings` is the parsed project file or null.
+ */
+export const pickAutoHandoff = ({ flag, envPercent, settings, user = { state: "none", percent: null } }) => {
+  const project = settings?.enabled === true ? "on" : settings?.enabled === false ? "off" : null;
+  let requested = false;
+  let source = "none";
+  if (flag !== undefined) {
+    requested = flag === "1";
+    source = "env";
+  } else if (project !== null) {
+    requested = project === "on";
+    source = "project";
+  } else if (user.state === "on" || user.state === "off") {
+    requested = user.state === "on";
+    source = "user";
+  }
+  const percent = envPercent !== undefined ? envPercent : settings?.percent ?? user.percent ?? null;
+  return { requested, source, percent };
+};
+
 // A model often dresses the marker up (bullet, bold label, backticks, an HTML comment). Each line is read
 // with that Markdown decoration removed, then must hold the label and this exact id with a boundary after it.
 const markerOnLine = (line, nonce) => {

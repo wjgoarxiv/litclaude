@@ -1,14 +1,14 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom." /></picture></p>
 
 <h1 align="center">LitClaude</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 <p align="center">LitClaude is an add-on for Claude Code. It makes Claude check its own work before it says "done", and leaves a note so the next session starts where this one stopped.</p>
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/readme/badge-version.svg" alt="1.1.4" />
-  <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
+  <img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/assets/readme/badge-version.svg" alt="1.1.5" />
+  <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 </p>
 <p align="center">
-  <a href="https://github.com/wjgoarxiv/litclaude#readme">Full guide and skills gallery on GitHub</a> · <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/README_ko-KR.md">한국어</a>
+  <a href="https://github.com/wjgoarxiv/litclaude#readme">Full guide and skills gallery on GitHub</a> · <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/README_ko-KR.md">한국어</a>
 </p>
 
 You ask Claude for a feature. It writes the code and says it is finished, and a day later you find the tests
@@ -53,8 +53,8 @@ npx @litfamily/litclaude@latest install
 ```
 
 On the first run npx asks whether to install the package; answer `y`. The installer registers
-the plugin, adds the LitClaude status line and asks up to six short questions on cards (its colour,
-an output style, the icon font, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
+the plugin, adds the LitClaude status line and asks up to seven short questions on cards (its colour,
+an output style, the icon font, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
 takes the marked default, and the skill pack's default is No.
 A new install uses the `safe` permission mode, which adds no permission rules, and leaves your
 other Claude settings as they are. While Claude works, Claude Code's spinner
@@ -130,7 +130,7 @@ the lock folder the message names.
 ## More
 
 - [Full guide and skills gallery on GitHub](https://github.com/wjgoarxiv/litclaude#readme)
-- [Privacy and network behavior](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/privacy.md)
-- [Migration and ownership conflicts](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/docs/migration.md)
-- [Release history](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/CHANGELOG.md)
-- [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.4/LICENSE)
+- [Privacy and network behavior](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/privacy.md)
+- [Migration and ownership conflicts](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/docs/migration.md)
+- [Release history](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/CHANGELOG.md)
+- [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.5/LICENSE)

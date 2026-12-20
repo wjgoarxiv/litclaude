@@ -402,16 +402,20 @@ itself after a reply that starts with `WAITING-ON-USER:` or after 30 turns. The 
 
 ## Automatic handoff
 
-A long session fills the context window, and when Claude Code compacts it, details of your work can drop out of the summary. Automatic handoff saves a handoff file while there is still room and brings it back after the compaction. It stays off until you turn it on, and you choose the percent. LitClaude has no default percent.
+A long session fills the context window, and when Claude Code compacts it, details of your work can drop out of the summary. Automatic handoff saves a handoff file while there is still room and brings it back after the compaction. It stays off until you choose a percent. The installer asks for it once and saves it for every project, and any project can change it later. LitClaude has no built-in percent.
 
-Type one of these lines as your whole prompt:
+The installer's **Auto handoff** card is a dial from `off` to 95. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps what you see. It starts on the percent in force now, and 80 is a good first choice. The same choice from a script is `npx @litfamily/litclaude@latest install --auto-handoff 80` (or `off`), and later `litclaude-ai config autoHandoff 80` changes it. It is saved as `autoHandoff` in `~/.litclaude/config.json`. `--yes`, CI, a pipe and `--dry-run` never ask and never change it.
 
-- `lit-handoff auto on 60` turns it on at 60% of the context window. Use any whole number from 1 to 99. Typing `lit-handoff auto on` with no number reuses the last percent you set, and asks for one if you never set it.
+The card writes the note and reminds you to compact. Adding `compact` in a project, as below, lets LitClaude start the compaction too. If `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is set, the card warns when the dial sits at or above it.
+
+In a project, type one of these lines as your whole prompt:
+
+- `lit-handoff auto on 60` turns it on at 60% of the context window for this project. Use any whole number from 1 to 99. Typing `lit-handoff auto on` with no number reuses the last percent you set here, then the installer's percent, and asks for one if there is neither.
 - `lit-handoff auto on 60 compact` turns it on at 60% and also lets LitClaude start the compaction itself (see step 3 below). `lit-handoff auto on 60` keeps the reminder only, and `lit-handoff auto compact off` turns off only the compaction. The compaction is off unless you ask for it.
-- `lit-handoff auto off` turns it off and remembers your percent for next time.
-- `lit-handoff auto status` tells you what is in force right now.
+- `lit-handoff auto off` turns it off for this project, even when the installer saved a percent, and remembers the percent for next time.
+- `lit-handoff auto status` tells you what is in force right now and where it comes from.
 
-You can also set it from the shell before you start Claude Code: `LITCLAUDE_AUTO_HANDOFF=1` switches it on and `LITCLAUDE_AUTO_HANDOFF_PERCENT=60` picks the percent; `LITCLAUDE_AUTO_HANDOFF_COMPACT=1` or `0` sets the compaction switch. The variables win over the saved setting, and `LITCLAUDE_AUTO_HANDOFF=0` keeps it off. A percent outside 1 to 99 leaves it off, and `litclaude doctor` says why. The saved setting lives per project in `.litclaude/auto-handoff/`.
+You can also set it from the shell before you start Claude Code: `LITCLAUDE_AUTO_HANDOFF=1` switches it on and `LITCLAUDE_AUTO_HANDOFF_PERCENT=60` picks the percent; `LITCLAUDE_AUTO_HANDOFF_COMPACT=1` or `0` sets the compaction switch. Three places can decide, in this order: the variables, then a line you typed in the project, then the installer's percent. `LITCLAUDE_AUTO_HANDOFF=0` keeps it off whatever else is saved. A percent outside 1 to 99 leaves it off, and `litclaude doctor` says why. A line you type is kept per project in `.litclaude/auto-handoff/`.
 
 Here is what happens once it is on. Each step says whether LitClaude does it for you or only reminds you, because Claude Code decides which of these a plugin may do.
 
@@ -420,7 +424,7 @@ Here is what happens once it is on. Each step says whether LitClaude does it for
 3. **Reminder:** by default the line Claude ends with is `Handoff saved. Run /compact now.` and you run `/compact`. To let Claude Code compact by itself, set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to a number above your percent; the reminder still appears, and you can ignore it. This step becomes automatic only with the compaction switch on (`lit-handoff auto on 60 compact`): the line then says the compaction starts by itself once the session is idle and no subagent is running, and `/compact` still works by hand. Once the handoff file exists and carries this crossing's id, and no turn and no subagent is running, the LitClaude mod asks Claude Code to compact, once per crossing, with one sentence that names the handoff file; a start-work run by itself does not hold it, and while subagents run one line says the compaction waits for them. If a start-work run or lit-loop goal is still active, the mod then submits one prompt that reads the handoff and continues the current row, so the run resumes without you typing; during such a run the handoff directive never tells Claude to stop the work (with the switch off, Claude writes the handoff and carries on). This needs an interactive session: Claude Code refuses the call in a headless (`-p`) session, and an older Claude Code may not have it. Whenever the call is refused, skipped or fails, LitClaude records that in `.litclaude/auto-handoff/compact-<session>.json`, shows the reminder line once, and does nothing more; the handoff and the reload after a compaction still work.
 4. **Automatic:** after the compaction, the session start hook reads the handoff back once, as its path plus the first 4,000 characters. It accepts only a file written after the trigger that carries the trigger's id line, and it says so when it finds none.
 
-While it is on, the status line shows `handoff@60%` (or `handoff ⚠` when the setting is invalid), and `litclaude doctor` prints `Auto-handoff: on at 60%`. The doctor warns when `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is at or below your percent, because Claude Code would then compact before the handoff is written. The hook details are in [the hooks reference](./hooks.md#automatic-handoff), and the files it writes are listed in [privacy](./privacy.md#local-state).
+While it is on, the status line shows `handoff@60%` (or `handoff ⚠` when the setting is invalid), and `litclaude doctor` prints `Auto-handoff: on at 60%`, with `(install default)` when that percent comes from the installer. The doctor warns when `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is at or below your percent, because Claude Code would then compact before the handoff is written. The hook details are in [the hooks reference](./hooks.md#automatic-handoff), and the files it writes are listed in [privacy](./privacy.md#local-state).
 
 ## How it works
 
@@ -877,13 +881,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 For a reproducible install, pin the current package version:
 
 ```bash
-npm view @litfamily/litclaude@1.1.4 version
+npm view @litfamily/litclaude@1.1.5 version
 ```
 
-If that lookup returns `1.1.4`, the exact install is available:
+If that lookup returns `1.1.5`, the exact install is available:
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.4 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.5 -- litclaude install
 ```
 
 Otherwise, wait for explicit human publication before using that pin. Check the
@@ -917,10 +921,12 @@ litclaude install
 
 ### Install-time questions
 
-In an interactive terminal the installer asks up to five things, each on its own card: the
-status-line colour, the LitClaude output style, the icon font (default No), whether Claude Code's
-Co-Authored-By line stays (default Yes) and the LitFamily block in the global `CLAUDE.md` (default
-Yes). A question you settled before is not asked again. For the style you can choose `None / keep current`, ASD-STE100 or
+In an interactive terminal the installer asks up to seven things, each on its own card: the
+status-line colour, the LitClaude output style, the icon font (default No), the context percent for an
+[automatic handoff](#automatic-handoff) (a dial, off unless you saved one), whether Claude Code's
+Co-Authored-By line stays (default Yes), the LitFamily block in the global `CLAUDE.md` (default
+Yes) and the skill pack (default No). A question you settled before is not asked again, and
+`--auto-handoff <percent|off>` answers the dial ahead of time. For the style you can choose `None / keep current`, ASD-STE100 or
 ELI5, each in English and 한국어. LitClaude writes a style to Claude's global
 `outputStyle` only when you pick one, and never over a value you set yourself.
 `uninstall` takes it out again only if it is still the value LitClaude wrote.

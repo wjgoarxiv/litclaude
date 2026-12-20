@@ -350,16 +350,20 @@ push, tag, publish, 버전 올리기는 들어가지 않습니다.
 
 ## 자동 핸드오프
 
-긴 세션은 컨텍스트 창이 차고, Claude Code가 이를 압축하면 작업의 세부 내용이 요약에서 빠질 수 있습니다. 자동 핸드오프는 창에 여유가 있을 때 핸드오프 파일을 저장해 두었다가 압축이 끝나면 다시 불러옵니다. 켜기 전에는 꺼져 있고, 퍼센트는 직접 정합니다. LitClaude에는 기본 퍼센트가 없습니다.
+긴 세션은 컨텍스트 창이 차고, Claude Code가 이를 압축하면 작업의 세부 내용이 요약에서 빠질 수 있습니다. 자동 핸드오프는 창에 여유가 있을 때 핸드오프 파일을 저장해 두었다가 압축이 끝나면 다시 불러옵니다. 퍼센트를 정하기 전에는 꺼져 있습니다. 설치 프로그램이 한 번 물어 모든 프로젝트에 저장하고, 프로젝트마다 나중에 바꿀 수 있습니다. LitClaude에 내장된 퍼센트는 없습니다.
 
-아래 줄 중 하나를 프롬프트 전체로 입력하세요.
+설치 프로그램의 **Auto handoff** 카드는 `off`부터 95까지의 다이얼입니다. 좌우 화살표는 5포인트, 위아래 화살표는 1포인트씩 움직이고, 숫자를 치면 그 값이 되고, `o`는 끄고, Enter는 보이는 값을 그대로 씁니다. 지금 적용 중인 값에서 시작하며, 처음이라면 80이 무난합니다. 스크립트에서는 `npx @litfamily/litclaude@latest install --auto-handoff 80`(또는 `off`)로 같은 선택을 하고, 나중에는 `litclaude-ai config autoHandoff 80`으로 바꿉니다. 값은 `~/.litclaude/config.json`의 `autoHandoff`에 저장됩니다. `--yes`, CI, 파이프, `--dry-run`은 묻지도 바꾸지도 않습니다.
 
-- `lit-handoff auto on 60`은 컨텍스트 창의 60%에서 켭니다. 1부터 99까지 정수를 쓸 수 있습니다. 숫자 없이 `lit-handoff auto on`만 입력하면 마지막으로 정한 퍼센트를 다시 쓰고, 한 번도 정하지 않았다면 퍼센트를 물어봅니다.
+카드는 노트를 쓰고 `/compact`를 알려 줍니다. 아래처럼 프로젝트에서 `compact`를 붙이면 LitClaude가 압축도 시작합니다. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`가 설정되어 있으면 다이얼이 그 값 이상일 때 카드가 경고합니다.
+
+프로젝트에서는 아래 줄 중 하나를 프롬프트 전체로 입력하세요.
+
+- `lit-handoff auto on 60`은 이 프로젝트에서 컨텍스트 창의 60%에서 켭니다. 1부터 99까지 정수를 쓸 수 있습니다. 숫자 없이 `lit-handoff auto on`만 입력하면 이 프로젝트에서 마지막으로 정한 퍼센트, 없으면 설치 프로그램의 퍼센트를 쓰고, 둘 다 없으면 퍼센트를 물어봅니다.
 - `lit-handoff auto on 60 compact`는 60%에서 켜고, LitClaude가 압축까지 직접 시작하게 합니다(아래 3단계). `lit-handoff auto on 60`은 알림만 남기고, `lit-handoff auto compact off`는 압축만 끕니다. 압축은 따로 요청하지 않으면 꺼져 있습니다.
-- `lit-handoff auto off`는 끄고, 정해 둔 퍼센트는 다음을 위해 기억합니다.
-- `lit-handoff auto status`는 지금 적용 중인 설정을 알려 줍니다.
+- `lit-handoff auto off`는 설치 프로그램이 퍼센트를 저장해 두었더라도 이 프로젝트에서는 끄고, 정해 둔 퍼센트는 다음을 위해 기억합니다.
+- `lit-handoff auto status`는 지금 적용 중인 설정과 그 출처를 알려 줍니다.
 
-Claude Code를 시작하기 전에 셸에서 정할 수도 있습니다. `LITCLAUDE_AUTO_HANDOFF=1`은 켜고, `LITCLAUDE_AUTO_HANDOFF_PERCENT=60`은 퍼센트를 고르며, `LITCLAUDE_AUTO_HANDOFF_COMPACT=1` 또는 `0`은 압축 스위치를 정합니다. 환경 변수가 저장된 설정보다 우선하고, `LITCLAUDE_AUTO_HANDOFF=0`이면 계속 꺼 둡니다. 1~99 밖의 퍼센트는 꺼진 상태로 두고, 이유는 `litclaude doctor`가 알려 줍니다. 저장된 설정은 프로젝트마다 `.litclaude/auto-handoff/`에 있습니다.
+Claude Code를 시작하기 전에 셸에서 정할 수도 있습니다. `LITCLAUDE_AUTO_HANDOFF=1`은 켜고, `LITCLAUDE_AUTO_HANDOFF_PERCENT=60`은 퍼센트를 고르며, `LITCLAUDE_AUTO_HANDOFF_COMPACT=1` 또는 `0`은 압축 스위치를 정합니다. 정하는 곳은 세 군데이고 순서는 환경 변수, 프로젝트에서 입력한 줄, 설치 프로그램의 퍼센트입니다. `LITCLAUDE_AUTO_HANDOFF=0`이면 다른 설정과 관계없이 계속 꺼 둡니다. 1~99 밖의 퍼센트는 꺼진 상태로 두고, 이유는 `litclaude doctor`가 알려 줍니다. 입력한 줄은 프로젝트마다 `.litclaude/auto-handoff/`에 저장됩니다.
 
 켜면 이런 일이 일어납니다. 플러그인이 할 수 있는 일은 Claude Code가 정하므로, 단계마다 LitClaude가 직접 하는지 알려 주기만 하는지 적어 두었습니다.
 
@@ -368,7 +372,7 @@ Claude Code를 시작하기 전에 셸에서 정할 수도 있습니다. `LITCLA
 3. **알림:** 기본값에서 Claude가 남기는 마지막 줄은 `Handoff saved. Run /compact now.`이고 `/compact`는 직접 실행합니다. Claude Code가 알아서 압축하게 하려면 `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`를 정한 퍼센트보다 큰 숫자로 설정하세요. 알림 줄은 그대로 나오지만 무시해도 됩니다. 이 단계는 압축 스위치를 켠 경우(`lit-handoff auto on 60 compact`)에만 자동이 되며, 이때 마지막 줄이 "세션이 쉬고 실행 중인 서브에이전트가 없을 때 압축이 저절로 시작되고 `/compact`는 여전히 직접 쓸 수 있다"고 알려 줍니다. 핸드오프 파일이 있고 이번 트리거의 id가 들어 있으며, 실행 중인 턴도 실행 중인 서브에이전트도 없으면 LitClaude mod가 트리거당 한 번, 핸드오프 파일 경로를 담은 한 문장과 함께 Claude Code에 압축을 요청합니다. start-work 실행이 있다는 것만으로는 압축을 미루지 않고, 서브에이전트가 도는 동안에는 압축이 그 작업이 끝나기를 기다린다고 한 줄로 알려 줍니다. start-work 실행이나 lit-loop 목표가 아직 진행 중이면 mod는 압축 뒤에 핸드오프를 읽고 현재 행을 이어 가라는 프롬프트를 한 번 보내므로, 직접 입력하지 않아도 실행이 다시 이어집니다. 이런 실행 중에는 핸드오프 지시가 작업을 멈추라고 하지 않습니다(스위치가 꺼져 있으면 Claude가 핸드오프를 쓰고 그대로 이어 갑니다). 대화형 세션이 필요합니다. Claude Code는 헤드리스(`-p`) 세션에서 이 호출을 거부하고, 오래된 Claude Code에는 호출 자체가 없을 수 있습니다. 호출이 거부되거나 건너뛰어지거나 실패하면 `.litclaude/auto-handoff/compact-<세션>.json`에 기록하고 알림 줄을 한 번 보여 준 뒤 더 하지 않습니다. 핸드오프와 압축 뒤의 다시 불러오기는 그대로 동작합니다.
 4. **자동:** 압축이 끝나면 세션 시작 훅이 핸드오프를 한 번 다시 불러옵니다. 파일 경로와 앞 4,000자를 전달합니다. 트리거 이후에 쓰였고 트리거의 id 줄이 들어 있는 파일만 받아들이며, 그런 파일이 없으면 없다고 알려 줍니다.
 
-켜 있는 동안 상태 표시줄에 `handoff@60%`가 보이고(설정이 잘못되면 `handoff ⚠`), `litclaude doctor`는 `Auto-handoff: on at 60%`를 출력합니다. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`가 정한 퍼센트 이하이면 핸드오프를 쓰기 전에 Claude Code가 먼저 압축하므로 doctor가 경고합니다. 훅의 자세한 동작은 [훅 안내](./hooks.md#automatic-handoff)에, 저장하는 파일은 [개인정보 안내](./privacy.md#local-state)에 있습니다.
+켜 있는 동안 상태 표시줄에 `handoff@60%`가 보이고(설정이 잘못되면 `handoff ⚠`), `litclaude doctor`는 `Auto-handoff: on at 60%`를 출력하고, 설치 프로그램의 퍼센트이면 `(install default)`를 덧붙입니다. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`가 정한 퍼센트 이하이면 핸드오프를 쓰기 전에 Claude Code가 먼저 압축하므로 doctor가 경고합니다. 훅의 자세한 동작은 [훅 안내](./hooks.md#automatic-handoff)에, 저장하는 파일은 [개인정보 안내](./privacy.md#local-state)에 있습니다.
 
 ## 작동 방식
 
@@ -784,13 +788,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 설치를 재현하려면 registry에서 현재 package version을 조회한 뒤 고정합니다.
 
 ```bash
-npm view @litfamily/litclaude@1.1.4 version
+npm view @litfamily/litclaude@1.1.5 version
 ```
 
-조회 결과가 `1.1.4`이면 exact install을 사용할 수 있습니다.
+조회 결과가 `1.1.5`이면 exact install을 사용할 수 있습니다.
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.4 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.5 -- litclaude install
 ```
 
 그렇지 않으면 명시적인 human publication을 기다립니다. Pin은 그 뒤에 사용합니다.
@@ -839,9 +843,10 @@ litclaude install
 
 ### HUD
 
-대화형 설치는 최대 다섯 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴(기본
-아니요), Claude Code의 Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구역(기본
-예)이고, 전에 정해 둔 것은 다시 묻지 않습니다. 색상 카드에서 HUD 강조색 후보를 미리 볼 수 있습니다. LitClaude HUD는
+대화형 설치는 최대 일곱 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴(기본
+아니요), [자동 핸드오프](#자동-핸드오프)를 쓸 컨텍스트 퍼센트(다이얼, 저장해 둔 값이 없으면 끔), Claude Code의
+Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구역(기본 예), 스킬 팩(기본 아니요)이고,
+전에 정해 둔 것은 다시 묻지 않습니다. `--auto-handoff <퍼센트|off>`로 다이얼 질문을 미리 답할 수 있습니다. 색상 카드에서 HUD 강조색 후보를 미리 볼 수 있습니다. LitClaude HUD는
 `[🔥LIT vX.Y.Z]`(트루컬러 터미널에서는 청록에서 빨강으로 이어지는 Tokyo Night 알약 위의 ` 🔥LIT vX.Y.Z `), 추론 강도가 붙은 모델(`O5.5 [high]`), `ctx [▎░░]` 컨텍스트 막대, `5h [▏░]4% ↻` 사용 한도 리셋
 카운트다운(rate-limit reset countdown)으로 이뤄집니다. 강조색은 설치 전에
 `LITCLAUDE_HUD_ACCENT`로 고를 수 있습니다.

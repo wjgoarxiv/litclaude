@@ -14,6 +14,7 @@ export const INSTALL_QUESTIONS = Object.freeze([
   { id: "accent", title: "Status-line colour", other: `default cyan, or the colour saved before; ${later}` },
   { id: "style", title: "Output style", other: `default None, or the style saved before; ${later}` },
   { id: "font", title: "Icon font", other: "default No; --round adds it only when no icon font is here, --icon-font adds it in any case" },
+  { id: "autoHandoff", title: "Auto handoff", other: `default is the percent saved before, else off; --auto-handoff <percent|off> saves one for every project; ${later}` },
   { id: "attribution", title: "Co-Authored-By line", other: `default keep; your user can choose it later with ${NPX} config attribution off` },
   { id: "agentFile", title: "LitFamily block", other: "default adds a short block to the global CLAUDE.md and leaves the other text as it is; --no-agent-file leaves the file alone" },
   { id: "extensions", title: "Skill pack", other: "default No; --yes never installs it, and a later request for a deck, a document or a figure asks once, y/N, before it installs that one" },

@@ -20,7 +20,7 @@ When you stop, type `handoff`. Claude saves a note, and the next session reads i
 
 <p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
-<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the hook answers with the LIT mark and LIT IGNITED · lit-loop. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1. Three subagent lanes appear under it while a striped sun stands over a sea of light. The first npm test fails and the map turns RED; after the fix the test passes and the map checks GREEN, VERIFY and REVIEW. The card shows COMPLETE · goal met · 1/1 criteria and settles on DONE ✓." /></p>
+<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code, in eight captioned steps. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the reply opens with LIT IGNITED · lit-loop, with fire words such as Igniting and Stoking on the working line. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1, and three subagent lanes, lit-executor, qa-runner and lit-verifier, run under it. The new npm test fails first and the map turns RED; after the fix it passes 2/2 and node greet.js --shout Ada prints HELLO, ADA!. The card ends on COMPLETE · goal met · 1/1 criteria and DONE ✓." /></p>
 
 The loop above is one request from start to finish. You type `lit` and the request, the hook names the route, and the LIT card above the prompt lights its map. Claude pins one criterion it can check, three helper lanes work side by side, the new test fails first and then passes, and the card ends on COMPLETE.
 
@@ -34,9 +34,9 @@ You need Node.js with npm, and Claude Code. Run this once, from any terminal:
 npx @litfamily/litclaude@latest install
 ```
 
-The installer asks up to six short questions: the status-line colour, an optional output style, the icon font,
-the Co-Authored-By line, a short LitFamily block in your `CLAUDE.md`, and the skill pack. Enter takes the marked
-answer each time ([what the installer looks like](./docs/guide.md#what-you-will-see-on-screen)). Quit Claude Code and
+The installer asks up to seven short questions: the status-line colour, an optional output style, the icon font,
+the context percent for an automatic handoff note, the Co-Authored-By line, a short LitFamily block in your
+`CLAUDE.md`, and the skill pack. Enter takes the marked answer each time ([what the installer looks like](./docs/guide.md#what-you-will-see-on-screen)). Quit Claude Code and
 start it again afterwards, so the plugin loads.
 
 Want to look first? `npx @litfamily/litclaude@latest --dry-run install` prints every change and makes none.
@@ -66,6 +66,7 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
   Icon font: No; --round adds it only when no icon font is here, --icon-font in any case. It is
   SymbolsNerdFontMono-Regular.ttf with its licence, put in ~/Library/Fonts (macOS) or
   ~/.local/share/fonts (Linux); Windows gets no font.
+  Auto handoff: off, or the percent I saved before; --auto-handoff <percent|off> sets it for every project.
   Co-Authored-By line: stays. I can turn it off later with
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily block: added to my global CLAUDE.md; --no-agent-file leaves that file alone.

@@ -10,6 +10,10 @@
 // start-work run or lit-loop goal is active, the directive does not end the work: with the switch on, the mod starts one
 // resume turn after its compaction; with it off, the model writes the handoff and carries on with the run.
 //
+// The percent can also be saved once for every project (the installer's dial, or `litclaude-ai config autoHandoff`):
+// `autoHandoff` in `<litHome>/config.json`, a percent from 1 to 99 or "off". The environment wins over a choice typed in
+// the project, and that wins over the saved default; a typed `lit-handoff auto off` is a choice, so it holds against it.
+//
 // State lives in the project's `.litclaude/auto-handoff/` folder: `settings.json` (the user's
 // choice), `context-<session>.json` (the percent the status line last saw) and `session-<session>.json`
 // (whether this session's crossing was spent, and the id the handoff must carry); the mod adds
@@ -26,7 +30,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { latestUsageTokens } from "./cache-measurement.mjs";
-import { COMPACT_CONTINUE_NOTE, COMPACT_FLAG, COMPACT_REMINDER, COMPACT_RESUME_NOTE, COMPACT_SELF_NOTE, MAX_HANDOFF_BYTES, hasMarker, resolveCompactSwitch, safeId } from "./mod/compact.mjs";
+import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
+import { COMPACT_CONTINUE_NOTE, COMPACT_FLAG, COMPACT_REMINDER, COMPACT_RESUME_NOTE, COMPACT_SELF_NOTE, MAX_HANDOFF_BYTES, USER_DEFAULT_KEY, hasMarker, parseUserDefault, pickAutoHandoff, resolveCompactSwitch, safeId } from "./mod/compact.mjs";
 import { ensureStateDirIgnored, insideInstallFolder } from "./project-state-root.mjs";
 
 export const AUTO_HANDOFF_FLAG = "LITCLAUDE_AUTO_HANDOFF";
@@ -103,26 +108,40 @@ const writeText = (stateRoot, name, text) => {
   }
 };
 
+// `enabled` is null when the project never chose, so a saved install default can show through.
 const readSettings = (stateRoot) => {
   const parsed = readJson(stateRoot, "settings.json");
-  return { enabled: parsed?.enabled === true, percent: parsed?.percent ?? null, compact: parsed?.compact === true };
+  return { enabled: typeof parsed?.enabled === "boolean" ? parsed.enabled : null, percent: parsed?.percent ?? null, compact: parsed?.compact === true };
+};
+
+/** The install default saved for every project: { state: "none" | "off" | "on" | "invalid", percent }. */
+export const readUserHandoffDefault = (env = process.env) => parseUserDefault(readLitConfigKey(markLitHome(env), USER_DEFAULT_KEY));
+
+/** Saves the install default: a percent from 1 to 99, or "off". Throws on a value that is neither. */
+export const writeUserHandoffDefault = (litHome, value) => {
+  const parsed = parseUserDefault(value);
+  if (parsed.state !== "on" && parsed.state !== "off") throw new Error("autoHandoff takes a whole number from 1 to 99, or off");
+  return writeLitConfigKey(litHome, USER_DEFAULT_KEY, parsed.state === "on" ? parsed.percent : "off");
 };
 
 /**
- * What is in force right now. The environment wins over the saved choice. Anything that does not
- * add up (a percent outside 1 to 99, a flag without a percent) means off, with a warning.
+ * What is in force right now. The environment wins over a choice typed in the project, and that wins over the saved
+ * install default. Anything that does not add up (a percent outside 1 to 99, a flag without a percent) means off, with a
+ * warning. `source` says who decided: "env", "project", "user" or "none".
  */
 export const resolveAutoHandoff = ({ env = process.env, stateRoot } = {}) => {
   const file = readSettings(stateRoot);
+  const user = readUserHandoffDefault(env);
   const flag = env[AUTO_HANDOFF_FLAG];
   const warnings = [];
-  let requested = file.enabled;
+  if (user.state === "invalid") warnings.push(`The saved install default (autoHandoff in config.json) is not a percent from 1 to 99 or off, so it is ignored. Set it with litclaude-ai config autoHandoff <percent|off>.`);
+  const picked = pickAutoHandoff({ flag, envPercent: env[AUTO_HANDOFF_PERCENT], settings: file, user });
+  const requested = picked.requested;
   if (flag !== undefined) {
-    requested = flag === "1";
     if (flag !== "0" && flag !== "1") warnings.push(`${AUTO_HANDOFF_FLAG} must be 1 or 0, so it is treated as off.`);
-    else if (flag === "0" && file.enabled) warnings.push(`${AUTO_HANDOFF_FLAG}=0 keeps it off even though the saved setting is on.`);
+    else if (flag === "0" && (file.enabled === true || (file.enabled === null && user.state === "on"))) warnings.push(`${AUTO_HANDOFF_FLAG}=0 keeps it off even though the saved setting is on.`);
   }
-  const rawPercent = env[AUTO_HANDOFF_PERCENT] !== undefined ? env[AUTO_HANDOFF_PERCENT] : file.percent;
+  const rawPercent = picked.percent;
   const percent = rawPercent === null ? null : parsePercent(rawPercent);
   if (requested && percent === null) {
     warnings.push(rawPercent === null
@@ -132,11 +151,24 @@ export const resolveAutoHandoff = ({ env = process.env, stateRoot } = {}) => {
   const enabled = requested && percent !== null;
   const switchState = resolveCompactSwitch({ fileValue: file.compact, envValue: env[COMPACT_FLAG] });
   if (enabled) warnings.push(...switchState.warnings);
-  return { enabled, percent, requested, compact: enabled && switchState.on, warnings };
+  return { enabled, percent, requested, compact: enabled && switchState.on, warnings, source: picked.source, userDefault: user };
+};
+
+const defaultText = (user) => (user.state === "on" ? `${user.percent}%` : "off");
+
+// Where the value comes from, when a saved install default makes that worth saying.
+const originNote = (resolved) => {
+  const user = resolved.userDefault;
+  if (resolved.source === "user") return "It comes from your install default.";
+  if ((user?.state === "on" || user?.state === "off") && (resolved.source === "env" || resolved.source === "project")) {
+    return `It overrides your install default (${defaultText(user)}).`;
+  }
+  return "";
 };
 
 export const describeAutoHandoff = (resolved) => [
   resolved.enabled ? `Automatic handoff is on at ${resolved.percent}%.` : "Automatic handoff is off.",
+  ...(originNote(resolved) ? [originNote(resolved)] : []),
   ...(resolved.compact ? ["Compaction starts by itself when the session is idle and no subagent is running; an active start-work run or lit-loop goal then resumes from the handoff."] : []),
   ...resolved.warnings,
 ].join(" ");
@@ -159,13 +191,15 @@ export const applyAutoHandoffRoute = ({ route, env = process.env, stateRoot }) =
   if (route.action === "on") {
     const given = route.value === undefined ? undefined : parsePercent(route.value);
     if (given === null) return `Nothing changed. ${PERCENT_PROBLEM} ${current()}`;
-    const percent = given ?? saved;
+    const userPercent = readUserHandoffDefault(env).percent;
+    const percent = given ?? saved ?? userPercent;
     if (percent === null) return "Tell me the percent to use, for example: lit-handoff auto on 60. Nothing changed.";
     if (!writeJson(stateRoot, "settings.json", { enabled: true, percent, compact: route.compact === true })) return `Nothing changed: the settings file could not be written. ${current()}`;
   } else if (route.action === "off") {
     if (!writeJson(stateRoot, "settings.json", { enabled: false, percent: saved, compact: file.compact })) return `Nothing changed: the settings file could not be written. ${current()}`;
   } else if (route.action === "compact-off") {
-    if (!writeJson(stateRoot, "settings.json", { enabled: file.enabled, percent: saved, compact: false })) return `Nothing changed: the settings file could not be written. ${current()}`;
+    // `enabled` stays unset when the project never chose, so switching compaction off does not hide the install default.
+    if (!writeJson(stateRoot, "settings.json", { ...(file.enabled === null ? {} : { enabled: file.enabled }), percent: saved, compact: false })) return `Nothing changed: the settings file could not be written. ${current()}`;
   }
   return current();
 };
@@ -173,7 +207,12 @@ export const applyAutoHandoffRoute = ({ route, env = process.env, stateRoot }) =
 /** Doctor lines: the state, then any warning the user should act on. */
 export const autoHandoffDoctorLines = ({ env = process.env, stateRoot } = {}) => {
   const resolved = resolveAutoHandoff({ env, stateRoot });
-  const lines = [resolved.enabled ? `Auto-handoff: on at ${resolved.percent}%` : "Auto-handoff: off"];
+  const user = resolved.userDefault;
+  const origin = resolved.source === "user" ? " (install default)"
+    : (user?.state === "on" || user?.state === "off") && (resolved.source === "env" || resolved.source === "project")
+      ? ` (${resolved.source === "env" ? "environment" : "this project"}; install default is ${defaultText(user)})`
+      : "";
+  const lines = [`${resolved.enabled ? `Auto-handoff: on at ${resolved.percent}%` : "Auto-handoff: off"}${origin}`];
   for (const warning of resolved.warnings) lines.push(`Auto-handoff warning: ${warning}`);
   if (resolved.enabled) {
     const hostPercent = env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE === undefined ? null : parsePercent(env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, { max: 100 });

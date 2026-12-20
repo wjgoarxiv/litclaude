@@ -70,7 +70,7 @@ import { runSessionsCli } from "../plugins/litclaude/lib/session-state.mjs";
 import { runWikifyKnowledgeCli } from "../plugins/litclaude/lib/wikify-knowledge-cli.mjs";
 import { runWhyCli } from "../plugins/litclaude/lib/route-why-cli.mjs";
 import { askRegistryFresh, automaticUpdateDoctorLines, automaticUpdateRoot, installedPluginVersion, registryFallbackLine, runAutomaticUpdate, shouldAskRegistryFresh, shouldRunAutomaticUpdate, updateVersionLine } from "../plugins/litclaude/lib/automatic-update.mjs";
-import { autoHandoffDoctorLines } from "../plugins/litclaude/lib/auto-handoff.mjs";
+import { autoHandoffDoctorLines, parsePercent, readUserHandoffDefault, writeUserHandoffDefault } from "../plugins/litclaude/lib/auto-handoff.mjs";
 import { DISCUSSIONS_URL, inviteMessage, recordInvite, shareLine } from "../plugins/litclaude/lib/invite.mjs";
 import { formatPruneReport, pruneReport } from "../plugins/litclaude/lib/prune.mjs";
 import { resolveProjectStateRoot } from "../plugins/litclaude/lib/project-state-root.mjs";
@@ -128,6 +128,9 @@ Commands:
                 \`config autonomy <zero-touch|ask>\` picks how a start-work run guards:
                 zero-touch (the default) snapshots the project, refuses only a short
                 denylist and ends with a report; ask parks what it cannot check.
+                \`config autoHandoff <percent|off>\` saves the context percent (1 to 99)
+                at which LitClaude writes a handoff note, for every project; a
+                choice typed in a project with lit-handoff auto still wins there.
   agent-file project [--dir <path>]
                 Write the LitFamily project block into the repo's AGENTS.md, and a
                 CLAUDE.md that imports it when the repo has none (what \`lit init\` runs).
@@ -203,6 +206,9 @@ Install options:
   --glyphs <auto|round|square>
                 Save whether the status line and the LIT card draw round ends. A later
                 install or update keeps the choice; LITCLAUDE_HUD_GLYPHS wins over it.
+  --auto-handoff <percent|off>
+                Save the context percent (1 to 99) at which LitClaude writes a handoff
+                note, for every project, or off. The install card asks it otherwise.
   --agent       Print the install guide for coding agents and do nothing else.
 
 `;
@@ -301,6 +307,13 @@ const parsePermissionMode = (value) => {
   return value;
 };
 
+// A percent from 1 to 99 or `off`: the number, null for off, undefined for anything else.
+const parseAutoHandoffChoice = (raw) => {
+  const text = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (text === "off") return null;
+  return parsePercent(text) ?? undefined;
+};
+
 const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
   const preservedMode = permissionModes.has(existingPermissionMode) ? existingPermissionMode : "safe";
   let permissionMode = parsePermissionMode(process.env.LITCLAUDE_PERMISSION_MODE || preservedMode);
@@ -310,6 +323,7 @@ const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
   let round = false;
   let glyphs = null;
   let agentFile = true;
+  let autoHandoff;
 
   for (let index = 0; index < rest.length; index += 1) {
     const arg = rest[index];
@@ -355,10 +369,16 @@ const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
       agentFile = false;
       continue;
     }
+    if (arg === "--auto-handoff") {
+      autoHandoff = parseAutoHandoffChoice(rest[index + 1]);
+      if (autoHandoff === undefined) fail("--auto-handoff must be a whole number from 1 to 99, or off", 64);
+      index += 1;
+      continue;
+    }
     fail(`Unknown install option: ${arg}`, 64);
   }
 
-  return { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile };
+  return { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile, autoHandoff };
 };
 
 // Claude Code ignores permissionMode in plugin agent frontmatter, so the planner stays
@@ -1216,6 +1236,80 @@ const offerExtensionPack = async ({ offer, assumeYes, tag }) => {
     : `EXTENSIONS_FAILED: the skill pack was not installed, or only in part; the error is above. Try again: ${PACK_LATER}`);
 };
 
+// The automatic handoff dial. The value is kept for every project in LitClaude's own config.json; the card or the plain
+// question starts at the value in force, so an Enter changes nothing. A run with no person, --yes and --dry-run never ask.
+const AUTO_HANDOFF_NOTE = "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?";
+const AUTO_HANDOFF_SUGGEST = 80;
+const autoHandoffQuestion = (current) => `Auto handoff: at what context percent should LIT write a handoff note? A number from 1 to 99, or off [${current ?? "off"}]: `;
+
+const shouldPromptAutoHandoff = () => {
+  if (process.env.LITCLAUDE_AUTO_HANDOFF_PROMPT === "1") return true;
+  if (process.env.LITCLAUDE_AUTO_HANDOFF_PROMPT === "0") return false;
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY && !Object.hasOwn(process.env, "CI"));
+};
+
+const savedAutoHandoff = () => {
+  const saved = readUserHandoffDefault(process.env);
+  return saved.state === "on" ? saved.percent : null;
+};
+
+const autoHandoffText = (value) => (value === null ? "off" : `${value}%`);
+
+// Claude Code's own compaction percent, when this environment sets one.
+const hostCompactPercent = () => (process.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE === undefined ? null : parsePercent(process.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, { max: 100 }));
+
+const chooseAutoHandoff = async ({ tag }) => {
+  const current = savedAutoHandoff();
+  if (installUi) {
+    return installUi.dial({
+      tag,
+      title: questionTitle("autoHandoff"),
+      note: AUTO_HANDOFF_NOTE,
+      initial: current,
+      suggest: AUTO_HANDOFF_SUGGEST,
+      extra: (value) => (value === null ? [] : [`LIT writes the note and asks you to run /compact. A project can let LIT compact too: lit-handoff auto on ${value} compact.`]),
+      warn: (value) => {
+        const host = hostCompactPercent();
+        return value !== null && host !== null && value >= host ? `Claude Code compacts at ${host}% here (CLAUDE_AUTOCOMPACT_PCT_OVERRIDE). Pick a lower number, or it compacts before the note is written.` : null;
+      },
+    });
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: shouldColorInstall() });
+  try {
+    const answer = (await rl.question(autoHandoffQuestion(current))).trim().replace(/%$/u, "");
+    if (answer === "") return current;
+    const chosen = parseAutoHandoffChoice(answer);
+    if (chosen === undefined) {
+      process.stdout.write(`AUTO_HANDOFF_WARNING: ${answer} is not a number from 1 to 99 or off; keeping ${autoHandoffText(current)}\n`);
+      return current;
+    }
+    return chosen;
+  } finally {
+    rl.close();
+  }
+};
+
+// Saves what the card, the question or --auto-handoff chose (a percent, null for off, undefined for nothing chosen).
+// An untouched off, with nothing saved before, writes nothing: it is what already happens.
+const saveAutoHandoff = (value) => {
+  const saved = readUserHandoffDefault(process.env);
+  const line = (shown) => `AUTO_HANDOFF: ${autoHandoffText(shown)} for every project (change: litclaude-ai config autoHandoff <percent|off>)`;
+  if (value === undefined) {
+    if (saved.state === "on" || saved.state === "off") say(line(saved.state === "on" ? saved.percent : null));
+    return;
+  }
+  const unchanged = value === null ? saved.state === "off" || saved.state === "none" : saved.state === "on" && saved.percent === value;
+  if (!unchanged) {
+    try {
+      writeUserHandoffDefault(litHome(), value === null ? "off" : value);
+    } catch (error) {
+      say(`AUTO_HANDOFF_FAILED: ${error.message}; the setting was not saved`);
+      return;
+    }
+  }
+  say(line(value));
+};
+
 const AGENT_FILE_QUESTION = "Add the short LitFamily block to your global CLAUDE.md? Your own text stays as it is. [Y/n] ";
 
 const shouldPromptAgentFile = () => {
@@ -1281,6 +1375,8 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`receiptGate ${readReceiptGateMode({ litHome: litHome() }).padEnd(7)} (${RECEIPT_GATE_MODES.join(", ")})\n`);
     process.stdout.write(`verifyNudge ${readVerifyNudgeMode({ litHome: litHome() }).padEnd(7)} (${VERIFY_NUDGE_MODES.join(", ")})\n`);
     process.stdout.write(`autonomy ${readAutonomyMode({ litHome: litHome() }).padEnd(10)} (${AUTONOMY_MODES.join(", ")})\n`);
+    const savedHandoff = readUserHandoffDefault(process.env);
+    process.stdout.write(`autoHandoff ${(savedHandoff.state === "on" ? String(savedHandoff.percent) : savedHandoff.state === "off" ? "off" : "unset").padEnd(5)} (1-99, off)\n`);
     process.stdout.write("Change one with: litclaude-ai config <option> <value>. New Claude Code sessions, terminal or desktop app, pick it up.\n");
     return;
   }
@@ -1345,6 +1441,18 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`AUTONOMY: ${value}\n`);
     return;
   }
+  // `autoHandoff` is the install default for every project; a choice typed in a project still wins there.
+  if (key === "autoHandoff") {
+    const value = parseAutoHandoffChoice(raw);
+    if (value === undefined || rest.length > 2) fail("autoHandoff takes a whole number from 1 to 99, or off", 64);
+    try {
+      writeUserHandoffDefault(litHome(), value === null ? "off" : value);
+    } catch (error) {
+      fail(error.message);
+    }
+    process.stdout.write(`AUTO_HANDOFF: ${autoHandoffText(value)} for every project\n`);
+    return;
+  }
   // `attribution` sets Claude Code's own setting and the block line together.
   if (key === "attribution") {
     const value = String(raw ?? "").trim().toLowerCase();
@@ -1371,7 +1479,7 @@ const configModOptions = (rest, home = claudeHome()) => {
     process.stdout.write(`${setSpinner(home)}\n`);
     return;
   }
-  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "spinner", "receiptGate", "verifyNudge", "autonomy"].join(", ")}`, 64);
+  if (!Object.hasOwn(MOD_CHOICES, key)) fail(`Unknown option: ${key}. Options: ${[...Object.keys(MOD_CHOICES), "mark", "agentFile", "attribution", "spinner", "receiptGate", "verifyNudge", "autonomy", "autoHandoff"].join(", ")}`, 64);
   const value = String(raw ?? "").trim().toLowerCase();
   if (!MOD_CHOICES[key].includes(value) || rest.length > 2) fail(`${key} takes one of: ${MOD_CHOICES[key].join(", ")}`, 64);
   process.stdout.write(`MOD_OPTIONS: ${modOptionsLine(setModOption(key, value, home))}\n`);
@@ -1956,6 +2064,8 @@ const SUMMARY_NOTES = [
   [/^ICON_FONT_(?:INSTALLED|PRESENT): /u, "Icon font", "done"],
   [/^ICON_FONT_(?:CACHE|HINT): /u, "Icon font", "note"],
   [/^ATTRIBUTION: /u, "Co-Authored-By", "done"],
+  [/^AUTO_HANDOFF_FAILED: /u, "Auto handoff", "warn"],
+  [/^AUTO_HANDOFF: /u, "Auto handoff", "done"],
   [/^SPINNER: /u, "Spinner words", "done"],
   [/^AGENT_FILE: (?=symlink|not-file|not-utf8)/u, "CLAUDE.md", "warn"],
   [/^AGENT_FILE: /u, "CLAUDE.md", "done"],
@@ -2027,7 +2137,7 @@ const install = async ({ dryRun, rest }) => {
   const home = claudeHome();
   const litClaudeHome = litHome();
   const existingLitClaude = readClaudeSettings(home)[litClaudeSettingsKey] ?? {};
-  const { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile } = parseInstallOptions(rest, existingLitClaude.permissionMode);
+  const { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile, autoHandoff } = parseInstallOptions(rest, existingLitClaude.permissionMode);
   const existingHudAccent = normalizeHudAccent(existingLitClaude.hudAccent);
   const existingOutputStyle = existingLitClaude.outputStyleChoice ?? "off";
   const requestedHudAccent = process.env.LITCLAUDE_HUD_ACCENT
@@ -2070,6 +2180,8 @@ const install = async ({ dryRun, rest }) => {
     }
     process.stdout.write(`Spinner words: ${spinnerState(home) === "on" ? `would write fire words to spinnerVerbs in ${claudeSettingsPath(home)}` : "left as they are"}\n`);
     if (glyphs) process.stdout.write(`Would save the glyphs choice: ${glyphs} (${claudeSettingsPath(home)})\n`);
+    if (autoHandoff !== undefined) process.stdout.write(`Would save the automatic handoff default: ${autoHandoffText(autoHandoff)} (${join(litClaudeHome, "config.json")})\n`);
+    else if (!assumeYes && shouldPromptAutoHandoff()) process.stdout.write(`Would ask: Auto handoff (now ${autoHandoffText(savedAutoHandoff())}; --auto-handoff <percent|off> skips the question)\n`);
     process.stdout.write(!agentFile || readAgentFileMode({ litHome: litClaudeHome }) === "off"
       ? `Agent file: off (${agentFilePath(home)} left as it is)\n`
       : `Would add the LitFamily block to ${agentFilePath(home)} (asks first; --yes adds it, --no-agent-file skips)\n`);
@@ -2092,6 +2204,7 @@ const install = async ({ dryRun, rest }) => {
     ["accent", !process.env.LITCLAUDE_HUD_ACCENT],
     ["style", !process.env.LITCLAUDE_OUTPUT_STYLE],
     ["font", !iconFont && !round],
+    ["autoHandoff", autoHandoff === undefined],
     ["attribution", storedAttributionMode(litClaudeHome) === undefined],
     ["agentFile", agentFile && readAgentFileMode({ litHome: litClaudeHome }) !== "off" && agentFileState({ path: agentFilePath(home), version }) === "absent"],
     ["extensions", Boolean(packOffer && !packOffer.declined && shouldPromptExtensions())],
@@ -2109,6 +2222,10 @@ const install = async ({ dryRun, rest }) => {
   const wantsIconFont = round && !iconFont
     ? !fontHere && planIconFontInstall(iconFontPaths()).supported
     : await chooseIconFont({ iconFont, assumeYes, tag: tag("font") });
+  // The flag, else the card or the question; nothing chosen (--yes, no person) leaves the saved default as it is.
+  const autoHandoffChoice = autoHandoff !== undefined
+    ? autoHandoff
+    : assumeYes || !shouldPromptAutoHandoff() ? undefined : await chooseAutoHandoff({ tag: tag("autoHandoff") });
   let fontProblem;
   const preservation = preflightInstallOwnership({ preserveModifiedSkill: true });
   const preservedPath = preserveModifiedLegacySkill(preservation, litClaudeHome);
@@ -2207,6 +2324,7 @@ const install = async ({ dryRun, rest }) => {
         const ok = !installNotes.some((line) => /^ICON_FONT_(?:FAILED|LEFT_ALONE|SKIPPED)/u.test(line));
         card.finish("Icon font files", ok ? "installed" : "not installed; the summary says why", ok);
       }
+      saveAutoHandoff(autoHandoffChoice);
       await installAttribution({ assumeYes, tag: tag("attribution") });
       say(setSpinner(home));
       await installAgentFile({ assumeYes, agentFile, tag: tag("agentFile") });
@@ -2230,6 +2348,7 @@ const install = async ({ dryRun, rest }) => {
   process.stdout.write(asciiFrame("DESKTOP_APP: ready — the Claude desktop app's Code tab reads these same settings; open a new session there\n"));
   if (wantsIconFont) fontProblem = await runIconFontInstall();
   if (round) forgetNerdFont();
+  saveAutoHandoff(autoHandoffChoice);
   await installAttribution({ assumeYes });
   say(setSpinner(home));
   await installAgentFile({ assumeYes, agentFile });

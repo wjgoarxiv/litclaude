@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5 - 2026-12-20
+
+- The installer has one more card, `Auto handoff`: a dial from off to 95 that picks the context percent at which LitClaude writes a handoff note, for every project. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps the value in force. `--auto-handoff <percent|off>` does the same for scripts and agents, and `litclaude-ai config autoHandoff <percent|off>` changes it later. It is saved in `~/.litclaude/config.json`. A line typed in a project (`lit-handoff auto on 60`, `lit-handoff auto off`) still wins there, and `lit-handoff auto status` and `doctor` say where the value comes from.
+- The demo film in the README is new, in English and Korean: one real request from the first word to the finished card.
+
 ## 1.1.4 - 2026-12-19
 
 - Claude Code's spinner burns while Claude works: install and update fill its `spinnerVerbs` setting with 32 fire words (`🔥 Igniting`, `🔥 Kindling`, `🔥 Fanning the flames`, …). A list you set yourself is never changed, `litclaude-ai config spinner off` brings Claude Code's own words back, and uninstall takes the list out. A plugin added through the marketplace has no installer, so it does not get them.

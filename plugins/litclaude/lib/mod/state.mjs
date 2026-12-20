@@ -13,7 +13,7 @@
 // from the working directory and across a linked Git worktree to its main checkout.
 
 import { canRunParked } from "../parked-step.mjs";
-import { COMPACT_FLAG, resolveCompactSwitch } from "./compact.mjs";
+import { COMPACT_FLAG, USER_DEFAULT_KEY, parseUserDefault, pickAutoHandoff, resolveCompactSwitch } from "./compact.mjs";
 import { parsePlanTaskRows } from "../plan-task-rows.mjs";
 import { xdgDataHome } from "./round.mjs";
 import { parseStageRecord } from "./workflow.mjs";
@@ -321,12 +321,12 @@ const percentOf = (raw) => {
   return Number(text.trim());
 };
 
-// The environment wins over the saved choice, as resolveAutoHandoff in auto-handoff.mjs decides.
-export const parseAutoHandoff = (settings, session, env) => {
-  const flag = env?.LITCLAUDE_AUTO_HANDOFF;
-  const enabled = flag !== undefined ? flag === "1" : settings?.enabled === true;
-  const percent = percentOf(env?.LITCLAUDE_AUTO_HANDOFF_PERCENT !== undefined ? env.LITCLAUDE_AUTO_HANDOFF_PERCENT : settings?.percent ?? null);
-  if (!enabled || percent === null) return null;
+// The environment wins over a choice typed in the project, and that over the install default (`user`, from
+// readInstallDefault), as resolveAutoHandoff in auto-handoff.mjs decides.
+export const parseAutoHandoff = (settings, session, env, user) => {
+  const picked = pickAutoHandoff({ flag: env?.LITCLAUDE_AUTO_HANDOFF, envPercent: env?.LITCLAUDE_AUTO_HANDOFF_PERCENT, settings, user });
+  const percent = percentOf(picked.percent);
+  if (!picked.requested || percent === null) return null;
   return {
     percent,
     firedAt: num(session?.firedAt),
@@ -522,7 +522,7 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
   const lifecycleRoot = await resolveLifecycleRoot(io, cwd, stateRoot, sessionId);
   const state = (relative, cap = STATE_CAPS.small) => readGuardedJson(io, stateRoot, joinPath(".litclaude", relative), cap);
   const handoffId = handoffSessionId(sessionId);
-  const [ignition, hudContext, boulder, goals, autoloop, litPlan, probe, handoffSettings, handoffSession] = await Promise.all([
+  const [ignition, hudContext, boulder, goals, autoloop, litPlan, probe, handoffSettings, handoffSession, installDefault] = await Promise.all([
     readGuardedJson(io, ignitionRoot(env), ignitionFileName(sessionId), STATE_CAPS.small),
     readGuardedJson(io, ignitionRoot(env), `context-${ignitionFileName(sessionId)}`, STATE_CAPS.small),
     readGuardedJson(io, lifecycleRoot, joinPath(".litclaude", "boulder.json"), STATE_CAPS.boulder),
@@ -532,6 +532,7 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
     state("interface-probe/turn.json"),
     state("auto-handoff/settings.json"),
     handoffId ? state(`auto-handoff/session-${handoffId}.json`) : null,
+    readInstallDefault(io, env),
   ]);
   const { work, completed, ended } = parseBoulder(boulder, sessionId);
   const workflow = await readWorkflowSources(io, stateRoot, sessionId);
@@ -548,7 +549,7 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
     autoloop: parseAutoloop(autoloop),
     litPlan: parseLitPlanTurn(litPlan, sessionId),
     probe: parseProbeTurn(probe, sessionId),
-    handoff: parseAutoHandoff(handoffSettings, handoffSession, env),
+    handoff: parseAutoHandoff(handoffSettings, handoffSession, env, installDefault),
     workflow,
   };
 };
@@ -562,6 +563,13 @@ export const inviteRoot = (env) => {
 };
 // lib/invite.mjs's id rule; the band cannot import that module, which writes.
 const INVITE_ID = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u;
+
+/** The install default for the automatic handoff from `config.json` under the same root (read guarded): see parseUserDefault. */
+export const readInstallDefault = async (io, env) => {
+  const root = inviteRoot(env);
+  const config = root ? await readGuardedJson(io, root, "config.json", 64 * 1024) : null;
+  return parseUserDefault(config?.[USER_DEFAULT_KEY]);
+};
 
 /** The recorded inviter's id from a real, well-formed invite.json under inviteRoot (read guarded), or null. */
 export const readInvited = async (io, env) => {

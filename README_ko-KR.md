@@ -17,7 +17,7 @@ LitClaude를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Claude는 먼
 
 <p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-화면을-봅니다">화면 예시</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./README.md">English</a></p>
 
-<!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="Claude Code에서 LitClaude로 요청 하나를 처리하는 무음 반복 영상입니다. 프롬프트 &quot;lit fix the --shout flag so it prints capitals, with a test&quot;를 보내면 훅이 LIT 마크와 LIT IGNITED · lit-loop로 답합니다. 프롬프트 위의 LIT 카드는 PIN, RED, GREEN, VERIFY, REVIEW, RECORD 지도를 그리고 기준은 0/1입니다. 서브에이전트 세 레인이 그 아래에 나타나고 줄무늬 해가 빛의 바다 위에 섭니다. 첫 npm test가 실패하면 지도가 RED로 바뀌고, 고친 뒤에는 통과해 GREEN, VERIFY, REVIEW가 체크됩니다. 카드는 COMPLETE · goal met · 1/1 criteria를 보인 뒤 DONE ✓에 머뭅니다." /></p>
+<!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="Claude Code에서 LitClaude로 요청 하나를 처리하는 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 답변이 LIT IGNITED · lit-loop로 시작하고, 작업 줄에는 Igniting, Stoking 같은 불 단어가 나옵니다. 프롬프트 위의 LIT 카드는 PIN, RED, GREEN, VERIFY, REVIEW, RECORD 지도를 기준 0/1로 그리고, 그 아래에서 lit-executor, qa-runner, lit-verifier 세 레인이 돕니다. 새 npm test가 먼저 실패해 지도가 RED로 바뀌고, 고친 뒤에는 2/2로 통과하며 node greet.js --shout Ada가 HELLO, ADA!를 출력합니다. 카드는 COMPLETE · goal met · 1/1 criteria와 DONE ✓로 끝납니다." /></p>
 
 위 영상은 요청 하나가 끝나기까지의 한 판입니다. `lit`과 요청을 입력하면 훅이 경로를 알려 주고, 프롬프트 위의 LIT 카드가 작업 지도를 밝힙니다. Claude가 확인할 수 있는 기준 하나를 정하고, 도우미 레인 세 개가 나란히 일하고, 새 테스트가 먼저 실패한 뒤 통과하며, 카드는 COMPLETE로 끝납니다.
 
@@ -31,8 +31,8 @@ Node.js와 npm, 그리고 Claude Code가 있으면 됩니다. 아무 터미널�
 npx @litfamily/litclaude@latest install
 ```
 
-설치하면서 짧은 질문을 최대 여섯 개 합니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴, Co-Authored-By 줄, `CLAUDE.md`에 넣을
-짧은 LitFamily 구역, 스킬 팩입니다. Enter를 누르면 표시된 기본값으로 넘어갑니다([설치 화면 보기](./docs/guide_ko-KR.md#화면에-나오는-모습)). 끝나면 Claude Code를 종료했다가 다시
+설치하면서 짧은 질문을 최대 일곱 개 합니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴, 자동 인계 메모를 쓸 컨텍스트 비율,
+Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입니다. Enter를 누르면 표시된 기본값으로 넘어갑니다([설치 화면 보기](./docs/guide_ko-KR.md#화면에-나오는-모습)). 끝나면 Claude Code를 종료했다가 다시
 시작하세요. 그래야 플러그인이 올라옵니다.
 
 먼저 보고 싶다면 `npx @litfamily/litclaude@latest --dry-run install`을 쓰세요. 바꿀 것을 모두 보여 주고 아무것도 바꾸지 않습니다.
@@ -61,6 +61,7 @@ npx @litfamily/litclaude@latest install
   아이콘 글꼴은 기본이 아니요입니다. --round는 아이콘 글꼴이 하나도 없을 때만, --icon-font는 언제나 넣습니다.
   파일은 SymbolsNerdFontMono-Regular.ttf와 라이선스이고 ~/Library/Fonts(macOS)나
   ~/.local/share/fonts(Linux)에 들어갑니다. Windows에는 글꼴을 넣지 않습니다.
+  자동 인계는 꺼 두거나 전에 저장한 비율을 씁니다. --auto-handoff <퍼센트|off>로 모든 프로젝트에 저장합니다.
   Co-Authored-By 줄은 남깁니다. 나중에 이렇게 끌 수 있습니다.
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily 구역은 전역 CLAUDE.md에 들어갑니다. --no-agent-file을 붙이면 그 파일을 건드리지 않습니다.

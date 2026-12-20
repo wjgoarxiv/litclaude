@@ -89,11 +89,13 @@ const UNICODE = {
   tl: "╭", tr: "╮", bl: "╰", br: "╯", h: "─", v: "│", pointer: "❯", done: "✓", fail: "✗", warn: "!", dot: "·",
   up: "↑", down: "↓", keys: "↑ ↓", sides: "← →", bar: "▌", spin: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
   on: ["╔", "═", "╗", "║", "╚", "╝"], off: ["╭", "─", "╮", "│", "╰", "╯"],
+  dial: { left: "◂", right: "▸", knob: "●", fill: "━", rest: "─" },
 };
 const ASCII = {
   tl: "+", tr: "+", bl: "+", br: "+", h: "-", v: "|", pointer: ">", done: "ok", fail: "x", warn: "!", dot: "-",
   up: "^", down: "v", keys: "Up Down", sides: "Left Right", bar: "|", spin: ["-", "\\", "|", "/"],
   on: ["#", "=", "#", "#", "#", "#"], off: ["+", "-", "+", "|", "+", "+"],
+  dial: { left: "<", right: ">", knob: "O", fill: "=", rest: "-" },
 };
 const ASCII_TEXT = { "—": "-", "·": "-", "…": "...", "→": "->", "한국어": "Korean" };
 
@@ -421,6 +423,70 @@ export const createInstallUi = ({ stdin, stdout, env, round: wantsRound = false,
     });
   };
 
+  /**
+   * A percent on a dial, or off. `initial` is a whole percent or null for off; `suggest` is what the hint offers while
+   * it is off; `extra(value)` gives lines for what the choice means and `warn(value)` one line when it is a poor choice.
+   * Left and right move 5 points, up and down 1, digits type a number, `o` turns it off. It stops at both ends.
+   */
+  const dial = async ({ tag, title, note, initial = null, suggest = 80, extra = () => [], warn = () => null }) => {
+    const LOW = 10;
+    const HIGH = 95;
+    const MAX = 99;
+    let value = initial;
+    let typed = "";
+    const render = () => {
+      const inner = cardWidth() - 4;
+      const g = glyph.dial;
+      const left = `${g.left}  off `;
+      const right = ` ${HIGH}  ${g.right}`;
+      const length = Math.max(9, Math.min(40, inner - cells(left) - cells(right) - 4));
+      const knob = value === null ? 0 : Math.max(1, Math.min(length - 1, Math.round((Math.min(value, HIGH) / HIGH) * (length - 1))));
+      const lead = Math.max(0, Math.floor((inner - cells(left) - length - cells(right)) / 2));
+      const tone = accentToken(accent);
+      const track = [...Array(length).keys()].map((i) => (i < knob ? paint(g.fill, { fg: tone, bold: true }) : i === knob ? paint(g.knob, { fg: tone, bold: true }) : quiet(g.rest))).join("");
+      const row = `${" ".repeat(lead)}${value === null ? paint(left, { bold: true }) : quiet(left)}${track}${value === null ? quiet(right) : paint(right, { bold: true })}`;
+      const label = value === null ? "off" : `${value}%`;
+      const at = Math.max(0, Math.min(lead + cells(left) + knob - Math.floor(label.length / 2), inner - label.length));
+      const big = `${" ".repeat(at)}${paint(label, { fg: tone, bold: true })}`;
+      const noteRows = wrap(plainText(note), inner);
+      const hint = value === null && suggest ? [quiet(`Off for now. ${suggest} is a good start.`)] : [];
+      const warning = warn(value);
+      const warnRows = warning ? wrap(plainText(warning), inner - 2).map((text, i) => `${i === 0 ? paint(glyph.warn, { fg: AMBER, bold: true }) : " "} ${paint(text, { bold: true })}`) : [];
+      const meaning = extra(value).flatMap((line) => wrap(plainText(line), inner)).map(quiet);
+      const keys = (more) => hints([`${glyph.sides} 5 points`, `${glyph.keys} 1 point`, "type a number", "o off", ...more], inner);
+      const card = { tag, title };
+      return fit(card, [
+        { rows: ["", ...noteRows, "", row, big, "", ...hint, ...warnRows, ...meaning, hintRow(inner), ...keys(["Enter keeps this", "Ctrl+C stop"])] },
+        { rows: [...noteRows, "", row, big, ...hint, ...warnRows, ...meaning, hintRow(inner), ...keys(["Enter keeps this", "Ctrl+C stop"])] },
+        { rows: [...noteRows, row, big, ...warnRows, ...keys(["Enter keeps this", "Ctrl+C stop"])], tight: true },
+        { rows: [...noteRows, row, big, ...warnRows, ...hints(["Enter keeps this", "Ctrl+C stop"], inner)], tight: true },
+      ]).rows;
+    };
+    const stepFive = (direction) => {
+      if (direction > 0) value = value === null || value < LOW ? LOW : value >= HIGH ? value : Math.min(HIGH, (Math.floor(value / 5) + 1) * 5);
+      else if (value !== null) value = value <= LOW ? null : Math.max(LOW, (Math.ceil(value / 5) - 1) * 5);
+    };
+    const chosen = await ask({
+      view: render,
+      stopped: stoppedRow(title),
+      fold: (done) => answered(title, done === null ? "off" : `${done}%`),
+      onKey: ({ text, name, enter }) => {
+        if (enter) return { value };
+        const digit = /^\d$/u.test(text ?? "");
+        typed = digit ? (typed.length >= 2 ? text : typed + text) : "";
+        if (digit) {
+          if (Number(typed) > 0) value = Math.min(MAX, Number(typed));
+          else typed = "";
+        } else if (name === "left" || name === "right") stepFive(name === "right" ? 1 : -1);
+        else if (name === "up") value = value === null ? 1 : Math.min(MAX, value + 1);
+        else if (name === "down") value = value === null || value <= 1 ? null : value - 1;
+        else if (text === "o" || text === "O") value = null;
+        return null;
+      },
+    });
+    return chosen;
+  };
+
   // ---- work in progress ----
   // Keys pressed while work runs are dropped (echoed, they would push the card about); Ctrl+C still ends the process.
   const hold = () => {
@@ -502,7 +568,7 @@ export const createInstallUi = ({ stdin, stdout, env, round: wantsRound = false,
   };
 
   return {
-    depth, ascii, round, choose, confirm, progress, panel, paint, plainText, heading,
+    depth, ascii, round, choose, confirm, dial, progress, panel, paint, plainText, heading,
     setAccent: (name) => { accent = name; },
     cols: () => size().cols,
     cardWidth,
