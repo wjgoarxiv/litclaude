@@ -14,7 +14,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { goalWritePath } from "../lib/goal-files.mjs";
-import { GOAL_NEVER, GOAL_OPT_IN, GOAL_STATUS, goalGuideMarkdown, compileLoopCondition, conditionHash, falsifyLoop, hasOpenRows, lintCondition, planGoal, startOnlyHash } from "../lib/goal-pipeline.mjs";
+import { GOAL_NEVER, GOAL_OPT_IN, GOAL_STATUS, goalGuideMarkdown, compileLoopCondition, conditionHash, hasOpenRows, lintCondition, planGoal, startOnlyHash } from "../lib/goal-pipeline.mjs";
 import { normalizeGoalObjective } from "../lib/native-goal-binding.mjs";
 import { charterHash, describeCharter, planCharter } from "../lib/plan-scope-roots.mjs";
 import { prepareStateDir, STATE_WRITE_FLAG } from "../lib/project-state-root.mjs";
@@ -64,8 +64,9 @@ export const proposeGoal = ({ cwd, planArg, sessionId = null, now = Date.now() }
   return { line: GOAL_STATUS.asked(built.condition), guide: goalGuideMarkdown("asked", built.condition), consent, charter };
 };
 
-// `goal-propose.mjs --loop --check "<cmd>" <objective...>`: lit-loop's question, once its failing check
-// exists. With no settable goal it records nothing and prints only `No goal set: <reason>`.
+// `goal-propose.mjs --loop --check "<cmd>" <objective...>`: lit-loop's question. Like the plan form it runs
+// nothing from the project before the user's yes; the model runs its own RED check as ordinary work. With no
+// settable goal it records nothing and prints only `No goal set: <reason>`.
 // The project's own test command, for the question the prompt hook shows; null when there is none.
 export const detectCheck = (cwd) => {
   try {
@@ -79,9 +80,7 @@ export const detectCheck = (cwd) => {
   return null;
 };
 
-// falsifyNow: false skips the dry run (the prompt hook cannot wait on a test run); the objective clause
-// still keeps such a goal false until the work is done.
-export const proposeLoopGoal = ({ cwd, check, objective, sessionId = null, now = Date.now(), timeoutMs, run, falsifyNow = true } = {}) => {
+export const proposeLoopGoal = ({ cwd, check, objective, sessionId = null, now = Date.now() } = {}) => {
   const goal = normalizeGoalObjective(String(objective ?? ""));
   const command = String(check ?? "").trim();
   if (!goal) return { line: GOAL_STATUS.skipped("name what the loop should finish") };
@@ -89,8 +88,6 @@ export const proposeLoopGoal = ({ cwd, check, objective, sessionId = null, now =
   if (!built.ok) return { line: GOAL_STATUS.skipped(built.reason) };
   const lint = lintCondition(built.condition, command);
   if (!lint.ok) return { line: GOAL_STATUS.skipped(lint.reasons.join("; ")) };
-  const dry = falsifyNow ? falsifyLoop({ cwd, check: command, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) }) : { ok: true };
-  if (!dry.ok) return { line: GOAL_STATUS.skipped(dry.reason) };
   const consent = { version: 1, kind: "loop", condition: built.condition, hash: conditionHash(built.condition), id: built.id, plan: null, objective: goal, askedAt: new Date(now).toISOString() };
   record(cwd, sessionId, consent);
   return { line: GOAL_STATUS.loopAsked(built.condition), guide: goalGuideMarkdown("loopAsked", built.condition), consent };

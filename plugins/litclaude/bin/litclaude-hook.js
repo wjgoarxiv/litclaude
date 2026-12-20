@@ -526,7 +526,7 @@ const objectiveTail = (prompt) => {
 // A run route gets one question and the mod sets the goal on the user's yes; litgoal, the hand-held
 // goal tool, keeps its ready-to-paste line. Thin shell (row 9a): the full goal rule, the Dynamic workflow rule and
 // the subagent delegation rule live in references/lit-route.md; the route keeps the goal command and one pointer.
-const LOOP_GOAL_LINE = "Native goal: LitClaude can set /goal for this run. After the RED test, if a check the project already has proves the objective (never write one for this), run `node \"" + pluginScript("goal-propose.mjs") + "\" --loop --check \"<check>\" <objective>` and, once the work is done in this turn (the question never replaces it), end your reply once with what it prints: the question, then its answer guide. Never type or send /goal yourself.";
+const LOOP_GOAL_LINE = "Native goal: LitClaude can set /goal for this run. If your RED run fails (already finished: ask nothing) and a check the project already has proves the objective, run `node \"" + pluginScript("goal-propose.mjs") + "\" --loop --check \"<check>\" <objective>` and, once the work is done (the question never replaces it), end your reply once with what it prints: the question, then its answer guide. Never type or send /goal yourself.";
 const routeReferencePath = fileURLToPath(new URL("../references/lit-route.md", import.meta.url));
 const ROUTE_REFERENCE_LINE = `Before multi-step work, a goal, Dynamic workflow or subagent lane, read ${JSON.stringify(routeReferencePath)}.`;
 
@@ -548,7 +548,7 @@ const offerLoopGoal = (discipline, input) => {
     if (goalAskedSinceClose(cwd, input.session_id, owner)) return null;
     const check = detectCheck(cwd);
     if (!check) return null;
-    const offer = proposeLoopGoal({ cwd, check, objective, sessionId: input.session_id, falsifyNow: false });
+    const offer = proposeLoopGoal({ cwd, check, objective, sessionId: input.session_id });
     if (!offer.consent) return null;
     markGoalAsked(cwd, input.session_id);
     // The hook shows this one itself.
@@ -668,11 +668,11 @@ const adhdViewLines = (view, movedFrom, recapSession, lang = "ko") => {
   ];
 };
 
-const adhdContext = ({ command, skill, skillId, discipline, source, view, movedFrom, recapSession }, prompt) => [
+const adhdContext = ({ command, skill, skillId, discipline, source, view, movedFrom, recapSession, recapLang }, prompt) => [
   `Treat this prompt as an explicit request to use LitClaude ${discipline} discipline now; load or follow ${command} / ${skill} semantics before ordinary task execution.`,
   modeContracts[discipline],
   llmContractReference,
-  ...adhdViewLines(view, movedFrom, recapSession, adhdLangOf(prompt)),
+  ...adhdViewLines(view, movedFrom, recapSession, recapLang ?? adhdLangOf(prompt)),
   "Progress gauges (D9): a bar like `█████░░░░░ 9/18 (50%)` or a detail gauge like `[▉▉▉░░] 3/5` appears only when both numbers are recorded; an unknown total shows the known facts in words instead. Never a question-mark gauge, never a guess; never draw or estimate a gauge yourself.",
   `Activation source: ${source ?? "legacy"}. Never infer work a record does not show, never print an environment value or credential, and do not start the next step: the user's go does.`,
   ...skillBodyPointerContext({ skillId }),
@@ -817,17 +817,18 @@ const continueContext = (discipline, cwd) => [
 const invocationContext = (invoked, invocation) => {
   const structured = () => startWorkStructuredContext(invoked.lifecycleRoot, invoked.sessionId);
   if (invoked.started) {
-    const { workId, plan, next, charterChanged, autonomy, autonomyNote } = invoked.started;
+    const { workId, plan, next, charterChanged, autonomy, autonomyNote, closedRun } = invoked.started;
     const charterNote = charterChanged ? " The plan's `Scope roots:` or `Run charter:` lines changed after the user approved it, so they grant nothing in this run; tell the user that in one sentence, and that approving the plan again brings them back." : "";
     const fallbackNote = autonomyNote ? ` ${autonomyNote} Tell the user that in one sentence, once.` : "";
+    const closedNote = closedRun ? ` Start-work ${closedRun.workId} (${closedRun.plan}) had every row ticked and was left open; LitClaude recorded it as finished first. Its Done-when check was not run at that moment: tell the user that in one sentence, once.` : "";
     const grantsText = "Its grants cover this project (read, write, execute, test, package, vcs-read), LitClaude's own files (read), a private temp folder, and this session's own Claude Code folders; secrets and settings are refused outright.";
     // Zero-touch: a snapshot was taken, so every local call runs and only the denylist is refused.
     const guardText = autonomy === "zero-touch"
       ? `${grantsText} This run is zero-touch: LitClaude saved a snapshot of the project first, so any other local call runs too. It refuses only forbidden actions (push, publish, tag, version bump, reset, a commit outside the run charter), git history changes, writes into .git, the state folder or outside the project and temp folders, downloads piped into a shell, and sudo. A refused call is not parked and nobody is asked: it is listed in the end report. Do not stop to ask; if a task cannot be done without a refused call, add a \`BLOCKED: <reason>\` line under its row and carry on with the others. When nothing more can be done, the run ends by itself with that report.`
       : `${grantsText} When a task needs anything else, make the tool call anyway: LitClaude parks that one call and the run keeps going, so do not stop to ask. If a task cannot be done without a parked call, mark it the way that denial says and carry on with the others; the user settles parked calls when the run wraps up.`;
     return [
-      `${probeInstruction("start-work")}\n\nLitClaude started start-work ${workId} on ${plan}.${charterNote}${fallbackNote} The user's typed command is the approval: the work is already initialized; do not call \`start-work init\`. ${guardText} The open rows start with${next ? `: ${clipPath(next)}` : " the first unchecked task"}. The plan's checkboxes are the run's only progress record: the Stop hook reads them, and a turn that ends while a row you can do is still open comes back with that row. Reply when every row you can do is ticked.\n\n${structured()}`,
-      activationMessage("start-work"),
+      `${probeInstruction("start-work")}\n\nLitClaude started start-work ${workId} on ${plan}.${closedNote}${charterNote}${fallbackNote} The user's typed command is the approval: the work is already initialized; do not call \`start-work init\`. ${guardText} The open rows start with${next ? `: ${clipPath(next)}` : " the first unchecked task"}. The plan's checkboxes are the run's only progress record: the Stop hook reads them, and a turn that ends while a row you can do is still open comes back with that row. Reply when every row you can do is ticked.\n\n${structured()}`,
+      `${activationMessage("start-work")}${closedRun ? `\nLitClaude recorded start-work ${closedRun.workId} (${closedRun.plan}) as finished: every row was ticked. Its Done-when check was not run at that moment.` : ""}`,
     ];
   }
   if (invoked.running) {

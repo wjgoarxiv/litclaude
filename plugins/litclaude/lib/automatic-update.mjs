@@ -855,7 +855,8 @@ export const runAutomaticUpdate = ({
   const autoRoot = automaticUpdateRoot(resolvedLitHome);
   // A failed target stays in the cache until the registry moves on, so without this every
   // new session would spend the whole install budget on it again.
-  if (recentlyFailed(autoRoot, candidate.version, timestamp)) {
+  // An `update` the user types is never held back by it (9.213): only the background install waits.
+  if (!(surface === "management" && command === "update") && recentlyFailed(autoRoot, candidate.version, timestamp)) {
     return { status: "backoff", targetVersion: candidate.version };
   }
   const lockPath = join(autoRoot, "install.lock");

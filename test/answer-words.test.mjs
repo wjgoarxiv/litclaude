@@ -116,7 +116,7 @@ describe("`go` answers the approval question the same way `yes` does", () => {
 
   it("`go` is not an answer to a lit-loop goal question, and starts nothing", () => {
     const root = project();
-    proposeLoopGoal({ cwd: root, sessionId: "s-main", check: "npm test", objective: "fix it", falsifyNow: false });
+    proposeLoopGoal({ cwd: root, sessionId: "s-main", check: "npm test", objective: "fix it" });
     const { context } = prompt(root, "go");
     assert.doesNotMatch(context, started);
     assert.equal(active(root), null);

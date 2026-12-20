@@ -176,6 +176,86 @@ const withoutReportedLitLines = (text) => {
 const rawTriggerText = (text) => withoutReportedLitLines(withoutCode(withoutHostNotifications(text)).toLowerCase());
 const normalizedTriggerText = (text) => rawTriggerText(text).replace(/[_-]+/gu, " ");
 
+// A route word counts only as a word of its own (9.200). Inside a path, a file name, a URL or a name joined by an
+// underscore or a dot (`docs/review-notes.md`, `plan_b`, `2026-12-19-recap-readme/RESUME.md`) it never picks a
+// route. `nameTokensSetAside` blanks every such whitespace-delimited token. What makes a name: a dot with an ASCII
+// letter, digit, `_` or `-` after it and a letter or digit before it (`a.ts`, `리캡.md`, `1.1.7`; `review.고쳐줘`
+// and `lit...` are sentences), a slash that does not join route words or Hangul alternatives (`plan/review`,
+// `리뷰/수정해줘` stay running text), or an underscore. A token of letters and digits joined only by hyphens is an
+// ordinary compound (`code-review`, `q3-plan`, `review-and-fix`, `코드-리뷰`) and keeps its route; only the recap
+// word (`strict`) blanks those too, because `recap-oc2` is a name. The route names themselves (`lit-recap`,
+// `review-work`, `start-work`, ...) are hyphen-joined on purpose and stay. A route word before `(` or `:`
+// (`review(src/a.ts)`, `review:src/a.ts`) and a Hangul route word attached to the end of a name (`src/a.ts리뷰해줘`,
+// `API/DB계획`) stay readable: only the name part is blanked. Only the bare route words (recap, plan, review, debug,
+// goal and their Korean forms) read the full rule; every other route word (`lit research/notes.md`,
+// `lit comprehend.md`) is set aside only by an extension (`onlyExtension`). The deliverable and interface nouns keep
+// the file name, because `notes.docx` does ask for a Word file. A blanked name leaves NAME_MARK, which is not
+// whitespace, so words on both sides never become neighbours.
+const EXTRA_ROUTE_NAMES = ["plan-review", "review-plan", "deep-interview", "ultra-brainstorm", "lit-rewind", "lit-adhd"];
+const ALTERNATIVE_WORDS = new Set(["plan", "review", "debug", "debugging", "goal", "recap", "research", "fix", "refactor", "implement", "design"]);
+const NAME_MARK = "\u0001";
+const hasExtensionDot = (core) => /[\p{L}\p{N}]\.[a-z0-9_-]/u.test(core);
+let routeNames;
+const isAlternatives = (core) => {
+  if (core.includes("\\") || core.includes("://")) return false;
+  const parts = core.split("/");
+  if (parts.some((part) => part === "")) return false;
+  return parts.every((part) => ALTERNATIVE_WORDS.has(part)) || parts.every((part) => /^[가-힣]+$/u.test(part));
+};
+const isName = (core, strict, onlyExtension) => {
+  if (hasExtensionDot(core)) return true;
+  if (onlyExtension) return false;
+  if (core.includes("/") || core.includes("\\")) return !isAlternatives(core);
+  if (core.includes("_")) return /[\p{L}\p{N}]_[\p{L}\p{N}]/u.test(core);
+  return strict && /[\p{L}\p{N}]-[\p{L}\p{N}]/u.test(core);
+};
+// One slash rule: the token right after `lit` (or `litwork`, marked `$lit`, `/lit`, `lit:` or `lit,`) that starts
+// with a route word keeps the route it had before, whatever the other parts are (`lit review/tidy`, `lit
+// plan/design`), unless it is a path: an extension, `://`, a backslash or an empty part. Anywhere else in the
+// prompt a slash token follows `isName`.
+const SLASH_LEAD_WORDS = new Set(["plan", "review", "debug", "debugging", "goal", "research"]);
+const isLeadingRouteSlash = (core) => {
+  if (!core.includes("/") || core.includes("\\") || core.includes("://")) return false;
+  const parts = core.split("/");
+  return SLASH_LEAD_WORDS.has(parts[0]) && parts.every((part) => part !== "" && !hasExtensionDot(part));
+};
+// The token before this one: `lit`, `litwork`, marked `$lit`, `/lit`, `lit:` or `lit,`.
+const isLitToken = (token) => /^[$/"'(]?lit(?:work)?[:,]?$/u.test(token);
+const TRAILING_PUNCTUATION = new Set([...".,;:!?)\"'”’>]}"]);
+const LEADING_PUNCTUATION = /^[("'“‘<[{]+/u;
+// Each whitespace-delimited token is judged in pieces: a word before `(`, `:`, `,` or `](` is read and only the
+// piece that is a name is blanked (`review(src/a.ts)`, `review:src/a.ts`, `review,src/a.ts`, `[review](src/a.ts)`,
+// `a.ts,review`). The work per token is linear: the ending is stripped from the last character, not by a pattern.
+const pieceBreak = /(\]\(|[(,;=[]|:(?!\/\/))/u;
+const urlPieceBreak = /(\]\(|[(,;]|[=[](?=[^?]*:\/\/)|:(?!\/\/))/u;
+const nameTokensSetAside = (text, { strict = false, onlyExtension = false } = {}) => {
+  routeNames ??= new Set([...Object.keys(triggerByToken), ...Object.keys(renameAliases), ...EXTRA_ROUTE_NAMES]);
+  let previous = "";
+  return text.replace(/\S+/gu, (token) => {
+    const after = previous;
+    previous = token;
+    let end = token.length;
+    while (end > 0 && TRAILING_PUNCTUATION.has(token[end - 1])) end -= 1;
+    const body = token.slice(0, end);
+    const lead = LEADING_PUNCTUATION.exec(body)?.[0] ?? "";
+    const core = body.slice(lead.length);
+    if (routeNames.has(core)) return token;
+    // In a URL `?a=b`, `;` and `[` are part of the address, not separators.
+    const parts = core.split(core.includes("://") ? urlPieceBreak : pieceBreak);
+    let changed = false;
+    const kept = parts.map((part, index) => {
+      if (index % 2 === 1 || part === "" || routeNames.has(part) || !isName(part, strict, onlyExtension)) return part;
+      if (index === 0 && !strict && !onlyExtension && isLitToken(after) && isLeadingRouteSlash(part)) return part;
+      changed = true;
+      return `${NAME_MARK}${/(?<=[a-z0-9])[가-힣]+$/u.exec(part)?.[0] ?? ""}`;
+    });
+    return changed ? `${lead}${kept.join("")}${token.slice(end)}` : token;
+  });
+};
+const standaloneTriggerText = (text) => nameTokensSetAside(rawTriggerText(text)).replace(/[_-]+/gu, " ");
+// The text the other route words (team, research, comprehend, adhd, start-work, ...) read: only an extension sets a name aside.
+const extensionNamesSetAside = (raw) => nameTokensSetAside(raw, { onlyExtension: true });
+
 const isPlainWordBoundary = (value) => value === undefined || !plainWordBoundary.test(value);
 const isCompoundWordBoundary = (value) => value === undefined || !compoundWordBoundary.test(value);
 
@@ -320,7 +400,8 @@ const containsKoreanRecap = (raw) => {
   return false;
 };
 
-const findRecapTrigger = (raw) => {
+const findRecapTrigger = (rawText) => {
+  const raw = nameTokensSetAside(rawText, { strict: true });
   if (containsCompoundBoundedWord(raw, "litrecap")) return { ...triggerByToken["lit-recap"], source: "bare-command" };
   if (containsPlainWord(raw, "recap")) return { ...triggerByToken["lit-recap"], source: "natural-language" };
   if (containsKoreanRecap(raw)) return { ...triggerByToken["lit-recap"], source: "natural-language" };
@@ -335,15 +416,43 @@ const findComprehendPhraseTrigger = (raw) =>
     ? { ...triggerByToken["lit-comprehend"], source: "bare-command" }
     : undefined);
 
+// What follows `lit adhd recap`: a session id, a language word, or both in either order (`recap en`, `recap
+// english abc12345`, `recap abc12345 --en`). A language word counts only when nothing but language words and at
+// most one id (an id beside a language word has a digit) follows `recap`; with any more words (`recap english homework session`) it is just a word and the
+// prompt's own language decides. A language word is never a session. Otherwise the session is the first word, as
+// before, when it has the shape of an id.
+const RECAP_LANGUAGE_WORDS = new Map([
+  ["en", "en"], ["english", "en"], ["--en", "en"], ["영어", "en"], ["영어로", "en"],
+  ["ko", "ko"], ["korean", "ko"], ["--ko", "ko"], ["한국어", "ko"], ["한국어로", "ko"],
+]);
+const isRecapSessionId = (word) => /^[a-z0-9][a-z0-9._:-]{3,63}$/u.test(word);
+// The ending is stripped from the last character, not by a pattern that restarts at every one.
+const withoutEndMarks = (word) => {
+  let end = word.length;
+  while (end > 0 && ".,;:!?".includes(word[end - 1])) end -= 1;
+  return word.slice(0, end);
+};
+const recapArguments = (tail) => {
+  const words = String(tail ?? "").trim().split(/\s+/u).map(withoutEndMarks).filter(Boolean);
+  const others = words.filter((word) => !RECAP_LANGUAGE_WORDS.has(word));
+  const lang = RECAP_LANGUAGE_WORDS.get(words.find((word) => RECAP_LANGUAGE_WORDS.has(word)));
+  if (lang && others.length <= 1 && others.every((word) => isRecapSessionId(word) && /\d/u.test(word))) return { recapSession: others[0] ?? null, recapLang: lang };
+  const first = words[0];
+  return { recapSession: first && !RECAP_LANGUAGE_WORDS.has(first) && isRecapSessionId(first) ? first : null };
+};
+
 // `lit adhd` / `lit rewind` name the brief as two tokens, like `lit comprehend`; without this the
 // bare `lit` would catch them and start a loop. The word must end at a boundary, so `lit adhder`
 // and `lit rewinding` keep their ordinary routes.
 const findAdhdPhraseTrigger = (raw) => {
-  if (!/(?:^|\s)lit(?:work)?[\s-](?:adhd|rewind)(?=$|[^\w-])/u.test(raw)) return undefined;
-  // `lit adhd recap [session]` is the per-session recap view (it replaced lit-recap).
-  const recap = /(?:^|\s)lit(?:work)?[\s-](?:adhd|rewind)\s+(?:recap|리캡)(?:\s+([A-Za-z0-9][A-Za-z0-9._:-]{3,63}))?(?=$|\s)/u.exec(raw);
-  const detail = !recap && /(?:자세히|상세|\bdetails?\b|\bper[\s-]session\b)/iu.test(raw);
-  return { ...triggerByToken["lit-adhd"], source: "bare-command", ...(recap ? { view: "recap", recapSession: recap[1] ?? null } : detail ? { view: "detail" } : {}) };
+  if (!/(?:^|\s)lit(?:work)?[\s-](?:adhd|rewind)(?=$|[^\w-])/u.test(extensionNamesSetAside(raw))) return undefined;
+  // `lit adhd recap [session] [language]` is the per-session recap view (it replaced lit-recap).
+  const recap = /(?:^|\s)lit(?:work)?[\s-](?:adhd|rewind)\s+(?:recap|리캡)(?=$|\s)([^\n]*)/u.exec(raw);
+  // Nothing after `recap` on its line: the id may stand on the next line, taken only when it has a digit (HEAD took any word).
+  let nextLine = recap && recap[1].trim() === "" ? /^\s*(\S+)/u.exec(raw.slice(recap.index + recap[0].length))?.[1] : undefined;
+  const nextId = nextLine && (nextLine = withoutEndMarks(nextLine)) && isRecapSessionId(nextLine) && /\d/u.test(nextLine) ? nextLine : null;
+  const detail = !recap && /(?:자세히|상세|\bdetails?\b|\bper[\s-]session\b)/iu.test(nameTokensSetAside(raw));
+  return { ...triggerByToken["lit-adhd"], source: "bare-command", ...(recap ? { view: "recap", ...(nextId ? { recapSession: nextId } : recapArguments(recap[1])) } : detail ? { view: "detail" } : {}) };
 };
 
 const hasExplicitWorkflowRoute = (normalized) => /\blit(?:work)?\s+(?:dynamic\s+workflow|workflow|ultracode)\b/u.test(normalized);
@@ -374,7 +483,7 @@ const koreanPlanWord = /계획\s?(?:을\s?)?(?:세워|세우|짜|부터|먼저)|
 // "review plan" and "plan review" count only as an adjacent pair after `lit`, so "lit review the plan" and
 // "lit review plans/x.md" keep the artifact-picked review. The Korean pair counts when the request ends there,
 // asks (해, 좀, 부탁) or names a path, so "계획 검토 결과를 반영해서 구현해줘" stays ordinary work.
-const isReviewPlanPhrase = (text) => /(?:^|\s)lit(?:work)?\s+(?:review\s+plan|plan\s+review)(?=$|[^\w-])|(?:^|\s)(?:계획|플랜)\s?(?:리뷰|검토)(?=\s*(?:$|해|좀|부탁|[A-Za-z0-9./~_-]))/u.test(typeof text === "string" ? text : "");
+const isReviewPlanPhrase = (text) => /(?:^|\s)lit(?:work)?\s+(?:review\s+plan|plan\s+review)(?=$|[^\w-])|(?:^|\s)(?:계획|플랜)\s?(?:리뷰|검토)(?=\s*(?:$|해|좀|부탁|[A-Za-z0-9./~_\u0001-]))/u.test(typeof text === "string" ? text : "");
 const koreanReviewWord =/리뷰\s?(?:해|좀|부탁)|코드\s?리뷰|검토해\s?줘/u;
 const koreanDebugWord = /디버깅|디버그/u;
 const hasExplicitTeamRoute = (normalized) => /\blit(?:work)?\s+(?:team(?:\s+mode)?|teammates)\b/u.test(normalized);
@@ -688,28 +797,30 @@ const findNaturalLitTrigger = (prompt) => {
   if (!hasLitTrigger(raw)) return undefined;
 
   const normalized = normalizedTriggerText(prompt);
-  if (hasExplicitTeamRoute(normalized)) return { ...triggerByToken["agent-team"], source: "natural-language" };
-  if (hasExplicitWorkflowRoute(normalized)) return { ...triggerByToken["native-workflow"], source: "natural-language" };
+  const standalone = standaloneTriggerText(prompt);
+  const routed = extensionNamesSetAside(raw).replace(/[_-]+/gu, " ");
+  if (hasExplicitTeamRoute(routed)) return { ...triggerByToken["agent-team"], source: "natural-language" };
+  if (hasExplicitWorkflowRoute(routed)) return { ...triggerByToken["native-workflow"], source: "natural-language" };
   // Ahead of the plan and review words: "lit brainstorm a plan for the launch" asks for options, and the
   // word `plan` inside it must not pull the prompt to lit-plan.
-  if (hasExplicitUltraBrainstormRoute(normalized)) return { ...triggerByToken["ultra-brainstorm"], source: "natural-language" };
-  if (hasExplicitBrainstormRoute(normalized)) return { ...triggerByToken["lit-brainstorm"], source: "natural-language" };
+  if (hasExplicitUltraBrainstormRoute(routed)) return { ...triggerByToken["ultra-brainstorm"], source: "natural-language" };
+  if (hasExplicitBrainstormRoute(routed)) return { ...triggerByToken["lit-brainstorm"], source: "natural-language" };
   // Ahead of plan, review and research for the same reason: "lit hijack the review lanes into my plan
   // skill" names other skills as material, not as the route.
-  if (hasExplicitHijackRoute(normalized)) return { ...triggerByToken["lit-hijack"], source: "natural-language" };
-  if (hasExplicitInterviewRoute(normalized)) return { ...triggerByToken["deep-interview"], source: "natural-language" };
-  if (hasExplicitCrucibleRoute(normalized)) return { ...triggerByToken["lit-crucible"], source: "natural-language" };
-  if (containsPlainWord(normalized, "plan") && hasReviewModifier(prompt)) {
+  if (hasExplicitHijackRoute(routed)) return { ...triggerByToken["lit-hijack"], source: "natural-language" };
+  if (hasExplicitInterviewRoute(routed)) return { ...triggerByToken["deep-interview"], source: "natural-language" };
+  if (hasExplicitCrucibleRoute(routed)) return { ...triggerByToken["lit-crucible"], source: "natural-language" };
+  if (containsPlainWord(standalone, "plan") && hasReviewModifier(prompt)) {
     return { ...triggerByToken["lit-plan"], source: "natural-language" };
   }
-  if (isReviewPlanPhrase(normalized)) return { ...triggerByToken["review-plan"], source: "natural-language" };
-  if (containsPlainWord(withoutSelfActions(normalized), "review") || koreanReviewWord.test(withoutSelfActions(normalized))) return { ...triggerByToken["review-work"], source: "natural-language" };
+  if (isReviewPlanPhrase(standalone)) return { ...triggerByToken["review-plan"], source: "natural-language" };
+  if (containsPlainWord(withoutSelfActions(standalone), "review") || koreanReviewWord.test(withoutSelfActions(standalone))) return { ...triggerByToken["review-work"], source: "natural-language" };
   // Above the lit-loop fallthrough: "lit debug the hang" should reach the debugging methodology rather
   // than a generic loop. Both stems are checked because the word boundary makes "debug" miss "debugging".
-  if (containsPlainWord(normalized, "debug") || containsPlainWord(normalized, "debugging") || koreanDebugWord.test(normalized)) {
+  if (containsPlainWord(standalone, "debug") || containsPlainWord(standalone, "debugging") || koreanDebugWord.test(standalone)) {
     return { ...triggerByToken.debugging, source: "natural-language" };
   }
-  if (/^\s*lit(?:work)?\s+start\s+work(?=$|[^\w-])/u.test(normalized)) {
+  if (/^\s*lit(?:work)?\s+start\s+work(?=$|[^\w-])/u.test(routed)) {
     return { ...triggerByToken["start-work"], source: "natural-language", safetyBlock: true };
   }
   // A cutaway, P&ID or apparatus asked for as a film ("lit 컷어웨이를 모션 영상으로") stays with
@@ -738,14 +849,14 @@ const findNaturalLitTrigger = (prompt) => {
   if (office.length > 0) {
     return { ...triggerByToken[office[0]], source: "natural-language", officeSkills: office };
   }
-  if (hasExplicitResearchRoute(normalized)) return { ...triggerByToken.litresearch, source: "natural-language" };
-  if (containsPlainWord(normalized, "goal")) return { ...triggerByToken.litgoal, source: "natural-language" };
-  if (containsPlainWord(normalized, "plan") || koreanPlanWord.test(normalized)) return { ...triggerByToken["lit-plan"], source: "natural-language" };
+  if (hasExplicitResearchRoute(routed)) return { ...triggerByToken.litresearch, source: "natural-language" };
+  if (containsPlainWord(standalone, "goal")) return { ...triggerByToken.litgoal, source: "natural-language" };
+  if (containsPlainWord(standalone, "plan") || koreanPlanWord.test(standalone)) return { ...triggerByToken["lit-plan"], source: "natural-language" };
   // Above the lit-loop fallthrough, same position as the debugging route: "lit restyle the
   // dashboard" should reach the interface skill rather than a generic loop.
   if (hasUiDesignIntent(normalized) || hasUiModeIntent(normalized)) return { ...triggerByToken["frontend-ui-ux"], source: "natural-language" };
   if (hasStructuralSearchIntent(normalized)) return { ...triggerByToken["structural-search"], source: "natural-language" };
-  if (namesStartWork(normalized) && !hasTrailingLitInvocation(normalized)) return undefined;
+  if (namesStartWork(routed) && !hasTrailingLitInvocation(routed)) return undefined;
   return { ...triggerByToken["lit-loop"], source: "natural-language", softConfirm: bareLitPattern.test(raw) };
 };
 
@@ -758,18 +869,19 @@ const findWorkflowTrigger = (prompt) => {
   // Ahead of the leading-bare check on purpose: `litwork comprehend` would otherwise match
   // the bare `litwork` token first and inject the wrong body. A two-token phrase names the
   // route more specifically than either token alone, so it wins.
-  const comprehendPhraseTrigger = findComprehendPhraseTrigger(raw);
+  const named = extensionNamesSetAside(raw);
+  const comprehendPhraseTrigger = findComprehendPhraseTrigger(named);
   if (comprehendPhraseTrigger) return comprehendPhraseTrigger;
   const adhdPhraseTrigger = findAdhdPhraseTrigger(raw);
   if (adhdPhraseTrigger) return adhdPhraseTrigger;
-  const bareCommandTrigger = findLeadingBareCommandTrigger(raw);
+  const bareCommandTrigger = findLeadingBareCommandTrigger(named);
   if (bareCommandTrigger) return bareCommandTrigger;
-  const trailingRunTrigger = findTrailingRunTokenTrigger(raw);
+  const trailingRunTrigger = findTrailingRunTokenTrigger(named);
   if (trailingRunTrigger) return trailingRunTrigger;
   for (const token of ["lit-crucible", "lit-init", "lit-burnoff", "lit-burnoff-file"]) {
-    if (containsCompoundBoundedWord(raw, token)) return { ...triggerByToken[token], source: "bare-command" };
+    if (containsCompoundBoundedWord(named, token)) return { ...triggerByToken[token], source: "bare-command" };
     const oldId = Object.keys(renameAliases).find((id) => renameAliases[id] === token);
-    if (oldId && containsCompoundBoundedWord(raw, oldId)) return { ...triggerByToken[oldId], source: "bare-command" };
+    if (oldId && containsCompoundBoundedWord(named, oldId)) return { ...triggerByToken[oldId], source: "bare-command" };
   }
   const recapTrigger = findRecapTrigger(raw);
   if (recapTrigger) return recapTrigger;
@@ -840,35 +952,35 @@ const ROUTE_RULES = [
   { id: (trigger) => namedRuleId("dollar-command", trigger), match: ({ raw }) => findDollarCommandTrigger(raw) },
   { id: "stop:start-work-not-leading", stop: "all", match: ({ raw }) => /(?:^|\s)\$start-work(?=$|[^\w-])/u.test(raw) && !hasTrailingLitInvocation(raw) },
   { id: "stop:slash-command-mention", stop: "all", match: ({ raw }) => containsSlashCommandMention(raw) },
-  { id: "phrase:lit-comprehend", match: ({ raw }) => findComprehendPhraseTrigger(raw) },
+  { id: "phrase:lit-comprehend", match: ({ named }) => findComprehendPhraseTrigger(named) },
   { id: "phrase:lit-adhd", match: ({ raw }) => findAdhdPhraseTrigger(raw) },
-  { id: (trigger) => namedRuleId("bare-command", trigger), match: ({ raw }) => findLeadingBareCommandTrigger(raw) },
-  { id: (trigger) => namedRuleId("trailing-command", trigger), match: ({ raw }) => findTrailingRunTokenTrigger(raw) },
+  { id: (trigger) => namedRuleId("bare-command", trigger), match: ({ named }) => findLeadingBareCommandTrigger(named) },
+  { id: (trigger) => namedRuleId("trailing-command", trigger), match: ({ named }) => findTrailingRunTokenTrigger(named) },
   {
     id: (trigger) => namedRuleId("token", trigger),
-    match: ({ raw }) => {
+    match: ({ named }) => {
       for (const token of ["lit-crucible", "lit-init", "lit-burnoff", "lit-burnoff-file"]) {
-        if (containsCompoundBoundedWord(raw, token)) return routeOf(token);
+        if (containsCompoundBoundedWord(named, token)) return routeOf(token);
         const oldId = Object.keys(renameAliases).find((id) => renameAliases[id] === token);
-        if (oldId && containsCompoundBoundedWord(raw, oldId)) return routeOf(oldId);
+        if (oldId && containsCompoundBoundedWord(named, oldId)) return routeOf(oldId);
       }
       return undefined;
     },
   },
   { id: "recap:lit-recap", match: ({ raw }) => findRecapTrigger(raw) },
   { id: "token:litresearch", match: ({ raw }) => containsCompoundBoundedWord(raw, "litresearch") && routeOf("litresearch") },
-  { id: "natural:team", lit: true, match: ({ normalized }) => hasExplicitTeamRoute(normalized) && routeOf("agent-team") },
-  { id: "natural:workflow", lit: true, match: ({ normalized }) => hasExplicitWorkflowRoute(normalized) && routeOf("native-workflow") },
-  { id: "natural:ultra-brainstorm", lit: true, match: ({ normalized }) => hasExplicitUltraBrainstormRoute(normalized) && routeOf("ultra-brainstorm") },
-  { id: "natural:brainstorm", lit: true, match: ({ normalized }) => hasExplicitBrainstormRoute(normalized) && routeOf("lit-brainstorm") },
-  { id: "natural:hijack", lit: true, match: ({ normalized }) => hasExplicitHijackRoute(normalized) && routeOf("lit-hijack") },
-  { id: "natural:deep-interview", lit: true, match: ({ normalized }) => hasExplicitInterviewRoute(normalized) && routeOf("deep-interview") },
-  { id: "natural:crucible", lit: true, match: ({ normalized }) => hasExplicitCrucibleRoute(normalized) && routeOf("lit-crucible") },
-  { id: "natural:plan-review-modifier", lit: true, match: ({ normalized, prompt }) => containsPlainWord(normalized, "plan") && hasReviewModifier(prompt) && routeOf("lit-plan") },
-  { id: "natural:review-plan", lit: true, match: ({ normalized }) => isReviewPlanPhrase(normalized) && routeOf("review-plan") },
-  { id: "natural:review", lit: true, match: ({ normalized }) => (containsPlainWord(withoutSelfActions(normalized), "review") || koreanReviewWord.test(withoutSelfActions(normalized))) && routeOf("review-work") },
-  { id: "natural:debug", lit: true, match: ({ normalized }) => (containsPlainWord(normalized, "debug") || containsPlainWord(normalized, "debugging") || koreanDebugWord.test(normalized)) && routeOf("debugging") },
-  { id: "natural:start-work", lit: true, match: ({ normalized }) => /^\s*lit(?:work)?\s+start\s+work(?=$|[^\w-])/u.test(normalized) && routeOf("start-work") },
+  { id: "natural:team", lit: true, match: ({ routed }) => hasExplicitTeamRoute(routed) && routeOf("agent-team") },
+  { id: "natural:workflow", lit: true, match: ({ routed }) => hasExplicitWorkflowRoute(routed) && routeOf("native-workflow") },
+  { id: "natural:ultra-brainstorm", lit: true, match: ({ routed }) => hasExplicitUltraBrainstormRoute(routed) && routeOf("ultra-brainstorm") },
+  { id: "natural:brainstorm", lit: true, match: ({ routed }) => hasExplicitBrainstormRoute(routed) && routeOf("lit-brainstorm") },
+  { id: "natural:hijack", lit: true, match: ({ routed }) => hasExplicitHijackRoute(routed) && routeOf("lit-hijack") },
+  { id: "natural:deep-interview", lit: true, match: ({ routed }) => hasExplicitInterviewRoute(routed) && routeOf("deep-interview") },
+  { id: "natural:crucible", lit: true, match: ({ routed }) => hasExplicitCrucibleRoute(routed) && routeOf("lit-crucible") },
+  { id: "natural:plan-review-modifier", lit: true, match: ({ standalone, prompt }) => containsPlainWord(standalone, "plan") && hasReviewModifier(prompt) && routeOf("lit-plan") },
+  { id: "natural:review-plan", lit: true, match: ({ standalone }) => isReviewPlanPhrase(standalone) && routeOf("review-plan") },
+  { id: "natural:review", lit: true, match: ({ standalone }) => (containsPlainWord(withoutSelfActions(standalone), "review") || koreanReviewWord.test(withoutSelfActions(standalone))) && routeOf("review-work") },
+  { id: "natural:debug", lit: true, match: ({ standalone }) => (containsPlainWord(standalone, "debug") || containsPlainWord(standalone, "debugging") || koreanDebugWord.test(standalone)) && routeOf("debugging") },
+  { id: "natural:start-work", lit: true, match: ({ routed }) => /^\s*lit(?:work)?\s+start\s+work(?=$|[^\w-])/u.test(routed) && routeOf("start-work") },
   { id: "natural:schematic-film", lit: true, match: ({ normalized }) => schematicStrongNoun.test(normalized) && hasMotionVideoIntent(normalized) && routeOf("lit-schematic") },
   { id: "natural:motion", lit: true, match: ({ normalized }) => hasMotionVideoIntent(normalized) && routeOf("lit-typographic-motion") },
   {
@@ -881,12 +993,12 @@ const ROUTE_RULES = [
     },
   },
   { id: "natural:office", lit: true, match: ({ normalized }) => routeOf(officeIntent(normalized)[0]) },
-  { id: "natural:research", lit: true, match: ({ normalized }) => hasExplicitResearchRoute(normalized) && routeOf("litresearch") },
-  { id: "natural:goal", lit: true, match: ({ normalized }) => containsPlainWord(normalized, "goal") && routeOf("litgoal") },
-  { id: "natural:plan", lit: true, match: ({ normalized }) => (containsPlainWord(normalized, "plan") || koreanPlanWord.test(normalized)) && routeOf("lit-plan") },
+  { id: "natural:research", lit: true, match: ({ routed }) => hasExplicitResearchRoute(routed) && routeOf("litresearch") },
+  { id: "natural:goal", lit: true, match: ({ standalone }) => containsPlainWord(standalone, "goal") && routeOf("litgoal") },
+  { id: "natural:plan", lit: true, match: ({ standalone }) => (containsPlainWord(standalone, "plan") || koreanPlanWord.test(standalone)) && routeOf("lit-plan") },
   { id: "natural:interface", lit: true, match: ({ normalized }) => (hasUiDesignIntent(normalized) || hasUiModeIntent(normalized)) && routeOf("frontend-ui-ux") },
   { id: "natural:structural-search", lit: true, match: ({ normalized }) => hasStructuralSearchIntent(normalized) && routeOf("structural-search") },
-  { id: "stop:start-work-words", stop: "natural", lit: true, match: ({ normalized }) => namesStartWork(normalized) && !hasTrailingLitInvocation(normalized) },
+  { id: "stop:start-work-words", stop: "natural", lit: true, match: ({ routed }) => namesStartWork(routed) && !hasTrailingLitInvocation(routed) },
   { id: "natural:lit-loop", lit: true, fallback: true, match: () => routeOf("lit-loop") },
   { id: "untokened:interface", match: ({ normalized }) => hasUntokenedUiIntent(normalized) && !hasMotionVideoIntent(normalized) && routeOf("frontend-ui-ux") },
   { id: "untokened:structural-search", match: ({ normalized }) => hasStructuralSearchIntent(normalized) && routeOf("structural-search") },
@@ -912,7 +1024,8 @@ const explainCascade = (prompt) => {
   if (isExactBareHandoff(prompt)) return { route: "lit-handoff", ruleId: "exact:handoff", runnerUp: null, inert: false };
   const route = findWorkflowTrigger(prompt)?.discipline ?? null;
   const raw = rawTriggerText(prompt);
-  const context = { prompt, raw, normalized: normalizedTriggerText(prompt), lit: hasLitTrigger(raw) };
+  const named = extensionNamesSetAside(raw);
+  const context = { prompt, raw, named, routed: named.replace(/[_-]+/gu, " "), normalized: normalizedTriggerText(prompt), standalone: standaloneTriggerText(prompt), lit: hasLitTrigger(raw) };
   let winner = null;
   let runnerUp = null;
   let stopId = null;

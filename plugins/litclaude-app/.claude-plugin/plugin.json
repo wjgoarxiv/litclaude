@@ -2,7 +2,7 @@
   "name": "litclaude-app",
   "displayName": "LitClaude App",
   "description": "LitClaude's planning, review, research, debugging and writing workflows as skills for the Claude app and Cowork.",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "author": {
     "name": "LitClaude contributors"
   },

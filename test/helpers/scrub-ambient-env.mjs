@@ -18,6 +18,10 @@ if (!process.env.LITCLAUDE_TEST_TMPDIR) {
   process.on("exit", () => rmSync(suiteTmp, { recursive: true, force: true }));
 }
 
+// 9.215: --test-force-exit ends a test process while its last results still sit in an asynchronous pipe
+// write (macOS), so tests vanished from a green run. Blocking writes are finished before the exit.
+for (const stream of [process.stdout, process.stderr]) stream._handle?.setBlocking?.(true);
+
 for (const name of Object.keys(process.env)) {
   if (name.startsWith("LITCLAUDE_AUTO_HANDOFF")) delete process.env[name];
 }

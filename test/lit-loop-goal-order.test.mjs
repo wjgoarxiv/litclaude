@@ -30,15 +30,16 @@ describe("the goal question never replaces the work of a one-shot run", () => {
   it("with no test command the hook tells the model to finish the work before it ends the reply on the question", () => {
     const context = loopContext("no-check", "lit loop add a divide function to calc.js");
     assert.match(context, /goal-propose\.mjs" --loop --check/u, "the model is the one to ask here");
-    assert.match(context, /a check the project already has proves the objective \(never write one for this\)/u, "no check is invented to set a goal");
-    assert.match(context, /once the work is done in this turn \(the question never replaces it\), end your reply once with what it prints: the question, then its answer guide/u);
+    assert.match(context, /a check the project already has proves the objective, run/u, "no check is invented to set a goal");
+    assert.match(context, /once the work is done \(the question never replaces it\), end your reply once with what it prints: the question, then its answer guide/u);
     assert.doesNotMatch(context, /\(after the RED test\), run [^;]*? and end your reply once/u, "no instruction ends the turn at the RED step");
   });
 
   it("the lit-loop skill says the same", () => {
     const skill = readFileSync(join(plugin, "skills", "lit-loop", "SKILL.md"), "utf8").replace(/\s+/gu, " ");
     assert.match(skill, /The script only prints, so keep going after it\. The question comes with the work or after it, never in place of it/u);
-    assert.match(skill, /only after that check has run and failed, since it refuses a passing check/u);
+    assert.match(skill, /run your own RED check as ordinary work; once it has failed and a check the project already has proves the objective/u);
+    assert.match(skill, /The script runs no check itself/u);
     assert.match(skill, /The Bash tool leaves it unset, so when this file came from Read instead of the Skill tool, write that folder's absolute path in its place/u);
     assert.match(skill, /If the call fails to run, carry on with the work/u);
     assert.match(skill, /finish the work in the same turn, then end the reply with the line it prints/u);

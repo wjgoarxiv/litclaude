@@ -649,7 +649,9 @@ export const initializeStartWork = (root, request) => withLock(root, () => {
   if (!request.sessionId || !/^[A-Za-z0-9._:-]{1,160}$/u.test(request.sessionId)) throw new StartWorkLifecycleError("invalid session id", 64);
   if (!Array.isArray(request.grants) || request.grants.length === 0) throw new StartWorkLifecycleError("at least one authority grant is required", 64);
   if (request.grants.length > MAX_GRANTS) throw new StartWorkLifecycleError("authority grant limit exceeded", 77);
-  if (existing.active_work_id) throw new StartWorkLifecycleError("different active work already exists", 409);
+  const left = existing.active_work_id ? existing.works[existing.active_work_id] : null;
+  const leftProgress = finishedRunProgress(left);
+  if (existing.active_work_id && !leftProgress) throw new StartWorkLifecycleError("different active work already exists", 409);
   if (existing.works[request.workId] || existing.history.some(({ work_id: workId }) => workId === request.workId)) {
     throw new StartWorkLifecycleError("work id already exists", 409);
   }
@@ -723,6 +725,10 @@ export const initializeStartWork = (root, request) => withLock(root, () => {
     work.autonomy = work.snapshot.ok ? "zero-touch" : "ask";
     if (!work.snapshot.ok) work.autonomy_note = `Zero-touch is off for this run: there is no snapshot to restore from (${work.snapshot.reason}), so the ask guard parks what it cannot check.`;
   }
+  if (left && leftProgress) {
+    left.progress = leftProgress;
+    closeWork(existing, left, "complete", { source: "next-plan" });
+  }
   existing.works[request.workId] = work;
   existing.active_work_id = request.workId;
   appendEvent(existing, work, "work.initialized", {
@@ -732,6 +738,7 @@ export const initializeStartWork = (root, request) => withLock(root, () => {
   const response = { ok: true, operation: "init", state: publicState(existing) };
   rememberIdempotency(existing, request.idempotencyKey, fingerprint, response);
   saveState(canonicalCwd, existing);
+  if (left && leftProgress) recordRunEnd({ stateRoot: canonicalCwd, source: "start-work", id: left.work_id, outcome: "sent" });
   return response;
 });
 
@@ -897,6 +904,47 @@ const closeWork = (state, work, operation, details = {}) => {
   work.terminal_at = state.updated_at;
   state.active_work_id = null;
   state.history.push(terminalSummary(work));
+};
+
+// A run left open after its last row was ticked (the host was killed before the closing Stop; 9.203): every row
+// is ticked, no lane works, no parked step waits for the user and no failed or timed-out Done-when check is on
+// record for this plan state. The next plan the user starts closes it first. A run whose own check just failed
+// is still live: the Stop hook recorded the failure against the plan state it read, with the parked steps' hash
+// between the two when steps were parked then.
+const checkRecorded = (work, progress) => [work.continuation?.last_emitted_progress_fingerprint, work.continuation?.check_timeout_fingerprint]
+  .some((value) => typeof value === "string" && value.startsWith(`${progress.fingerprint}:`) && /:check-(?:failed|timeout)$/u.test(value));
+const allTickedProgress = (work) => {
+  if (!work || !["active", "paused"].includes(work.status)) return null;
+  if ((work.pending_boundaries ?? []).length > 0 || Object.values(work.lanes ?? {}).some(({ status }) => status === "active")) return null;
+  try {
+    const progress = readPlanProgress(work.active_plan);
+    return progress.total > 0 && progress.unchecked === 0 ? progress : null;
+  } catch {
+    return null;
+  }
+};
+const finishedRunProgress = (work) => {
+  const progress = allTickedProgress(work);
+  return progress && !checkRecorded(work, progress) ? progress : null;
+};
+// The run stays open only because of its Done-when check, and the message names only commands that do what it
+// says. A check LitClaude does not run is handed to the model: typing the plan closes the run at its next Stop. A
+// check that failed or timed out is closed by no command (typing the plan ends it as `ended` after two more Stops),
+// so the user is told to make it pass, or to drop the run.
+const openForCheck = (root, work, remote) => {
+  const progress = allTickedProgress(work);
+  if (!progress || !checkRecorded(work, progress)) return null;
+  let check = "";
+  try { check = parseDoneWhen(readFileSync(work.active_plan, "utf8")).check ?? ""; } catch { /* the plan is read again at the next Stop */ }
+  const named = check ? ` its Done-when check \`${check.slice(0, 120).replace(/[\p{Cc}\p{Cf}`]/gu, " ")}\`` : " its Done-when check";
+  const head = `start-work ${work.work_id} (${work.plan_name}) has every row ticked, but`;
+  if (check && lintCondition("", check).ok) {
+    const timed = work.continuation?.check_timeout_fingerprint;
+    const timedOut = typeof timed === "string" && timed.startsWith(`${progress.fingerprint}:`) && timed.endsWith(":check-timeout");
+    return `${head}${named} ${timedOut ? "timed out" : "failed"}. Make it pass (or fix the check in the plan), or type \`lit cancel\` to drop it.`;
+  }
+  const route = `/litclaude:start-work ${planRoute(root, work)}`;
+  return `${head}${named} is not confirmed. ${remote ? `Once the session that runs it has ended or sat idle for 2 hours, ${route} here takes it over and closes it; or type \`lit cancel\` to drop it.` : `Type ${route} to close it, or \`lit cancel\` to drop it.`}`;
 };
 
 const finishWork = (root, operation, request) => withLock(root, () => {
@@ -3417,6 +3465,10 @@ export const adoptStartWork = (root, { sessionId, plan, promptId = null, now = D
     } catch {
       return { refused: `start-work ${work.work_id} (${work.plan_name}) is running in another session; ${plan} was not found, so nothing was taken over.` };
     }
+    // A run whose rows are all ticked gives way to the plan the user names: the start closes it (9.203).
+    if (wanted !== work.active_plan.normalize("NFC") && finishedRunProgress(work)) return null;
+    const unconfirmed = wanted !== work.active_plan.normalize("NFC") ? openForCheck(canonicalRoot, work, true) : null;
+    if (unconfirmed) return { refused: unconfirmed };
     if (wanted !== work.active_plan.normalize("NFC")) {
       return { refused: `start-work ${work.work_id} runs a different plan (${work.plan_name}) in another session; finish it, or type \`lit cancel\` to end it, before starting ${plan}.` };
     }
@@ -4604,11 +4656,14 @@ export const startWorkFromInvocation = (root, { sessionId, promptId, plan = null
   }
   const state = readState(canonicalRoot, { optional: true });
   const running = state?.active_work_id ? state.works[state.active_work_id] : null;
+  let closedRun = null;
   if (running && ["active", "paused"].includes(running.status)) {
     if (running.root_session_id === sessionId && running.active_plan.normalize("NFC") === planPath.normalize("NFC")) {
       return { running: { workId: running.work_id, plan: running.plan_name, status: running.status } };
     }
-    return { refused: `start-work ${running.work_id} (${running.plan_name}) is already running here; finish it first, or type \`lit cancel\` to end it.` };
+    // A run whose rows are all ticked gives way: initializeStartWork records it as completed before it starts this plan.
+    if (finishedRunProgress(running)) closedRun = { workId: running.work_id, plan: running.plan_name };
+    else return { refused: openForCheck(canonicalRoot, running, running.root_session_id !== sessionId) ?? `start-work ${running.work_id} (${running.plan_name}) is already running here; finish it first, or type \`lit cancel\` to end it.` };
   }
   const slug = basename(planPath, ".md").toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "").slice(0, 40) || "plan";
   const workId = `work-${slug}-${hash(`${sessionId}:${planPath}:${promptId}`).slice(0, 8)}`;
@@ -4626,7 +4681,7 @@ export const startWorkFromInvocation = (root, { sessionId, promptId, plan = null
   const work = response.state.works[workId] ?? response.state.history.find(({ work_id: id }) => id === workId);
   const inside = relative(canonicalRoot, planPath);
   const autonomy = work?.autonomy ? { autonomy: work.autonomy, ...(work.autonomy_note ? { autonomyNote: work.autonomy_note } : {}) } : {};
-  return { started: { workId, plan: work?.plan_name ?? planPath.split(/[\\/]/u).at(-1), next: work?.progress?.next_task ?? null, ...(charterChanged ? { charterChanged: true } : {}), ...autonomy, ...(inside && !inside.startsWith("..") && !isAbsolute(inside) ? { ref: inside.split(/[\\/]/u).join("/") } : {}) } };
+  return { started: { workId, plan: work?.plan_name ?? planPath.split(/[\\/]/u).at(-1), next: work?.progress?.next_task ?? null, ...(closedRun ? { closedRun } : {}), ...(charterChanged ? { charterChanged: true } : {}), ...autonomy, ...(inside && !inside.startsWith("..") && !isAbsolute(inside) ? { ref: inside.split(/[\\/]/u).join("/") } : {}) } };
 };
 
 const pendingFor = (state, sessionId) => {

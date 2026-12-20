@@ -275,9 +275,10 @@ describe("lit-loop: one yes lets the mod set /goal without a plan", () => {
     assert.doesNotMatch(JSON.stringify(secret.consent), /abc123secret/u);
   });
 
-  it("asks nothing when the check already passes, is not allowlisted, or the objective is empty", () => {
+  // 9.214: the loop form runs nothing before the yes, so a check that already passes is asked about like any other;
+  // test/goal-loop-runs-nothing.test.mjs holds the no-run proof.
+  it("asks nothing when the check is not allowlisted or the objective is empty", () => {
     for (const [name, args, exit, reason] of [
-      ["loop-green", { check: "npm test", objective: "add a flag" }, 0, /already passes/u],
       ["loop-push", { check: "git push", objective: "ship it" }, 1, /not an allowlisted test command|push, publish or release/u],
       ["loop-empty", { check: "npm test", objective: "   " }, 1, /name what the loop should finish/u],
     ]) {
@@ -382,7 +383,7 @@ describe("lit-loop: one yes lets the mod set /goal without a plan", () => {
     try {
       mkdirSync(join(cwd, ".litclaude"), { recursive: true });
       symlinkSync(outside, join(cwd, ".litclaude", "sessions"));
-      assert.throws(() => proposeLoopGoal({ cwd, check: "npm test", objective: "fix it", sessionId: "s-link", falsifyNow: false }), /symlink/u);
+      assert.throws(() => proposeLoopGoal({ cwd, check: "npm test", objective: "fix it", sessionId: "s-link" }), /symlink/u);
       const planned = project("plan-symlink", { plan: "# P\n\n- [ ] 1. a\n" });
       mkdirSync(join(planned, ".litclaude"), { recursive: true });
       symlinkSync(outside, join(planned, ".litclaude", "sessions"));

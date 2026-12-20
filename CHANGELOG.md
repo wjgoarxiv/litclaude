@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.7 - 2026-12-20
+
+- A route word counts only as a word of its own: inside a path, a file name (also a Hangul one such as `리캡.md`), a URL or a name with an underscore (`recap-oc2`, `docs/review-notes.md`, `lit continue plans/2026-12-19-recap-readme/RESUME.md`) it no longer opens the recap, the review, the plan or any other route; ordinary hyphen compounds (`code-review`, `q3-plan`), a route word before `(` or `:`, a Hangul route word at the end of a file name (`src/a.ts리뷰해줘`) and a sentence dot (`review.고쳐줘`) keep the route they had.
+- `lit adhd recap en`, `english`, `ko`, `korean`, `영어로` and `한국어로` choose the language of the recap instead of being read as a session id; a real session id still opens that session, alone or beside a language word. Further words after `recap` (`lit adhd recap english homework session`) make it an ordinary word again, and a session id on the line after `recap` still opens that session.
+- Starting the next plan, typed with its name from the same session or a new one, gives way to a run whose rows are all ticked but was never closed (Claude Code was stopped before the last Stop), where it used to ask for `lit cancel`; the start says the earlier run was recorded as finished and that its Done-when check was not run. A run with an open row, a step waiting for you, or a failed or timed-out Done-when check on record still refuses; when only that check keeps it open, the refusal says every row is ticked and what to type.
+- `goal-propose.mjs --loop --check` runs nothing from your project before your yes, like the plan form. Claude runs its own failing check as part of the work and asks no goal question when the work is already finished.
+- A typed `litclaude update` is no longer held back by the 24 hour back-off of a failed background install.
+
 ## 1.1.6 - 2026-12-20
 
 - `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure with the plan row each one hits, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper. With no plan it makes the planning packet as before; with several open plans it asks which one, and `lit crucible plans/<name>.md` names it.

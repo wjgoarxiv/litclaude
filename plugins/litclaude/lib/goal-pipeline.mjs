@@ -11,7 +11,6 @@
 // touched. Host facts (Claude Code 2.1.326): `/goal <cond>` prints `Goal set: <cond>`, the transcript
 // records `{"type":"goal_status","met":false,"sentinel":true,"condition":…}` and, once met,
 // `{"type":"goal_status","met":true,…}`; a met goal clears itself; `/goal clear` clears early.
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
 import { GOAL_DIR, GOAL_STATUS } from "./mod/goal.mjs";
@@ -21,7 +20,6 @@ export { GOAL_ANSWERS, GOAL_DIR, GOAL_STATUS, STALL_CHECKS, goalGuideMarkdown, g
 
 export const GOAL_MAX_CHARS = 500;
 export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
-export const FALSIFY_TIMEOUT_MS = 120_000;
 
 const JUDGMENT_WORDS = [
   /\bworks?\b/iu, /\bworking\b/iu, /\blooks? (?:good|fine|right|nice|great)\b/iu, /\bseems?\b/iu, /\bproperly\b/iu,
@@ -30,7 +28,7 @@ const JUDGMENT_WORDS = [
 ];
 // A success that is only an outward action proves nothing about the work and cannot be undone.
 const OUTWARD_ONLY = /^\s*(?:git\s+push|npm\s+publish|pnpm\s+publish|yarn\s+publish|gh\s+(?:release|pr\s+merge)|git\s+tag)\b/iu;
-// Test runners the falsifier may run. Anything else is refused before it runs.
+// Test commands a goal may name. Anything else is refused. Nothing here runs a check: the model runs its own.
 const CHECK_ALLOWLIST = [
   /^npm (?:test|run [\w:.-]+)(?: --[\w-]+)*$/u,
   /^node --test(?: [\w./-]+)*$/u,
@@ -104,16 +102,6 @@ export const lintCondition = (condition, check) => {
   if (OUTWARD_ONLY.test(String(check))) reasons.push("a push, publish or release is not a check of the work");
   if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command (use one such as npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
-};
-
-/** A lit-loop has no unticked rows to keep its goal false, so its check must fail right now. */
-export const falsifyLoop = ({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) => {
-  const [cmd, ...args] = check.split(/\s+/u);
-  const result = run(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "ignore", "ignore"], shell: false });
-  if (result.error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  if (result.error || result.status === 127) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0) return { ok: false, reason: `\`${check}\` already passes, so the goal would be met at once; write the failing test first` };
-  return { ok: true, exit: result.status };
 };
 
 // Whole-prompt words that mean yes; `네`, `ㅇㅇ` and `ok` are what people type in practice.

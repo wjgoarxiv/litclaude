@@ -111,9 +111,11 @@ like this:
 - A lit-loop with no plan gets one question too. When the project has a test command (`npm test`,
   `pytest`, `cargo test`, `go test ./...`), the prompt hook shows the user
   `Set goal for this lit-loop: /goal <cond>? (yes / no)` itself at the loop's first activation; do
-  not ask it again. Without one, once a failing check proves the objective (after the RED step), run
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/goal-propose.mjs" --loop --check "<check>" <objective>`, only
-  after that check has run and failed, since it refuses a passing check. `${CLAUDE_PLUGIN_ROOT}` is
+  not ask it again. Without one, run your own RED check as ordinary work; once it has failed and a
+  check the project already has proves the objective, run
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/goal-propose.mjs" --loop --check "<check>" <objective>`. The
+  script runs no check itself, so it never proves the check fails: that is your RED run. When the
+  work is already finished, ask no goal question. `${CLAUDE_PLUGIN_ROOT}` is
   the plugin folder that holds this `skills/lit-loop/SKILL.md`. The Bash tool leaves it unset, so
   when this file came from Read instead of the Skill tool, write that folder's absolute path in its
   place. If the call fails to run, carry on with the work. The script only prints, so keep going
@@ -122,7 +124,7 @@ like this:
   the line it prints and, under it, the answer guide it prints (a quoted table of
   `yes` / `no` and what each does, ending `Type the word alone.`; descriptions in the user's
   language, answer words unchanged). The hook's own question already carries that guide as plain
-  lines. A check that already passes, cannot run or is not allowlisted
+  lines. A check that is not allowlisted
   prints `No goal set: <reason>` and records nothing. Either way only the user's exact `yes` on a
   later prompt arms it, and the LitClaude mod runs `/goal <cond>` when that turn ends.
 - Without an armed goal, go on in degraded mode with the local evidence ledger. LitClaude never
