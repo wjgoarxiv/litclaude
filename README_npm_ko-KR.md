@@ -32,7 +32,7 @@ Claude가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고�
 | --- | --- | --- |
 | 1. 넓게 보기 | `/litclaude:lit-brainstorm <질문>` | 선택지를 많이 낸 뒤 점수를 매겨 몇 개로 추립니다 |
 | 2. 구체화 | `/litclaude:deep-interview <아이디어>` | 목표가 분명해질 때까지 Claude가 질문합니다 |
-| 3. 계획 | `lit-crucible <접근법>` 또는 `/litclaude:lit-plan <작업>` | crucible은 접근법의 약점을 먼저 찌른 뒤 계획으로 넘기고, lit-plan은 단계를 쓰고 승인을 기다립니다 |
+| 3. 계획 | `lit-crucible <접근법>` 또는 `/litclaude:lit-plan <작업>` | crucible은 접근법의 약점을 먼저 찌른 뒤 계획으로 넘기고, 저장된 계획에 `lit crucible`을 쓰면 그 계획이 어떻게 무너질지 알려 주며, lit-plan은 단계를 쓰고 승인을 기다립니다 |
 | 4. 실행 | 계획에 `yes`, 또는 `/litclaude:lit-loop <작업>` | 테스트와 확인을 거치며 작업합니다 |
 | 5. 검토 | `/litclaude:review-work` | 다섯 갈래로 검토하고 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` | 결정과 다음 할 일을 파일로 남깁니다 |
@@ -51,7 +51,7 @@ npx @litfamily/litclaude@latest install
 등록하고 LitClaude 상태 줄을 붙인 뒤, 짧은 질문을 최대 일곱 개까지 카드로 묻습니다(상태 줄 색상, 출력
 스타일, 아이콘 글꼴, 자동 인계 비율, Co-Authored-By 줄, `CLAUDE.md` 구역, 스킬 팩). Enter는 표시된 기본값을 고르고, 스킬 팩의 기본값은 아니요입니다. 새로
 설치하면 권한 규칙을 더하지 않는 `safe` 권한 모드로 시작하고 나머지 Claude 설정은 그대로 둡니다.
-Claude가 일하는 동안 Claude Code 진행 표시에는 `🔥 Kindling…` 같은 불 단어가 나오고, `config spinner off`로 원래 단어로 돌아갑니다. 설치가 끝나면 플러그인이 로드되도록
+Claude가 일하는 동안 Claude Code 진행 표시에는 `🔥 KINDLING…` 같은 불 단어가 나오고, `config spinner off`로 원래 단어로 돌아갑니다. 설치가 끝나면 플러그인이 로드되도록
 Claude Code를 다시 시작하세요.
 
 질문 없이 기본값으로 가고 싶다면 `install` 뒤에 `--yes`를 붙이고, 바뀔 내용을 먼저 보고 싶다면

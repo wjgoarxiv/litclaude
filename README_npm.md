@@ -37,7 +37,7 @@ and you can skip any step you do not need.
 | --- | --- | --- |
 | 1. Explore | `/litclaude:lit-brainstorm <question>` | Many options, scored, cut to a short list |
 | 2. Clarify | `/litclaude:deep-interview <idea>` | Claude asks questions until the goal is clear |
-| 3. Plan | `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans; lit-plan writes the steps and waits for your yes |
+| 3. Plan | `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans, and `lit crucible` on a saved plan says how it would fail; lit-plan writes the steps and waits for your yes |
 | 4. Build | `yes` to the plan, or `/litclaude:lit-loop <task>` | Claude works through it with tests and checks |
 | 5. Review | `/litclaude:review-work` | A review in five lanes, findings first |
 | 6. Hand off | `handoff` | Decisions and the next step, saved to a file |
@@ -58,7 +58,7 @@ an output style, the icon font, the automatic handoff percent, the Co-Authored-B
 takes the marked default, and the skill pack's default is No.
 A new install uses the `safe` permission mode, which adds no permission rules, and leaves your
 other Claude settings as they are. While Claude works, Claude Code's spinner
-shows fire words such as `🔥 Kindling…`; `config spinner off` brings its own words back. Start Claude Code again
+shows fire words such as `🔥 KINDLING…`; `config spinner off` brings its own words back. Start Claude Code again
 afterwards so the plugin loads.
 
 Add `--yes` after `install` when you want the defaults without questions, or put `--dry-run`

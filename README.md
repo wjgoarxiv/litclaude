@@ -110,6 +110,8 @@ The reply opens with `🔥 LIT IGNITED · lit-loop 🔥`. When your project has 
 bug, runs the test again, and ends by telling you what it checked and what it could not.
 
 When you stop for the day, type `handoff`. Next time, type `lit adhd recap` and Claude shows you where you were.
+If you chose an Auto handoff percent at install, Claude also writes that note by itself once the context fills
+that far, and asks you to run `/compact` ([automatic handoff](./docs/reference.md#automatic-handoff)).
 
 A request without `lit` runs as plain Claude Code.
 
@@ -121,6 +123,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | --- | --- | --- |
 | Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
 | Think before building | `lit plan <task>` | A written plan. Nothing is edited until you answer `yes` |
+| Test a plan before it runs | `lit crucible` | How the plan could fail, where it would wait for you, and when to stop. During a run it answers `CONTINUE`, `FIX` or `STOP` |
 | Let a plan run on its own | `yes` to that plan | The whole plan worked through, then one report |
 | Clear up a vague idea | `/litclaude:deep-interview <idea>` | Questions until the goal is clear |
 | Have work reviewed | `/litclaude:review-work` | A review from five angles, problems first |
@@ -161,6 +164,7 @@ how far the goal still is, and one next step.
 Write a plan with `lit plan <task>` and answer `yes`. LitClaude first saves a copy of your project files, then Claude works
 through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or delete
 things outside the project; those steps are skipped and listed in the report, ready for you to run yourself.
+When a row keeps failing, Claude is nudged to run a `lit crucible` check (continue, fix or stop) before it tries again.
 
 If you don't like the result, run the last line of the report to bring the saved files back. The guard reads commands as text, so it
 is a careful helper and not a sandbox. [How a run works, and the run that asks first](./docs/reference.md#long-runs-that-finish-themselves)
