@@ -6,6 +6,11 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// The percent saved for every project lives in the product home; a developer's own must not reach these cases.
+const EMPTY_HOME = mkdtempSync(join(tmpdir(), "litclaude-empty-home-"));
+process.on("exit", () => rmSync(EMPTY_HOME, { recursive: true, force: true }));
+process.env.LITCLAUDE_HOME = EMPTY_HOME;
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(root, "plugins/litclaude");
 const hookPath = join(pluginRoot, "bin/litclaude-hook.js");

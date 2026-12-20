@@ -426,7 +426,7 @@ describe("the dial in the real installer", { skip }, () => {
     assert.equal(run.exit, 0, run.text);
     for (const step of [1, 2, 3, 4, 5, 6, 7]) assert.ok(run.text.includes(`LIT ${step}/7`), `LIT ${step}/7`);
     assert.match(run.text, /LIT 4\/7 +· Auto handoff/u);
-    assert.match(run.text, /Off for now\. 80 is a good start\./u);
+    assert.match(run.text, /Off for now\. 40 is a good start\./u);
     assert.match(run.text, /✓ Auto handoff +off/u, "the card folds to one line");
     assert.equal(run.config.autoHandoff, undefined, "an untouched off with nothing saved writes nothing");
     assert.match(run.text, /Auto handoff +off for every project/u, "the closing summary says it too");

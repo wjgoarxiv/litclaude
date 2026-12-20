@@ -226,6 +226,7 @@ compare it with the files as they are now, and then carry on.
 | `lit +debug <task>`, `lit +refactor +viz <task>` | Pick the skills yourself, up to three ([Skills and helpers](#skills-and-helpers-on-a-lit-prompt)) |
 | `lit plan <what>` | Planning only; also `$lit-plan` and `/lit-plan` |
 | `lit review <scope>` | Review a plan (plan review) or completed work (work review), picked from what exists; `lit review plan` or `lit review work` forces one; also `$review-work` and `/review-work` |
+| `lit crucible`, `lit crucible plans/<slug>.md` | Judge a plan you already have. Before the start: why it would probably fail, where the run would wait for you, and the signs that mean stop. Once rows are ticked or a run is active: `CONTINUE`, `FIX` (only the plan lines to change) or `STOP` (the one decision needed), judged by a fresh read-only helper. With no plan it makes the planning packet |
 | `review-plan plans/<slug>.md` | Review a plan before you answer `yes`: six read-only audits, the last one on who runs each row (dependency matrix and orchestration section); also `$review-plan` and `/litclaude:review-plan` |
 | `lit research <question>` | Cited public-source research; also `$litresearch` and `/litclaude:litresearch` |
 | `lit search <question>` | Public-source retrieval |
@@ -254,7 +255,7 @@ compare it with the files as they are now, and then carry on.
 | `litclaude wikify <capture/save/review/query/config>` | Manage reviewed local structured knowledge |
 | `browser-drive`, `$browser-drive` | Drive a real page. It first checks for `vercel-labs/agent-browser` 0.34.0 or later; anything newer than 0.34.0 still works and is marked `beyond-verified`. If the driver is missing or older, it names the install commands and leaves running them to you |
 
-Some skills are called by name: `lit-crucible` (adversarial planning), `lit-init`
+Some skills are called by name: `lit-crucible` (what could go wrong, before a plan, before a start or mid-run), `lit-init`
 (repository guidance), `lit-commit` (Git history), `lit-team` (native teams),
 `lit-burnoff` (change-set cleanup), `lit-burnoff-file` (single-file cleanup),
 `lit-humanizer` (Korean and English prose) and `lit-code` (implementation discipline).
@@ -404,7 +405,7 @@ itself after a reply that starts with `WAITING-ON-USER:` or after 30 turns. The 
 
 A long session fills the context window, and when Claude Code compacts it, details of your work can drop out of the summary. Automatic handoff saves a handoff file while there is still room and brings it back after the compaction. It stays off until you choose a percent. The installer asks for it once and saves it for every project, and any project can change it later. LitClaude has no built-in percent.
 
-The installer's **Auto handoff** card is a dial from `off` to 95. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps what you see. It starts on the percent in force now, and 80 is a good first choice. The same choice from a script is `npx @litfamily/litclaude@latest install --auto-handoff 80` (or `off`), and later `litclaude-ai config autoHandoff 80` changes it. It is saved as `autoHandoff` in `~/.litclaude/config.json`. `--yes`, CI, a pipe and `--dry-run` never ask and never change it.
+The installer's **Auto handoff** card is a dial from `off` to 95. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps what you see. It starts on the percent in force now, and 40 is a good first choice. The same choice from a script is `npx @litfamily/litclaude@latest install --auto-handoff 40` (or `off`), and later `litclaude-ai config autoHandoff 40` changes it. It is saved as `autoHandoff` in `~/.litclaude/config.json`. `--yes`, CI, a pipe and `--dry-run` never ask and never change it.
 
 The card writes the note and reminds you to compact. Adding `compact` in a project, as below, lets LitClaude start the compaction too. If `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is set, the card warns when the dial sits at or above it.
 
@@ -881,13 +882,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 For a reproducible install, pin the current package version:
 
 ```bash
-npm view @litfamily/litclaude@1.1.5 version
+npm view @litfamily/litclaude@1.1.6 version
 ```
 
-If that lookup returns `1.1.5`, the exact install is available:
+If that lookup returns `1.1.6`, the exact install is available:
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.5 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.6 -- litclaude install
 ```
 
 Otherwise, wait for explicit human publication before using that pin. Check the

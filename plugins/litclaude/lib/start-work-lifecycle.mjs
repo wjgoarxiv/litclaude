@@ -4356,6 +4356,7 @@ export const handleStartWorkStop = (root, input) => {
 
     const continuation = work.continuation;
     const sameState = continuation.last_emitted_progress_fingerprint === fingerprint;
+    const nudgedBefore = sameState && (continuation.block_streak ?? 0) > 0;
     if (decision === "continue" && !budgetOut) {
       const streak = sameState ? (continuation.block_streak ?? 1) : 0;
       if (streak >= STOP_BLOCK_BUDGET) budgetOut = true;
@@ -4386,8 +4387,15 @@ export const handleStartWorkStop = (root, input) => {
       ? ` Parked, not run: ${parked.slice(0, 5).map(inboxLine).join("; ")}${parked.length > 5 ? ` (+${parked.length - 5} more)` : ""}. Do not retry them; mark a row that cannot be done without one with a \`BLOCKED: <reason>\` line and carry on with the others. When nothing else is left, start your reply with \`WAITING-ON-USER:\` and stop.`
       : "";
     const repeat = sameState ? "no row changed since the last stop. " : "";
+    // The second nudge for an unchanged open row, the last one the budget allows, offers a mid-run check once per row.
+    // The row's number is the key, so a row that a FIX rewords is not offered again.
+    const offerKey = decision === "continue" && nudgedBefore && progress.next_task ? /^F?\d+(?=\.)/u.exec(progress.next_task)?.[0] ?? shortHash(progress.next_task) : null;
+    const offered = Array.isArray(continuation.crucible_offered) ? continuation.crucible_offered : [];
+    const offerCheck = offerKey !== null && !offered.includes(offerKey);
+    if (offerCheck) continuation.crucible_offered = [...offered, offerKey].slice(-200);
+    const checkNote = offerCheck ? " This is the last nudge for this row: if it keeps failing, use Skill(litclaude:lit-crucible) for a mid-run check (continue, fix or stop) before another try." : "";
     const next = progress.next_task
-      ? `${repeat}Continue work ${work.work_id} with next top-level task: ${progress.next_task}.${parkedNote}${stuckNote} If it cannot be done now, add a \`BLOCKED: <reason>\` line under it (\`IMPOSSIBLE: <reason>\` if no user answer can unblock it) and move on; do not end the turn to ask.`
+      ? `${repeat}Continue work ${work.work_id} with next top-level task: ${progress.next_task}.${parkedNote}${stuckNote} If it cannot be done now, add a \`BLOCKED: <reason>\` line under it (\`IMPOSSIBLE: <reason>\` if no user answer can unblock it) and move on; do not end the turn to ask.${checkNote}`
       : failedCheck?.timedOut
         ? `Work ${work.work_id} has every row ticked, but its Done-when check \`${clipText(failedCheck.check)}\` ${failedCheck.reason}, so the run stays open. LitClaude will not run that check again until the plan changes. Tell the user the check timed out; if you can run it yourself and it passes, say so.${stuckNote}`
         : failedCheck?.notRun

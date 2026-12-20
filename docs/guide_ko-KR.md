@@ -206,6 +206,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 | `lit +debug <task>`, `lit +refactor +viz <task>` | 스킬을 직접 고릅니다. 최대 세 개입니다([스킬과 helper](#lit-프롬프트의-스킬과-helper)). |
 | `lit plan <what>` | 계획만 씁니다. `$lit-plan`, `/lit-plan`도 됩니다. |
 | `lit review <scope>` | 계획(계획 검토)이나 끝낸 작업(작업 검토)을 있는 것에 맞춰 골라 검토합니다. `lit review plan`, `lit review work`로 직접 고를 수 있고, `$review-work`, `/review-work`도 됩니다. |
+| `lit crucible`, `lit crucible plans/<slug>.md` | 이미 있는 계획을 따져 봅니다. 시작 전이면 실패할 만한 이유, 작업이 당신을 기다리며 멈출 자리, 멈춰야 한다는 신호를 알려 줍니다. 체크된 줄이 있거나 작업이 돌고 있으면 읽기 전용 도우미가 새 눈으로 보고 `CONTINUE`(계속), `FIX`(고칠 계획 줄만), `STOP`(필요한 결정 하나) 가운데 하나로 답합니다. 계획이 없으면 전처럼 계획 준비 자료를 만듭니다. |
 | `review-plan plans/<slug>.md` | `yes`라고 답하기 전에 계획을 검토합니다. 읽기만 하는 여섯 가지 점검이고, 마지막은 줄마다 누가 맡는지(의존성 표와 오케스트레이션 절)를 봅니다. `$review-plan`, `/litclaude:review-plan`, `lit 계획 리뷰`도 됩니다. |
 | `lit research <question>` | 출처를 밝히는 공개 자료 조사입니다. `$litresearch`, `/litclaude:litresearch`도 됩니다. |
 | `lit search <question>` | 공개 자료를 찾아 옵니다. |
@@ -234,7 +235,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 | `litclaude wikify <capture/save/review/query/config>` | 검토를 거친 프로젝트 지식을 로컬에 정리합니다. |
 | `browser-drive`, `$browser-drive` | 실제 웹 페이지를 조작합니다. 먼저 `vercel-labs/agent-browser` 0.34.0 이상이 있는지 확인하고, 0.34.0보다 새 버전이면 그대로 쓰되 `beyond-verified`로 표시합니다. 없거나 더 오래된 버전이면 설치 명령만 알려 주고, 실행은 사용자에게 맡깁니다. |
 
-이름으로 부르는 스킬도 있습니다. `lit-crucible`(계획 검토), `lit-init`(저장소 지침),
+이름으로 부르는 스킬도 있습니다. `lit-crucible`(계획 전, 시작 전, 진행 중에 잘못될 점 찾기), `lit-init`(저장소 지침),
 `lit-commit`(Git 이력), `lit-team`(네이티브 팀), `lit-burnoff`(변경 묶음 정리),
 `lit-burnoff-file`(단일 파일 정리), `lit-humanizer`(한국어·영어 문장),
 `lit-code`(구현 규율)입니다. 프롬프트 앞에 이름이나 `$<skill-id>`를 쓰면 됩니다.
@@ -352,7 +353,7 @@ push, tag, publish, 버전 올리기는 들어가지 않습니다.
 
 긴 세션은 컨텍스트 창이 차고, Claude Code가 이를 압축하면 작업의 세부 내용이 요약에서 빠질 수 있습니다. 자동 핸드오프는 창에 여유가 있을 때 핸드오프 파일을 저장해 두었다가 압축이 끝나면 다시 불러옵니다. 퍼센트를 정하기 전에는 꺼져 있습니다. 설치 프로그램이 한 번 물어 모든 프로젝트에 저장하고, 프로젝트마다 나중에 바꿀 수 있습니다. LitClaude에 내장된 퍼센트는 없습니다.
 
-설치 프로그램의 **Auto handoff** 카드는 `off`부터 95까지의 다이얼입니다. 좌우 화살표는 5포인트, 위아래 화살표는 1포인트씩 움직이고, 숫자를 치면 그 값이 되고, `o`는 끄고, Enter는 보이는 값을 그대로 씁니다. 지금 적용 중인 값에서 시작하며, 처음이라면 80이 무난합니다. 스크립트에서는 `npx @litfamily/litclaude@latest install --auto-handoff 80`(또는 `off`)로 같은 선택을 하고, 나중에는 `litclaude-ai config autoHandoff 80`으로 바꿉니다. 값은 `~/.litclaude/config.json`의 `autoHandoff`에 저장됩니다. `--yes`, CI, 파이프, `--dry-run`은 묻지도 바꾸지도 않습니다.
+설치 프로그램의 **Auto handoff** 카드는 `off`부터 95까지의 다이얼입니다. 좌우 화살표는 5포인트, 위아래 화살표는 1포인트씩 움직이고, 숫자를 치면 그 값이 되고, `o`는 끄고, Enter는 보이는 값을 그대로 씁니다. 지금 적용 중인 값에서 시작하며, 처음이라면 40이 무난합니다. 스크립트에서는 `npx @litfamily/litclaude@latest install --auto-handoff 40`(또는 `off`)로 같은 선택을 하고, 나중에는 `litclaude-ai config autoHandoff 40`으로 바꿉니다. 값은 `~/.litclaude/config.json`의 `autoHandoff`에 저장됩니다. `--yes`, CI, 파이프, `--dry-run`은 묻지도 바꾸지도 않습니다.
 
 카드는 노트를 쓰고 `/compact`를 알려 줍니다. 아래처럼 프로젝트에서 `compact`를 붙이면 LitClaude가 압축도 시작합니다. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`가 설정되어 있으면 다이얼이 그 값 이상일 때 카드가 경고합니다.
 
@@ -788,13 +789,13 @@ npm exec --yes --package @litfamily/litclaude@latest -- litclaude install
 설치를 재현하려면 registry에서 현재 package version을 조회한 뒤 고정합니다.
 
 ```bash
-npm view @litfamily/litclaude@1.1.5 version
+npm view @litfamily/litclaude@1.1.6 version
 ```
 
-조회 결과가 `1.1.5`이면 exact install을 사용할 수 있습니다.
+조회 결과가 `1.1.6`이면 exact install을 사용할 수 있습니다.
 
 ```bash
-npm exec --yes --package @litfamily/litclaude@1.1.5 -- litclaude install
+npm exec --yes --package @litfamily/litclaude@1.1.6 -- litclaude install
 ```
 
 그렇지 않으면 명시적인 human publication을 기다립니다. Pin은 그 뒤에 사용합니다.

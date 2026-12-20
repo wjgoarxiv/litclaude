@@ -65,7 +65,7 @@ and you can skip any step you do not need.
 | --- | --- | --- |
 | 1. Explore | `/litclaude:lit-brainstorm <question>` | Many options, scored, cut to a short list |
 | 2. Clarify | `/litclaude:deep-interview <idea>` | Claude asks questions until the goal is clear |
-| 3. Plan | `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans; lit-plan writes the steps and waits for your yes |
+| 3. Plan | `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans, and `lit crucible` on a saved plan says how it would fail; lit-plan writes the steps and waits for your yes |
 | 4. Build | `yes` to the plan, or `/litclaude:lit-loop <task>` | Claude works through it with tests and checks |
 | 5. Review | `/litclaude:review-work` | A review in five lanes, findings first |
 | 6. Hand off | `handoff` | Decisions and the next step, saved to a file |

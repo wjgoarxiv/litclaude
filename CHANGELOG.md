@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.6 - 2026-12-20
+
+- `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure with the plan row each one hits, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper. With no plan it makes the planning packet as before; with several open plans it asks which one, and `lit crucible plans/<name>.md` names it.
+- A start-work run offers that check once per row, with the second nudge for a row that did not move. `lit-plan` mentions it under a long plan, or one that pushes, publishes, migrates or deletes.
+- The installer's `Auto handoff` dial suggests 40% while it is off; it was 80%. A percent you saved stays as it is.
+
 ## 1.1.5 - 2026-12-20
 
 - The installer has one more card, `Auto handoff`: a dial from off to 95 that picks the context percent at which LitClaude writes a handoff note, for every project. Left and right move 5 points, up and down 1, a typed number sets it, `o` turns it off, and Enter keeps the value in force. `--auto-handoff <percent|off>` does the same for scripts and agents, and `litclaude-ai config autoHandoff <percent|off>` changes it later. It is saved in `~/.litclaude/config.json`. A line typed in a project (`lit-handoff auto on 60`, `lit-handoff auto off`) still wins there, and `lit-handoff auto status` and `doctor` say where the value comes from.

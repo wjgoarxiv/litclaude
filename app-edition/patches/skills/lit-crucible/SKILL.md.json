@@ -4,8 +4,12 @@
     "with": "description: \"Pressure-test a plan's risks. Use when the message says lit crucible, lit red team or lit 압박 테스트, or a brief needs its weak points found before planning.\""
   },
   {
-    "find": "- A complete approved plan already exists and the user wants `/start-work` or\n  `/litclaude:start-work` execution.",
-    "with": "- A complete approved plan already exists and the user wants it carried out."
+    "find": "The prompt hook may name the mode and the plan on a `Crucible mode:` line; that line wins. Without one, pick from what\nexists, and name the mode on the first line of the reply.",
+    "with": "Pick from what exists, and name the mode on the first line of the reply."
+  },
+  {
+    "find": "- A complete approved plan already exists and the user wants `/start-work` or\n  `/litclaude:start-work` execution, not a judgement of it.",
+    "with": "- A complete approved plan already exists and the user wants it carried out, not a\n  judgement of it."
   },
   {
     "from": "Record the verdict for the LIT card's workflow map with",

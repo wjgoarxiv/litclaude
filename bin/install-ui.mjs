@@ -428,7 +428,7 @@ export const createInstallUi = ({ stdin, stdout, env, round: wantsRound = false,
    * it is off; `extra(value)` gives lines for what the choice means and `warn(value)` one line when it is a poor choice.
    * Left and right move 5 points, up and down 1, digits type a number, `o` turns it off. It stops at both ends.
    */
-  const dial = async ({ tag, title, note, initial = null, suggest = 80, extra = () => [], warn = () => null }) => {
+  const dial = async ({ tag, title, note, initial = null, suggest = 40, extra = () => [], warn = () => null }) => {
     const LOW = 10;
     const HIGH = 95;
     const MAX = 99;

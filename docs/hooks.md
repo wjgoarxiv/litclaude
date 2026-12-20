@@ -909,7 +909,8 @@ in them are inert.
 
 **One Stop decision.** `handleStartWorkStop` returns one of `continue`, `wrap-up`, `done` or `impossible`
 and writes it as `stop_decision`. `continue` blocks the Stop at most twice in a row for the same plan state, and once that budget is spent the next stop shows the wrap-up inbox (with the open row it could not move past) instead of ending silently, once per state
-(the host allows eight), and a turn that ended with no row changed gets one nudge. The driver also runs on the stop that follows its
+(the host allows eight), and a turn that ended with no row changed gets one nudge. The second nudge for an
+unchanged row also offers `lit-crucible`'s mid-run check, once per row (`continuation.crucible_offered` in the run state). The driver also runs on the stop that follows its
 own block (`stop_hook_active: true`), which is where a run closes, wraps up or ends impossible; the same
 budget bounds it there. `wrap-up` prints one inbox:
 the waiting rows, the rows marked `IMPOSSIBLE: <reason>`, the parked list described above with its held-step
@@ -1448,6 +1449,12 @@ the skill asks). `lit review plan` or `lit review work` forces the mode, and the
 adds `Review mode forced by the user: plan review.` (or `work review.`). Without a forced
 mode and with a plan on disk, it adds `Review-mode signals:` with that plan's ticked and open
 row counts.
+
+`lit crucible` reads the same records (`lib/crucible-mode.mjs`). A plan path in the prompt wins, then this session's
+run, then the plan waiting for a `yes`, then the only open plan. With ticked rows or a run it adds `Crucible mode: mid-run
+check (…)`, with none `Crucible mode: plan premortem (…)`, and with several open plans it tells the model to ask which one.
+Those turns are no lit-plan turn: the Stop gate asks for no plan file, and the running frame stays on top of the
+workflow stack. A prompt with a brief of its own, or a project with no plan, keeps the pre-planning packet.
 
 The plan review is also a route of its own. `review-plan plans/<slug>.md` at the start of a
 prompt, `$review-plan`, `lit review plan`, `lit plan review`, `lit 계획 리뷰` (or `플랜 검토`)

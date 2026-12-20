@@ -432,12 +432,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 9896,
-        "sha256": "c050e20f8657af048cb2bbe92c7fc62952816d0c2b9d4cb672df0be4dec9863a"
+        "bytes": 10877,
+        "sha256": "614a7e5aafb6409642a7f5c6b5f1e83475dd3a87be12633587e3eb5ef3cbc631"
       },
-      "files": 1,
-      "bytes": 9896,
-      "sha256": "1a4725fcfc4380f45c4d186b300a945886f29e095a90fcf12163509498cd4214"
+      "files": 2,
+      "bytes": 15982,
+      "sha256": "1d07ce08c74b87eb00ac18efafec183c74d3a0778899a1d93340b7aec7d69b10"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -504,12 +504,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 40585,
-        "sha256": "e3df0a0eb1c12e4117df9a1b534852edcae5366345130efe7ad5173544ee8057"
+        "bytes": 40767,
+        "sha256": "81482b11837b1651659b59a0b7a39e222b785916916062439df025808a2f59f1"
       },
       "files": 1,
-      "bytes": 40585,
-      "sha256": "715d2a16982ab89dc22615aaa4857dc1c15f45f234fc05739f2af2849dab5dbe"
+      "bytes": 40767,
+      "sha256": "5da6f2dc37320ef3871b93dc527a733ab4df15e45eeba48ffcda78b59b3710da"
     },
     "lit-pptx": {
       "skillMd": {
@@ -648,12 +648,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 11114,
-        "sha256": "ceed02218dbdd6e71ed01d3d3c5534b232591162c4c4208a2bd75d29d9479800"
+        "bytes": 11357,
+        "sha256": "628bc7daf869830b3a99de014af7f8e2e4352147a5d3aa40be7bba6e869bba7e"
       },
       "files": 1,
-      "bytes": 11114,
-      "sha256": "3a9f8e1ae920fd4943ca64268a466f6cb50f4ccbfa54a4ac27195550eda513ea"
+      "bytes": 11357,
+      "sha256": "1d15b88b2e89c85164bddb7a513d6e2e094e4f65167601cae1d7309e47656639"
     },
     "structural-search": {
       "skillMd": {
@@ -845,6 +845,7 @@
     "plugins/litclaude/lib/check-back-mark.mjs",
     "plugins/litclaude/lib/check-back.mjs",
     "plugins/litclaude/lib/context-pressure.mjs",
+    "plugins/litclaude/lib/crucible-mode.mjs",
     "plugins/litclaude/lib/deliverable-hedge-guard.mjs",
     "plugins/litclaude/lib/durable-plan.mjs",
     "plugins/litclaude/lib/extensions-notice.mjs",
@@ -1105,6 +1106,7 @@
     "plugins/litclaude/skills/lit-comprehend/references/micro-worlds.md",
     "plugins/litclaude/skills/lit-comprehend/scripts/verify-explainer.mjs",
     "plugins/litclaude/skills/lit-crucible/SKILL.md",
+    "plugins/litclaude/skills/lit-crucible/references/premortem.md",
     "plugins/litclaude/skills/lit-diagram-drawer/SKILL.md",
     "plugins/litclaude/skills/lit-docx/SKILL.md",
     "plugins/litclaude/skills/lit-handoff/SKILL.md",

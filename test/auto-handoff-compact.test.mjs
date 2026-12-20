@@ -34,6 +34,10 @@ import { parseAutoHandoff } from "../plugins/litclaude/lib/mod/state.mjs";
 import { diffNotices } from "../plugins/litclaude/lib/mod/view.mjs";
 import { register } from "../plugins/litclaude/hooks/lit-mod.mjs";
 
+// The percent saved for every project lives in the product home; a developer's own must not reach these cases.
+const EMPTY_HOME = mkdtempSync(join(tmpdir(), "litclaude-empty-home-"));
+process.on("exit", () => rmSync(EMPTY_HOME, { recursive: true, force: true }));
+
 const SID = "s-compact";
 const NONCE = "ab12cd34";
 const FIRED = 1_000_000;
@@ -46,7 +50,7 @@ const project = (t) => {
 };
 const settingsFile = (dir) => join(dir, ".litclaude", "auto-handoff", "settings.json");
 const saved = (dir) => JSON.parse(readFileSync(settingsFile(dir), "utf8"));
-const route = (dir, prompt, env = {}) => applyAutoHandoffRoute({ route: parseAutoHandoffRoute(prompt), env, stateRoot: dir });
+const route = (dir, prompt, env = {}) => applyAutoHandoffRoute({ route: parseAutoHandoffRoute(prompt), env: { LITCLAUDE_HOME: EMPTY_HOME, ...env }, stateRoot: dir });
 
 const base = {
   settings: { compact: true },
@@ -149,7 +153,7 @@ describe("compact switch and route", () => {
     const dir = project(t);
     mkdirSync(join(dir, ".litclaude", "auto-handoff"), { recursive: true });
     writeFileSync(settingsFile(dir), JSON.stringify({ enabled: true, percent: 60 }));
-    const resolved = resolveAutoHandoff({ env: {}, stateRoot: dir });
+    const resolved = resolveAutoHandoff({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir });
     assert.equal(resolved.enabled, true);
     assert.equal(resolved.compact, false);
     assert.doesNotMatch(describeAutoHandoff(resolved), /Compaction/u);
@@ -168,7 +172,7 @@ describe("compact switch and route", () => {
   it("describe and doctor say which of the two is on", (t) => {
     const dir = project(t);
     route(dir, "lit-handoff auto on 60 compact");
-    const on = autoHandoffDoctorLines({ env: {}, stateRoot: dir });
+    const on = autoHandoffDoctorLines({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir });
     assert.ok(on.includes("Auto-handoff: on at 60%"), on.join("\n"));
     assert.ok(on.some((line) => /^Auto-handoff compaction: on/u.test(line)), on.join("\n"));
     const resume = on.find((line) => /^Auto-handoff resume: on/u.test(line));
@@ -176,10 +180,10 @@ describe("compact switch and route", () => {
     assert.match(resume, /headless -p session/u, "says where Claude Code cannot compact on request");
     assert.match(resume, /\$\.prompt\.submit/u, "names the host call it needs");
     route(dir, "lit-handoff auto compact off");
-    const reminder = autoHandoffDoctorLines({ env: {}, stateRoot: dir });
+    const reminder = autoHandoffDoctorLines({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir });
     assert.deepEqual(reminder.filter((line) => /^Auto-handoff/u.test(line)), ["Auto-handoff: on at 60%"], "reminder only prints no compaction line");
     route(dir, "lit-handoff auto off");
-    assert.ok(!autoHandoffDoctorLines({ env: {}, stateRoot: dir }).some((line) => /compaction/iu.test(line) && !/Pre-compaction/u.test(line)), "nothing to say while handoff is off");
+    assert.ok(!autoHandoffDoctorLines({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir }).some((line) => /compaction/iu.test(line) && !/Pre-compaction/u.test(line)), "nothing to say while handoff is off");
   });
 
   it("the mod's reading of the settings carries the switch and the crossing's id", () => {
@@ -231,7 +235,7 @@ describe("the Stop hook's directive", () => {
     const dir = project(t);
     route(dir, "lit-handoff auto on 60 compact");
     recordContextUsage({ stateRoot: dir, sessionId: SID, percent: 80, window: 1_000_000 });
-    const stop = evaluateAutoHandoffStop({ env: {}, stateRoot: dir, sessionId: SID, activeRun: true });
+    const stop = evaluateAutoHandoffStop({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir, sessionId: SID, activeRun: true });
     assert.equal(stop.action, "block");
     assert.doesNotMatch(stop.reason, /Do not start any other work/u);
     assert.ok(stop.reason.includes(COMPACT_RESUME_NOTE));
@@ -243,7 +247,7 @@ describe("the Stop hook's directive", () => {
     const dir = project(t);
     route(dir, "lit-handoff auto on 60");
     recordContextUsage({ stateRoot: dir, sessionId: SID, percent: 80, window: 1_000_000 });
-    const stop = evaluateAutoHandoffStop({ env: {}, stateRoot: dir, sessionId: SID, activeRun: true });
+    const stop = evaluateAutoHandoffStop({ env: { LITCLAUDE_HOME: EMPTY_HOME }, stateRoot: dir, sessionId: SID, activeRun: true });
     assert.doesNotMatch(stop.reason, /Do not start any other work/u);
     assert.ok(stop.reason.includes(COMPACT_CONTINUE_NOTE));
     assert.match(stop.reason, /Then continue the current row of the active run\./u);

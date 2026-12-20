@@ -160,6 +160,9 @@ runtime does with them:
 - The run's private temp folder is writable for scratch files.
 - A row that cannot move without the user, or that keeps failing the same way,
   gets a `BLOCKED: <reason>` line, and the Stop continuation skips it.
+- `Skill(litclaude:lit-crucible)` gives a mid-run check: continue, fix or stop. Use it right
+  before a step that is hard to undo, and when a fact the plan relied on proves wrong. The Stop
+  hook offers it once per row, with its second nudge.
 - After a compaction or restart, the plan and `git status --short` say where the
   run stands. Dirty files you did not make are someone else's work.
 

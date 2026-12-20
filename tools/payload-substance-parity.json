@@ -354,7 +354,7 @@
     "lit-crucible": {
       "median": 1,
       "closures": {
-        "p27": 1,
+        "p27": 2,
         "p28": 1,
         "p31": 3,
         "p32": 1,

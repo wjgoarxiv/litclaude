@@ -27,6 +27,20 @@ The output is not code and not the final implementation plan. The output is a
 compact planning packet: clarified brief, unresolved questions, surviving
 constraints, risk evidence, and a clean handoff to `/litclaude:lit-plan`.
 
+## Pick the mode first
+
+The prompt hook may name the mode and the plan on a `Crucible mode:` line; that line wins. Without one, pick from what
+exists, and name the mode on the first line of the reply.
+
+| What exists | Mode | What to follow |
+| --- | --- | --- |
+| No plan, or the prompt brings a new brief | Pre-planning packet | The phases below |
+| A plan with no ticked row | Plan premortem: why it would probably fail, where the run would wait, when to stop | `references/premortem.md` |
+| An active run, or a plan with ticked rows | Mid-run check: `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper | `references/premortem.md` |
+
+A plan path in the prompt wins over everything else. With several open plans and no path, ask which one and stop. In the
+last two modes read that reference file, beside this one, before anything else; the phases and the packet below do not apply.
+
 ## Use When
 
 - The user asks for a design, migration, workflow change, release-sensitive
@@ -43,7 +57,7 @@ constraints, risk evidence, and a clean handoff to `/litclaude:lit-plan`.
 - The user explicitly asks to make a tiny mechanical edit with clear acceptance
   criteria and no design choice.
 - A complete approved plan already exists and the user wants `/start-work` or
-  `/litclaude:start-work` execution.
+  `/litclaude:start-work` execution, not a judgement of it.
 - The request is only a code review after implementation; use `review-work`
   instead.
 - The request is only a clarification interview; use `deep-interview` instead.
@@ -200,7 +214,7 @@ End with exactly one readiness verdict:
 When ready, tell the user to run `/litclaude:lit-plan` with the Lit Crucible packet
 as the planning input. Do not start implementation from this skill.
 
-Record the verdict for the LIT card's workflow map with
+Record the verdict for the LIT card's workflow map with (for a packet only, never for a premortem or a mid-run check)
 `"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai" workflow-stage main plan --verdict crucible=pass` for READY or
 `--verdict crucible=fail` for BLOCKED; the packet stays the record of substance.
 `${CLAUDE_PLUGIN_ROOT}` is the plugin folder that holds this skill (the Bash tool leaves it unset, so

@@ -1239,7 +1239,7 @@ const offerExtensionPack = async ({ offer, assumeYes, tag }) => {
 // The automatic handoff dial. The value is kept for every project in LitClaude's own config.json; the card or the plain
 // question starts at the value in force, so an Enter changes nothing. A run with no person, --yes and --dry-run never ask.
 const AUTO_HANDOFF_NOTE = "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?";
-const AUTO_HANDOFF_SUGGEST = 80;
+const AUTO_HANDOFF_SUGGEST = 40;
 const autoHandoffQuestion = (current) => `Auto handoff: at what context percent should LIT write a handoff note? A number from 1 to 99, or off [${current ?? "off"}]: `;
 
 const shouldPromptAutoHandoff = () => {

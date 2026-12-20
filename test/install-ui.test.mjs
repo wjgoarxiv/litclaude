@@ -426,7 +426,7 @@ test("wrap keeps every character", () => {
   assert.deepEqual(wrap("", 10), [""]);
 });
 
-const DIAL = { tag: "LIT 4/7", title: "Auto handoff", note: "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?", initial: 80, suggest: 80 };
+const DIAL = { tag: "LIT 4/7", title: "Auto handoff", note: "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?", initial: 80, suggest: 40 };
 // Opens the dial, sends each key on its own and gives back what the card shows just before Enter, and the answer.
 const turn = async (t, keys, spec = DIAL) => {
   const result = t.ui.dial(spec);
@@ -500,9 +500,9 @@ test("a dial fills up to the knob and the knob only reaches the ends at off and 
   assert.equal(await at(10).then((row) => row.indexOf("●") >= 1), true, "10 is never drawn on the off end");
 });
 
-test("a dial offers 80 while it is off, and shows a warning and the meaning when asked", async () => {
+test("a dial offers 40 while it is off, and shows a warning and the meaning when asked", async () => {
   const off = await turn(make(), [], { ...DIAL, initial: null });
-  assert.match(off.shown, /Off for now\. 80 is a good start\./u);
+  assert.match(off.shown, /Off for now\. 40 is a good start\./u);
   const on = await turn(make(), [], { ...DIAL, extra: (value) => [`Writes the note at ${value}% and asks you to run /compact.`], warn: (value) => (value >= 80 ? "Claude Code compacts at 80% here." : null) });
   assert.doesNotMatch(on.shown, /good start/u);
   assert.match(on.shown, /! Claude Code compacts at 80% here\./u);

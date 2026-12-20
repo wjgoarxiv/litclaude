@@ -32,7 +32,6 @@
     "autoresearch": "The adapter names the packaged research closure, whose bounded modes, references, templates, scripts, and assets are included in the pack.",
     "comment-checker": "The file completely bounds comment intent, stale-narration checks, exceptions, process, and evidence for a procedural pass.",
     "lit-commit": "The file specifies read-only state inventory, operation gates, staging and history safety, and receipts for Git work.",
-    "lit-crucible": "Discovery, lane design, contradiction checks, synthesis, and handoff rules form a complete planning procedure without a promised corpus.",
     "lit-init": "Hierarchy discovery, complexity scoring, placement, generation, and verification are a complete bounded instruction-surface workflow.",
     "lit-handoff": "The adapter resolves the packaged handoff closure; the pack includes its template, example, evaluation, and source-pointer files.",
     "lit-loop": "The body supplies the complete PIN, RED, GREEN, surface, cleanup, evidence, and stop loop in its own contract.",

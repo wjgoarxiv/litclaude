@@ -5,9 +5,10 @@ description: "Pressure-test a plan's risks. Use when the message says lit crucib
 
 ## In the Claude app
 
-Lit Crucible questions a plan before it is written, which is conversation work, so it runs on every surface and edits nothing.
+Lit Crucible questions a plan before it is written, before it starts, or while the work is under way. That is conversation work, so it runs on every surface.
 
 - Chat and Duet: take the brief from the message, run the intent, surface, risk and test checks yourself one after another, and give the planning packet in the reply. Say once that no helper agents were used.
+- A plan pasted in the message, or a saved one in the Cowork folder: use `references/premortem.md`. In chat there is no fresh helper, so judge it yourself and say so once, and give the changed plan lines in the reply.
 - Cowork: with a project folder, read the files the brief touches for repo facts, and use helper agents for the independent risk checks when they are available. Still write nothing into the folder.
 - Not here: Claude Code's automatic record of the crucible verdict. End with READY FOR lit-plan and the packet, or the single blocking question, and tell the user to say `lit plan` with the packet.
 
@@ -35,6 +36,19 @@ The output is not code and not the final implementation plan. The output is a
 compact planning packet: clarified brief, unresolved questions, surviving
 constraints, risk evidence, and a clean handoff to `/litclaude-app:lit-plan`.
 
+## Pick the mode first
+
+Pick from what exists, and name the mode on the first line of the reply.
+
+| What exists | Mode | What to follow |
+| --- | --- | --- |
+| No plan, or the prompt brings a new brief | Pre-planning packet | The phases below |
+| A plan with no ticked row | Plan premortem: why it would probably fail, where the run would wait, when to stop | `references/premortem.md` |
+| An active run, or a plan with ticked rows | Mid-run check: `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper | `references/premortem.md` |
+
+A plan path in the prompt wins over everything else. With several open plans and no path, ask which one and stop. In the
+last two modes read that reference file, beside this one, before anything else; the phases and the packet below do not apply.
+
 ## Use When
 
 - The user asks for a design, migration, workflow change, release-sensitive
@@ -50,7 +64,8 @@ constraints, risk evidence, and a clean handoff to `/litclaude-app:lit-plan`.
 
 - The user explicitly asks to make a tiny mechanical edit with clear acceptance
   criteria and no design choice.
-- A complete approved plan already exists and the user wants it carried out.
+- A complete approved plan already exists and the user wants it carried out, not a
+  judgement of it.
 - The request is only a code review after implementation; use `review-work`
   instead.
 - The request is only a clarification interview; use `deep-interview` instead.

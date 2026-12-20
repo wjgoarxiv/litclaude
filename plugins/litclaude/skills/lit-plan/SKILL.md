@@ -28,7 +28,9 @@ tool from inside planning mode. Close the saved plan with one step: tell the
 user to answer the approval question (an exact `yes` starts the work), or to type `go` within 2 hours, or `/litclaude:start-work plans/<slug>.md`;
 typing it approves this plan and runs it, so no second confirm reply and no `/goal` line is needed. Add one
 optional line under it: a second look first is `review-plan plans/<slug>.md`, a read-only plan review that
-changes nothing; `/litclaude:start-work plans/<slug>.md` still starts the work afterwards. `go`
+changes nothing; `/litclaude:start-work plans/<slug>.md` still starts the work afterwards. When the
+plan has eight or more rows, or a push, publish, migration or delete row, add one more optional line:
+`lit crucible plans/<slug>.md` says how this plan would probably fail. `go`
 answers the approval question exactly as `yes` does: it reads the same record `goal-propose.mjs`
 writes, so it still works after an interview answer, after compaction, when lit-plan was loaded as a
 skill, and from a nested checkout; a `go` refused for another reason (a run already open) leaves the
