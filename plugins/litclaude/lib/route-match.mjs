@@ -179,7 +179,7 @@ const normalizedTriggerText = (text) => rawTriggerText(text).replace(/[_-]+/gu, 
 // A route word counts only as a word of its own (9.200). Inside a path, a file name, a URL or a name joined by an
 // underscore or a dot (`docs/review-notes.md`, `plan_b`, `2026-12-19-recap-readme/RESUME.md`) it never picks a
 // route. `nameTokensSetAside` blanks every such whitespace-delimited token. What makes a name: a dot with an ASCII
-// letter, digit, `_` or `-` after it and a letter or digit before it (`a.ts`, `리캡.md`, `1.1.7`; `review.고쳐줘`
+// letter, digit, `_` or `-` after it and a letter or digit before it (`a.ts`, `리캡.md`, `4.5.6`; `review.고쳐줘`
 // and `lit...` are sentences), a slash that does not join route words or Hangul alternatives (`plan/review`,
 // `리뷰/수정해줘` stay running text), or an underscore. A token of letters and digits joined only by hyphens is an
 // ordinary compound (`code-review`, `q3-plan`, `review-and-fix`, `코드-리뷰`) and keeps its route; only the recap

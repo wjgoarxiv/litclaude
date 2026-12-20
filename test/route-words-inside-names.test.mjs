@@ -113,7 +113,7 @@ describe("hyphen compounds, bracket and colon forms, Hangul attached to a name, 
     for (const [prompt, route] of [
       ["lit src/a.ts리뷰해줘", "review-work"],
       ["lit a.ts리뷰해줘", "review-work"],
-      ["lit 1.1.7리뷰해줘", "review-work"],
+      ["lit 4.5.6리뷰해줘", "review-work"],
       ["lit API/DB계획 세워줘", "lit-plan"],
       ["lit v1.2계획 세워줘", "lit-plan"],
     ]) assert.equal(disciplineOf(prompt), route, prompt);
