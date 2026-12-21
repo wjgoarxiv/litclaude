@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.9 - 2026-12-22
+
+- A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
+- A finished run whose `## Done when` check timed out at the stop says so once. At the next stop in the same state the run closes and asks you to run the check yourself, so it no longer stays open.
+
 ## 1.1.8 - 2026-12-21
 
 - The gauges on the status line and the LIT card are round by default. `install` and `update` add the pinned icon font for the round ends by themselves, with no question, on macOS and Linux when no icon font is here (Windows is unchanged). A failed or offline download prints one line and the install still exits 0. A session start with no font starts one detached install try a day, with a 60 second limit, and never waits for it.
