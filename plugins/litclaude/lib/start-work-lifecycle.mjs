@@ -4378,7 +4378,10 @@ export const handleStartWorkStop = (root, input) => {
       // A check that timed out is not run again for the same plan state: it was said once.
       const timedOutBefore = work.continuation.check_timeout_fingerprint === `${fingerprint}:check-timeout` && work.continuation.check_timeout_prompt === promptId;
       const check = timedOutBefore ? work.continuation.check_timeout_result : runDoneCheck(canonicalRoot, work.active_plan);
-      const handedOver = check.notRun && work.continuation.last_emitted_progress_fingerprint === `${fingerprint}:check-failed`;
+      // A check that cannot run here, or that timed out once already for this state, is handed to the user: the
+      // run closes and says so, so a finished run never keeps its guard on waiting for a check it cannot prove.
+      const handedOver = (check.notRun && work.continuation.last_emitted_progress_fingerprint === `${fingerprint}:check-failed`)
+        || (check.timedOut && timedOutBefore);
       if (check.ok || handedOver) {
         const setAside = [...parked];
         work.pending_boundaries = [];
@@ -4389,7 +4392,7 @@ export const handleStartWorkStop = (root, input) => {
         saveState(canonicalRoot, state);
         recordRunEnd({ stateRoot: canonicalRoot, source: "start-work", id: work.work_id, outcome: "sent" });
         const zeroTouchTail = zeroTouch(work) ? `\n${[skippedText(work, canonicalRoot), restoreLine(work)].join("\n")}` : "";
-        return { handled: true, output: { systemMessage: `LitClaude start-work ${work.work_id} is complete: every row is ticked${handedOver ? `. The plan's check \`${clipText(check.check)}\` is not one LitClaude runs, so it did not run it` : check.check ? ` and \`${check.check}\` passed` : ""}.${setAsideLine(setAside, canonicalRoot)}${zeroTouchTail}`, work_id: work.work_id } };
+        return { handled: true, output: { systemMessage: `LitClaude start-work ${work.work_id} is complete: every row is ticked${handedOver ? (check.timedOut ? `. The plan's check \`${clipText(check.check)}\` timed out in the stop, so it is not proven here; run it yourself` : `. The plan's check \`${clipText(check.check)}\` is not one LitClaude runs, so it did not run it`) : check.check ? ` and \`${check.check}\` passed` : ""}.${setAsideLine(setAside, canonicalRoot)}${zeroTouchTail}`, work_id: work.work_id } };
       }
       failedCheck = check;
       fingerprint = `${fingerprint}:${check.timedOut ? "check-timeout" : "check-failed"}`;
@@ -4767,7 +4770,9 @@ const replayParkedCommands = (canonicalRoot, sessionId, promptId, tier) => {
         saveState(canonicalRoot, state);
         return { skip: true };
       }
-      const reason = replayHoldReason(canonicalRoot, work, boundary);
+      // A step that already timed out would spend this whole answer again and block the steps behind it.
+      const reason = replayHoldReason(canonicalRoot, work, boundary)
+        ?? (boundary.last_result === "timed out" ? "it timed out on an earlier answer; run it yourself" : null);
       if (reason) {
         boundary.hold_reason = reason;
         appendEvent(state, work, "work.command_held", { boundary_id: boundary.boundary_id, tier });

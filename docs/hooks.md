@@ -866,7 +866,7 @@ message for a check that itself broke (`start-work authority check failed closed
 
 | Prompt | What the prompt hook does |
 | --- | --- |
-| `lit approve` / `lit 승인` | Grants the parked path boundaries, then replays the B commands of the list the user was last shown, in order, each in its stored folder, within a 100 s budget (the `UserPromptSubmit` timeout is 120 s); a failure stops only the later steps parked by the same prompt (they stay parked) while the rest still run, and one that times out stays parked, marked "timed out". With no list shown yet, or a list shown more than 30 minutes ago, it runs nothing, says which folder access it granted and shows the list |
+| `lit approve` / `lit 승인` | Grants the parked path boundaries, then replays the B commands of the list the user was last shown, in order, each in its stored folder, within a 100 s budget (the `UserPromptSubmit` timeout is 120 s); a failure stops only the later steps parked by the same prompt (they stay parked) while the rest still run, and one that times out stays parked, marked "timed out"; a later answer holds it with that reason instead of running it first, so the steps after it run. With no list shown yet, or a list shown more than 30 minutes ago, it runs nothing, says which folder access it granted and shows the list |
 | `lit approve x` | Only as the exact whole prompt: replays the X steps of the list last shown; nothing else ever runs them. The reply opens with how many of them ran (`LitClaude start-work ran 1 of 3 listed [X] steps.`), then names a failed step and the listed ones after it that did not run, and the [X] steps that were not in the answered list; those appear in the next list. With no [X] step waiting the reply is `LitClaude start-work: no [X] step is waiting, so nothing ran.`; with [X] steps that no list has shown yet it runs nothing and shows the list |
 | `lit deny` / `lit 거절` | Drops the parked steps and keeps those exact commands refused |
 | `lit clear` / `lit 비우기` | Drops this session's parked and held steps with no grant and no refusal; the same call may be parked again |
@@ -920,9 +920,9 @@ budget bounds it there. `wrap-up` prints one inbox:
 the waiting rows, the rows marked `IMPOSSIBLE: <reason>`, the parked list described above with its held-step
 line, and the answers from the table above; it speaks once per state. `done` runs the plan's
 `## Done when` check (capped at 90 s inside the 120 s Stop timeout) and completes the run when every row is
-ticked and the check passes, so nobody types `complete`. A check that times out is not proof: the run stays
-open, the stop is blocked once with a message that says the check timed out, and the check waits for a new
-turn before it runs again. When every row is ticked and the check passes, parked local steps are set aside
+ticked and the check passes, so nobody types `complete`. A check that times out is not proof: the stop is
+blocked once with a message that says the check timed out. At the next stop in the same state the check is
+handed to the user: the run closes, and its completion line says the check was not proven and should be run by hand. When every row is ticked and the check passes, parked local steps are set aside
 and the `work.steps_set_aside` event in `.litclaude/start-work/ledger.jsonl` keeps every one in full. The
 completion line names up to three ("2 set-aside steps were not run: `touch a1.txt`; `touch a2.txt`.", with
 `(in <folder>)` for a step whose folder is not the project root); more than three are counted (with how

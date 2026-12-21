@@ -422,6 +422,35 @@ describe("F2 fix round 1", async () => {
     assert.match(shown(output), /touch later\.txt/u);
   }));
 
+  it("C1: a run whose every row is ticked closes even with a step still parked, and names that step once", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
+    assert.equal(init(root).status, 0);
+    assert.equal(stop(root, "turn-1")?.decision, "block");
+    bash(root, "touch later.txt && node ok.mjs");
+    tick(root, ["- [x] 1. First", "- [x] 2. Second"]);
+    const output = stopActive(root, "turn-1");
+    assert.notEqual(output?.decision, "block");
+    assert.equal(status(root)?.status, "completed");
+    assert.match(shown(output), /touch later\.txt/u, "the leftover step is named");
+    const after = bash(root, "touch again.txt && node ok.mjs");
+    assert.doesNotMatch(JSON.stringify(after ?? {}), /parked/u, "the guard no longer parks once the run closed");
+  }));
+
+  it("C1: a finished run whose check is too slow for the stop closes on the next stop and says the check was not proven", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
+    assert.equal(init(root).status, 0);
+    writeFileSync(join(root, "slow.mjs"), "setTimeout(() => {}, 20000);\n");
+    const plan = (rows) => writeFileSync(join(root, "plans", "p.md"), `# P\n\n## TODOs\n\n${rows.join("\n")}\n\n## Done when\n\ncheck: \`node slow.mjs\`\n`);
+    plan(["- [x] 1. First", "- [ ] 2. Second"]);
+    assert.equal(stop(root, "turn-1")?.decision, "block");
+    plan(["- [x] 1. First", "- [x] 2. Second"]);
+    const env = { LITCLAUDE_DONE_CHECK_TIMEOUT_MS: "1500" };
+    stopActive(root, "turn-1", env);
+    assert.equal(status(root)?.status, "active", "the first timeout is said, not closed");
+    const output = stopActive(root, "turn-1", env);
+    assert.equal(status(root)?.status, "completed");
+    assert.match(shown(output), /timed out/u);
+    assert.match(shown(output), /node slow\.mjs/u);
+  }));
+
   it("C1: an unchanged plan stops blocking after the budget, far under the host's 8", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     let blocks = stop(root, "turn-1")?.decision === "block" ? 1 : 0;
@@ -582,6 +611,21 @@ describe("F2 fix round 1", async () => {
     const [left] = parkedCommands(root);
     assert.equal(left?.command, "touch a.txt && node slow.mjs");
     assert.match(left?.last_result ?? "", /timed out/u);
+  }));
+
+  it("a step that timed out once is held on the next answer, so the steps after it run", withProject(undefined, (root) => {
+    assert.equal(init(root).status, 0);
+    writeFileSync(join(root, "slow.mjs"), "setTimeout(() => {}, 20000);\n");
+    bash(root, "touch a.txt && node slow.mjs");
+    promptRaw(root, "lit approve", "u-1");
+    promptRaw(root, "lit approve", "u-2", { LITCLAUDE_REPLAY_BUDGET_MS: "6000" });
+    bash(root, "touch b.txt && node ok.mjs");
+    promptRaw(root, "lit approve", "u-3", { LITCLAUDE_REPLAY_BUDGET_MS: "6000" }); // shows the list again with the new step
+    promptRaw(root, "lit approve", "u-4", { LITCLAUDE_REPLAY_BUDGET_MS: "6000" });
+    assert.ok(existsSync(join(root, "b.txt")), "the later step ran");
+    const left = parkedCommands(root).find(({ command }) => command === "touch a.txt && node slow.mjs");
+    assert.ok(left, "the slow step stays parked");
+    assert.match(left.hold_reason ?? "", /timed out/u);
   }));
 
   it("item 8: when the block budget runs out, the stop shows the inbox once instead of going silent", withProject(undefined, (root) => {
@@ -899,7 +943,7 @@ describe("F2 fix round 1", async () => {
     }));
   }
 
-  it("a Done-when check that times out blocks once per plan state and says so", withProject(["- [x] 1. First", "- [x] 2. Second"], (root) => {
+  it("a Done-when check that times out blocks once per plan state, says so, then hands the check over and closes", withProject(["- [x] 1. First", "- [x] 2. Second"], (root) => {
     writeFileSync(join(root, "ok.mjs"), "setTimeout(() => {}, 20000);\n");
     assert.equal(init(root).status, 0);
     const env = { LITCLAUDE_DONE_CHECK_TIMEOUT_MS: "500" };
@@ -911,7 +955,7 @@ describe("F2 fix round 1", async () => {
     for (let index = 0; index < 4; index += 1) if (stopEnv(root, "s-1", true, env)?.decision === "block") blocks += 1;
     assert.equal(blocks, 0);
     assert.ok(Date.now() - started < 8000, "the timed-out check is not run again for the same state");
-    assert.equal(status(root)?.status, "active", "not proven, so not closed");
+    assert.equal(status(root)?.status, "completed", "handed to the user: closed, and the stop said the check was not proven");
   }));
 
   it("every start-work deny opens with the plain guard lead", withProject(undefined, (root) => {
