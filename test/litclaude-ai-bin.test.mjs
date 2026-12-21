@@ -113,7 +113,7 @@ describe("litclaude-ai CLI", () => {
 
   it("prints the package version without requiring install state", () => {
     assert.equal(existsSync(binPath), true, "litclaude-ai bin must exist");
-    assert.equal(packageJson.version, "1.1.7");
+    assert.equal(packageJson.version, "1.1.8");
 
     for (const flag of ["--version", "-v"]) {
       const result = spawnSync(process.execPath, [binPath, flag], {
@@ -178,7 +178,7 @@ describe("litclaude-ai CLI", () => {
       assert.equal(result.status, 0, result.stderr);
       const report = JSON.parse(result.stdout);
       assert.equal(report.status, "pass");
-    assert.equal(report.version, "1.1.7");
+    assert.equal(report.version, "1.1.8");
       assert.equal(report.checks.goalGuidance, true);
 			assert.equal(report.checks.hostWorkflowsEnabled, true);
 			assert.equal(report.checks.backgroundTasksEnabled, true);
@@ -902,7 +902,7 @@ describe("litclaude-ai CLI", () => {
       const escapedVersion = packageJson.version.replaceAll(".", "\\.");
       assert.match(
         result.stdout,
-        new RegExp(`\\[🔥LIT v${escapedVersion}\\][\\s\\S]+ctx \\[▌░░\\][\\s\\S]+5h \\[▏░\\]`, "u"),
+        new RegExp(`\\[🔥LIT v${escapedVersion}\\][\\s\\S]+ctx ▌░░[\\s\\S]+5h ▏░`, "u"),
       );
       assert.doesNotMatch(result.stdout, /\x1b/u);
       assert.match(result.stdout, /HUD_COLOR_SELECTED: rose/u);
@@ -986,8 +986,8 @@ describe("litclaude-ai CLI", () => {
         const escapedVersion = packageJson.version.replaceAll(".", "\\.");
         assert.match(result.stdout, new RegExp(`${name}\\s+\\[🔥LIT v${escapedVersion}\\]`, "u"));
       }
-      assert.match(result.stdout, /ctx \[▌░░\]/u);
-      assert.match(result.stdout, /5h \[▏░\]/u);
+      assert.match(result.stdout, /ctx ▌░░/u);
+      assert.match(result.stdout, /5h ▏░/u);
       assert.doesNotMatch(result.stdout, /\x1b/u);
       assert.match(result.stdout, /HUD_COLOR_SELECTED: gray/u);
     } finally {

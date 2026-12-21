@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.8 - 2026-12-21
 
 - The gauges on the status line and the LIT card are round by default. `install` and `update` add the pinned icon font for the round ends by themselves, with no question, on macOS and Linux when no icon font is here (Windows is unchanged). A failed or offline download prints one line and the install still exits 0. A session start with no font starts one detached install try a day, with a 60 second limit, and never waits for it.
 - The installer's icon font question is gone, so it asks up to six questions. `--round` is accepted and ignored, `--glyphs auto` is accepted and quiet, and `--glyphs round` and `--glyphs square` are refused. A saved `round` or `square` glyphs option is read as `auto`, and the round ends follow the terminal and the icon font alone. `LITCLAUDE_HUD_GLYPHS=square` stays as a troubleshooting escape that draws plain cells.
