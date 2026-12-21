@@ -66,8 +66,11 @@ const readSettings = (env) => {
   }
 };
 
+/** "auto", "nerd" or "basic": the environment escape, then the card's saved option, else auto. */
+export const glyphSettingHere = ({ env = process.env, settings = readSettings(env) } = {}) => glyphSetting(env, storedGlyphs(settings));
+
 export const roundCapsHere = ({ env = process.env, cached = false, settings = readSettings(env) } = {}) => roundCaps({
   env,
-  setting: glyphSetting(env, storedGlyphs(settings)),
+  setting: glyphSettingHere({ env, settings }),
   hasFont: () => (cached ? nerdFontInstalledCached(env) : nerdFontInstalled(env)),
 });

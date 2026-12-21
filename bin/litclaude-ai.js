@@ -69,7 +69,7 @@ import { runRewindCli } from "../plugins/litclaude/lib/rewind/collect.mjs";
 import { runSessionsCli } from "../plugins/litclaude/lib/session-state.mjs";
 import { runWikifyKnowledgeCli } from "../plugins/litclaude/lib/wikify-knowledge-cli.mjs";
 import { runWhyCli } from "../plugins/litclaude/lib/route-why-cli.mjs";
-import { askRegistryFresh, automaticUpdateDoctorLines, automaticUpdateRoot, installedPluginVersion, registryFallbackLine, runAutomaticUpdate, shouldAskRegistryFresh, shouldRunAutomaticUpdate, updateVersionLine } from "../plugins/litclaude/lib/automatic-update.mjs";
+import { askRegistryFresh, automaticUpdateDoctorLines, automaticUpdateRoot, installedPluginVersion, registryFallbackLine, runAutomaticUpdate, shouldAskRegistryFresh, updateVersionLine } from "../plugins/litclaude/lib/automatic-update.mjs";
 import { autoHandoffDoctorLines, parsePercent, readUserHandoffDefault, writeUserHandoffDefault } from "../plugins/litclaude/lib/auto-handoff.mjs";
 import { DISCUSSIONS_URL, inviteMessage, recordInvite, shareLine } from "../plugins/litclaude/lib/invite.mjs";
 import { formatPruneReport, pruneReport } from "../plugins/litclaude/lib/prune.mjs";
@@ -80,15 +80,13 @@ import { createInstallUi, richTerminal, wrap } from "./install-ui.mjs";
 import { colorMode, supportsBlocks } from "./litfamily-banner.mjs";
 import { textWidth } from "../plugins/litclaude/lib/mod/layout.mjs";
 import { xterm256Hex } from "../plugins/litclaude/lib/mod/settings.mjs";
-import { forgetNerdFont, nerdFontInstalled, roundCapsHere, storedGlyphs } from "../plugins/litclaude/lib/round-caps.mjs";
+import { forgetNerdFont, glyphSettingHere, nerdFontInstalled, roundCapsHere, storedGlyphs } from "../plugins/litclaude/lib/round-caps.mjs";
 import { SIZES, pickSize, synthwaveRows } from "../plugins/litclaude/lib/synthwave-mark.mjs";
 import {
   ICON_FONT,
-  ICON_FONT_QUESTION,
   iconFontStatus,
   installIconFont,
   loadIconFontArchive,
-  parseYesNo,
   planIconFontInstall,
   terminalFontHint,
   uninstallIconFont,
@@ -191,21 +189,19 @@ Install options:
                 safeguards are never weakened.
   --yolo        Shorthand for --permission-mode yolo.
   --yes         Accept today's shipped defaults for every question (HUD accent,
-                output style, no icon font) and run without prompts. Model
+                output style) and run without prompts. Model
                 selection stays host-owned: Claude Code picks its own models, so
                 the installer never asks for a model or reasoning effort.
-  --icon-font   Also install the symbols-only Nerd Font (Symbols Nerd Font Mono,
-                MIT) into your user font folder, so the LIT band can draw its
-                rounded pills and icons. Downloaded from the pinned Nerd Fonts
-                release and refused unless its SHA-256 matches; an offline copy
-                of that archive can be named with LITCLAUDE_ICON_FONT_SOURCE.
-                An interactive install asks instead (default No).
-  --round       Make round ends possible: add that same font only when no icon font is
-                here. A run that cannot add it still installs LitClaude and says why.
-                Windows gets no font; Windows Terminal and VS Code draw the ends.
-  --glyphs <auto|round|square>
-                Save whether the status line and the LIT card draw round ends. A later
-                install or update keeps the choice; LITCLAUDE_HUD_GLYPHS wins over it.
+  --icon-font   Install the symbols-only Nerd Font (Symbols Nerd Font Mono, MIT)
+                into your user font folder even when an icon font is here or a
+                background-download opt-out (CI, NO_UPDATE_NOTIFIER, ...) is set.
+                Without it, install and update add the font by themselves when no
+                icon font is here (macOS and Linux; Windows Terminal and VS Code
+                draw round ends themselves), so the LIT band and the status line
+                draw round ends. Downloaded from the pinned Nerd Fonts release and
+                refused unless its SHA-256 matches; an offline copy of that archive
+                can be named with LITCLAUDE_ICON_FONT_SOURCE. A run that cannot add
+                the font still installs LitClaude and says why.
   --auto-handoff <percent|off>
                 Save the context percent (1 to 99) at which LitClaude writes a handoff
                 note, for every project, or off. The install card asks it otherwise.
@@ -298,7 +294,6 @@ const OUTPUT_STYLE_NAMES = {
   "eli5-ko": "LitClaude — ELI5 (한국어)",
 };
 const permissionModes = new Set(["safe", "balanced", "yolo"]);
-const glyphChoices = ["auto", "round", "square"];
 const permissionOwnershipDescription =
   "preserves pre-existing entries; removes only LitClaude-inserted entries on mode change or uninstall";
 
@@ -321,7 +316,6 @@ const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
   let assumeYes = false;
   let iconFont = false;
   let round = false;
-  let glyphs = null;
   let agentFile = true;
   let autoHandoff;
 
@@ -355,13 +349,14 @@ const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
       iconFont = true;
       continue;
     }
+    // Older command lines still say --round (the font, added by the install itself now) and --glyphs auto
+    // (the only choice left): both are taken and change nothing the install does not already do.
     if (arg === "--round") {
       round = true;
       continue;
     }
     if (arg === "--glyphs") {
-      glyphs = rest[index + 1];
-      if (!glyphChoices.includes(glyphs)) fail(`--glyphs must be one of ${glyphChoices.join(", ")}`, 64);
+      if (rest[index + 1] !== "auto") fail("--glyphs takes only auto: round ends follow the terminal and the icon font", 64);
       index += 1;
       continue;
     }
@@ -378,7 +373,7 @@ const parseInstallOptions = (rest, existingPermissionMode = "safe") => {
     fail(`Unknown install option: ${arg}`, 64);
   }
 
-  return { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile, autoHandoff };
+  return { permissionMode, permissionExplicit, assumeYes, iconFont, round, agentFile, autoHandoff };
 };
 
 // Claude Code ignores permissionMode in plugin agent frontmatter, so the planner stays
@@ -711,19 +706,21 @@ const writeClaudeSettings = (settings, home = claudeHome()) => {
 const PREVIEW_TRACK = "#2a2340";
 const hexSgr = (hex, kind = 38) => `\x1b[${kind};2;${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(";")}m`;
 // The status line's round gauge and colours, as bin/litclaude-hud.js draws them.
-const previewGauge = (percent, width, [from, to]) => {
+const previewGauge = (percent, width, [from, to], caps = true) => {
   const eighths = Math.max(percent > 0 ? 1 : 0, Math.round((percent * width * 8) / 100));
   const mix = (t) => `#${[1, 3, 5].map((i) => [from, to].map((hex) => Number.parseInt(hex.slice(i, i + 2), 16))).map(([a, b]) => Math.round(a + (b - a) * t).toString(16).padStart(2, "0")).join("")}`;
   const cellsDrawn = Array.from({ length: width }, (_, i) => `${hexSgr(mix(i / (width - 1)))}${" ▏▎▍▌▋▊▉█"[Math.max(0, Math.min(8, eighths - i * 8))]}`);
-  return `${hexSgr(percent > 0 ? from : PREVIEW_TRACK)}\ue0b6${hexSgr(PREVIEW_TRACK, 48)}${cellsDrawn.join("")}\x1b[0m${hexSgr(eighths >= width * 8 ? to : PREVIEW_TRACK)}\ue0b4\x1b[0m`;
+  const start = caps ? `${hexSgr(percent > 0 ? from : PREVIEW_TRACK)}\ue0b6${hexSgr(PREVIEW_TRACK, 48)}` : hexSgr(PREVIEW_TRACK, 48);
+  return `${start}${cellsDrawn.join("")}\x1b[0m${caps ? `${hexSgr(eighths >= width * 8 ? to : PREVIEW_TRACK)}\ue0b4\x1b[0m` : ""}`;
 };
-const roundAccentViews = (theme) => {
+// With `caps` false the same gradient cells, without the ends: a dark truecolor terminal that cannot draw them.
+const roundAccentViews = (theme, caps = true) => {
   const tint = (text) => `\x1b[38;5;${theme.code}m${text}\x1b[0m`;
   const line = (hex) => ` ${hexSgr(hex)}│\x1b[0m `;
-  const brand = litBrandPrefix(version, { depth: "truecolor", roundCaps: true });
-  const gauge = previewGauge(18, 3, ["#b48cff", xterm256Hex(theme.code)]);
+  const brand = litBrandPrefix(version, { depth: "truecolor", roundCaps: caps });
+  const gauge = previewGauge(18, 3, ["#b48cff", xterm256Hex(theme.code)], caps);
   const context = `${tint("ctx")} ${gauge} ${tint("18%/1m")}`;
-  const five = `${tint("5h")} ${previewGauge(4, 2, ["#2fd6a0", "#6bf0c8"])}${hexSgr("#2fd6a0")}4%\x1b[0m`;
+  const five = `${tint("5h")} ${previewGauge(4, 2, ["#2fd6a0", "#6bf0c8"], caps)}${caps ? "" : " "}${hexSgr("#2fd6a0")}4%\x1b[0m`;
   const full = `${brand} ${tint("|")} ${tint("O4.8")}${line("#ff2d95")}${context}${line("#ff66bb")}${five}`;
   return [`${full}  ${theme.mood.replace(" default", "'s own")}`, full, `${brand}${line("#ff2d95")}${context}${line("#ff66bb")}${five}`, `${brand}${line("#ff2d95")}${tint("ctx")} ${gauge} ${tint("18%")}`, context, gauge];
 };
@@ -733,13 +730,15 @@ const hudAccentViews = (theme) => {
   const { depth, ascii, round } = installUi;
   const plain = depth === "plain";
   if (round) return roundAccentViews(theme);
+  // The status line's own rule: gradient cells on a dark truecolor terminal, with or without the ends.
+  if (depth === "truecolor" && !ascii && normalizeHudAppearance(process.env.LITCLAUDE_HUD_APPEARANCE) === "dark" && glyphSettingHere({ settings: readClaudeSettings() }) !== "basic") return roundAccentViews(theme, false);
   const tint = (text) => plain ? text : depth === "16" ? `\x1b[${ansi16CodeForAccent(theme.name)}m${text}\x1b[0m` : `\x1b[38;5;${theme.code}m${text}\x1b[0m`;
   const brand = ascii ? `[LIT v${version}]` : litBrandPrefix(version, { noColor: plain, depth, appearance: normalizeHudAppearance(process.env.LITCLAUDE_HUD_APPEARANCE) });
-  const bar = `[${tint(ascii ? "#" : "▌")}${ascii ? "--" : "░░"}]`;
+  const bar = `${tint(ascii ? "#" : "▌")}${ascii ? "--" : "░░"}`;
   const line = ascii ? " | " : " │ ";
-  const five = `[${ascii ? "#-" : "▏░"}]`;
-  const full = `${brand} | O4.8${line}ctx ${bar} 18%/1m${line}5h ${five}4%`;
-  return [`${full}  ${theme.mood.replace(" default", "'s own")}`, full, `${brand}${line}ctx ${bar} 18%/1m${line}5h ${five}4%`, `${brand}${line}ctx ${bar} 18%`, `ctx ${bar} 18%/1m`, bar];
+  const five = ascii ? "#-" : "▏░";
+  const full = `${brand} | O4.8${line}ctx ${bar} 18%/1m${line}5h ${five} 4%`;
+  return [`${full}  ${theme.mood.replace(" default", "'s own")}`, full, `${brand}${line}ctx ${bar} 18%/1m${line}5h ${five} 4%`, `${brand}${line}ctx ${bar} 18%`, `ctx ${bar} 18%/1m`, bar];
 };
 
 const hudAccentPreview = (theme) => {
@@ -757,7 +756,7 @@ const hudAccentPreview = (theme) => {
       ? `\x1b[${ansi16CodeForAccent(theme.name)}m`
       : `\x1b[38;5;${theme.code}m`;
   const mark = `${accent}▌${accent ? "\x1b[0m" : ""}`;
-  const metrics = ` | O4.8 │ ctx [${mark}░░] 18%/1m │ 5h [▏░]4%`;
+  const metrics = ` | O4.8 │ ctx ${mark}░░ 18%/1m │ 5h ▏░ 4%`;
   return `${brand}${metrics}`;
 };
 
@@ -864,39 +863,17 @@ const chooseOutputStyle = async (existingChoice = "off", { tag, stored = false }
   }
 };
 
-const shouldPromptIconFont = () => {
-  if (process.env.LITCLAUDE_ICON_FONT_PROMPT === "1") return true;
-  if (process.env.LITCLAUDE_ICON_FONT_PROMPT === "0") return false;
-  return Boolean(process.stdin.isTTY && process.stdout.isTTY && !Object.hasOwn(process.env, "CI"));
-};
-
-// The icon font is opt-in: the flag, or a Yes to the one question an interactive install asks.
-// --yes keeps the shipped default, which is No.
-const chooseIconFont = async ({ iconFont, assumeYes, tag }) => {
-  if (iconFont) return true;
-  if (assumeYes || !shouldPromptIconFont()) return false;
-  if (installUi) {
-    return installUi.confirm({
-      tag,
-      title: questionTitle("font"),
-      note: `${planIconFontInstall(iconFontPaths()).supported
-        ? "Downloads the symbols-only Nerd Font (MIT) into your user font folder"
-        : "Shows how to install the symbols-only Nerd Font (MIT) by hand"} for the status band's icons and round pills; No leaves your fonts as they are.`,
-      initial: false,
-    });
-  }
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: shouldColorInstall() });
-  try {
-    return parseYesNo(await rl.question(ICON_FONT_QUESTION));
-  } finally {
-    rl.close();
-  }
-};
+// The same opt-outs that stop the update check stop the font download that comes with an install or update,
+// since it too is a download nobody asked for by name. `--icon-font`, `--round` and a local archive named by
+// LITCLAUDE_ICON_FONT_SOURCE (no network) go ahead. The automatic update's own child never downloads.
+const FONT_DOWNLOAD_OPT_OUTS = ["CI", "NO_UPDATE_NOTIFIER", "LITCLAUDE_NO_UPDATE_CHECK", "LITCLAUDE_NO_AUTO_UPDATE", "LITCLAUDE_AUTO_UPDATE_ACTIVE"];
+const fontDownloadOptOut = () => (process.env.LITCLAUDE_ICON_FONT_SOURCE?.trim() ? undefined : FONT_DOWNLOAD_OPT_OUTS.find((name) => Object.hasOwn(process.env, name)));
 
 const iconFontPaths = () => ({ platform: process.platform, env: process.env, home: homedir(), litHome: litHome() });
 
-// Resolves to why the font is not there, for the ROUND_ENDS line; undefined when all went well.
-const runIconFontInstall = async () => {
+// Resolves to why the font is not there, for the ROUND_ENDS line; undefined when all went well. A failure of
+// the font the install adds by itself (`automatic`) is left to that line; the one asked for by name also says so here.
+const runIconFontInstall = async ({ automatic = false } = {}) => {
   const where = iconFontPaths();
   if (!planIconFontInstall(where).supported) {
     say(`ICON_FONT_SKIPPED: ${windowsIconFontInstructions()}`);
@@ -912,6 +889,7 @@ const runIconFontInstall = async () => {
     say(`ICON_FONT_HINT: ${terminalFontHint(process.env)}`);
     return undefined;
   } catch (error) {
+    if (automatic) return error.message;
     if (installUi) say(`ICON_FONT_FAILED: ${error.message}`);
     else process.stderr.write(`ICON_FONT_FAILED: ${error.message}\n`);
     return error.message;
@@ -942,7 +920,7 @@ const iconFontDoctorLine = () => {
   const status = iconFontStatus(iconFontPaths());
   if (!status.supported) return "ICON_FONT: not managed on this platform (optional; see litclaude-ai install --help)";
   if (status.present) return `ICON_FONT: present (${status.path}, ${status.managed ? "installed by LitClaude" : "not installed by LitClaude"})`;
-  return "ICON_FONT: not installed (optional; litclaude-ai install --icon-font)";
+  return "ICON_FONT: not installed (install and update add it by themselves; litclaude-ai install --icon-font adds it now)";
 };
 
 const hudCommandForPlugin = (pluginPath, accent = "cyan") =>
@@ -2133,11 +2111,22 @@ const writeInstallSummary = ({ home, hudAccent, hudManaged, permissionMode, loca
   process.stdout.write(`INSTALL_PASS: LitClaude ${version} installed\n${ends}\n`);
 };
 
+// What the font step does in this run. `--icon-font` always installs. Otherwise the install adds the pinned font
+// by itself when no icon font is here, on macOS and Linux (Windows Terminal and VS Code draw the ends themselves),
+// unless a download opt-out is set; `--round`, the older name of that step, ignores the opt-outs.
+const fontStep = async ({ iconFont, round }) => {
+  const plan = planIconFontInstall(iconFontPaths());
+  if (iconFont) return { wants: true, plan };
+  if (!plan.supported || await nerdFontInstalled()) return { wants: false, plan };
+  const optOut = round ? undefined : fontDownloadOptOut();
+  return { wants: optOut === undefined, plan, optOut };
+};
+
 const install = async ({ dryRun, rest }) => {
   const home = claudeHome();
   const litClaudeHome = litHome();
   const existingLitClaude = readClaudeSettings(home)[litClaudeSettingsKey] ?? {};
-  const { permissionMode, permissionExplicit, assumeYes, iconFont, round, glyphs, agentFile, autoHandoff } = parseInstallOptions(rest, existingLitClaude.permissionMode);
+  const { permissionMode, permissionExplicit, assumeYes, iconFont, round, agentFile, autoHandoff } = parseInstallOptions(rest, existingLitClaude.permissionMode);
   const existingHudAccent = normalizeHudAccent(existingLitClaude.hudAccent);
   const existingOutputStyle = existingLitClaude.outputStyleChoice ?? "off";
   const requestedHudAccent = process.env.LITCLAUDE_HUD_ACCENT
@@ -2160,26 +2149,21 @@ const install = async ({ dryRun, rest }) => {
       : permissionModes.has(existingLitClaude.permissionMode) ? "preserved" : "default";
     process.stdout.write(`Would mutate global Claude settings permissions.allow/deny: ${permissionMode} (${permissionSource})\n`);
     process.stdout.write(`Permission profile: ${permissionProfile(permissionMode).description}\n`);
-    const fontPlan = planIconFontInstall(iconFontPaths());
-    if (round && !iconFont && await nerdFontInstalled()) {
-      process.stdout.write("Icon font: already here, so --round would add nothing\n");
-    } else if (fontPlan.problem && (round || iconFont)) {
-      process.stdout.write(`Would skip icon font: ${fontPlan.problem}\n`);
-    } else if (round && !iconFont) {
-      process.stdout.write(fontPlan.supported
-        ? `Would install icon font: ${ICON_FONT.files.map(({ name }) => name).join(" and ")} (${ICON_FONT.family} ${ICON_FONT.release}) into ${fontPlan.dir} from ${ICON_FONT.url} (SHA-256 ${ICON_FONT.archiveSha256})\n`
-        : "Icon font: none on Windows; Windows Terminal and VS Code draw the round ends themselves\n");
-    } else if (iconFont) {
-      process.stdout.write(fontPlan.supported
-        ? `Would install icon font: ${ICON_FONT.family} ${ICON_FONT.release} into ${fontPlan.dir} from ${ICON_FONT.url} (SHA-256 ${ICON_FONT.archiveSha256})\n`
-        : `Would skip icon font: ${windowsIconFontInstructions()}\n`);
-    } else if (!assumeYes && shouldPromptIconFont()) {
-      process.stdout.write(`Would ask: ${ICON_FONT_QUESTION.trim()}\n`);
+    const font = await fontStep({ iconFont, round });
+    if (iconFont && !font.plan.supported) {
+      process.stdout.write(`Would skip icon font: ${windowsIconFontInstructions()}\n`);
+    } else if (!font.plan.supported) {
+      process.stdout.write("Icon font: none on Windows; Windows Terminal and VS Code draw the round ends themselves\n");
+    } else if (font.plan.problem && (font.wants || iconFont)) {
+      process.stdout.write(`Would skip icon font: ${font.plan.problem}\n`);
+    } else if (font.wants) {
+      process.stdout.write(`Would install icon font: ${ICON_FONT.files.map(({ name }) => name).join(" and ")} (${ICON_FONT.family} ${ICON_FONT.release}) into ${font.plan.dir} from ${ICON_FONT.url} (SHA-256 ${ICON_FONT.archiveSha256})\n`);
+    } else if (font.optOut) {
+      process.stdout.write(`Icon font: not added while ${font.optOut} is set (pass --icon-font to add it)\n`);
     } else {
-      process.stdout.write("Icon font: not requested (pass --icon-font)\n");
+      process.stdout.write("Icon font: already here, so nothing would be added\n");
     }
     process.stdout.write(`Spinner words: ${spinnerState(home) === "on" ? `would write fire words to spinnerVerbs in ${claudeSettingsPath(home)}` : "left as they are"}\n`);
-    if (glyphs) process.stdout.write(`Would save the glyphs choice: ${glyphs} (${claudeSettingsPath(home)})\n`);
     if (autoHandoff !== undefined) process.stdout.write(`Would save the automatic handoff default: ${autoHandoffText(autoHandoff)} (${join(litClaudeHome, "config.json")})\n`);
     else if (!assumeYes && shouldPromptAutoHandoff()) process.stdout.write(`Would ask: Auto handoff (now ${autoHandoffText(savedAutoHandoff())}; --auto-handoff <percent|off> skips the question)\n`);
     process.stdout.write(!agentFile || readAgentFileMode({ litHome: litClaudeHome }) === "off"
@@ -2203,7 +2187,6 @@ const install = async ({ dryRun, rest }) => {
   const asks = [
     ["accent", !process.env.LITCLAUDE_HUD_ACCENT],
     ["style", !process.env.LITCLAUDE_OUTPUT_STYLE],
-    ["font", !iconFont && !round],
     ["autoHandoff", autoHandoff === undefined],
     ["attribution", storedAttributionMode(litClaudeHome) === undefined],
     ["agentFile", agentFile && readAgentFileMode({ litHome: litClaudeHome }) !== "off" && agentFileState({ path: agentFilePath(home), version }) === "absent"],
@@ -2218,10 +2201,7 @@ const install = async ({ dryRun, rest }) => {
   const outputStyleChoice = assumeYes
     ? normalizeOutputStyle(process.env.LITCLAUDE_OUTPUT_STYLE ?? existingOutputStyle)
     : await chooseOutputStyle(existingOutputStyle, { tag: tag("style"), stored: existingLitClaude.outputStyleChoice !== undefined });
-  const fontHere = round && !iconFont && await nerdFontInstalled();
-  const wantsIconFont = round && !iconFont
-    ? !fontHere && planIconFontInstall(iconFontPaths()).supported
-    : await chooseIconFont({ iconFont, assumeYes, tag: tag("font") });
+  const wantsIconFont = (await fontStep({ iconFont, round })).wants;
   // The flag, else the card or the question; nothing chosen (--yes, no person) leaves the saved default as it is.
   const autoHandoffChoice = autoHandoff !== undefined
     ? autoHandoff
@@ -2270,7 +2250,6 @@ const install = async ({ dryRun, rest }) => {
     () => {
       registerClaudePlugin(targetPlugin, localMarketplace, home, hudAccent, permissionMode);
       installOutputStyle(outputStyleChoice, home);
-      if (glyphs) setModOption("glyphs", glyphs, home);
     },
   );
 
@@ -2314,14 +2293,13 @@ const install = async ({ dryRun, rest }) => {
     ["Permissions", `${permissionMode}; global settings allow/deny; ownership-safe removal`],
     ["Launch", "claude"],
   ]);
-  if (fontHere) say("ICON_FONT_PRESENT: an icon font is already here; nothing was added");
   if (installUi) {
     const details = { home, hudAccent, hudManaged, permissionMode, localMarketplace, outputStyleChoice, preservedPath };
     try {
       if (wantsIconFont) {
         const card = installUi.progress({ tag: "LIT", title: "Icon font", steps: [{ name: "Font", text: "download, check and install" }] });
-        fontProblem = await card.run(0, runIconFontInstall);
-        const ok = !installNotes.some((line) => /^ICON_FONT_(?:FAILED|LEFT_ALONE|SKIPPED)/u.test(line));
+        fontProblem = await card.run(0, () => runIconFontInstall({ automatic: !iconFont }));
+        const ok = fontProblem === undefined && !installNotes.some((line) => /^ICON_FONT_(?:FAILED|LEFT_ALONE|SKIPPED)/u.test(line));
         card.finish("Icon font files", ok ? "installed" : "not installed; the summary says why", ok);
       }
       saveAutoHandoff(autoHandoffChoice);
@@ -2331,7 +2309,7 @@ const install = async ({ dryRun, rest }) => {
       await offerExtensionPack({ offer: packOffer, assumeYes, tag: tag("extensions") });
     } finally {
       // The install itself is done by now, so it is reported even when a late question was stopped.
-      if (round) forgetNerdFont();
+      if (wantsIconFont) forgetNerdFont();
       writeInstallSummary({ ...details, ends: await roundEnds(fontProblem) });
       if (preservedPath) process.stderr.write(`INSTALL_WARNING: PRESERVED_MODIFIED_SKILL lit-korean at ${preservedPath}\n`);
     }
@@ -2346,8 +2324,8 @@ const install = async ({ dryRun, rest }) => {
   process.stdout.write(asciiFrame(`Global Claude settings permissions.allow/deny: ${permissionMode} — ${permissionProfile(permissionMode).description}\n`));
   process.stdout.write(asciiFrame(`MOD_OPTIONS: ${modOptionsLine(readClaudeSettings(home))} (change: litclaude-ai config <option> <value>)\n`));
   process.stdout.write(asciiFrame("DESKTOP_APP: ready — the Claude desktop app's Code tab reads these same settings; open a new session there\n"));
-  if (wantsIconFont) fontProblem = await runIconFontInstall();
-  if (round) forgetNerdFont();
+  if (wantsIconFont) fontProblem = await runIconFontInstall({ automatic: !iconFont });
+  if (wantsIconFont) forgetNerdFont();
   saveAutoHandoff(autoHandoffChoice);
   await installAttribution({ assumeYes });
   say(setSpinner(home));
@@ -2633,14 +2611,9 @@ const emitAutomaticUpdateResult = (result) => {
 
 const runEligibleAutomaticUpdate = (parsed) => {
   if (!["install", "update", "doctor"].includes(parsed.command)) return { status: "gated" };
-  // The automatic install runs unseen and on a short clock: no place for a font download or its ROUND_ENDS line.
-  if (parsed.rest.includes("--round") || parsed.rest.includes("--glyphs")) {
-    const rest = parsed.rest.filter((arg) => arg !== "--round" && arg !== "--glyphs");
-    if (parsed.command === "update" && shouldRunAutomaticUpdate({ surface: "management", command: parsed.command, rest, dryRun: parsed.dryRun })) {
-      process.stderr.write(`UPDATE_NOTE: with --round or --glyphs this run reinstalls LitClaude ${version}; for the newest, run npx --yes @litfamily/litclaude@latest update ${parsed.rest.join(" ")}\n`);
-    }
-    return { status: "gated" };
-  }
+  // The automatic install runs unseen and on a short clock: it adds no font (its child sets
+  // LITCLAUDE_AUTO_UPDATE_ACTIVE, which stops the download). The next typed install or update, or a session
+  // start, adds the font.
   // Validate install/update flags before any automatic side effect. This keeps
   // malformed or ambiguous requests fail-closed rather than forwarding them to npm.
   if (parsed.command === "install" || parsed.command === "update") {

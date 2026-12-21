@@ -854,6 +854,8 @@
     "plugins/litclaude/lib/hud-accent-palette.mjs",
     "plugins/litclaude/lib/hud-git.mjs",
     "plugins/litclaude/lib/hud-ignition.mjs",
+    "plugins/litclaude/lib/icon-font-session.mjs",
+    "plugins/litclaude/lib/icon-font.mjs",
     "plugins/litclaude/lib/immutable-expected-file-map.mjs",
     "plugins/litclaude/lib/interface-mode.mjs",
     "plugins/litclaude/lib/interface-probe-gate.mjs",

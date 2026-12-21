@@ -444,7 +444,7 @@ requests are muted grey pills.
   fresh session) keeps the old `PLAN ━━ WORK ━━ REVIEW` track there.
 - When more than one thread is live (the session's stack frames, its running subagents, its
   background shells and monitors, and another session of this project whose stack moved in the
-  last 15 minutes and whose SessionEnd has not marked it ended), rows under the detail row list them, one each: name, stage, a `[▉▉░░] k/n`
+  last 15 minutes and whose SessionEnd has not marked it ended), rows under the detail row list them, one each: name, stage, a `▉▉░░ k/n`
   gauge and `running`, `paused`, `blocked`, `idle` (a teammate waiting for a message) or
   `done`. A child hangs under its paused parent with `└─`, parallel lanes and tasks sit under a fork line (`┬ 3 lanes in parallel`,
   `┬ 2 lanes · 1 task in parallel`) with `├─`/`└─`, a background task is marked `$` (shell) or
@@ -617,7 +617,7 @@ Uninstall removes only the defaults it wrote that are still unchanged.
 | Option | Values | Default |
 | --- | --- | --- |
 | `motion` | `full`, `subtle` (no overshoot, shimmer, embers, sweep or comet, shorter; the LIT pill still breathes during work and the sunset holds still), `off` (final frames only) | `full` |
-| `glyphs` | `auto` (Nerd glyphs when the icon font is installed; otherwise the basic symbols, with round pills where the terminal draws the caps: Windows Terminal 1.21 or later, VS Code, WezTerm, Ghostty, kitty, or any other terminal outside SSH with a Nerd Font installed), `round` (round pills everywhere, SSH included, with the Nerd glyphs when the icon font is installed), `nerd`, or `square` (also spelled `basic`). `install` and `update` save this option with `--glyphs auto\|round\|square` | `auto` |
+| `glyphs` | `auto` (Nerd glyphs when the icon font is installed; otherwise the basic symbols, with round pills where the terminal draws the caps: Windows Terminal 1.21 or later, VS Code, WezTerm, Ghostty, kitty, or any other terminal outside SSH with a Nerd Font installed), `nerd`, or `basic`. A saved `round` or `square` from an older install is read as `auto`, and the install flag `--glyphs` takes only `auto` | `auto` |
 | `band` | `always` (the whole session, idle included), `auto` (only while work is active or a skill of this request is lit), `off` | `always` |
 | `notify` | `off`, `finish` (a notification through your own notification channel, `$.ui.notify`, when LIT work completes, a LIT turn longer than three minutes ends, or LIT work waits on you: a LIT turn that ends on a question or BLOCKED, or a start-work run left with only parked steps) | `off` |
 | `club` | `on` (the idle card wears the club look once `lit invite` recorded an inviter), `off` (the plain ready card, byte for byte) | `on` |
@@ -657,11 +657,15 @@ segments or the embers.
 
 The icons on `nerd` (the rounded pill caps U+E0B6 and U+E0B4 and the branch mark)
 come from a Nerd Font. `litclaude-ai install
---icon-font`, or a Yes to the install question (default No), adds the symbols-only Nerd Font,
+--icon-font` adds the symbols-only Nerd Font,
 Symbols Nerd Font Mono (MIT), to the per-user font folder (`~/Library/Fonts` on macOS,
 `~/.local/share/fonts` on Linux, then `fc-cache -f` if present; on Windows it prints how to
-install it by hand). `--round` adds it only when no Nerd Font's file name is in a font folder, and a run
-that cannot add it still installs LitClaude and says why. Your terminal font stays as it is. WezTerm,
+install it by hand). `install` and `update` add it by themselves, with no question, only when no Nerd Font's
+file name is in a font folder, and a run that cannot add it still installs LitClaude and says why on the
+`ROUND_ENDS:` line. The `CI`, `NO_UPDATE_NOTIFIER`, `LITCLAUDE_NO_UPDATE_CHECK` and `LITCLAUDE_NO_AUTO_UPDATE`
+opt-outs keep that download off, and the automatic update's own child never downloads. The SessionStart hook
+does the same once a day when no font is here: it writes a throttle file under `~/.litclaude/icon-font/`, starts
+a detached child with a 60 second clock (`lib/icon-font-session.mjs`) and does not wait for it. Your terminal font stays as it is. WezTerm,
 Ghostty, kitty, VS Code and Windows Terminal draw the caps themselves; other terminals need a full Nerd
 Font as their font, or the symbols font as their fallback (iTerm2 Non-ASCII Font, VS Code
 `terminal.integrated.fontFamily`, kitty `symbol_map`). Terminal.app has no fallback setting, so it needs a
@@ -674,14 +678,14 @@ prints `ICON_FONT:`. With `glyphs` on `auto`, the band checks those font folders
 start and says what it decided on the `/lit-evidence` gates tab.
 
 Round caps follow one rule (`lib/mod/round.mjs`) on the status line, the card and the installer.
-`LITCLAUDE_HUD_GLYPHS` (`auto`, `round`, `nerd`, `square` or `basic`) wins, then the `glyphs` option, then a terminal that
+`LITCLAUDE_HUD_GLYPHS` (`square` or `basic` for plain cells, `auto`) wins, then the `glyphs` option (`nerd`, `basic`; a saved
+`round` or `square` is read as `auto`), then a terminal that
 draws the caps itself; over SSH the answer is no, and otherwise a Nerd Font's file name in a font folder
-decides. The look through the folders opens no font and stops at 4,000 names, 200 folders or three levels.
+decides. No gauge is drawn with brackets: without the caps the same gradient cells are drawn. The look through the folders opens no font and stops at 4,000 names, 200 folders or three levels.
 The card asks once a session; the status line keeps its answer in the per-user temp folder for a day, or
-until a font folder changes; `--round` drops it.
+until a font folder changes; an install that adds the font drops it.
 
-`install`, `update` and `doctor` each print one `ROUND_ENDS:` line (`bin/round-ends.mjs`): `shown` for a
-saved `round`, `ready` for a terminal that draws the caps itself, `check` when an icon font is here and the
+`install`, `update` and `doctor` each print one `ROUND_ENDS:` line (`bin/round-ends.mjs`): `ready` for a terminal that draws the caps itself, `check` when an icon font is here and the
 terminal is not known to use it, and `square` with the reason and one fix. `check` asks for a look at the
 test pill of `install --agent`, because a font in the folder does not say what the terminal draws.
 

@@ -24,8 +24,9 @@ const inTmp = async (run) => {
 
 test("the setting wins, then the terminal, then SSH says no, then an installed Nerd Font", async () => {
   const ask = (env, { font, ...rest } = {}) => roundCaps({ env, hasFont: font === undefined ? never : () => font, ...rest });
-  for (const value of ["nerd", "round"]) assert.equal(await ask({ LITCLAUDE_HUD_GLYPHS: value, SSH_CONNECTION: "x" }), true, value);
-  assert.equal(await ask({ LITCLAUDE_HUD_GLYPHS: "basic", WT_SESSION: "x" }), false);
+  assert.equal(await ask({ SSH_CONNECTION: "x" }, { setting: "nerd" }), true, "a saved nerd holds over SSH");
+  for (const value of ["nerd", "round"]) assert.equal(await ask({ LITCLAUDE_HUD_GLYPHS: value, SSH_CONNECTION: "x" }), false, `${value} in the variable is read as auto`);
+  for (const value of ["basic", "square"]) assert.equal(await ask({ LITCLAUDE_HUD_GLYPHS: value, WT_SESSION: "x" }), false, value);
   for (const env of [{ WT_SESSION: "x" }, { TERM_PROGRAM: "vscode" }, { TERM_PROGRAM: "WezTerm" }, { TERM_PROGRAM: "ghostty" }, { TERM: "xterm-kitty" }, { KITTY_WINDOW_ID: "1" }]) {
     assert.equal(drawsRoundCaps(env), true, JSON.stringify(env));
     assert.equal(await ask(env), true, JSON.stringify(env));
@@ -45,6 +46,8 @@ test("the variable, then the card's option, then auto", () => {
   assert.equal(glyphSetting(undefined, "nerd"), "nerd");
   assert.equal(glyphSetting({ LITCLAUDE_HUD_GLYPHS: "basic" }, "nerd"), "basic");
   assert.equal(glyphSetting({ LITCLAUDE_HUD_GLYPHS: "" }, "basic"), "basic");
+  assert.equal(glyphSetting({ LITCLAUDE_HUD_GLYPHS: "square" }, "nerd"), "basic");
+  for (const option of ["round", "square"]) assert.equal(glyphSetting({}, option), "auto", `a saved ${option} is read as auto`);
   assert.equal(storedGlyphs({ pluginConfigs: { "other@x": { options: { glyphs: "nerd" } }, "litclaude@anything": { options: { glyphs: "basic" } } } }), "basic");
   for (const other of ["litclaude@aaa", "litclaude@zzz"]) {
     assert.equal(storedGlyphs({ pluginConfigs: { [other]: { options: { glyphs: "basic" } }, "litclaude@litclaude-ai": { options: { glyphs: "round" } } } }), "round", "the one --glyphs writes comes first");
@@ -115,8 +118,8 @@ test("the status line draws what the rule says", { skip: process.platform === "w
       assert.match(drawn, /\ue0b6[^\ue0b4]*LIT[^\ue0b6]*\ue0b4/u, where);
       assert.doesNotMatch(drawn, /[░▒▓▯]/u, where);
     } else {
-      assert.doesNotMatch(drawn, /[\ue0b4\ue0b6]/u, where);
-      assert.match(drawn, /░/u, where);
+      assert.doesNotMatch(drawn, /[\ue0b4\ue0b6]|(?:ctx|5h|1w) \[/u, where);
+      assert.match(drawn, /ctx [▏▎▍▌▋▊▉█░ ]{3} 42%\/1m/u, where);
     }
   }
 }));

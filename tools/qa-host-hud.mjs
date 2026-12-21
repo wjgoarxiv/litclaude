@@ -10,9 +10,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // The three modes of the brief. `set`/`unset` are applied with env(1) inside the pane; the product's own switch for
-// basic glyphs is LITCLAUDE_HUD_GLYPHS=basic (status line, card and banner read it).
+// basic glyphs is LITCLAUDE_HUD_GLYPHS=basic (status line, card and banner read it). Round ends follow the auto rule
+// alone, so the truecolor mode names a terminal that draws them (a fixture font would be the other way).
 export const HUD_MODES = [
-  { id: "truecolor", set: ["COLORTERM=truecolor", "TERM=xterm-256color", "LITCLAUDE_HUD_GLYPHS=round"], unset: [] },
+  { id: "truecolor", set: ["COLORTERM=truecolor", "TERM=xterm-256color", "TERM_PROGRAM=ghostty"], unset: [] },
   { id: "256color", set: ["TERM=xterm-256color"], unset: ["COLORTERM"] },
   { id: "no-icon-font", set: ["COLORTERM=truecolor", "TERM=xterm-256color", "LITCLAUDE_HUD_GLYPHS=basic"], unset: [] },
 ];

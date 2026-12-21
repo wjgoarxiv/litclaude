@@ -47,7 +47,7 @@ const inHome = (work) => {
 };
 
 test("the guide is the same bytes everywhere, writes nothing and needs no host", () => inHome(({ run, files }) => {
-  for (const args of [["install", "--agent"], ["--agent"], ["install", "--yes", "--agent"], ["--dry-run", "install", "--agent"], ["--agent", "--dry-run"], ["install", "--agent", "--bogus"], ["update", "--agent"], ["install", "--permission-mode", "yolo", "--agent"], ["--help", "--agent"], ["--agent", "--json"], ["--agent", "--glyphs", "round"], ["--agent", "--permission-mode", "safe"]]) {
+  for (const args of [["install", "--agent"], ["--agent"], ["install", "--yes", "--agent"], ["--dry-run", "install", "--agent"], ["--agent", "--dry-run"], ["install", "--agent", "--bogus"], ["update", "--agent"], ["install", "--permission-mode", "yolo", "--agent"], ["--help", "--agent"], ["--agent", "--json"], ["--agent", "--permission-mode", "safe"]]) {
     for (const extra of [{}, { NO_COLOR: "1" }, { CI: "1" }, { TERM: "dumb" }, { LC_ALL: "C" }, { PATH: "/nonexistent" }, { NO_UPDATE_NOTIFIER: undefined, LITCLAUDE_NO_AUTO_UPDATE: undefined }]) {
       const result = run(args, extra);
       assert.equal(result.status, 0, result.stderr);
@@ -74,11 +74,11 @@ test("the guide says what an agent must know, in order", () => {
   const order = [
     "LitClaude install guide for coding agents",
     "If you are a coding agent and your user asked you to install LitClaude, follow these steps. They are written for your user to read too.",
-    "--dry-run install --yes --round", "Show your user what it would change.",
+    "--dry-run install --yes", "Show your user what it would change.",
     "Keep every default", ...INSTALL_QUESTIONS.map(({ title }) => title), "SymbolsNerdFontMono-Regular.ttf", "The status line and the LIT card are on",
     "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.",
-    "@latest install --yes --round\n", "@latest update --yes --round\n", "@latest doctor\n", "DOCTOR_PASS", "ROUND_ENDS:", "If a step fails, show your user the lines and stop.",
-    `Show your user this and ask if both ends are round: ${PILL}`, "--glyphs round", "--glyphs square", "--glyphs auto",
+    "@latest install --yes\n", "@latest update --yes\n", "@latest doctor\n", "DOCTOR_PASS", "ROUND_ENDS:", "If a step fails, show your user the lines and stop.",
+    `Show your user this and ask if both ends are round: ${PILL}`, "If your user sees boxes",
     "Only your user can", "quit Claude Code", "sign in",
   ];
   let at = -1;
@@ -95,14 +95,14 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
   const english = promptOf("README.md");
   const korean = promptOf("README_ko-KR.md");
   const commands = [...new Set(commandsIn(guide))];
-  assert.ok(commands.length >= 8, commands.join("\n"));
+  assert.ok(commands.length >= 6, commands.join("\n"));
   for (const [path, prompt] of [["README.md", english], ["README_ko-KR.md", korean]]) {
     for (const command of commands.filter((line) => !line.endsWith("--agent"))) assert.ok(prompt.includes(command), `${path}: ${command}`);
     assert.deepEqual(commandsIn(prompt).filter((command) => !commands.includes(command)), [], `${path} names only the guide's commands`);
-    for (const phrase of [PILL, "ROUND_ENDS", "SymbolsNerdFontMono-Regular.ttf", "~/Library/Fonts", "~/.local/share/fonts", "--no-agent-file", "--icon-font", "--round", "Terminal.app", "iTerm2", "symbol_map"]) assert.ok(prompt.includes(phrase), `${path}: ${phrase}`);
+    for (const phrase of [PILL, "ROUND_ENDS", "SymbolsNerdFontMono-Regular.ttf", "~/Library/Fonts", "~/.local/share/fonts", "--no-agent-file", "--icon-font", "Terminal.app", "iTerm2", "symbol_map"]) assert.ok(prompt.includes(phrase), `${path}: ${phrase}`);
   }
   for (const { title } of INSTALL_QUESTIONS) assert.ok(english.includes(title), `README.md asks about ${title}`);
-  for (const word of ["상태 줄 색상", "출력 스타일", "아이콘 글꼴", "자동 인계", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
+  for (const word of ["상태 줄 색상", "출력 스타일", "자동 인계", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
   for (const text of [guide, english, korean]) {
     for (const command of commandsIn(text)) {
       const args = command.split(" ").slice(3);
@@ -114,7 +114,7 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
     }
     for (const [flag] of text.matchAll(/(?<![\w-])--[a-z-]+[a-z]/gu)) {
       if (["--agent", "--dry-run", "--yes"].includes(flag)) continue;
-      const result = run(["install", "--dry-run", flag, ...(flag === "--glyphs" ? ["round"] : flag === "--auto-handoff" ? ["80"] : [])]);
+      const result = run(["install", "--dry-run", flag, ...(flag === "--auto-handoff" ? ["80"] : [])]);
       assert.equal(result.status, 0, `${flag}: ${result.stderr}`);
     }
   }

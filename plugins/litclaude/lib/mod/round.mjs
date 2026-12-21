@@ -3,18 +3,24 @@
 // over SSH the fonts here are not the ones on screen; otherwise a Nerd Font installed here, told by file
 // names alone. No Node built-ins: the card reads folders through the host, the rest through lib/round-caps.mjs.
 
-// `square` is the installer's word for `basic`.
-const WORDS = { auto: "auto", round: "round", nerd: "nerd", basic: "basic", square: "basic" };
+// Auto is the only choice that draws round ends. The card's saved `glyphs` option keeps `nerd` and
+// `basic`; a saved `round` or `square` from an older install is read as auto. The environment keeps
+// one escape for a terminal that shows broken boxes: `square` (or its other name `basic`).
+const WORDS = { auto: "auto", nerd: "nerd", basic: "basic" };
+const ENV_WORDS = { auto: "auto", basic: "basic", square: "basic" };
 const FONT_NAME = /(?:nerd[ _-]?font|[a-z0-9]NF[MP]?[-_. ]).*\.(?:ttf|otf|ttc)$/iu;
 const MAX_NAMES = 4000;
 const MAX_FOLDERS = 200;
 const MAX_LEVELS = 3;
 
-/** "auto", "round", "nerd" or "basic" for a setting's value; null for anything else. */
+/** "auto", "nerd" or "basic" for a saved value; null for anything else, a saved `round` or `square` included. */
 export const glyphWord = (value) => (Object.hasOwn(WORDS, value ?? "") ? WORDS[value] : null);
 
+/** "auto" or "basic" for `LITCLAUDE_HUD_GLYPHS` (`square` is its escape); null for anything else. */
+export const envGlyphWord = (value) => (Object.hasOwn(ENV_WORDS, value ?? "") ? ENV_WORDS[value] : null);
+
 /** `LITCLAUDE_HUD_GLYPHS`, then the card's `glyphs` option; "auto" when neither chooses. */
-export const glyphSetting = (env, option) => glyphWord(env?.LITCLAUDE_HUD_GLYPHS) ?? glyphWord(option) ?? "auto";
+export const glyphSetting = (env, option) => envGlyphWord(env?.LITCLAUDE_HUD_GLYPHS) ?? glyphWord(option) ?? "auto";
 
 export const drawsRoundCaps = (env) => Boolean(env?.WT_SESSION || env?.KITTY_WINDOW_ID)
   || env?.TERM === "xterm-kitty" || /^(?:vscode|wezterm|ghostty)$/iu.test(env?.TERM_PROGRAM ?? "");

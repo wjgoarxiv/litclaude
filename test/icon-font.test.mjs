@@ -11,7 +11,6 @@ import { deflateRawSync } from "node:zlib";
 
 import {
   ICON_FONT,
-  ICON_FONT_QUESTION,
   IconFontError,
   extractZipEntries,
   iconFontDir,
@@ -19,11 +18,10 @@ import {
   iconFontStatus,
   installIconFont,
   loadIconFontArchive,
-  parseYesNo,
   planIconFontInstall,
   terminalFontHint,
   uninstallIconFont,
-} from "../bin/icon-font.mjs";
+} from "../plugins/litclaude/lib/icon-font.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const binPath = join(root, "bin", "litclaude-ai.js");
@@ -89,12 +87,13 @@ test("the pins name the official symbols-only release asset and both files' hash
   for (const hash of [ICON_FONT.archiveSha256, ...ICON_FONT.files.map(({ sha256: value }) => value)]) assert.match(hash, /^[0-9a-f]{64}$/u);
   assert.deepEqual(ICON_FONT.files.map(({ kind }) => kind), ["font", "license"]);
   assert.equal(ICON_FONT.family, "Symbols Nerd Font Mono");
-  assert.equal(ICON_FONT_QUESTION, "Install the icon font for LitClaude's status band? (y/N) ");
 });
 
-test("answers default to No", () => {
-  for (const yes of ["y", "Y", "yes", " YES "]) assert.equal(parseYesNo(yes), true, yes);
-  for (const no of ["", "n", "no", "yep", "sure", undefined, null]) assert.equal(parseYesNo(no), false, String(no));
+test("the installer's old import path still names the same module", async () => {
+  const shim = await import("../bin/icon-font.mjs");
+  assert.equal(shim.ICON_FONT, ICON_FONT);
+  assert.equal(shim.installIconFont, installIconFont);
+  assert.equal("ICON_FONT_QUESTION" in shim || "parseYesNo" in shim, false, "the install asks no font question");
 });
 
 test("zip entries come out stored or deflated, and junk is refused", () => {
@@ -356,10 +355,10 @@ test("install takes --icon-font and refuses anything else that is not an option"
     assert.match(refused.stderr, /Unknown install option: --icon-fonts/u);
     const dry = runCli(["install", "--dry-run", "--icon-font"], sandbox);
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /Would install icon font: Symbols Nerd Font Mono v\d+\.\d+\.\d+ .*SHA-256/u);
+    assert.match(dry.stdout, /Would install icon font: .*Symbols Nerd Font Mono v\d+\.\d+\.\d+.*SHA-256/u);
     assert.equal(existsSync(fontsIn(sandbox)), false, "a dry run writes no font");
     const quiet = runCli(["install", "--dry-run"], sandbox);
-    assert.match(quiet.stdout, /Icon font: not requested \(pass --icon-font\)/u);
+    assert.match(quiet.stdout, /Icon font: not added while [A-Z_]+ is set \(pass --icon-font to add it\)/u);
   } finally {
     sandbox.cleanup();
   }
@@ -377,7 +376,7 @@ test("a real install with --icon-font refuses an archive that is not the pinned 
     assert.equal(existsSync(join(fontsIn(sandbox), "SymbolsNerdFontMono-Regular.ttf")), false);
     const plain = runCli(["install"], sandbox);
     assert.equal(plain.status, 0, plain.stderr);
-    assert.doesNotMatch(plain.stdout + plain.stderr, /ICON_FONT_(?:INSTALLED|FAILED)/u, "a non-interactive install without the flag never installs it");
+    assert.doesNotMatch(plain.stdout + plain.stderr, /ICON_FONT_(?:INSTALLED|FAILED)/u, "with a download opt-out set, an install without the flag never installs it");
   } finally {
     sandbox.cleanup();
   }
@@ -399,7 +398,7 @@ test("uninstall and doctor report the icon font from the manifest", () => {
     assert.match(uninstall.stdout, /ICON_FONT_REMOVED: .*SymbolsNerdFontMono-Regular\.ttf/u);
     assert.equal(existsSync(join(fontsIn(sandbox), "SymbolsNerdFontMono-Regular.ttf")), false);
     const after = runCli(["doctor", "--dry-run"], sandbox);
-    assert.match(after.stdout, /ICON_FONT: not installed \(optional; litclaude-ai install --icon-font\)/u);
+    assert.match(after.stdout, /ICON_FONT: not installed \(install and update add it by themselves; litclaude-ai install --icon-font adds it now\)/u);
   } finally {
     sandbox.cleanup();
   }

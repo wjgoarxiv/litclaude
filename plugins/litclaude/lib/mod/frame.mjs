@@ -628,10 +628,10 @@ const THREAD_NAME = Object.freeze({ mid: PALETTE.white, last: "#d8e0e8" });
  * rest. The stack goes parent first, each child under the one before it; lanes hang under the top
  * frame, with a fork line over them when two or more run in parallel; other sessions come last.
  *
- *   | lit-plan   plan  [▉▉░░░] 2/5 paused
- *   └─ ● lit-loop RED   [▉░░░] 1/4 running
+ *   | lit-plan   plan  ▉▉░░░ 2/5 paused
+ *   └─ ● lit-loop RED   ▉░░░ 1/4 running
  *      ┬ 2 lanes · 1 task in parallel
- *      ├─ ● executor    [▉▉░] 2/3 running
+ *      ├─ ● executor    ▉▉░ 2/3 running
  *      ├─ ● reviewer    ━━━━━ running · 7 steps · 2m · last: Read a.mjs
  *      └─ $ dev server shell ━━━━━ running 4m
  *
@@ -650,17 +650,17 @@ const pulseSpans = (sample, rainbow, index) => {
   });
 };
 const gaugeSpans = (text, rainbow, index, color = PALETTE.white, glyphs = {}) => {
+  // The gauge text carries brackets for the plain-text brief; the card draws the same cells without them.
   const [, cells, count] = /^\[([▉░]+)\](.*)$/u.exec(text);
   if (!rainbow) {
-    if (!glyphs.capLeft) return [span(text, { fg: PALETTE.white })];
+    if (!glyphs.capLeft) return [span(`${cells}${count}`, { fg: PALETTE.white })];
     const full = cells.replace(/░/gu, "").length;
     const tint = (i) => (i < full ? lerpColor(color, "#ffffff", 0.25 * (i / cells.length)) : TRACK);
     return [span(glyphs.capLeft, { fg: tint(0) }), ...[...cells].map((_, i) => span(" ", { bg: tint(i) })), span(glyphs.capRight, { fg: tint(cells.length - 1) }), span(count, { fg: PALETTE.white })];
   }
   return [
-    span("[", { fg: PALETTE.white }),
     ...[...cells].map((cell, i) => span(cell, { fg: cell === "▉" ? rainbow(i / cells.length + index * 0.1) : PALETTE.dim })),
-    span(`]${count}`, { fg: PALETTE.white }),
+    span(count, { fg: PALETTE.white }),
   ];
 };
 const progressSpans = (thread, sample, rainbow, index, color, glyphs) => {

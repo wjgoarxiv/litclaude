@@ -34,9 +34,9 @@ You need Node.js with npm, and Claude Code. Run this once, from any terminal:
 npx @litfamily/litclaude@latest install
 ```
 
-The installer asks up to seven short questions: the status-line colour, an optional output style, the icon font,
+The installer asks up to six short questions: the status-line colour, an optional output style,
 the context percent for an automatic handoff note, the Co-Authored-By line, a short LitFamily block in your
-`CLAUDE.md`, and the skill pack. Enter takes the marked answer each time ([what the installer looks like](./docs/guide.md#what-you-will-see-on-screen)). Quit Claude Code and
+`CLAUDE.md`, and the skill pack. Enter takes the marked answer each time ([what the installer looks like](./docs/guide.md#what-you-will-see-on-screen)). It also adds the small icon font that draws the round ends of the status line and the LIT card, with no question, when no icon font is here. Quit Claude Code and
 start it again afterwards, so the plugin loads.
 
 Want to look first? `npx @litfamily/litclaude@latest --dry-run install` prints every change and makes none.
@@ -58,12 +58,13 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
 - Use only the official npm package @litfamily/litclaude; add no other source. Leave hook approvals,
   folder trust and sign-in to me.
 - Check that Node.js, npm and Claude Code are here. Then preview, which changes nothing:
-  npx --yes @litfamily/litclaude@latest --dry-run install --yes --round
+  npx --yes @litfamily/litclaude@latest --dry-run install --yes
   Show me what it would change.
 - Ask me whether to keep every default; the install line below does. These are the choices:
   Status-line colour: cyan. Output style: None. I can pick both later in my own terminal with
   npx --yes @litfamily/litclaude@latest install
-  Icon font: No; --round adds it only when no icon font is here, --icon-font in any case. It is
+  Icon font: no question; the install and the update add it only when no icon font is here, and a failed
+  download never fails the install. --icon-font adds it in any case. It is
   SymbolsNerdFontMono-Regular.ttf with its licence, put in ~/Library/Fonts (macOS) or
   ~/.local/share/fonts (Linux); Windows gets no font.
   Auto handoff: off, or the percent I saved before; --auto-handoff <percent|off> sets it for every project.
@@ -74,23 +75,18 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
   The status line and the LIT card are on after the install, with no flag.
   Wait for my answer.
 - When I say yes, install:
-  npx --yes @litfamily/litclaude@latest install --yes --round
+  npx --yes @litfamily/litclaude@latest install --yes
   To update an installed LitClaude, run this line in its place:
-  npx --yes @litfamily/litclaude@latest update --yes --round
+  npx --yes @litfamily/litclaude@latest update --yes
 - Check it:
   npx --yes @litfamily/litclaude@latest doctor
   It should end in DOCTOR_PASS, and print one ROUND_ENDS: line. If a step fails, show me the lines
   and stop.
 - Show me this and ask if both ends are round:  LIT 
-  When they are round:
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs round
-  When I see boxes:
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs square
-  and tell me that round ends need a full Nerd Font as my terminal's own font, or Symbols Nerd Font
-  Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty
-  symbol_map). Terminal.app has no fallback setting, so it needs the full Nerd Font. Over SSH or
-  from a phone, leave it. This undoes either choice:
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs auto
+  If I see boxes, tell me that round ends need a full Nerd Font as my terminal's own font, or Symbols
+  Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily,
+  kitty symbol_map). Terminal.app has no fallback setting, so it needs the full Nerd Font. Over SSH or
+  from a phone, leave it.
 - Finally, remind me to quit Claude Code and start it again so the plugin loads. Signing in and
   answering Claude Code's own questions stay with me.
 ```

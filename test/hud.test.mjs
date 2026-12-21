@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { nerdFontInstalled } from "../plugins/litclaude/lib/round-caps.mjs";
 
 // The percent saved for every project lives in the product home; a developer's own must not reach these cases.
 const EMPTY_HOME = mkdtempSync(join(tmpdir(), "litclaude-empty-home-"));
@@ -66,8 +67,9 @@ test("LitClaude HUD renders a branded pretty status line from Claude status inpu
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, new RegExp(`^\\[🔥LIT v${packageJson.version.replaceAll(".", "\\.")}\\] \\| O4\\.8 │ ctx `, "u"));
     assert.match(result.stdout, /9%\/1m/u);
-    assert.match(result.stdout, /5h \[[▏▎▍▌▋▊▉█░]+\]4%/u);
-    assert.match(result.stdout, /1w \[[▏▎▍▌▋▊▉█░]+\]35%/u);
+    assert.match(result.stdout, /5h [▏▎▍▌▋▊▉█░]+ 4%/u);
+    assert.match(result.stdout, /1w [▏▎▍▌▋▊▉█░]+ 35%/u);
+    assert.doesNotMatch(stripAnsi(result.stdout), /[▏▎▍▌▋▊▉█░]\]|\[[▏▎▍▌▋▊▉█░]/u, "no gauge has brackets");
     assert.match(result.stdout, /git /u);
     assert.match(result.stdout, /└─ Make the HUD prettier\./u);
   } finally {
@@ -94,14 +96,14 @@ test("LitClaude HUD keeps the compact layout: short brand, effort beside the mod
     return result.stdout.split("\n")[0];
   };
   try {
-    assert.equal(render({ effort: { level: "high" } }), "[🔥LIT v9.8.7] | O5.5 [high] │ ctx [▎░░] 10%/1m │ 5h [▏░]1% ↻ 4h51m │ 1w [▏░]3% ↻ 6d17h");
+    assert.equal(render({ effort: { level: "high" } }), "[🔥LIT v9.8.7] | O5.5 [high] │ ctx ▎░░ 10%/1m │ 5h ▏░ 1% ↻ 4h51m │ 1w ▏░ 3% ↻ 6d17h");
     for (const level of ["low", "medium", "xhigh", "max"]) {
       assert.match(render({ effort: { level } }), new RegExp(`^\\[🔥LIT v9\\.8\\.7\\] \\| O5\\.5 \\[${level}\\] │ ctx `, "u"));
     }
     // A model without the effort parameter gets no bracket, and an odd value is not echoed.
     assert.match(render({}), /^\[🔥LIT v9\.8\.7\] \| O5\.5 │ ctx /u);
     assert.match(render({ effort: { level: "\u001b[31mevil" } }), /^\[🔥LIT v9\.8\.7\] \| O5\.5 │ ctx /u);
-    assert.match(render({ context_window: { context_window_size: 200000, used_percentage: 10 } }), /ctx \[▎░░\] 10%\/200k │/u);
+    assert.match(render({ context_window: { context_window_size: 200000, used_percentage: 10 } }), /ctx ▎░░ 10%\/200k │/u);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -246,9 +248,9 @@ test("LitClaude HUD applies the configured accent to optional separators and gau
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal((result.stdout.match(/\x1b\[38;5;198m/gu) ?? []).length >= 5, true);
-  assert.match(stripAnsi(result.stdout), /ctx \[[▏▎▍▌▋▊▉█░]{3}\] 0%\/1m/u);
-  assert.match(stripAnsi(result.stdout), /5h \[░░\]--%/u);
-  assert.match(stripAnsi(result.stdout), /1w \[░░\]--%/u);
+  assert.match(stripAnsi(result.stdout), /ctx [▏▎▍▌▋▊▉█░]{3} 0%\/1m/u);
+  assert.match(stripAnsi(result.stdout), /5h ░░ --%/u);
+  assert.match(stripAnsi(result.stdout), /1w ░░ --%/u);
 });
 
 test("LitClaude HUD falls back to cyan for malformed accent input", () => {
@@ -315,9 +317,9 @@ test("LitClaude HUD reads Claude Code rate_limits from status stdin", () => {
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /ctx \[[▏▎▍▌▋▊▉█░]{3}\] 9%\/1m/u);
-  assert.match(result.stdout, /5h \[[▏▎▍▌▋▊▉█░]+\]24%/u);
-  assert.match(result.stdout, /1w \[[▏▎▍▌▋▊▉█░]+\]67% ↻/u);
+  assert.match(result.stdout, /ctx [▏▎▍▌▋▊▉█░]{3} 9%\/1m/u);
+  assert.match(result.stdout, /5h [▏▎▍▌▋▊▉█░]+ 24%/u);
+  assert.match(result.stdout, /1w [▏▎▍▌▋▊▉█░]+ 67% ↻/u);
   assert.doesNotMatch(result.stdout, /23\.5%|67\.4%/u);
 });
 
@@ -345,8 +347,8 @@ test("LitClaude HUD shows low non-zero usage as visible partial bars with separa
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /5h \[[▏▎▍▌▋▊▉█][░]+\]1% ↻ 4h3[56]m/u);
-  assert.match(result.stdout, /1w \[[▏▎▍▌▋▊▉█][░]+\]7% ↻ 4d3?h/u);
+  assert.match(result.stdout, /5h [▏▎▍▌▋▊▉█][░]+ 1% ↻ 4h3[56]m/u);
+  assert.match(result.stdout, /1w [▏▎▍▌▋▊▉█][░]+ 7% ↻ 4d3?h/u);
 });
 
 test("LitClaude HUD renders compact bracketed bars for constrained status width", () => {
@@ -368,9 +370,9 @@ test("LitClaude HUD renders compact bracketed bars for constrained status width"
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /ctx \[[▏▎▍▌▋▊▉█░]{3}\] 4%\/1m/u);
-  assert.match(result.stdout, /5h \[░░\]--%/u);
-  assert.match(result.stdout, /1w \[░░\]--%/u);
+  assert.match(result.stdout, /ctx [▏▎▍▌▋▊▉█░]{3} 4%\/1m/u);
+  assert.match(result.stdout, /5h ░░ --%/u);
+  assert.match(result.stdout, /1w ░░ --%/u);
   assert.doesNotMatch(result.stdout, /ctx [▏▎▍▌▋▊▉█░]{6} 4%\/1m/u);
 });
 
@@ -398,8 +400,8 @@ test("LitClaude HUD renders reset countdowns from Claude Code epoch seconds", ()
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /5h \[[▏▎▍▌▋▊▉█░]+\]7% ↻ 2h1[34]m/u);
-  assert.match(result.stdout, /1w \[[▏▎▍▌▋▊▉█░]+\]44% ↻ 3d5?h/u);
+  assert.match(result.stdout, /5h [▏▎▍▌▋▊▉█░]+ 7% ↻ 2h1[34]m/u);
+  assert.match(result.stdout, /1w [▏▎▍▌▋▊▉█░]+ 44% ↻ 3d5?h/u);
 });
 
 test("LitClaude HUD rounds noisy percentage values before display", () => {
@@ -425,9 +427,9 @@ test("LitClaude HUD rounds noisy percentage values before display", () => {
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /ctx \[[▏▎▍▌▋▊▉█░]{3}\] 43%\/1m/u);
-  assert.match(result.stdout, /5h \[[▏▎▍▌▋▊▉█░]+\]7%/u);
-  assert.match(result.stdout, /1w \[[▏▎▍▌▋▊▉█░]+\]24%/u);
+  assert.match(result.stdout, /ctx [▏▎▍▌▋▊▉█░]{3} 43%\/1m/u);
+  assert.match(result.stdout, /5h [▏▎▍▌▋▊▉█░]+ 7%/u);
+  assert.match(result.stdout, /1w [▏▎▍▌▋▊▉█░]+ 24%/u);
   assert.doesNotMatch(result.stdout, /42\.8000000001%|7\.000000000000001%|24\.4%/u);
 });
 
@@ -576,8 +578,8 @@ test("LitClaude HUD keeps 5h and 1w placeholders visible when rate limits are ab
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /5h \[░░\]--%/u);
-  assert.match(result.stdout, /1w \[░░\]--%/u);
+  assert.match(result.stdout, /5h ░░ --%/u);
+  assert.match(result.stdout, /1w ░░ --%/u);
 });
 
 test("LitClaude HUD keeps compact no-color line within constrained status width", () => {
@@ -599,9 +601,9 @@ test("LitClaude HUD keeps compact no-color line within constrained status width"
 
   const firstLine = result.stdout.trim().split(/\n/u)[0];
   assert.equal(result.status, 0, result.stderr);
-  assert.match(firstLine, /ctx \[░░░\] 0%\/1m/u);
-  assert.match(firstLine, /5h \[░░\]--%/u);
-  assert.match(firstLine, /1w \[░░\]--%/u);
+  assert.match(firstLine, /ctx ░░░ 0%\/1m/u);
+  assert.match(firstLine, /5h ░░ --%/u);
+  assert.match(firstLine, /1w ░░ --%/u);
   assert.equal([...firstLine].length <= 85, true, firstLine);
 });
 
@@ -798,7 +800,7 @@ test("LitClaude HUD shows an unknown context instead of inventing one", () => {
   assert.equal(result.status, 0, result.stderr);
   const firstLine = result.stdout.split(/\n/u)[0];
   assert.match(firstLine, /│ ctx \?\/200k │/u);
-  assert.doesNotMatch(firstLine, /ctx \[/u, "no bar may suggest a measured value");
+  assert.doesNotMatch(firstLine, /ctx [▏▎▍▌▋▊▉█░]/u, "no bar may suggest a measured value");
 });
 
 test("LitClaude HUD measures context from a transcript larger than the bounded-read limit", () => {
@@ -814,7 +816,7 @@ test("LitClaude HUD measures context from a transcript larger than the bounded-r
     const result = runPlainHud({ model: { display_name: "Opus 4.8" }, transcript_path: transcript, context_window: { context_window_size: 200000 } });
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout.split(/\n/u)[0], /ctx \[[▏▎▍▌▋▊▉█░]{3}\] 75%\/200k/u);
+    assert.match(result.stdout.split(/\n/u)[0], /ctx [▏▎▍▌▋▊▉█░]{3} 75%\/200k/u);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -883,17 +885,70 @@ const hudLine = (env, status = {}) => spawnSync(process.execPath, [hudPath], {
   env: { ...colorEnv, LITCLAUDE_VERSION: "9.9.9", LITCLAUDE_HUD_APPEARANCE: "dark", LITCLAUDE_HUD_TEST_USAGE: "5h=63,1w=31", ...env },
 }).stdout.split("\n")[0];
 
-test("a dark truecolor terminal that can draw round caps gets rounded gauges and badge in the same cells", () => {
-  const square = stripAnsi(hudLine({ COLORTERM: "truecolor" }));
-  const rounded = stripAnsi(hudLine({ COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "nerd" }));
-  assert.match(square, /5h \[[▏▎▍▌▋▊▉█░]{2}\]63%/u);
-  assert.match(rounded, /^\ue0b6🔥LIT v9\.9\.9\ue0b4 \|/u);
-  assert.match(rounded, /ctx \ue0b6[▏▎▍▌▋▊▉█ ]{3}\ue0b4 42%\/1m/u);
-  assert.match(rounded, /5h \ue0b6[▏▎▍▌▋▊▉█ ]{2}\ue0b463%/u);
-  assert.equal([...rounded].length, [...square].length, "no cell is added");
-  assert.match(stripAnsi(hudLine({ WT_SESSION: "x", LITCLAUDE_HUD_GLYPHS: "", HOME: tmpdir(), XDG_DATA_HOME: tmpdir() })), /\ue0b6/u, "Windows Terminal draws the caps itself");
-  for (const env of [{ COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "nerd", LITCLAUDE_HUD_APPEARANCE: "light" }, { LITCLAUDE_HUD_GLYPHS: "nerd" }, { COLORTERM: "truecolor", LITCLAUDE_HUD_GLYPHS: "nerd", NO_COLOR: "1" }]) {
-    assert.doesNotMatch(hudLine(env), /[\ue0b4\ue0b6]/u, JSON.stringify(env));
+// A fixture home with or without a Nerd Font's file name, so the fonts of the test machine never decide.
+const systemFont = await nerdFontInstalled({ HOME: "/nonexistent", XDG_DATA_HOME: "/nonexistent" });
+const fixtureHomes = [];
+process.on("exit", () => fixtureHomes.forEach((home) => rmSync(home, { recursive: true, force: true })));
+const fixtureHome = (font, saved) => {
+  const home = mkdtempSync(join(tmpdir(), "litclaude-hud-font-"));
+  fixtureHomes.push(home);
+  for (const folder of ["Library/Fonts", ".local/share/fonts"]) {
+    mkdirSync(join(home, folder), { recursive: true });
+    if (font) writeFileSync(join(home, folder, "SymbolsNerdFontMono-Regular.ttf"), "fixture");
+  }
+  if (saved !== undefined) {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(join(home, ".claude/settings.json"), JSON.stringify({ pluginConfigs: { "litclaude@litclaude-ai": { options: { glyphs: saved } } } }));
+  }
+  return { LITCLAUDE_HUD_GLYPHS: "auto", HOME: home, XDG_DATA_HOME: join(home, ".local/share"), CLAUDE_CONFIG_DIR: join(home, ".claude"), LITCLAUDE_HUD_STATE_ROOT: join(home, "state") };
+};
+const CELLS = "[▏▎▍▌▋▊▉█░ ]";
+const TRACK_BACKGROUND = "\x1b[48;2;42;35;64m";
+
+test("auto: round ends only where a font or the terminal draws them, else the same gradient cells with no ends and no brackets", (t) => {
+  if (systemFont) return t.skip("a Nerd Font is installed system-wide here");
+  const truecolor = { COLORTERM: "truecolor" };
+  const bare = fixtureHome(false);
+  const noFont = hudLine({ ...truecolor, ...bare });
+  const flat = stripAnsi(noFont);
+  assert.match(flat, new RegExp(`ctx ${CELLS}{3} 42%/1m`, "u"), "(d) cells, no brackets");
+  assert.match(flat, new RegExp(`5h ${CELLS}{2} 63%`, "u"));
+  assert.match(flat, new RegExp(`1w ${CELLS}{2} 31%`, "u"));
+  assert.doesNotMatch(flat, /[\ue0b4\ue0b6]|(?:ctx|5h|1w) \[/u, "(d) no cap glyph and no bracket before a gauge");
+  assert.match(flat, /^ 🔥LIT v9\.9\.9 +\|/u, "with no font the badge is a plain colour pill, no caps");
+  assert.ok(noFont.includes(TRACK_BACKGROUND), "the fallback keeps the gradient track");
+
+  const fonted = fixtureHome(true);
+  const rounded = stripAnsi(hudLine({ ...truecolor, ...fonted }));
+  assert.match(rounded, /^\ue0b6🔥LIT v9\.9\.9\ue0b4 \|/u, "(e) a font here: the badge is round");
+  const ctx = new RegExp(`ctx \ue0b6(${CELLS}{3})\ue0b4 42%/1m`, "u").exec(rounded);
+  const usage = new RegExp(`5h \ue0b6(${CELLS}{2})\ue0b463%`, "u").exec(rounded);
+  assert.ok(ctx && usage, `(e) a font here: the gauges are round: ${JSON.stringify(rounded)}`);
+  assert.equal(ctx[1], new RegExp(`ctx (${CELLS}{3}) 42%`, "u").exec(flat)[1], "round ends add no cell");
+  assert.equal(usage[1], new RegExp(`5h (${CELLS}{2}) 63%`, "u").exec(flat)[1]);
+
+  assert.match(stripAnsi(hudLine({ ...truecolor, TERM_PROGRAM: "ghostty", ...bare })), /^\ue0b6🔥LIT/u, "a terminal that draws the caps itself");
+  assert.match(stripAnsi(hudLine({ WT_SESSION: "x", ...bare })), /\ue0b6/u, "Windows Terminal draws the caps itself");
+  assert.doesNotMatch(stripAnsi(hudLine({ ...truecolor, ...fixtureHome(true), SSH_CONNECTION: "x" })), /\ue0b6/u, "over SSH the fonts here are not the ones on screen");
+  for (const env of [{ ...truecolor, LITCLAUDE_HUD_APPEARANCE: "light" }, { LITCLAUDE_HUD_COLOR_DEPTH: "256" }, { ...truecolor, NO_COLOR: "1" }]) {
+    const drawn = hudLine({ TERM_PROGRAM: "ghostty", ...env, ...fonted });
+    assert.doesNotMatch(drawn, /[\ue0b4\ue0b6]|(?:ctx|5h|1w) (?:\x1b\[[0-9;]*m)*\[/u, JSON.stringify(env));
+  }
+});
+
+test("a saved round or square is read as auto, and the environment escape square draws plain cells", (t) => {
+  if (systemFont) return t.skip("a Nerd Font is installed system-wide here");
+  const truecolor = { COLORTERM: "truecolor" };
+  for (const saved of ["round", "square"]) {
+    assert.doesNotMatch(stripAnsi(hudLine({ ...truecolor, ...fixtureHome(false, saved) })), /[\ue0b4\ue0b6]|(?:ctx|5h|1w) \[/u, `(c) saved ${saved}, no font: no ends, no brackets`);
+    assert.match(stripAnsi(hudLine({ ...truecolor, ...fixtureHome(true, saved) })), /ctx \ue0b6/u, `(c) saved ${saved}, a font here: round, as auto`);
+  }
+  const fonted = fixtureHome(true);
+  for (const word of ["square", "basic"]) {
+    const plain = hudLine({ ...truecolor, ...fonted, LITCLAUDE_HUD_GLYPHS: word });
+    assert.doesNotMatch(stripAnsi(plain), /[\ue0b4\ue0b6]|(?:ctx|5h|1w) \[/u, `(f) ${word}`);
+    assert.match(stripAnsi(plain), new RegExp(`ctx ${CELLS}{3} 42%/1m`, "u"), `(f) ${word}: plain cells`);
+    assert.equal(plain.includes(TRACK_BACKGROUND), false, `(f) ${word}: no gradient track`);
   }
 });
 

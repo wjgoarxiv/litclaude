@@ -1609,13 +1609,17 @@ test("the card takes the one rule for round caps through the host", async () => 
     return /\ue0b6/u.test(text) ? (text.includes("git ") ? "round" : "caps") : "square";
   };
   assert.equal(await drawn({}, {}), "square");
-  for (const env of [{ WT_SESSION: "x" }, { TERM_PROGRAM: "ghostty" }, { TERM_PROGRAM: "WezTerm" }, { TERM_PROGRAM: "vscode" }, { TERM: "xterm-kitty" }, { KITTY_WINDOW_ID: "1" }, { LITCLAUDE_HUD_GLYPHS: "nerd" }, { SSH_CONNECTION: "x", TERM_PROGRAM: "ghostty" }]) assert.notEqual(await drawn({}, env), "square", JSON.stringify(env));
+  for (const env of [{ WT_SESSION: "x" }, { TERM_PROGRAM: "ghostty" }, { TERM_PROGRAM: "WezTerm" }, { TERM_PROGRAM: "vscode" }, { TERM: "xterm-kitty" }, { KITTY_WINDOW_ID: "1" }, { SSH_CONNECTION: "x", TERM_PROGRAM: "ghostty" }]) assert.notEqual(await drawn({}, env), "square", JSON.stringify(env));
   assert.notEqual(await drawn({}, { HOME: "/h" }, { list: fonts }), "square", "any Nerd Font rounds the pills");
   assert.equal(await drawn({}, { HOME: "/h", SSH_CONNECTION: "x" }, { list: fonts, files: symbols }), "square", "over SSH the fonts here do not count");
   assert.notEqual(await drawn({}, { HOME: "/h" }, { files: symbols }), "square");
   assert.equal(await drawn({ glyphs: "basic" }, { TERM_PROGRAM: "ghostty" }), "square");
   assert.equal(await drawn({ glyphs: "nerd" }, { LITCLAUDE_HUD_GLYPHS: "basic" }), "square", "the status line's variable decides for both");
-  assert.notEqual(await drawn({ glyphs: "basic" }, { LITCLAUDE_HUD_GLYPHS: "nerd" }), "square");
+  assert.notEqual(await drawn({ glyphs: "basic" }, { LITCLAUDE_HUD_GLYPHS: "auto", TERM_PROGRAM: "ghostty" }), "square", "auto in the variable undoes a saved basic");
+  for (const word of ["round", "nerd", "square"]) {
+    assert.equal(await drawn({ glyphs: word === "square" ? "square" : "round" }, { LITCLAUDE_HUD_GLYPHS: word === "square" ? "" : word }), "square", `a saved or variable ${word} is read as auto: no font, no ends`);
+  }
+  assert.equal(await drawn({ glyphs: "round" }, { TERM_PROGRAM: "ghostty" }) === "square", false, "a saved round is auto, which draws where the terminal does");
   assert.equal(await drawn({}, { TERM_PROGRAM: "ghostty", NO_COLOR: "1" }), "square");
   assert.equal(await drawn({}, { HOME: "/h" }, { list: undefined }), "square", "a host with no folder list keeps the square form");
 });

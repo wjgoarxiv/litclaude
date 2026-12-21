@@ -71,7 +71,7 @@ test("terminal card: a known total still draws the gauge", () => {
   const snapshot = { ...idle(), ignition: { discipline: "lit-plan", at: NOW - 1000 } };
   const model = buildBandModel({ snapshot, now: NOW, isWorking: true, agents: agents(["executor", "reviewer"]), lists });
   const text = cardText(draw(model));
-  assert.match(text, /executor +\[▉░░\] 1\/3 running/u);
+  assert.match(text, /executor +▉░░ 1\/3 running/u);
   assert.doesNotMatch(text, PLACEHOLDER);
 });
 
@@ -96,7 +96,7 @@ test("parent's task for a lane: a task the main loop gave the lane by owner coun
   const model = buildBandModel({ snapshot, now: NOW, isWorking: true, agents: agents(["explore", "verifier"]), lists });
   const lane = model.threads.lanes.find(({ name }) => name === "explore");
   assert.deepEqual([lane.done, lane.total], [1, 2]);
-  assert.match(cardText(draw(model)), /explore +\[▉░\] 1\/2 running/u);
+  assert.match(cardText(draw(model)), /explore +▉░ 1\/2 running/u);
 });
 
 test("SVG card and its alt text: no ? run for unknown totals, the gauge for known ones", () => {

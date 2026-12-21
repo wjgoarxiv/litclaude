@@ -265,8 +265,8 @@ test("README documents local Claude plugin usage and safety boundaries", async (
   assert.match(readme, /CHANGELOG\.md/u);
   assert.match(readme, /LitClaude HUD/u);
   assert.match(readme, /\[🔥LIT vX\.Y\.Z\]/u);
-  assert.match(readme, /ctx \[▎░░\]/u);
-  assert.match(readme, /5h \[▏░\]4% ↻/u);
+  assert.match(readme, /ctx ▎░░/u);
+  assert.match(readme, /5h ▏░ 4% ↻/u);
   assert.match(readme, /claude --plugin-dir \.\/plugins\/litclaude/);
   assert.match(readme, /\/reload-plugins/);
   assert.match(readme, /uninstall/i);
@@ -318,7 +318,7 @@ test("both READMEs give a copyable install prompt for coding agents that asks be
     const prompts = [...install.matchAll(/```text\n([\s\S]*?)```/gu)].map((m) => m[1]).filter((block) => block.includes("DOCTOR_PASS"));
     assert.equal(prompts.length, 1, `${path} install section has one agent prompt`);
     const [prompt] = prompts;
-    for (const phrase of ["@litfamily/litclaude", "npx --yes @litfamily/litclaude@latest --dry-run install --yes --round", "npx --yes @litfamily/litclaude@latest install --yes --round", "npx --yes @litfamily/litclaude@latest doctor", askFirst, restart]) {
+    for (const phrase of ["@litfamily/litclaude", "npx --yes @litfamily/litclaude@latest --dry-run install --yes", "npx --yes @litfamily/litclaude@latest install --yes", "npx --yes @litfamily/litclaude@latest doctor", askFirst, restart]) {
       assert.ok(prompt.includes(phrase), `${path} agent prompt includes ${phrase}`);
     }
     assert.ok(prompt.indexOf("@latest --dry-run install") < prompt.indexOf("@latest install --yes"), `${path}: the plan comes before the install`);
@@ -458,8 +458,8 @@ test("Korean README mirrors install, usage, and release-boundary guidance", asyn
   assert.match(readmeKo, /CHANGELOG\.md/u);
   assert.match(readmeKo, /LitClaude HUD/u);
   assert.match(readmeKo, /\[🔥LIT vX\.Y\.Z\]/u);
-  assert.match(readmeKo, /ctx \[▎░░\]/u);
-  assert.match(readmeKo, /5h \[▏░\]4% ↻/u);
+  assert.match(readmeKo, /ctx ▎░░/u);
+  assert.match(readmeKo, /5h ▏░ 4% ↻/u);
   assert.match(readmeKo, /LitClaude/u);
   assert.match(readmeKo, /public-source research|공개 소스 조사/u);
   assert.match(readmeKo, /litresearch/u);

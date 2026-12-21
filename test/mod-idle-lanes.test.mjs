@@ -84,6 +84,6 @@ test("the start-work row keeps its own stage under the review spine the map foll
   const lines = texts(draw(reported()));
   assert.match(lines[0], /REVIEW \|\| ─╮$/u);
   assert.match(lines[1], /work ✓ ━━ +\|\| review +━━ done/u);
-  assert.match(lines.find((l) => l.includes("start-work")), /\| start-work +work +\[▉{8}\] 8\/8 paused/u);
+  assert.match(lines.find((l) => l.includes("start-work")), /\| start-work +work +▉{8} 8\/8 paused/u);
   assert.match(lines.find((l) => l.includes("review-work") && l.includes("└─")), /\| review-work +review +━{5} paused/u);
 });

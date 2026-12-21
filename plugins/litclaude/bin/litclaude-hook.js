@@ -35,7 +35,7 @@ import {
 import { litgoalGoalsPath } from "../lib/litgoal/paths.mjs";
 import { completeAutoloopGoal, evaluateAutoloop, handAutoloopToUser, pauseAutoloopForPrompt, readAutoloopState, refreshAutoloopState, writeAutoloopState } from "../lib/litgoal/autoloop.mjs";
 import { buildNativeGoalBindingGuidance, normalizeGoalObjective } from "../lib/native-goal-binding.mjs";
-import { automaticUpdateCachePath, runAutomaticUpdate } from "../lib/automatic-update.mjs";
+import { automaticUpdateCachePath, runAutomaticUpdate, shouldRunAutomaticUpdate } from "../lib/automatic-update.mjs";
 import {
   activeStartWorkSummary,
   adoptStartWork,
@@ -1326,6 +1326,17 @@ switch (eventName) {
       : ["rolled-back", "failed"].includes(automaticUpdate.status)
         ? " Automatic update was not applied; the existing install was retained and the receipt records the result."
         : "";
+    // No icon font here: one detached install try a day, never waited on and never printed. It follows the
+    // same opt-outs as the update check, since it too is a background download; a local archive named by
+    // LITCLAUDE_ICON_FONT_SOURCE downloads nothing and so goes ahead.
+    if (!compactSource && (process.env.LITCLAUDE_ICON_FONT_SOURCE?.trim() || shouldRunAutomaticUpdate({ surface: "session-start", env: process.env, input }))) {
+      try {
+        const { scheduleSessionIconFont } = await import("../lib/icon-font-session.mjs");
+        await scheduleSessionIconFont();
+      } catch {
+        // A font is a nicety; the session start goes on without it.
+      }
+    }
     // A compaction has its own reload below.
     const pressureContext = !compactSource && transcriptHasContextPressure(input.transcript_path)
       ? " Context pressure detected: before edits, reread HANDOFF.md, the active plan, .litclaude/start-work/ledger.jsonl, .litclaude/boulder.json, and git status --short."

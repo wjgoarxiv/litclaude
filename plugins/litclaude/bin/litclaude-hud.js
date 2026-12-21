@@ -14,7 +14,7 @@ import { latestUsageTokensCached } from "../lib/cache-measurement.mjs";
 import { contextWindowOf } from "../lib/mod/context-window.mjs";
 import { xterm256Hex } from "../lib/mod/settings.mjs";
 import { lerpColor } from "../lib/mod/motion.mjs";
-import { roundCapsHere } from "../lib/round-caps.mjs";
+import { glyphSettingHere, roundCapsHere } from "../lib/round-caps.mjs";
 import { ignitionStatePath } from "../lib/hud-ignition.mjs";
 import { hudGitStatus } from "../lib/hud-git.mjs";
 import { resolveProjectStateRoot } from "../lib/project-state-root.mjs";
@@ -51,8 +51,10 @@ const colors = plainOutput
 const accent = (text) => `${colors.accent}${text}${colors.reset}`;
 
 // Round gauges and badge on a dark truecolor terminal that can draw round caps (lib/mod/round.mjs).
-// LITCLAUDE_HUD_GLYPHS=basic keeps the square bars.
-const round = colorDepth === "truecolor" && appearance === "dark" && await roundCapsHere({ cached: true });
+// Where the caps cannot be drawn the gauge keeps its gradient cells and loses only the ends; no gauge
+// has brackets. LITCLAUDE_HUD_GLYPHS=square (or basic) keeps plain cells in the accent colour.
+const gradient = colorDepth === "truecolor" && appearance === "dark" && glyphSettingHere() !== "basic";
+const round = gradient && await roundCapsHere({ cached: true });
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const fg = (hex) => `\x1b[38;2;${rgb(hex).join(";")}m`;
 const bg = (hex) => `\x1b[48;2;${rgb(hex).join(";")}m`;
@@ -129,17 +131,18 @@ const makeContextBar = (value, width = 3) => {
   return makeBlockBar(pct, width, colors.accent);
 };
 
-// The same cells as `[` + makeBlockBar + `]`, with round caps in the bracket cells.
-const roundBar = (value, width, [from, to]) => {
+// The gradient gauge: `width` cells on one smooth track. With round caps (`caps`) a cap cell comes before
+// and after them; without, only the cells are drawn, in the same colours.
+const roundBar = (value, width, [from, to], caps = round) => {
   const pct = clamp(Math.round(value));
   const exact = (pct * width) / 100;
   const full = Math.floor(exact);
   const eighth = exact > full ? Math.max(1, Math.min(7, Math.round((exact - full) * 8))) : 0;
-  let out = `${fg(exact > 0 ? from : TRACK)}\ue0b6${bg(TRACK)}`;
+  let out = caps ? `${fg(exact > 0 ? from : TRACK)}\ue0b6${bg(TRACK)}` : bg(TRACK);
   for (let i = 0; i < width; i += 1) {
     out += `${fg(lerpColor(from, to, width < 2 ? 0 : i / (width - 1)))}${i < full ? "█" : i === full && eighth ? "▏▎▍▌▋▊▉"[eighth - 1] : " "}`;
   }
-  return `${out}${colors.reset}${fg(full >= width ? to : TRACK)}\ue0b4${colors.reset}`;
+  return `${out}${colors.reset}${caps ? `${fg(full >= width ? to : TRACK)}\ue0b4${colors.reset}` : ""}`;
 };
 
 // Milliseconds until a window runs out at its average pace so far; null when it lasts to its reset.
@@ -273,22 +276,24 @@ const HOUR = 3_600_000;
 
 const formatUsageSegment = (label, value, reset, spanMs) => {
   const labelText = text(label);
-  if (value === null && round) return `${labelText} ${roundBar(0, 2, RAMP.green)}${accent("--%")}`;
+  // A gauge with caps runs straight into its figure; one without ends has a space before it.
+  const gap = round ? "" : " ";
+  if (value === null && gradient) return `${labelText} ${roundBar(0, 2, RAMP.green)}${gap}${accent("--%")}`;
   if (value === null) {
     return coloredText
-      ? `${labelText} ${accent("[")}${colors.accent}░░${colors.reset}${accent("]")}${accent("--%")}`
-      : `${labelText} [${makeBlockBar(0, 2)}]--%`;
+      ? `${labelText} ${colors.accent}░░${colors.reset}${gap}${accent("--%")}`
+      : `${labelText} ${makeBlockBar(0, 2)}${gap}--%`;
   }
   const pct = displayPercent(value);
   const resetText = formatReset(reset);
   // At this pace the window runs out before its reset: the figure warns and says about when, after the reset.
   const out = runsOutIn(pct, reset, spanMs);
   const level = pct >= 90 ? "red" : pct >= 70 || out !== null ? "yellow" : "green";
-  const tone = round ? fg(RAMP[level][0]) : colors[level];
+  const tone = gradient ? fg(RAMP[level][0]) : colors[level];
   const pctText = coloredText ? `${tone}${pct}%${colors.reset}` : `${pct}%`;
-  const bar = round ? roundBar(pct, 2, RAMP[level]) : `${accent("[")}${makeBlockBar(pct, 2, tone)}${accent("]")}`;
+  const bar = gradient ? roundBar(pct, 2, RAMP[level]) : makeBlockBar(pct, 2, tone);
   const warning = out === null ? "" : ` ${coloredText ? tone : ""}! out ${formatRunsOut(out)}${coloredText ? colors.reset : ""}`;
-  return `${labelText} ${bar}${pctText}${resetText ? ` ${text(resetText)}${warning}` : ""}`;
+  return `${labelText} ${bar}${gap}${pctText}${resetText ? ` ${text(resetText)}${warning}` : ""}`;
 };
 
 // Automatic handoff: while it is on, leave the percent for the Stop hook and show the setting.
@@ -381,7 +386,7 @@ const main = async () => {
   const contextRamp = contextPct >= limit ? RAMP.red : contextPct >= limit - 10 ? RAMP.yellow : ["#b48cff", xterm256Hex(accentCode)];
   const contextText = contextPct === null
     ? `${text("ctx")} ${text(`?${windowText}`)}`
-    : `${text("ctx")} ${round ? roundBar(contextPct, 3, contextRamp) : `${accent("[")}${makeContextBar(contextPct)}${accent("]")}`} ${text(`${contextPct}%${windowText}`)}`;
+    : `${text("ctx")} ${gradient ? roundBar(contextPct, 3, contextRamp) : makeContextBar(contextPct)} ${text(`${contextPct}%${windowText}`)}`;
   const effort = effortLabel(status);
   const line = joinSegments([
     `${prefix} ${accent("|")} ${text(model)}${effort ? ` ${text(effort)}` : ""}`,

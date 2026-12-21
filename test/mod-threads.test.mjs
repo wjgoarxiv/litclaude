@@ -64,8 +64,9 @@ test("a paused parent keeps its gauge; the running child nests under it, its lan
   const model = buildBandModel({ snapshot: snapshotWith(frames), now: NOW, isWorking: true, agents: agents(["executor", "reviewer"]) });
   const rows = threadRows(draw(model));
   assert.equal(rows.length, 2 + 1 + 2);
-  assert.match(rows[0], /^│ \| lit-plan +plan +\[▉▉░░░\] 2\/5 paused/u);
-  assert.match(rows[1], /^│ └─ ● lit-loop +RED +\[▉░░░\] 1\/4 running/u);
+  assert.match(rows[0], /^│ \| lit-plan +plan +▉▉░░░ 2\/5 paused/u);
+  assert.match(rows[1], /^│ └─ ● lit-loop +RED +▉░░░ 1\/4 running/u);
+  assert.doesNotMatch(rows.join("\n"), /\[[▉░]+\]/u, "no thread gauge has brackets");
   assert.match(rows[2], /^│ {4}┬ 2 lanes in parallel/u);
   assert.match(rows[3], /^│ {4}├─ ● executor/u);
   assert.match(rows[4], /^│ {4}└─ ● reviewer/u);
@@ -78,7 +79,7 @@ test("six threads: four rows and +2 more, the active thread always kept", () => 
   const rows = threadRows(draw(model));
   const threadLines = rows.filter((row) => /[●|✓!] (?!lanes)/u.test(row));
   assert.equal(threadLines.length, 4);
-  assert.match(threadLines[0], /● start-work +work +\[▉▉▉░░░░\] 3\/7 running/u);
+  assert.match(threadLines[0], /● start-work +work +▉▉▉░░░░ 3\/7 running/u);
   assert.match(rows.find((row) => /lanes in parallel/u.test(row)), /5 lanes in parallel/u, "the fork line counts every lane, shown or not");
   assert.match(rows.at(-1), /\+2 more │$/u);
 });
@@ -102,7 +103,7 @@ test("another live session of this project shows as one row, marked as another s
   const rows = threadRows(draw(buildBandModel({ snapshot, now: NOW, isWorking: true })));
   assert.equal(rows.length, 2, "the session quiet for an hour is left out");
   assert.match(rows[0], /^│ ● lit-loop/u);
-  assert.match(rows[1], /^│ ● start-work +work +\[▉░░\] 1\/3 running · other session 22222222/u);
+  assert.match(rows[1], /^│ ● start-work +work +▉░░ 1\/3 running · other session 22222222/u);
 });
 
 // plans/litclaude-1042.md todo 6 (C2-C4): a finished start-work clears after a minute, other
@@ -172,7 +173,7 @@ test("(e) herdr lanes of this project draw as lane rows before other sessions; t
   snapshot.workflow.others[0].liveness = snapshot.workflow.liveness[OTHER];
   const rows = modelRows(snapshot);
   const at = (pattern) => rows.findIndex((text) => pattern.test(text));
-  assert.match(rows[at(/w2B:p8K/u)], /^│ ● start-work · w2B:p8K +work +\[▉░░\] 1\/3 running +│$/u);
+  assert.match(rows[at(/w2B:p8K/u)], /^│ ● start-work · w2B:p8K +work +▉░░ 1\/3 running +│$/u);
   assert.match(rows[at(/w2B:p9Z/u)], /^│ - claude · w2B:p9Z .*idle/u);
   assert.ok(at(/w2B:p8K/u) < at(/other session 55555555/u), rows.join("\n"));
   assert.equal(at(/w2B:p1A/u), -1, "this session's own pane is never listed");
@@ -187,7 +188,7 @@ test("(f) one herdr lane or one other session shows the thread block; a lone own
   assert.equal(lone.threads, null, "a lone own frame keeps today's five-row card");
 
   const noStack = { ...idle(), workflow: { sessionId: SID, others: [otherWith([frame("start-work", "main", "work", { n: 2, total: 5 })])], liveness: {} } };
-  assert.match(modelRows(noStack).join("\n"), /● start-work +work +\[▉▉░░░\] 2\/5 running · other session 22222222/u, "B's card shows A's start-work");
+  assert.match(modelRows(noStack).join("\n"), /● start-work +work +▉▉░░░ 2\/5 running · other session 22222222/u, "B's card shows A's start-work");
 
   const herdrOnly = { ...idle(), workflow: { sessionId: SID, others: [], liveness: { [OTHER]: { state: "idle", at: NOW - 5000, herdrPane: "w2B:p9H" } } } };
   assert.match(modelRows(herdrOnly).join("\n"), /- claude · w2B:p9H .*idle/u, "a lone herdr lane shows");
@@ -280,8 +281,8 @@ test("a lane's own TodoWrite or task list gives its k/n; with neither it counts 
   assert.doesNotMatch(JSON.stringify(lists), /todo 0|doing|"a"|subject/u, "only statuses are kept, never a todo's or a task's text");
   const model = buildBandModel({ snapshot: { ...idle(), ignition: { discipline: "lit-plan", at: NOW - 1000 } }, now: NOW, isWorking: true, agents: agents(["explore", "librarian", "verifier"]), lists });
   const rows = threadRows(draw(model));
-  assert.match(rows[1], /├─ ● explore +\[▉▉░░\] 2\/4 running/u);
-  assert.match(rows[2], /├─ ● librarian +\[▉░░\] 1\/3 running/u);
+  assert.match(rows[1], /├─ ● explore +▉▉░░ 2\/4 running/u);
+  assert.match(rows[2], /├─ ● librarian +▉░░ 1\/3 running/u);
   assert.match(rows[3], /└─ ● verifier +━{5} running · 3 steps · last: Read/u);
   assert.ok(rows.every((row) => !/\?\/\?/u.test(row)), "no lane reads ?/?");
 });
@@ -305,11 +306,11 @@ test("a frame with no recorded count shows its plan's checkboxes, then the goal,
   const snapshot = { ...idle(), ignition: { discipline: "lit-loop", at: NOW - 1000 }, workflow: { stack, record: stack.record } };
   let rows = threadRows(draw(buildBandModel({ snapshot, now: NOW, isWorking: true })));
   assert.match(rows[0], /\| lit-plan +plan +━{5} paused \d+s/u, "a plan frame that names no plan has nothing to count");
-  assert.match(rows[1], /└─ ● lit-loop +PIN +\[░░░░░\] 0\/5 running/u, "the loop counts the plan it took over");
+  assert.match(rows[1], /└─ ● lit-loop +PIN +░░░░░ 0\/5 running/u, "the loop counts the plan it took over");
   stack.frames[1].plan = null;
   const lists = noteLoopCall(EMPTY_LISTS, "main", { tool: "TodoWrite", todos: todos("completed", "pending", "pending") }, {});
   rows = threadRows(draw(buildBandModel({ snapshot, now: NOW, isWorking: true, lists })));
-  assert.match(rows[1], /lit-loop +PIN +\[▉░░\] 1\/3 running/u, "the frame on top falls back to the main loop's todos");
+  assert.match(rows[1], /lit-loop +PIN +▉░░ 1\/3 running/u, "the frame on top falls back to the main loop's todos");
   assert.match(rows[0], /lit-plan .*━{5} paused/u, "a paused parent never takes the main loop's list");
 });
 
@@ -327,7 +328,7 @@ test("a start-work frame counts its run's tasks and a saved plan's successor inh
 
   const snapshot = snapshotWith([frame("start-work", "main", "work")], { work: { id: "w", status: "active", checked: 2, total: 6, lanes: [] } });
   const rows = threadRows(draw(buildBandModel({ snapshot, now: NOW, isWorking: true, agents: agents(["executor"]) })));
-  assert.match(rows[0], /● start-work +work +\[▉▉░░░░\] 2\/6 running/u);
+  assert.match(rows[0], /● start-work +work +▉▉░░░░ 2\/6 running/u);
 });
 
 test("countPlanTasks reads the start-work checkbox grammar, outside code fences only", () => {
@@ -573,7 +574,7 @@ test("the mod: a background Bash is a thread row until its notification, a monit
   await host.flush();
   let text = (await host.lines()).join("\n");
   assert.match(text, /┬ 1 lane · 2 tasks in parallel/u);
-  assert.match(text, /● executor +\[▉░\] 1\/2 running/u, "the subagent's TodoWrite is its k/n");
+  assert.match(text, /● executor +▉░ 1\/2 running/u, "the subagent's TodoWrite is its k/n");
   assert.match(text, /\$ dev server +shell/u);
   assert.match(text, /~ watch CI +monitor/u);
   assert.doesNotMatch(text, /npm run dev|gh run watch/u, "a task's command never reaches the card");

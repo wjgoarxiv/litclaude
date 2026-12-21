@@ -58,7 +58,7 @@ test("before the first answer no window is claimed, and after a compaction the s
 test("a null percent is unknown, never zero", (t) => {
   const { line } = session(t);
   assert.match(line(context(0, null)), /ctx \? │/u);
-  assert.match(line({ ...context(289_000, 72), rate_limits: { five_hour: { used_percentage: null }, seven_day: { used_percentage: 86 } } }), /5h \S*--% │ 1w \S+86%/u);
+  assert.match(line({ ...context(289_000, 72), rate_limits: { five_hour: { used_percentage: null }, seven_day: { used_percentage: 86 } } }), /5h \S* --% │ 1w \S+ 86%/u);
 });
 
 test("contextWindowOf lands on the round window inside the percent's rounding", () => {
@@ -74,8 +74,8 @@ test("a window that runs out early keeps its reset and says about when, in a fig
   const { line } = session(t);
   const week = (hoursLeft) => line({ ...context(289_000, 72), rate_limits: { seven_day: { used_percentage: 86, resets_at: Math.floor(Date.now() / 1000) + Math.round(hoursLeft * 3600) + 30 } } });
   // The maintainer's two screenshots, four minutes apart: 11h53m became 11h54m, and the reset was hidden.
-  assert.match(week(95), /1w \S+86% ↻ 3d23h ! out ~12h/u);
-  assert.match(week(95 - 4 / 60), /1w \S+86% ↻ 3d22h ! out ~12h/u);
+  assert.match(week(95), /1w \S+ 86% ↻ 3d23h ! out ~12h/u);
+  assert.match(week(95 - 4 / 60), /1w \S+ 86% ↻ 3d22h ! out ~12h/u);
 });
 
 test("the card shows the status line's percent", (t) => {

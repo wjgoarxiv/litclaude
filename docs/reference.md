@@ -811,11 +811,12 @@ a very narrow window or output piped into another program gets one plain line in
 followed by the version. In a truecolor terminal the status line shows the same colours: its `🔥LIT v<version>`
 badge sits on a Tokyo Night pill that runs from cyan to red, and on a dark background the gauges have round ends when
 a Nerd Font is installed or the terminal draws them itself (Windows Terminal 1.21 or later, VS Code, WezTerm,
-Ghostty, kitty). The card and the installer follow the same rule. `install --round` adds the icon font when none
-is here, and the `ROUND_ENDS:` line at the end of `install`, `update` and `doctor` says what to expect. If you
-see boxes instead, run `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`; `--glyphs round`
-keeps the ends round, over SSH too, and `--glyphs auto` goes back to the rule. A later update keeps your choice, and `LITCLAUDE_HUD_GLYPHS` (the same
-three words) wins over it.
+Ghostty, kitty). Where the ends cannot be drawn the gauges keep their gradient cells and lose only the ends, and
+no gauge has brackets. The card and the installer follow the same rule. `install` and `update` add the icon font
+when none is here, and the `ROUND_ENDS:` line at the end of `install`, `update` and `doctor` says what to expect.
+Troubleshooting: if a terminal shows boxes where the ends should be, set `LITCLAUDE_HUD_GLYPHS=square` in the
+environment Claude Code starts in; the gauges then draw plain cells with no ends. An old saved `round` or `square`
+`glyphs` option is read as `auto`.
 
 A healthy `doctor` run ends in `DOCTOR_PASS`. You rarely need `update` by hand: once a day at most, a new
 Claude Code session checks npm for a newer version in the background, and a later session installs it before

@@ -688,7 +688,7 @@ lit-loop, litwork, start-work를 돌리는 동안 LitClaude는 테스트 명령�
 | `band` | `always`, `auto`, `off` | LIT 카드가 세션 내내 머무를지 |
 | `motion` | `full`, `subtle`, `off` | 카드가 얼마나 움직일지 |
 | `look` | `on`, `still`, `off` | 데스크톱 앱의 Ignition 룩. 움직이거나, 멈추거나, 앱 자체 모습 |
-| `glyphs` | `auto`, `round`, `square`, `nerd`, `basic` | 게이지와 알약 끝을 둥글게 할지 네모로 할지 |
+| `glyphs` | `auto`, `nerd`, `basic` | 둥근 끝은 터미널과 아이콘 글꼴을 따릅니다(`auto`). `basic`은 평평한 칸과 알약을 씁니다 |
 | `club` | `on`, `off` | `lit invite` 뒤 쉬는 카드의 클럽 룩 |
 | `mark` | `on`, `meta`, `off` | 엔진이 쓰는 파일에 LitClaude의 표시를 남길지 |
 | `agentFile` | `on`, `off` | 전역 `CLAUDE.md`의 짧은 LitFamily 구역 |
@@ -832,23 +832,24 @@ litclaude install
 
 `install --agent`는 코딩 에이전트가 따를 순서를 출력하고 끝납니다. 묻지 않고, 파일도 만들지 않고, 다른
 프로그램도 실행하지 않습니다. `--help`, 첫 카드, 사람이 터미널 앞에 없는 실행에서 이 명령을 안내합니다. 이
-순서는 `--yes --round`로 설치합니다.
+순서는 `--yes`로 설치합니다.
 
-- `--round`는 아이콘 글꼴이 하나도 없을 때만 넣습니다. `LITCLAUDE_ICON_FONT_SOURCE`로 고정된 압축 파일의
-  로컬 사본을 지정할 수 있습니다. Windows에는 글꼴을 넣지 않습니다.
-- `--glyphs auto|round|square`는 상태 줄과 LIT 카드의 양 끝 모양을 저장합니다. 다음 설치와 업데이트에도
-  남고, `uninstall`도 사용자 설정으로 보고 그대로 둡니다.
-- `install`, `update`, `doctor`는 `ROUND_ENDS:` 줄을 하나 출력합니다. `shown`은 `round`를 저장한
-  상태이고, `ready`는 터미널이 둥근 끝을 직접 그립니다. `check`는 아이콘 글꼴은 있지만 터미널이 그 글꼴을
+- `install`과 `update`는 아이콘 글꼴이 하나도 없을 때만 스스로 넣습니다. `--icon-font`는 언제나 넣습니다.
+  `LITCLAUDE_ICON_FONT_SOURCE`로 고정된 압축 파일의 로컬 사본을 지정할 수 있습니다. Windows에는 글꼴을
+  넣지 않습니다. 업데이트 확인과 같은 옵트아웃(`CI`, `NO_UPDATE_NOTIFIER`, `LITCLAUDE_NO_UPDATE_CHECK`,
+  `LITCLAUDE_NO_AUTO_UPDATE`)이 있으면 이 내려받기도 하지 않습니다.
+- 글꼴이 없는 채로 세션이 시작되면 하루에 한 번 분리된 자식 프로세스가 설치를 시도합니다(최대 60초,
+  `~/.litclaude/icon-font/`에 시도 기록 한 개). 세션 시작은 기다리지 않습니다.
+- `install`, `update`, `doctor`는 `ROUND_ENDS:` 줄을 하나 출력합니다. `ready`는 터미널이 둥근 끝을 직접 그립니다. `check`는 아이콘 글꼴은 있지만 터미널이 그 글꼴을
   쓰는지는 눈으로 봐야 한다는 뜻이고, `square`는 이유와 해결 방법 하나를 알려 줍니다.
 
 ### HUD
 
-대화형 설치는 최대 일곱 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴(기본
-아니요), [자동 핸드오프](#자동-핸드오프)를 쓸 컨텍스트 퍼센트(다이얼, 저장해 둔 값이 없으면 끔), Claude Code의
+대화형 설치는 최대 여섯 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, [자동 핸드오프](#자동-핸드오프)를 쓸 컨텍스트 퍼센트(다이얼, 저장해 둔 값이 없으면 끔), Claude Code의
 Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구역(기본 예), 스킬 팩(기본 아니요)이고,
+아이콘 글꼴은 묻지 않고, 하나도 없을 때 설치와 업데이트가 스스로 넣습니다. 내려받기에 실패해도 설치는 실패하지 않습니다.
 전에 정해 둔 것은 다시 묻지 않습니다. `--auto-handoff <퍼센트|off>`로 다이얼 질문을 미리 답할 수 있습니다. 색상 카드에서 HUD 강조색 후보를 미리 볼 수 있습니다. LitClaude HUD는
-`[🔥LIT vX.Y.Z]`(트루컬러 터미널에서는 청록에서 빨강으로 이어지는 Tokyo Night 알약 위의 ` 🔥LIT vX.Y.Z `), 추론 강도가 붙은 모델(`O5.5 [high]`), `ctx [▎░░]` 컨텍스트 막대, `5h [▏░]4% ↻` 사용 한도 리셋
+`[🔥LIT vX.Y.Z]`(트루컬러 터미널에서는 청록에서 빨강으로 이어지는 Tokyo Night 알약 위의 ` 🔥LIT vX.Y.Z `), 추론 강도가 붙은 모델(`O5.5 [high]`), `ctx ▎░░` 컨텍스트 막대, `5h ▏░ 4% ↻` 사용 한도 리셋
 카운트다운(rate-limit reset countdown)으로 이뤄집니다. 강조색은 설치 전에
 `LITCLAUDE_HUD_ACCENT`로 고를 수 있습니다.
 
@@ -867,7 +868,7 @@ Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구
 있습니다. Claude의 답은 `🔥 **LIT IGNITED · <discipline>** 🔥`로 시작하고, hook 시스템
 메시지는 같은 표시를 Markdown 없이 보여 줍니다.
 여러 일이 동시에 돌아가면(loop 아래에 멈춰 둔 plan, 병렬 subagent, 백그라운드 shell이나
-monitor, 같은 프로젝트의 다른 세션) 카드는 thread마다 한 줄씩 단계, `[▉▉░░] k/n` 게이지,
+monitor, 같은 프로젝트의 다른 세션) 카드는 thread마다 한 줄씩 단계, `▉▉░░ k/n` 게이지,
 상태를 부모 아래에 들여 써서 보여 줍니다. 최대 네 줄이고 나머지는 `+N more`로 셉니다. 각 숫자를
 어디서 가져오는지는 [hooks.md](hooks.md)에 있습니다.
 다른 세션은 마지막 hook 이벤트로 구분합니다. 실행 중인 세션이 먼저, 쉬는 세션이 그다음에 나오고,
@@ -888,10 +889,9 @@ HUD 모양은 서로 다른 두 설정이 정합니다. 터미널 배경이 어�
   `LITCLAUDE_HUD_COLOR_DEPTH=truecolor|256|16|plain`으로 직접 정하세요. 이 값이 자동 감지보다
   우선합니다.
 - 어두운 truecolor 터미널에서는 게이지와 brand 양 끝이 둥글게 나옵니다. 터미널이 둥근 끝을
-  그릴 수 있을 때입니다. 상태 줄, LIT 카드, 설치 프로그램이 같은 기준을 씁니다. `LITCLAUDE_HUD_GLYPHS`(`auto`,
-  `round`, `nerd`, `square`)가 먼저이고 그다음이 카드의 `glyphs` 옵션(`install --glyphs`)입니다. 정하지 않았다면 Windows Terminal 1.21 이상, VS Code,
-  WezTerm, Ghostty, kitty는 둥글고, SSH로 접속했다면 각지고, 다른 터미널은 Nerd Font 파일 이름이 글꼴 폴더에
-  있을 때 둥급니다. 네모 상자가 보이면 `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`를 실행하세요. 리셋 전에 다 쓸 속도이면 리셋 시간 뒤에 대략 언제 다 쓰는지도 나옵니다(`↻ 2h10m ! out ~1h`). `ctx` 뒤의 숫자는 Claude Code가 기준으로 삼는 자동 압축 창에서 쓴 비율과 그 창의 크기이고(`72%/400k`), `/autocompact`를 바꾸면 따라 바뀝니다.
+  그릴 수 없으면 같은 그라데이션 칸만 끝 없이 그리고, 게이지에는 대괄호가 없습니다. 상태 줄, LIT 카드, 설치 프로그램이 같은 기준을 쓰고, 기준은 자동입니다. Windows Terminal 1.21 이상, VS Code,
+  WezTerm, Ghostty, kitty는 둥글고, SSH로 접속했다면 끝이 없고, 다른 터미널은 Nerd Font 파일 이름이 글꼴 폴더에
+  있을 때 둥급니다. 그 글꼴은 설치가 넣어 줍니다. 리셋 전에 다 쓸 속도이면 리셋 시간 뒤에 대략 언제 다 쓰는지도 나옵니다(`↻ 2h10m ! out ~1h`). `ctx` 뒤의 숫자는 Claude Code가 기준으로 삼는 자동 압축 창에서 쓴 비율과 그 창의 크기이고(`72%/400k`), `/autocompact`를 바꾸면 따라 바뀝니다.
 - 색을 아예 끄려면 `NO_COLOR`를 설정하세요. 값이 빈 문자열이어도 HUD의 ANSI를 모두 끕니다.
   `TERM=dumb`에서도 다른 색상 신호나 깊이 설정과 상관없이 색 없이 나옵니다. 예전 설정인
   `LITCLAUDE_HUD_NO_COLOR=1`도 계속 됩니다.

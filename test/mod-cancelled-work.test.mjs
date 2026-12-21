@@ -70,7 +70,7 @@ test("the same frame without a pane (an other-session row) is not drawn as runni
 test("control: the same frame still runs while its work is active, or unknown to boulder", () => {
   for (const settled of [settledPlansOf(boulder([["w1", "active", PLAN]])), settledPlansOf(boulder([]))]) {
     const rows = cardRows(snapshotOf(settled));
-    assert.match(rows.join("\n"), /● start-work · w2B:p61 +work +\[▉▉▉▉░░░░░░\] 5\/11 running/u, rows.join("\n"));
+    assert.match(rows.join("\n"), /● start-work · w2B:p61 +work +▉▉▉▉░░░░░░ 5\/11 running/u, rows.join("\n"));
   }
 });
 

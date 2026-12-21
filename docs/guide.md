@@ -776,7 +776,7 @@ and a new session picks it up. This works in the desktop app too, which shows no
 | `band` | `always`, `auto`, `off` | Whether the LIT card stays for the whole session |
 | `motion` | `full`, `subtle`, `off` | How much the card moves |
 | `look` | `on`, `still`, `off` | The desktop app's Ignition look: moving, still, or the app's own |
-| `glyphs` | `auto`, `round`, `square`, `nerd`, `basic` | Round or square ends on gauges and pills |
+| `glyphs` | `auto`, `nerd`, `basic` | Round ends follow the terminal and the icon font (`auto`); `basic` keeps plain cells and pills |
 | `club` | `on`, `off` | The club look of the resting card after `lit invite` |
 | `mark` | `on`, `meta`, `off` | Whether the files an engine writes carry LitClaude's marks |
 | `agentFile` | `on`, `off` | The short LitFamily block in your global `CLAUDE.md` |
@@ -922,11 +922,12 @@ litclaude install
 
 ### Install-time questions
 
-In an interactive terminal the installer asks up to seven things, each on its own card: the
-status-line colour, the LitClaude output style, the icon font (default No), the context percent for an
+In an interactive terminal the installer asks up to six things, each on its own card: the
+status-line colour, the LitClaude output style, the context percent for an
 [automatic handoff](#automatic-handoff) (a dial, off unless you saved one), whether Claude Code's
 Co-Authored-By line stays (default Yes), the LitFamily block in the global `CLAUDE.md` (default
-Yes) and the skill pack (default No). A question you settled before is not asked again, and
+Yes) and the skill pack (default No). The icon font that draws round ends is no question: `install` and `update` add it
+by themselves when no icon font is here (macOS and Linux), and a failed or offline download never fails the install. A question you settled before is not asked again, and
 `--auto-handoff <percent|off>` answers the dial ahead of time. For the style you can choose `None / keep current`, ASD-STE100 or
 ELI5, each in English and 한국어. LitClaude writes a style to Claude's global
 `outputStyle` only when you pick one, and never over a value you set yourself.
@@ -954,22 +955,24 @@ LitClaude keeps track of the rules it inserted and removes only those.
 
 `install --agent` prints the steps for a coding agent and does nothing else: no question, no file, no
 process. `--help`, the first card and any run without a person at the terminal point to it. The steps
-install with `--yes --round`:
+install with `--yes`:
 
-- `--round` adds the icon font only when no icon font is here. `LITCLAUDE_ICON_FONT_SOURCE` names a local
-  copy of the pinned archive. Windows gets no font.
-- `--glyphs auto|round|square` saves whether the status line and the LIT card draw round ends. A later
-  install or update keeps it, and `uninstall` leaves it as your own setting.
-- `install`, `update` and `doctor` print one `ROUND_ENDS:` line. `shown` is a saved `round`; `ready` is a
-  terminal that draws the ends itself; `check` means an icon font is here and only you can see whether the
-  terminal uses it; `square` names the reason and one fix.
+- `install` and `update` add the icon font by themselves, only when no icon font is here; `--icon-font` adds it in
+  any case. `LITCLAUDE_ICON_FONT_SOURCE` names a local copy of the pinned archive. Windows gets no font. The
+  same opt-outs as the update check (`CI`, `NO_UPDATE_NOTIFIER`, `LITCLAUDE_NO_UPDATE_CHECK`,
+  `LITCLAUDE_NO_AUTO_UPDATE`) keep that download off.
+- A session start with no icon font here starts one detached install try a day (60 seconds at most, one
+  throttle file in `~/.litclaude/icon-font/`) and never waits for it.
+- `install`, `update` and `doctor` print one `ROUND_ENDS:` line. `ready` is a terminal that draws the ends
+  itself; `check` means an icon font is here and only you can see whether the terminal uses it; `square` names
+  the reason and one fix.
 
 ### The HUD
 
 Interactive installation previews the available HUD accents. The LitClaude HUD
 uses `[🔥LIT vX.Y.Z]` (in a truecolor terminal, ` 🔥LIT vX.Y.Z ` on a Tokyo Night pill that runs
 from cyan to red), the model with its reasoning effort (`O5.5 [high]`), a compact
-`ctx [▎░░]` bar, and a `5h [▏░]4% ↻` rate-limit reset countdown. Set `LITCLAUDE_HUD_ACCENT` before installation to
+`ctx ▎░░` bar, and a `5h ▏░ 4% ↻` rate-limit reset countdown. Set `LITCLAUDE_HUD_ACCENT` before installation to
 choose an accent.
 
 The LIT card above the prompt (Claude Code 2.1.287 and later) stays on screen for the whole
@@ -983,7 +986,7 @@ per-user temp directory, never in the repository or your home directory;
 without Markdown.
 When several things run at once (a paused plan under a loop, parallel subagents, a background
 shell or monitor, another session of the same project), the card adds one row per thread with
-its stage, a `[▉▉░░] k/n` gauge and its state, nested under its parent, up to four rows plus
+its stage, a `▉▉░░ k/n` gauge and its state, nested under its parent, up to four rows plus
 `+N more`. [hooks.md](hooks.md) lists where each count comes from.
 Other sessions are told apart by their last hook event: a running one is listed first, an idle
 one after it, and an ended one leaves the card. A Claude Code session running in a herdr pane
@@ -1001,11 +1004,11 @@ or light, and how many colors the terminal can show.
   terminal's default foreground, and only the bar shapes and separators carry the accent.
 - The color depth is detected for you, including truecolor under WSL. If the guess is
   wrong, set `LITCLAUDE_HUD_COLOR_DEPTH=truecolor|256|16|plain`; it wins over detection.
-- On a dark truecolor terminal the gauges and the brand get round ends when the terminal can draw them. The
-  status line, the LIT card and the installer ask the same question: `LITCLAUDE_HUD_GLYPHS` (`auto`, `round`,
-  `nerd` or `square`) decides first, then the card's `glyphs` option (`install --glyphs`). Otherwise Windows Terminal 1.21 or later, VS Code,
-  WezTerm, Ghostty and kitty are round, an SSH session is square, and any other terminal is round when a Nerd
-  Font is installed, found by its file name. If you see boxes, run `npx --yes @litfamily/litclaude@latest update --yes --glyphs square`. A window that will run out before its reset shows about when,
+- On a dark truecolor terminal the gauges and the brand get round ends when the terminal can draw them, and the same gradient
+  cells without ends when it cannot; no gauge has brackets. The status line, the LIT card and the installer ask the same
+  question, and the answer is automatic: Windows Terminal 1.21 or later, VS Code,
+  WezTerm, Ghostty and kitty are round, an SSH session has no ends, and any other terminal is round when a Nerd
+  Font is installed, found by its file name. The install adds that font for you. A window that will run out before its reset shows about when,
   after its reset time: `↻ 2h10m ! out ~1h`. The figure after `ctx` is the share of the auto-compact window Claude Code measures against, and that window
   (`72%/400k`); it follows `/autocompact`.
 - To switch color off, set `NO_COLOR`: it removes every HUD escape even when its value is

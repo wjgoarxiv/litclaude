@@ -53,9 +53,9 @@ npx @litfamily/litclaude@latest install
 ```
 
 On the first run npx asks whether to install the package; answer `y`. The installer registers
-the plugin, adds the LitClaude status line and asks up to seven short questions on cards (its colour,
-an output style, the icon font, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
-takes the marked default, and the skill pack's default is No.
+the plugin, adds the LitClaude status line and asks up to six short questions on cards (its colour,
+an output style, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
+takes the marked default, and the skill pack's default is No. It also adds the small icon font for round gauge ends, with no question, when no icon font is here.
 A new install uses the `safe` permission mode, which adds no permission rules, and leaves your
 other Claude settings as they are. While Claude works, Claude Code's spinner
 shows fire words such as `🔥 KINDLING…`; `config spinner off` brings its own words back. Start Claude Code again

@@ -31,8 +31,8 @@ Node.js와 npm, 그리고 Claude Code가 있으면 됩니다. 아무 터미널�
 npx @litfamily/litclaude@latest install
 ```
 
-설치하면서 짧은 질문을 최대 일곱 개 합니다. 상태 줄 색상, 출력 스타일, 아이콘 글꼴, 자동 인계 메모를 쓸 컨텍스트 비율,
-Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입니다. Enter를 누르면 표시된 기본값으로 넘어갑니다([설치 화면 보기](./docs/guide_ko-KR.md#화면에-나오는-모습)). 끝나면 Claude Code를 종료했다가 다시
+설치하면서 짧은 질문을 최대 여섯 개 합니다. 상태 줄 색상, 출력 스타일, 자동 인계 메모를 쓸 컨텍스트 비율,
+Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입니다. Enter를 누르면 표시된 기본값으로 넘어갑니다([설치 화면 보기](./docs/guide_ko-KR.md#화면에-나오는-모습)). 아이콘 글꼴이 하나도 없으면 상태 줄과 LIT 카드의 둥근 끝을 그리는 작은 글꼴을 묻지 않고 함께 넣습니다. 끝나면 Claude Code를 종료했다가 다시
 시작하세요. 그래야 플러그인이 올라옵니다.
 
 먼저 보고 싶다면 `npx @litfamily/litclaude@latest --dry-run install`을 쓰세요. 바꿀 것을 모두 보여 주고 아무것도 바꾸지 않습니다.
@@ -53,13 +53,13 @@ Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입
 - 공식 npm 패키지 @litfamily/litclaude만 사용하고 다른 출처는 더하지 마세요. hook 승인, 폴더 신뢰,
   로그인은 제가 합니다.
 - Node.js, npm, Claude Code가 설치되어 있는지 확인한 뒤 미리 보기를 실행하세요. 아무것도 바꾸지 않습니다.
-  npx --yes @litfamily/litclaude@latest --dry-run install --yes --round
+  npx --yes @litfamily/litclaude@latest --dry-run install --yes
   무엇이 바뀌는지 보여 주세요.
 - 기본값을 모두 그대로 둘지 물어보세요. 아래 설치 명령은 기본값을 씁니다. 고를 수 있는 것은 다음과 같습니다.
   상태 줄 색상은 cyan, 출력 스타일은 None입니다. 둘 다 나중에 제 터미널에서 고를 수 있습니다.
   npx --yes @litfamily/litclaude@latest install
-  아이콘 글꼴은 기본이 아니요입니다. --round는 아이콘 글꼴이 하나도 없을 때만, --icon-font는 언제나 넣습니다.
-  파일은 SymbolsNerdFontMono-Regular.ttf와 라이선스이고 ~/Library/Fonts(macOS)나
+  아이콘 글꼴은 묻지 않습니다. 설치와 업데이트가 아이콘 글꼴이 하나도 없을 때만 넣고, 내려받기에 실패해도
+  설치는 실패하지 않습니다. --icon-font는 언제나 넣습니다. 파일은 SymbolsNerdFontMono-Regular.ttf와 라이선스이고 ~/Library/Fonts(macOS)나
   ~/.local/share/fonts(Linux)에 들어갑니다. Windows에는 글꼴을 넣지 않습니다.
   자동 인계는 꺼 두거나 전에 저장한 비율을 씁니다. --auto-handoff <퍼센트|off>로 모든 프로젝트에 저장합니다.
   Co-Authored-By 줄은 남깁니다. 나중에 이렇게 끌 수 있습니다.
@@ -69,23 +69,18 @@ Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입
   상태 줄과 LIT 카드는 따로 지정하지 않아도 설치하면 켜집니다.
   제 답을 기다리세요.
 - 제가 좋다고 하면 설치하세요.
-  npx --yes @litfamily/litclaude@latest install --yes --round
+  npx --yes @litfamily/litclaude@latest install --yes
   이미 설치한 LitClaude를 업데이트할 때는 위 명령 대신 이것을 실행하세요.
-  npx --yes @litfamily/litclaude@latest update --yes --round
+  npx --yes @litfamily/litclaude@latest update --yes
 - 확인하세요.
   npx --yes @litfamily/litclaude@latest doctor
   마지막 줄은 DOCTOR_PASS여야 하고 ROUND_ENDS: 줄이 하나 나옵니다. 실패한 단계가 있으면 그 줄을 보여 주고
   멈추세요.
 - 이것을 보여 주고 양 끝이 모두 둥근지 물어보세요:  LIT 
-  둥글면 이렇게 저장합니다.
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs round
-  네모 상자로 보이면 이것을 실행하세요.
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs square
-  그리고 둥근 끝을 쓰려면 터미널 글꼴을 온전한 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로
-  더해야 한다고 알려 주세요(iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty
+  네모 상자로 보이면, 둥근 끝을 쓰려면 터미널 글꼴을 온전한 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를
+  대체 글꼴로 더해야 한다고 알려 주세요(iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty
   symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서 온전한 Nerd Font가 필요합니다. SSH나 휴대폰으로 보고
-  있다면 그대로 두세요. 어느 쪽이든 이렇게 되돌립니다.
-  npx --yes @litfamily/litclaude@latest update --yes --round --glyphs auto
+  있다면 그대로 두세요.
 - 마지막으로, 플러그인이 로드되도록 Claude Code를 종료했다가 다시 시작하라고 알려 주세요. 로그인과 Claude Code가
   묻는 질문은 제가 처리합니다.
 ```

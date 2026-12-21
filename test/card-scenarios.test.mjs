@@ -50,7 +50,7 @@ test("D1-7: nested rows and wide (CJK) or long names keep every gauge in one col
   const columnOf = (text) => {
     let width = 0;
     for (const ch of text) {
-      if (ch === "[" || ch === "━") return width;
+      if (/[[━▀-▟]/u.test(ch)) return width;
       width += wide(ch) ? 2 : 1;
     }
     return null;

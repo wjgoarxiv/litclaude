@@ -391,7 +391,6 @@ describe("the dial in the real installer", { skip }, () => {
   const AUTO = "Auto handoff";
   const COLOUR = "Status-line colour";
   const STYLE = "Output style";
-  const FONT = "Icon font [y/N]";
   const CREDIT = "Co-Authored-By line [Y/n]";
   const BLOCK = "LitFamily block [Y/n]";
   const PACK = "Skill pack [y/N]";
@@ -419,13 +418,13 @@ describe("the dial in the real installer", { skip }, () => {
     return { ...run, w, text: strip(run.output).replaceAll("\r", ""), config: config(w), installed: existsSync(join(w.dir, ".claude/plugins/cache/litclaude-ai/litclaude", version)) };
   };
   const rest = [[CREDIT, "\r"], [BLOCK, "\r"], [PACK, "\r"]];
-  const lead = [[COLOUR, "\r"], [STYLE, "\r"], [FONT, "\r"]];
+  const lead = [[COLOUR, "\r"], [STYLE, "\r"]];
 
-  it("is the fourth of seven questions and Enter on it changes nothing", (t) => {
+  it("is the third of six questions and Enter on it changes nothing", (t) => {
     const run = session(t, [...lead, [AUTO, "\r"], ...rest]);
     assert.equal(run.exit, 0, run.text);
-    for (const step of [1, 2, 3, 4, 5, 6, 7]) assert.ok(run.text.includes(`LIT ${step}/7`), `LIT ${step}/7`);
-    assert.match(run.text, /LIT 4\/7 +· Auto handoff/u);
+    for (const step of [1, 2, 3, 4, 5, 6]) assert.ok(run.text.includes(`LIT ${step}/6`), `LIT ${step}/6`);
+    assert.match(run.text, /LIT 3\/6 +· Auto handoff/u);
     assert.match(run.text, /Off for now\. 40 is a good start\./u);
     assert.match(run.text, /✓ Auto handoff +off/u, "the card folds to one line");
     assert.equal(run.config.autoHandoff, undefined, "an untouched off with nothing saved writes nothing");
@@ -481,20 +480,20 @@ describe("the dial in the real installer", { skip }, () => {
   it("is not asked when --auto-handoff already answers it, and the count says so", (t) => {
     const w = world(t);
     const result = spawnSync("python3", [join(root, "test/helpers/installer-keys.py"), process.execPath, cliPath, "install", "--auto-handoff", "65"], {
-      cwd: w.dir, encoding: "utf8", timeout: 60_000, input: JSON.stringify({ size: [90, 40], steps: [[COLOUR, "\r", 0.1], [STYLE, "\r", 0.1], [FONT, "\r", 0.1], [CREDIT, "\r", 0.1], [BLOCK, "\r", 0.1], [PACK, "\r", 0.1]] }),
+      cwd: w.dir, encoding: "utf8", timeout: 60_000, input: JSON.stringify({ size: [90, 40], steps: [[COLOUR, "\r", 0.1], [STYLE, "\r", 0.1], [CREDIT, "\r", 0.1], [BLOCK, "\r", 0.1], [PACK, "\r", 0.1]] }),
       env: terminalEnv(w),
     });
     const run = JSON.parse(result.stdout);
     const text = strip(run.output).replaceAll("\r", "");
     assert.equal(run.exit, 0, text);
-    assert.ok(text.includes("LIT 6/6") && !text.includes("LIT 7/7"));
-    assert.doesNotMatch(text, /LIT \d\/6 +· Auto handoff/u);
+    assert.ok(text.includes("LIT 5/5") && !text.includes("LIT 6/6"));
+    assert.doesNotMatch(text, /LIT \d\/5 +· Auto handoff/u);
     assert.equal(config(w).autoHandoff, 65);
     assert.match(text, /Auto handoff +65% for every project/u);
   });
 
   it("is one of the questions the agent guide names, in the place the card appears", () => {
     const titles = INSTALL_QUESTIONS.map(({ title }) => title);
-    assert.deepEqual(titles.slice(0, 4), ["Status-line colour", "Output style", "Icon font", "Auto handoff"]);
+    assert.deepEqual(titles.slice(0, 3), ["Status-line colour", "Output style", "Auto handoff"]);
   });
 });

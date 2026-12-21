@@ -24,7 +24,7 @@
     "glyphs": {
       "type": "string",
       "title": "LIT band glyphs",
-      "description": "auto uses the icon font when it is installed (litclaude-ai install --icon-font); round always draws round ends; nerd always draws the icons too; square (or basic) works with any font.",
+      "description": "auto draws round ends where the icon font (added by install) or the terminal can; nerd always draws the icons too; basic draws plain cells with any font. A saved round or square reads as auto.",
       "default": "auto"
     },
     "band": {

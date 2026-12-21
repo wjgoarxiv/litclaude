@@ -26,12 +26,11 @@ const modes = [
   ["TERM=dumb", { TERM: "dumb" }, false],
   ["non-UTF8 locale", { LC_ALL: "C" }, false],
 ];
-// The icon-font question is answered No: these runs keep the real HOME, so a Yes would reach the
-// person's own font folder.
+// There is no icon-font question. These runs keep the real HOME, and the update-check opt-outs in install()
+// keep the font the install adds by itself from reaching the person's own font folder.
 const prompts = [
   ["Color 1-10 or name [cyan]: ", "gold"],
   ["Style 0-4 [None / keep current]: ", "3"],
-  ["Install the icon font for LitClaude's status band? (y/N) ", "n"],
   ["Auto handoff: at what context percent should LIT write a handoff note? A number from 1 to 99, or off [off]: ", "off"],
   ["Keep Claude Code's Co-Authored-By line in commits and pull requests? [Y/n] ", "y"],
   ["Add the short LitFamily block to your global CLAUDE.md? Your own text stays as it is. [Y/n] ", "n"],
@@ -42,7 +41,6 @@ const prompts = [
 const cards = [
   ["Status-line colour", "7"],
   ["Output style", "3"],
-  ["Icon font [y/N]", ""],
   ["Auto handoff", ""],
   ["Co-Authored-By line [Y/n]", "y"],
   ["LitFamily block [Y/n]", "n"],
@@ -113,11 +111,11 @@ for (const [name, policy, blocks] of modes) {
       assert.equal(result.settings.outputStyle, explicit ? "LitClaude — ELI5" : undefined);
     }
     const prompted = install({
-      env: { ...policy, LITCLAUDE_SPINNER: "1", LITCLAUDE_HUD_ACCENT_PROMPT: "1", LITCLAUDE_OUTPUT_STYLE_PROMPT: "1", LITCLAUDE_ICON_FONT_PROMPT: "1", LITCLAUDE_AUTO_HANDOFF_PROMPT: "1", LITCLAUDE_ATTRIBUTION_PROMPT: "1", LITCLAUDE_AGENT_FILE_PROMPT: "1", LITCLAUDE_EXTENSIONS_PROMPT: "1" },
+      env: { ...policy, LITCLAUDE_SPINNER: "1", LITCLAUDE_HUD_ACCENT_PROMPT: "1", LITCLAUDE_OUTPUT_STYLE_PROMPT: "1", LITCLAUDE_AUTO_HANDOFF_PROMPT: "1", LITCLAUDE_ATTRIBUTION_PROMPT: "1", LITCLAUDE_AGENT_FILE_PROMPT: "1", LITCLAUDE_EXTENSIONS_PROMPT: "1" },
       args: [], replies: prompts,
     });
     assert.doesNotMatch(prompted.output, /\x1b/u);
-    assert.doesNotMatch(prompted.output, /ICON_FONT_/u, "No installs no icon font");
+    assert.doesNotMatch(prompted.output, /ICON_FONT_|icon font for LitClaude/u, "no question, and no download under an opt-out");
     assert.equal(prompted.settings.litclaude.hudAccent, "gold");
     assert.equal(prompted.settings.outputStyle, "LitClaude — ELI5");
   });
