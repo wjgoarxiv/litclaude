@@ -22,8 +22,9 @@ export async function ciVerdict({ env, fetchImpl = fetch, git = runGit }) {
 }
 
 async function successfulRun({ env, fetchImpl, repository, sha, workflow, events }) {
+  // No status=success filter: GitHub leaves a run that passed on a rerun attempt out of it.
   const url = `https://api.github.com/repos/${repository}/actions/workflows/${workflow}/runs`
-    + `?head_sha=${sha}&status=success&per_page=5`;
+    + `?head_sha=${sha}&per_page=20`;
   const headers = { accept: "application/vnd.github+json" };
   if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
   let body;

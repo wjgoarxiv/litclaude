@@ -189,8 +189,8 @@ test("a CI publish passes the gate only when ci.yml and ci-heavy.yml passed on t
   };
   const verdict = await ciVerdict({ env: ciEnv, fetchImpl, git: cleanGit });
   assert.equal(verdict.ok, true, verdict.reason);
-  assert.match(asked[0], /\/repos\/wjgoarxiv\/litclaude\/actions\/workflows\/ci\.yml\/runs\?head_sha=a{40}&status=success/u);
-  assert.match(asked[1], /\/repos\/wjgoarxiv\/litclaude\/actions\/workflows\/ci-heavy\.yml\/runs\?head_sha=a{40}&status=success/u);
+  assert.match(asked[0], /\/repos\/wjgoarxiv\/litclaude\/actions\/workflows\/ci\.yml\/runs\?head_sha=a{40}&per_page=\d+$/u);
+  assert.match(asked[1], /\/repos\/wjgoarxiv\/litclaude\/actions\/workflows\/ci-heavy\.yml\/runs\?head_sha=a{40}&per_page=\d+$/u);
   assert.match(verdict.reason, /ci\.yml run 7 and ci-heavy\.yml run 9 passed/u);
 });
 
@@ -203,6 +203,8 @@ test("a CI publish is refused without green fast and heavy runs for that commit"
     [{ env: ciEnv, fetchImpl: async (url) => answer(url.includes("ci-heavy.yml") ? { workflow_runs: [{ id: 9, head_sha: SHA, conclusion: "success", event: "pull_request" }] } : greenFast)(), git: cleanGit }, /no successful ci-heavy/u],
     [{ env: ciEnv, fetchImpl: answer({ workflow_runs: [{ id: 7, head_sha: "b".repeat(40), conclusion: "success" }] }), git: cleanGit }, /no successful/u],
     [{ env: ciEnv, fetchImpl: answer({ workflow_runs: [{ id: 7, head_sha: SHA, conclusion: "failure" }] }), git: cleanGit }, /no successful/u],
+    // A run that passed on a rerun attempt: GitHub's status=success filter does not list it, so the gate filters itself.
+    [{ env: ciEnv, fetchImpl: async (url) => answer(url.includes("status=") ? { workflow_runs: [] } : url.includes("ci-heavy.yml") ? greenHeavy : { workflow_runs: [{ id: 7, head_sha: SHA, conclusion: "success", event: "push", run_attempt: 2 }] })(), git: cleanGit }, null],
     [{ env: ciEnv, fetchImpl: answer({}, 403), git: cleanGit }, /answered 403/u],
     [{ env: ciEnv, fetchImpl: async () => { throw new Error("offline"); }, git: cleanGit }, /unreachable: offline/u],
     [{ env: ciEnv, fetchImpl: bothGreen, git: (args) => (args[0] === "rev-parse" ? "c".repeat(40) : "") }, /checkout is not/u],
