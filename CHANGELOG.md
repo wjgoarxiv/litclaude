@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.11 - 2026-12-23
 
 - Notes saved by several sessions or lanes at the same moment all succeed. The first notes of a project could be refused before, and a busy moment could time out.
 
