@@ -53,7 +53,7 @@ describe("start-work state lock recovery", () => {
     const lockDir = startWorkLock(root);
     mkdirSync(lockDir, { recursive: true });
     writeFileSync(join(lockDir, "owner.json"), `${JSON.stringify({ nonce: "dead-owner", pid: DEAD_PID, acquired_at_ms: 0 })}\n`);
-    const claim = join(lockDir, ".takeover-dead-owner");
+    const claim = `${lockDir}.takeover`;
     writeFileSync(claim, `${DEAD_PID}\n`);
     age(claim);
     const owner = acquireStartWorkLock(root, { timeoutMs: 300 });

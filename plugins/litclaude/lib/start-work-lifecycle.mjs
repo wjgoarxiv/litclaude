@@ -147,11 +147,20 @@ const clearDeadTakeoverClaim = (claim, staleMs) => {
     const stats = lstatSync(claim, { throwIfNoEntry: false });
     if (!stats?.isFile()) return;
     const pid = Number.parseInt(readFileSync(claim, "utf8"), 10);
-    if (processIsAlive(pid) && Date.now() - stats.mtimeMs < staleMs) return;
+    // No pid yet: its writer is between creating the claim and filling it, unless it is old.
+    const old = Date.now() - stats.mtimeMs >= (Number.isInteger(pid) ? staleMs : Math.max(staleMs, OWNERLESS_GRACE_MS));
+    if (!old && (!Number.isInteger(pid) || processIsAlive(pid))) return;
     rmSync(claim, { force: true });
   } catch {
     // A claim that cannot be read or removed leaves the takeover to time out and report it.
   }
+};
+
+// Another contender may finish a takeover while this one still acts on its own reading, and a new holder's folder
+// then stands at the same path. The folder itself tells the two apart, also before an owner record is written.
+const isSameFolder = (path, judged) => {
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  return Boolean(stats && judged && stats.ino === judged.ino && stats.birthtimeMs === judged.birthtimeMs);
 };
 
 export const acquireStartWorkLock = (root, options = {}) => {
@@ -169,13 +178,16 @@ export const acquireStartWorkLock = (root, options = {}) => {
       mkdirSync(lockDir, { recursive: false, mode: 0o700 });
       try {
         writeFileSync(startWorkLockOwnerPath(root), `${JSON.stringify(owner)}\n`, { mode: 0o600, flag: "wx" });
-      } catch {
+      } catch (receiptError) {
+        // This process was slow and its folder was taken over: the one at this path now belongs to another holder.
+        if (["EEXIST", "ENOENT"].includes(receiptError?.code)) continue;
         rmSync(lockDir, { recursive: true, force: true });
         throw new StartWorkLifecycleError("start-work lock ownership receipt failed");
       }
       return owner;
     } catch (error) {
       if (error?.code !== "EEXIST") throw new StartWorkLifecycleError("start-work state lock failed");
+      const judged = lstatSync(lockDir, { throwIfNoEntry: false });
       const incumbent = readLockOwner(root);
       const age = lockAgeMs(lockDir, incumbent);
       const stale = incumbent
@@ -183,13 +195,18 @@ export const acquireStartWorkLock = (root, options = {}) => {
         : age >= Math.max(staleMs, OWNERLESS_GRACE_MS);
       if (stale) {
         const tag = incumbent?.nonce ?? "ownerless";
-        const claim = join(lockDir, `.takeover-${tag}`);
+        // Beside the folder, not in it: a file made inside changes the folder's times, which isSameFolder reads.
+        const claim = `${lockDir}.takeover`;
         const displaced = `${lockDir}.stale.${tag}.${randomUUID()}`;
         try {
           clearDeadTakeoverClaim(claim, staleMs);
           writeFileSync(claim, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
-          if (readLockOwner(root)?.nonce !== incumbent?.nonce) continue;
-          renameSync(lockDir, displaced);
+          try {
+            if (!isSameFolder(lockDir, judged) || readLockOwner(root)?.nonce !== incumbent?.nonce) continue;
+            renameSync(lockDir, displaced);
+          } finally {
+            rmSync(claim, { force: true });
+          }
           rmSync(displaced, { recursive: true, force: true });
           continue;
         } catch (takeoverError) {
