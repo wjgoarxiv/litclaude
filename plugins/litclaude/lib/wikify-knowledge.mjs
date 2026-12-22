@@ -128,15 +128,19 @@ const canonicalRoot = (root) => {
 };
 
 const ensurePrivateDirectory = (path) => {
-  if (existsSync(path)) {
-    const details = lstatSync(path);
-    if (details.isSymbolicLink() || !details.isDirectory()) {
-      throw new WikifyKnowledgeError("knowledge state path is not a regular directory", 65);
+  if (!existsSync(path)) {
+    if (insideInstallFolder(path)) throw new WikifyKnowledgeError("knowledge state path is inside the plugin install folder", 65);
+    try {
+      mkdirSync(path, { mode: 0o700 });
+    } catch (error) {
+      // Another saver made it first; it is checked below like any folder that was already there.
+      if (error?.code !== "EEXIST") throw error;
     }
-    return;
   }
-  if (insideInstallFolder(path)) throw new WikifyKnowledgeError("knowledge state path is inside the plugin install folder", 65);
-  mkdirSync(path, { mode: 0o700 });
+  const details = lstatSync(path);
+  if (details.isSymbolicLink() || !details.isDirectory()) {
+    throw new WikifyKnowledgeError("knowledge state path is not a regular directory", 65);
+  }
 };
 
 export const knowledgeDirectory = (root = resolveProjectStateRoot()) => {
@@ -165,10 +169,13 @@ const prepareKnowledgeDirectory = (root) => {
   return directory;
 };
 
+// Long enough for several lanes that save at the same moment to go one after another.
+const CLAIMS_LOCK_WAIT_MS = 5_000;
+
 const withClaimsLock = (root, operation) => {
   const directory = prepareKnowledgeDirectory(root);
   const lockDir = join(directory, ".claims-lock");
-  const owner = acquireOwnerLock(lockDir);
+  const owner = acquireOwnerLock(lockDir, { timeoutMs: CLAIMS_LOCK_WAIT_MS });
   try {
     return operation(directory);
   } finally {

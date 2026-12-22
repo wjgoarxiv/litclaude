@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Notes saved by several sessions or lanes at the same moment all succeed. The first notes of a project could be refused before, and a busy moment could time out.
+
 ## 1.1.10 - 2026-12-22
 
 - An abandoned start-work lock is taken over by one waiting process only, so two sessions no longer write the run record at the same time.
