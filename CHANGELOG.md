@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.10 - 2026-12-22
 
 - An abandoned start-work lock is taken over by one waiting process only, so two sessions no longer write the run record at the same time.
 
