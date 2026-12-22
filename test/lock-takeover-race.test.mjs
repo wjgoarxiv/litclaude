@@ -105,4 +105,20 @@ describe("an abandoned start-work lock is taken over once", () => {
       () => assert.ok(acquireStartWorkLock(root, { timeoutMs: 300 }).nonce));
     assert.equal(real.readFileSync(claim, "utf8"), "another contender\n");
   }));
+
+  it("goes on when its own claim is gone after the takeover", () => withLock((root, lockDir) => {
+    plant(lockDir, { nonce: "dead-owner", pid: 999_999, acquired_at_ms: 0 });
+    withSwap("renameSync", (from) => String(from) === lockDir, () => real.rmSync(`${lockDir}.takeover`),
+      () => assert.ok(acquireStartWorkLock(root, { timeoutMs: 0 }).nonce));
+  }));
+
+  it("keeps the claim of a live process that is slow, whatever stale window the caller passed", () => withLock((root, lockDir) => {
+    plant(lockDir, { nonce: "dead-owner", pid: 999_999, acquired_at_ms: 0 });
+    const claim = `${lockDir}.takeover`;
+    const threeSecondsAgo = new Date(Date.now() - 3000);
+    real.writeFileSync(claim, `${process.pid} other\n`);
+    real.utimesSync(claim, threeSecondsAgo, threeSecondsAgo);
+    assert.throws(() => acquireStartWorkLock(root, { timeoutMs: 100, staleMs: 1000 }), /timed out/u);
+    assert.equal(real.existsSync(claim), true);
+  }));
 });

@@ -147,8 +147,9 @@ const clearDeadTakeoverClaim = (claim, staleMs) => {
     const stats = lstatSync(claim, { throwIfNoEntry: false });
     if (!stats?.isFile()) return;
     const pid = Number.parseInt(readFileSync(claim, "utf8"), 10);
-    // No pid yet: its writer is between creating the claim and filling it, unless it is old.
-    const old = Date.now() - stats.mtimeMs >= (Number.isInteger(pid) ? staleMs : Math.max(staleMs, OWNERLESS_GRACE_MS));
+    // No pid yet: its writer is between creating the claim and filling it, unless it is old. A live writer that is
+    // slow keeps its claim for 30 s, also for a caller with a short stale window: it may still move the lock.
+    const old = Date.now() - stats.mtimeMs >= Math.max(staleMs, Number.isInteger(pid) ? 30_000 : OWNERLESS_GRACE_MS);
     if (!old && (!Number.isInteger(pid) || processIsAlive(pid))) return;
     rmSync(claim, { force: true });
   } catch {
@@ -207,7 +208,9 @@ export const acquireStartWorkLock = (root, options = {}) => {
             renameSync(lockDir, displaced);
             rmSync(displaced, { recursive: true, force: true });
           } finally {
-            if (readFileSync(claim, "utf8") === claimText) rmSync(claim, { force: true });
+            try {
+              if (readFileSync(claim, "utf8") === claimText) rmSync(claim, { force: true });
+            } catch { /* another contender cleared it already */ }
           }
           continue;
         } catch (takeoverError) {
