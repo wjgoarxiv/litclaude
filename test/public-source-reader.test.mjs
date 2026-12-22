@@ -27,6 +27,9 @@ const withServer = async (handler) => {
   }
 };
 
+// `.invalid` never resolves, so a test that forgets this stub fails everywhere and not only without a network.
+const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
+
 const itWithLoopback = (name, test) => it(name, async (context) => {
   try {
     await test();
@@ -671,13 +674,13 @@ describe("public source reader", () => {
     };
 
     try {
-      const result = await readPublicSource("https://example.com/redirect", { fetchImpl: globalThis.fetch });
+      const result = await readPublicSource("https://redirect.invalid/start", { lookupImpl: publicLookup, fetchImpl: globalThis.fetch });
 
       assert.equal(result.ok, false);
       assert.equal(result.status, "blocked");
       assert.equal(result.stopReason, "private-address");
       assert.equal(result.resolvedUrl, "http://127.0.0.1/private");
-      assert.deepEqual(calls, ["https://example.com/redirect"]);
+      assert.deepEqual(calls, ["https://redirect.invalid/start"]);
       assert.equal(result.contentText, "");
     } finally {
       globalThis.fetch = originalFetch;
@@ -710,7 +713,7 @@ describe("public source reader", () => {
     });
 
     try {
-      const result = await readPublicSource("https://example.com/large", { maxBytes: 10, fetchImpl: globalThis.fetch });
+      const result = await readPublicSource("https://large.invalid/page", { maxBytes: 10, lookupImpl: publicLookup, fetchImpl: globalThis.fetch });
 
       assert.equal(result.ok, false);
       assert.equal(result.status, "fetch-error");
