@@ -197,17 +197,18 @@ export const acquireStartWorkLock = (root, options = {}) => {
         const tag = incumbent?.nonce ?? "ownerless";
         // Beside the folder, not in it: a file made inside changes the folder's times, which isSameFolder reads.
         const claim = `${lockDir}.takeover`;
+        const claimText = `${process.pid} ${owner.nonce}\n`;
         const displaced = `${lockDir}.stale.${tag}.${randomUUID()}`;
         try {
           clearDeadTakeoverClaim(claim, staleMs);
-          writeFileSync(claim, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
+          writeFileSync(claim, claimText, { mode: 0o600, flag: "wx" });
           try {
             if (!isSameFolder(lockDir, judged) || readLockOwner(root)?.nonce !== incumbent?.nonce) continue;
             renameSync(lockDir, displaced);
+            rmSync(displaced, { recursive: true, force: true });
           } finally {
-            rmSync(claim, { force: true });
+            if (readFileSync(claim, "utf8") === claimText) rmSync(claim, { force: true });
           }
-          rmSync(displaced, { recursive: true, force: true });
           continue;
         } catch (takeoverError) {
           if (!["ENOENT", "EEXIST", "ENOTEMPTY"].includes(takeoverError?.code)) {

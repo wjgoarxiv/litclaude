@@ -97,4 +97,12 @@ describe("an abandoned start-work lock is taken over once", () => {
     }
     assert.deepEqual(real.readdirSync(dirname(lockDir)), [basename(lockDir)], "no claim and no moved folder stays behind");
   }));
+
+  it("removes its own claim only, never one another contender made meanwhile", () => withLock((root, lockDir) => {
+    plant(lockDir, { nonce: "dead-owner", pid: 999_999, acquired_at_ms: 0 });
+    const claim = `${lockDir}.takeover`;
+    withSwap("renameSync", (from) => String(from) === lockDir, () => real.writeFileSync(claim, "another contender\n"),
+      () => assert.ok(acquireStartWorkLock(root, { timeoutMs: 300 }).nonce));
+    assert.equal(real.readFileSync(claim, "utf8"), "another contender\n");
+  }));
 });
