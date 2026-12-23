@@ -26,7 +26,7 @@ const runCliWithEnv = (args, env) => {
 
 const runCliAsTty = (args, env) => {
   const childEnv = { ...process.env, LC_ALL: "C.UTF-8", TERM: "xterm-256color", ...env };
-  for (const name of ["CI", "NO_UPDATE_NOTIFIER", "LITCLAUDE_NO_UPDATE_CHECK"]) delete childEnv[name];
+  for (const name of ["CI", "NO_UPDATE_NOTIFIER", "LITCLAUDE_NO_UPDATE_CHECK"]) if (!Object.hasOwn(env, name)) delete childEnv[name];
   const source = `
     import { pathToFileURL } from "node:url";
     const [binPath, ...args] = process.argv.slice(1);
@@ -104,6 +104,8 @@ describe("--yes non-interactive install", () => {
         CLAUDE_CONFIG_DIR: claudeHome,
         LITCLAUDE_SPINNER: "0",
         LITCLAUDE_NO_AUTO_UPDATE: "1",
+        // Its detached refresh writes into home after the command ends, while the cleanup below removes it.
+        NO_UPDATE_NOTIFIER: "1",
       });
       assert.equal(result.status, 0, result.stderr);
       const plain = result.stdout.replace(/\x1b\[[0-9;]*m/gu, "");

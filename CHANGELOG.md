@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.12 - 2026-12-23
 
 - `install` and `update` from a copy older than the installed LitClaude say so in plain words and name both ways on: get the newest, or uninstall first to go back on purpose. The older copy was already refused, with an error that was hard to read.
 
