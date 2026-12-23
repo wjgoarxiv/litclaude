@@ -789,3 +789,20 @@ test("a hand-edited core folder is named without an extension note", (t) => {
   assert.doesNotMatch(result.stderr, /became a LitFamily extension/u);
   assert.equal(readFileSync(join(f.plugin, "agents/my-agent.md"), "utf8"), "mine\n");
 });
+
+test("an older copy refuses a newer install in plain words and changes nothing", (t) => {
+  const f = fixture(t);
+  pass(f.run("install"));
+  const path = join(f.claude, "plugins/installed_plugins.json");
+  const value = JSON.parse(readFileSync(path));
+  value.plugins["litclaude@litclaude-ai"][0].version = "99.0.0";
+  writeFileSync(path, JSON.stringify(value));
+  for (const command of ["install", "update"]) {
+    const before = digest(f.path);
+    const result = f.run(command);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /older than the installed 99\.0\.0\. Nothing was changed/u);
+    assert.match(result.stderr, /@litfamily\/litclaude@latest install/u);
+    assert.deepEqual(digest(f.path), before);
+  }
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `install` and `update` from a copy older than the installed LitClaude say so in plain words and name both ways on: get the newest, or uninstall first to go back on purpose. The older copy was already refused, with an error that was hard to read.
+
 ## 1.1.11 - 2026-12-23
 
 - Notes saved by several sessions or lanes at the same moment all succeed. The first notes of a project could be refused before, and a busy moment could time out.

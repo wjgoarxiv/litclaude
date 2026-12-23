@@ -74,7 +74,7 @@ import { autoHandoffDoctorLines, parsePercent, readUserHandoffDefault, writeUser
 import { DISCUSSIONS_URL, inviteMessage, recordInvite, shareLine } from "../plugins/litclaude/lib/invite.mjs";
 import { formatPruneReport, pruneReport } from "../plugins/litclaude/lib/prune.mjs";
 import { resolveProjectStateRoot } from "../plugins/litclaude/lib/project-state-root.mjs";
-import { runUpdateNotifier } from "./update-notifier.mjs";
+import { compareStableSemver, runUpdateNotifier } from "./update-notifier.mjs";
 import { assertInstallPath, assertOwnedTree, assertOwnedPluginTree, assertCurrentPointer, assertOwnedRegistrations, migrateLegacyVendorPaths, planModifiedLegacySkill, preserveModifiedLegacySkill, registeredPluginInstallation, writeOwnershipReceipt, removeEmptyDirectory, clearOwnedTree } from "./install-ownership.mjs";
 import { createInstallUi, richTerminal, wrap } from "./install-ui.mjs";
 import { colorMode, supportsBlocks } from "./litfamily-banner.mjs";
@@ -2666,6 +2666,12 @@ const main = async () => {
   if (command === "install" || command === "update") parseInstallOptions(parsed.rest);
   if ((command === "uninstall" || command === "doctor") && parsed.rest.length > 0) {
     fail(`Unknown ${command} option: ${parsed.rest[0]}`, 64);
+  }
+
+  // `npx` without a version can run an old global copy; it must not replace a newer install.
+  const installedVersion = command === "install" || command === "update" ? installedPluginVersion(claudeHome()) : null;
+  if (installedVersion && compareStableSemver(installedVersion, version) > 0) {
+    fail(`This copy is LitClaude ${version}, older than the installed ${installedVersion}. Nothing was changed. (INSTALL_OWNERSHIP_CONFLICT)\nGet the newest with: npx --yes @litfamily/litclaude@latest install\nTo go back to ${version} on purpose, first run: npx --yes @litfamily/litclaude@${installedVersion} uninstall`, 1);
   }
 
   if (!parsed.dryRun && ["install", "update", "uninstall"].includes(command)) {
