@@ -130,7 +130,7 @@ Claude 앱(데스크톱과 웹)과 Duet에는 hook, 상태 줄, 명령줄이 없
 ## 확장
 
 LitClaude의 핵심 기능은 그 자체로 완성되어 있고 혼자서도 잘 돌아갑니다. lit 워크플로, 계획, 리뷰, 조사, 핸드오프, 한국어 문장 다듬기가 모두 이 패키지에 들어 있고, 파일을 만드는
-스킬 열 개는 확장 선반 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)의 Claude Code 플러그인 여섯 개로 나뉜
+스킬(3D 장면 포함 17개)은 확장 선반 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)의 Claude Code 플러그인 일곱 개로 나뉜
 LitFamily 확장입니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 아홉 개는 LitClaude가 예전에 싣던 그 스킬
 그대로이고, 열 번째인 Excel 통합 문서 스킬 lit-xlsx는 처음부터 선반에서 시작했습니다. LitClaude에 남은 같은 이름의 안내용 스킬이 설치된
 확장으로 요청을 넘깁니다. 확장이 없으면 Claude가 설치할지 y/N으로 한 번 묻고, 예라고 하면 설치한 뒤 요청을 이어서 처리합니다. 설치 명령을 직접
@@ -146,13 +146,14 @@ LitFamily 확장입니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily
 왼쪽은 핵심입니다. 스킬 33개를 하는 일에 따라 묶었고, 그 곁에 에이전트, 훅, LIT 카드, 상태 줄, MCP와 LSP 서버가 있습니다.
 가운데 칸은 같은 패키지에 든 안내용 스킬 열 개로,
 예전 이름을 그대로 갖고 있어서 발표자료를 부탁하거나 `lit-pptx`라고만 쳐도 요청이 갈 곳을 잃지 않고, 아래 띠는 설치가 거치는 네 단계와 이를 대신 실행하는
-`litclaude-ai extensions` 명령을 보여 줍니다.
+`litclaude-ai extensions` 명령을 보여 줍니다. `3dscenes`의 3D 스킬 일곱 개는 안내용 스킬이 없어서 어떤 요청도 설치를 묻지 않습니다. 설치 프로그램의 스킬 팩 y/N이나
+`extensions install 3dscenes`로 더합니다.
 
 손으로 설치하려면 선반을 한 번 추가한 뒤 필요한 플러그인을 설치하고, `/reload-plugins`를 실행하거나 새 세션을 여세요.
 
 ```bash
 claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills
-claude plugin install decks@wjgoarxiv-skills   # 또는 documents, sheets, figures, design, video-covers
+claude plugin install decks@wjgoarxiv-skills   # 또는 documents, sheets, figures, design, video-covers, 3dscenes
 ```
 
 | 플러그인 | 스킬 | 만드는 것 |
@@ -163,6 +164,7 @@ claude plugin install decks@wjgoarxiv-skills   # 또는 documents, sheets, figur
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization | 다이어그램, P&ID와 컷어웨이, 논문 그림 |
 | `design` | frontend-ui-ux, visual-qa | 웹 화면과 만든 화면의 시각 검사 |
 | `video-covers` | lit-typographic-motion, readme-studio | 짧은 영상과 README 표지 |
+| `3dscenes` | 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant | 3D 장면: Blender 스틸과 클립, three.js 페이지, 플랜트 모델 (렌더링에는 Blender가 필요하고, 이 팩은 Blender를 설치하지 않습니다) |
 
 > [!WARNING]
 > 확장과 같은 이름의 내 스킬(예를 들어 예전 `lit-pptx`를 복사해 둔 것)이 있으면 `decks:lit-pptx` 옆에 함께 올라와 같은 요청을 두고 다툽니다. 처음 설치하기 전에 아래

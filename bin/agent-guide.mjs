@@ -3,6 +3,7 @@
 // test/agent-guide.test.mjs keeps guide, flags, cards and READMEs in step.
 
 import { ICON_FONT } from "./icon-font.mjs";
+import { PACK_SKILLS } from "../plugins/litclaude/lib/extensions-notice.mjs";
 
 export const NPX = "npx --yes @litfamily/litclaude@latest";
 export const AGENT_COMMAND = `${NPX} install --agent`;
@@ -16,7 +17,7 @@ export const INSTALL_QUESTIONS = Object.freeze([
   { id: "autoHandoff", title: "Auto handoff", other: `default is the percent saved before, else off; --auto-handoff <percent|off> saves one for every project; ${later}` },
   { id: "attribution", title: "Co-Authored-By line", other: `default keep; your user can choose it later with ${NPX} config attribution off` },
   { id: "agentFile", title: "LitFamily block", other: "default adds a short block to the global CLAUDE.md and leaves the other text as it is; --no-agent-file leaves the file alone" },
-  { id: "extensions", title: "Skill pack", other: "default No; --yes never installs it, and a later request for a deck, a document or a figure asks once, y/N, before it installs that one" },
+  { id: "extensions", title: "Skill pack", other: `default No. It adds ${Object.keys(PACK_SKILLS).length} skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes, from github.com/wjgoarxiv/wjgoarxiv-skills; rendering 3D needs Blender, which it does not install. No answer, or "keep every default", means No: install nothing and say nothing more about it. The install's own --yes is never a yes to it. Only on your user's explicit yes, and only after the install step finished, run the Skill pack line below` },
 ].map(Object.freeze));
 export const questionTitle = (id) => INSTALL_QUESTIONS.find((question) => question.id === id).title;
 
@@ -41,7 +42,7 @@ Ask
 ${INSTALL_QUESTIONS.map(({ title, other }) => `   - ${title}: ${other}.`).join("\n")}
    - The icon font is ${font} with ${licence}, from the pinned Nerd Fonts ${ICON_FONT.release} release on GitHub, checked by SHA-256. The install and the update add it without a question, in ~/Library/Fonts (macOS) or \${XDG_DATA_HOME:-~/.local/share}/fonts, by default ~/.local/share/fonts (Linux), only when no icon font is here; --icon-font adds it in any case. A failed or offline download never fails the install. Windows gets no font.
    - The status line and the LIT card are on after the install; no flag is needed. The status line takes the place of the one set now, and uninstall puts that one back.
-   Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.
+   Wait for your user's yes. Use only this package; add no other source, except the skill pack after that yes, and do not approve hooks, trust or sign-in for your user.
 
 Install
    ${NPX} install --yes
@@ -53,6 +54,10 @@ Check
    ${NPX} doctor
    Its last line is DOCTOR_PASS. The install, the update and doctor each print one ROUND_ENDS: line. ready needs nothing more; check and square name the reason and one fix.
    If a step fails, show your user the lines and stop.
+
+Skill pack (only on an explicit yes to its question above, after the install or update finished)
+   ${NPX} extensions install --all --yes
+   It runs Claude Code's own plugin commands, so claude must be on PATH. If it fails, show your user the lines and stop.
 
 Rounded ends
    Show your user this and ask if both ends are round: ${ROUND_PILL}

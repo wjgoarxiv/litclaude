@@ -173,9 +173,11 @@ One row per skill: what it looks like, the route that starts it, and what you ge
 
 ## Extensions
 
-The extension skills live in six plugins you install beside LitClaude, one at a time, only for the work
-you do. In your own terminal, `npx @litfamily/litclaude extensions list` shows all six and whether each
-is installed. The install line under each plugin prints its install plan, stops if a skill of your own has
+The extension skills live in seven plugins you install beside LitClaude, one at a time, only for the work
+you do. In your own terminal, `npx @litfamily/litclaude extensions list` shows all of them and whether each
+is installed. The seventh, `3dscenes` (3D scenes: `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`,
+`3d-review`, `3d-plant`), has no stub and no gallery row; add it with `extensions install 3dscenes` or the installer's
+skill pack. Rendering 3D needs Blender, which the pack does not install. The install line under each plugin prints its install plan, stops if a skill of your own has
 the same name, then asks `Install now? [y/N]`; `--yes` runs the plan without asking.
 
 ### decks

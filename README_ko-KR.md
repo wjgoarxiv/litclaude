@@ -50,7 +50,8 @@ Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입
 ```text
 이 컴퓨터에 Claude Code 플러그인 LitClaude를 설치해 주세요.
 
-- 공식 npm 패키지 @litfamily/litclaude만 사용하고 다른 출처는 더하지 마세요. hook 승인, 폴더 신뢰,
+- 공식 npm 패키지 @litfamily/litclaude만 사용하고 다른 출처는 더하지 마세요. 단, 아래 스킬 팩은 제가
+  좋다고 할 때만 예외입니다. hook 승인, 폴더 신뢰,
   로그인은 제가 합니다.
 - Node.js, npm, Claude Code가 설치되어 있는지 확인한 뒤 미리 보기를 실행하세요. 아무것도 바꾸지 않습니다.
   npx --yes @litfamily/litclaude@latest --dry-run install --yes
@@ -65,7 +66,10 @@ Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입
   Co-Authored-By 줄은 남깁니다. 나중에 이렇게 끌 수 있습니다.
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily 구역은 전역 CLAUDE.md에 들어갑니다. --no-agent-file을 붙이면 그 파일을 건드리지 않습니다.
-  스킬 팩은 기본이 아니요입니다. --yes는 설치하지 않고, 나중에 발표자료·문서·그림을 부탁하면 y/N으로 묻습니다.
+  스킬 팩은 기본이 아니요입니다. 발표자료, 문서, 엑셀 워크북, 그림, 웹 화면, 표지, 영상, 3D 장면을 만드는
+  스킬 17개를 github.com/wjgoarxiv/wjgoarxiv-skills에서 가져옵니다(3D 렌더링에는 Blender가 필요하고, 이
+  팩은 Blender를 설치하지 않습니다). 제가 답하지 않거나 "기본값 그대로"라고 하면 아무것도 설치하지 말고 더
+  말하지도 마세요. 설치의 --yes는 스킬 팩에 대한 동의가 아닙니다.
   상태 줄과 LIT 카드는 따로 지정하지 않아도 설치하면 켜집니다.
   제 답을 기다리세요.
 - 제가 좋다고 하면 설치하세요.
@@ -76,6 +80,8 @@ Co-Authored-By 줄, `CLAUDE.md`에 넣을 짧은 LitFamily 구역, 스킬 팩입
   npx --yes @litfamily/litclaude@latest doctor
   마지막 줄은 DOCTOR_PASS여야 하고 ROUND_ENDS: 줄이 하나 나옵니다. 실패한 단계가 있으면 그 줄을 보여 주고
   멈추세요.
+- 스킬 팩에 제가 분명히 좋다고 했을 때만, 그리고 설치가 끝난 뒤에만 실행하세요.
+  npx --yes @litfamily/litclaude@latest extensions install --all --yes
 - 이것을 보여 주고 양 끝이 모두 둥근지 물어보세요:  LIT 
   네모 상자로 보이면, 둥근 끝을 쓰려면 터미널 글꼴을 온전한 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를
   대체 글꼴로 더해야 한다고 알려 주세요(iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty
@@ -160,9 +166,10 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 
 ## 확장
 
-발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는
-플러그인 여섯 개가 만듭니다. 미리 준비할 것은 없습니다. 발표자료를 부탁하면 Claude가 플러그인을 설치할지 한 번 묻고, `y`라고
-답하면 설치한 뒤 바로 만듭니다.
+발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상, 3D 장면은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는
+플러그인 일곱 개가 만듭니다. 미리 준비할 것은 없습니다. 발표자료를 부탁하면 Claude가 플러그인을 설치할지 한 번 묻고, `y`라고
+답하면 설치한 뒤 바로 만듭니다. 3D 장면 플러그인은 이렇게 묻지 않습니다. 설치 프로그램의 스킬 팩 질문이나
+`npx @litfamily/litclaude extensions install 3dscenes`로 더합니다.
 
 <table>
 <tr><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="200" alt="뉴스룸 스타일 10장 덱의 한눈 보기. 검은 마스트헤드 띠, 주황색 데이터 계열, 막대·선 차트와 큰 숫자가 보인다." /><br /><b>lit-pptx</b> · 발표자료</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="200" alt="한국어 운영 결과 보고서 세 쪽. 첫 쪽에 핵심 수치 세 개와 승인 요청 상자가 있고, 이어지는 쪽에는 괘선 표와 번호 붙은 절이 있다." /><br /><b>lit-docx</b> · 워드 보고서</td><td width="25%" valign="top"><img src="./docs/assets/showcase/pid-column.webp" width="200" alt="증류탑 탑정부 P&amp;ID. 증류탑, 셸앤튜브 응축기, 환류 드럼, 환류 펌프 두 대, ISA 계기 기호가 있고 오른쪽에 범례, 아래에 표제란이 있다." /><br /><b>lit-schematic</b> · P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/ui-dashboard.webp" width="200" alt="Coldline 운영 대시보드. 정시율 91.7%, 온도 이탈 5건, 운행 트럭, 배송 완료의 수치 카드 네 장과 지금 표시가 있는 계획 대비 배송 막대 차트, 온도 이탈 목록이 있다." /><br /><b>frontend-ui-ux</b> · 대시보드 페이지</td></tr>
@@ -176,6 +183,7 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 | `figures` | 다이어그램, P&ID와 단면도, 논문용 그림 |
 | `design` | 웹 화면, 다 만든 화면의 시각 검사 |
 | `video-covers` | 짧은 영상과 README 커버 |
+| `3dscenes` | 3D 장면 (렌더링에는 Blender가 필요하고, 이 팩은 Blender를 설치하지 않습니다) |
 
 [직접 설치하기, 업데이트, 제거](./docs/reference_ko-KR.md#확장)
 

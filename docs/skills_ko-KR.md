@@ -173,8 +173,11 @@ LitClaude 핵심에는 직접 시작하는 스킬 30개와 알아서 도는 스�
 
 ## 확장
 
-확장 스킬은 플러그인 여섯 개에 나뉘어 있습니다. 하는 일에 필요한 것만 하나씩 LitClaude 곁에 설치하면
-됩니다. 내 터미널에서 `npx @litfamily/litclaude extensions list`를 실행하면 여섯 개와 설치 여부가 나옵니다.
+확장 스킬은 플러그인 일곱 개에 나뉘어 있습니다. 하는 일에 필요한 것만 하나씩 LitClaude 곁에 설치하면
+됩니다. 내 터미널에서 `npx @litfamily/litclaude extensions list`를 실행하면 모두와 설치 여부가 나옵니다.
+일곱 번째 `3dscenes`(3D 장면: `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`,
+`3d-plant`)는 안내용 스킬도 갤러리 행도 없습니다. `extensions install 3dscenes`나 설치 프로그램의 스킬 팩으로 더하세요.
+3D 렌더링에는 Blender가 필요하고, 이 팩은 Blender를 설치하지 않습니다.
 플러그인마다 적힌 설치 명령은 설치 계획을 먼저 보여 주고, 같은 이름의 내 스킬이 있으면 멈추며, 그다음
 `Install now? [y/N]`으로 묻습니다. `--yes`를 붙이면 묻지 않고 설치합니다.
 

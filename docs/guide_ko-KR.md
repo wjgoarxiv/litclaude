@@ -440,7 +440,7 @@ Claude Code 설정이 허락하는 만큼입니다. 실제로 무엇이 끝났�
 ## 확장
 
 이 절의 스킬은 LitFamily 확장입니다. LitClaude의 핵심 기능은 혼자서도 잘 돌아가고, 파일을 만드는
-이 스킬 열 개는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에
+이 스킬 17개(3D 장면 포함)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에
 있습니다. 쓰는 것만 LitClaude 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 선반은
 `claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills`로 한 번 추가하고, 아래 각 부분에 적힌
 플러그인을 설치하면 됩니다. 나중에 업데이트할 때는 `claude plugin marketplace update wjgoarxiv-skills`를

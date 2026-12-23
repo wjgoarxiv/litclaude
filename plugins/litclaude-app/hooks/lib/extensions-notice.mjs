@@ -1,5 +1,5 @@
 // The LitFamily extensions notice. Ten skills that make files live on the wjgoarxiv-skills
-// marketplace; LitClaude keeps a same-name stub for each. The installer prints this notice after every
+// marketplace; LitClaude keeps a same-name stub for each. Seven 3D skills sit beside them in the pack with no stub. The installer prints this notice after every
 // install or update, and the SessionStart hook shows it once in the first session that runs a new
 // version (recorded in LitClaude's own home, beside the update-notifier state). On an upgrade it also
 // names what older versions left on disk, and any skill of the user's own that has an extension's name.
@@ -23,6 +23,30 @@ export const EXTENSION_SKILLS = Object.freeze({
   "lit-typographic-motion": "video-covers",
   "readme-studio": "video-covers",
 });
+
+// The pack also carries seven skills that have no same-name stub in LitClaude: no route word, no suggestion, no
+// always-on text. Only the extensions verbs, the notice and the offer know them, so they are kept apart from the ten.
+export const PACK_ONLY_SKILLS = Object.freeze({
+  "3d-director": "3dscenes",
+  "3d-build": "3dscenes",
+  "3d-lookdev": "3dscenes",
+  "3d-assets": "3dscenes",
+  "3d-web": "3dscenes",
+  "3d-review": "3dscenes",
+  "3d-plant": "3dscenes",
+});
+
+/** Every skill the pack installs, each with its plugin: the ten stubbed ones first, then the stubless ones. */
+export const PACK_SKILLS = Object.freeze({ ...EXTENSION_SKILLS, ...PACK_ONLY_SKILLS });
+
+const FAMILY_LABELS = Object.freeze({ "video-covers": "video covers", "3dscenes": "3D scenes" });
+
+/** Plain-words names of plugins ("video covers", "3D scenes") joined as "a, b and c", and how many skills they carry. */
+export const packWords = (families) => {
+  const names = families.map((family) => FAMILY_LABELS[family] ?? family);
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+};
+export const packSkillCount = (families = null) => Object.values(PACK_SKILLS).filter((family) => !families || families.includes(family)).length;
 
 export const EXTENSIONS_SHELF = "github.com/wjgoarxiv/wjgoarxiv-skills";
 export const MARKETPLACE_LINE = "claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills";
@@ -125,7 +149,7 @@ export const sameNameSkills = ({ claudeHome, cwd, home = homedir() }) => {
   }
   const rows = [];
   for (const { scope, base } of bases) {
-    for (const [id, plugin] of Object.entries(EXTENSION_SKILLS)) {
+    for (const [id, plugin] of Object.entries(PACK_SKILLS)) {
       const path = join(base, "skills", id);
       if (!exists(path)) continue;
       rows.push({
@@ -142,10 +166,12 @@ export const sameNameSkills = ({ claudeHome, cwd, home = homedir() }) => {
 export const extensionsNoticeLines = ({ leftovers = [], sameName = [] } = {}) => [
   "LitFamily extensions",
   "  LitClaude's core is complete and works on its own.",
-  "  Ten skills that make files (decks, documents, sheets, figures, design, video covers) are LitFamily",
-  `  extensions, kept on the extension shelf at ${EXTENSIONS_SHELF}. Install the ones`,
+  `  ${packSkillCount()} skills that make files and 3D scenes (decks, documents, sheets, figures, design, video covers,`,
+  `  3D scenes) are LitFamily extensions, kept on the extension shelf at ${EXTENSIONS_SHELF}. Install the ones`,
   "  you use beside LitClaude to get the full LitFamily experience. You type no install command: when a",
   "  request needs one that is not installed, Claude asks you once, y/N, and installs it on a yes.",
+  "  Rendering 3D needs Blender, which the pack does not install. The 3D scenes plugin has no stub, so",
+  "  no request asks for it: add it with `litclaude-ai extensions install 3dscenes`.",
   "  In a terminal, `litclaude-ai extensions install decks` (or update, remove) shows its plan and asks",
   "  the same y/N; `litclaude-ai extensions list` shows what is installed. Claude Code installs a new copy",
   "  only when the plugin's version has changed, and it loads after /reload-plugins or in a new session.",

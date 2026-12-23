@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { extensionsNoticeLines, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
+import { EXTENSION_SKILLS, PACK_SKILLS, extensionsNoticeLines, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
 
-// Ten file-making skills are LitFamily extensions on the wjgoarxiv-skills shelf. The installer says so
+// Seventeen skills (the ten file-making ones and the seven 3D ones) are LitFamily extensions on the wjgoarxiv-skills shelf. The installer says so
 // after every install or update, and the first session that runs a new version says so once. On an upgrade
 // both name what older versions left on disk. Neither reaches a JSON result.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,8 +17,9 @@ const ESC = String.fromCharCode(27);
 const NOTICE = [
   "LitFamily extensions",
   "LitClaude's core is complete and works on its own.",
-  "Ten skills that make files (decks, documents, sheets, figures, design, video covers) are LitFamily",
-  "extensions, kept on the extension shelf at github.com/wjgoarxiv/wjgoarxiv-skills.",
+  "17 skills that make files and 3D scenes (decks, documents, sheets, figures, design, video covers,",
+  "3D scenes) are LitFamily extensions, kept on the extension shelf at github.com/wjgoarxiv/wjgoarxiv-skills.",
+  "Rendering 3D needs Blender, which the pack does not install.",
   "to get the full LitFamily experience",
   "You type no install command: when a",
   "request needs one that is not installed, Claude asks you once, y/N, and installs it on a yes.",
@@ -74,6 +75,25 @@ const install = (box) => {
 };
 
 const hasNotice = (text) => NOTICE.every((line) => text.includes(line));
+
+describe("the pack catalogue", () => {
+  it("adds the seven 3D skills after the ten stubbed ones, and gives the ten stubs no new member", () => {
+    assert.equal(Object.keys(EXTENSION_SKILLS).length, 10);
+    assert.ok(!Object.hasOwn(EXTENSION_SKILLS, "3d-build"), "the 3D skills have no same-name stub");
+    assert.deepEqual(Object.keys(PACK_SKILLS).slice(10), ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"]);
+    assert.deepEqual([...new Set(Object.values(PACK_SKILLS))], ["decks", "documents", "sheets", "figures", "design", "video-covers", "3dscenes"]);
+    assert.ok(Object.keys(PACK_SKILLS).slice(10).every((id) => PACK_SKILLS[id] === "3dscenes"));
+  });
+
+  it("sameNameSkills also sees a skill of the user's own named like a 3D skill", (t) => {
+    const box = sandbox(t);
+    const own = join(box.env.CLAUDE_CONFIG_DIR, "skills", "3d-build");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(join(own, "SKILL.md"), "---\nname: x\ndescription: x\n---\n");
+    const found = sameNameSkills({ claudeHome: box.env.CLAUDE_CONFIG_DIR, cwd: box.project, home: box.path });
+    assert.deepEqual(found.map((row) => [row.id, row.plugin]), [["3d-build", "3dscenes"]]);
+  });
+});
 
 describe("LitFamily extensions notice", () => {
   it("prints after an install, in plain text, without the upgrade part on a clean machine", (t) => {

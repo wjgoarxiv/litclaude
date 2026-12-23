@@ -144,13 +144,15 @@ Long autonomous runs (start-work, litgoal, lit-team) need Claude Code and stay t
 ## Extensions
 
 LitClaude's core is complete and works on its own: the lit workflows, planning, review, research, handoffs and
-Korean prose all ship in this package. The ten skills that make files are LitFamily extensions, six
+Korean prose all ship in this package. The 17 skills that make files and 3D scenes are LitFamily extensions, seven
 Claude Code plugins on the extension shelf [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills),
 and installing the ones you use beside LitClaude gives you the full LitFamily experience. Nine are the same
 skills LitClaude used to ship; the tenth, lit-xlsx for Excel workbooks, started on the shelf. A same-name stub
 in LitClaude hands your request to each one once it is installed. When it is not, Claude asks you once, y/N,
-and on a yes installs it and carries on with your request; you never type an install command. The installer
-also offers the whole pack with one y/N at its end (Enter is No, and a No is remembered).
+and on a yes installs it and carries on with your request; you never type an install command. The seven
+3D skills (`3dscenes`) have no stub, so no request asks for them: the installer's offer of the whole pack, one y/N at
+its end (Enter is No, and a No is remembered), or `extensions install 3dscenes` adds them. Rendering 3D needs Blender,
+which the pack does not install. Someone who already has the ten and never said no is offered only the 3D plugin.
 
 <p align="center">
   <picture>
@@ -170,7 +172,7 @@ open a new session:
 
 ```bash
 claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills
-claude plugin install decks@wjgoarxiv-skills   # or documents, sheets, figures, design, video-covers
+claude plugin install decks@wjgoarxiv-skills   # or documents, sheets, figures, design, video-covers, 3dscenes
 ```
 
 | Plugin | Skills | What it makes |
@@ -181,6 +183,7 @@ claude plugin install decks@wjgoarxiv-skills   # or documents, sheets, figures, 
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization | diagrams, P&IDs and cutaways, journal figures |
 | `design` | frontend-ui-ux, visual-qa | web interfaces and the visual check of a built one |
 | `video-covers` | lit-typographic-motion, readme-studio | short films and README covers |
+| `3dscenes` | 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant | 3D scenes: Blender stills and clips, three.js pages, plant models |
 
 > [!WARNING]
 > A skill of your own named like an extension, an old copy of `lit-pptx` for example, loads beside

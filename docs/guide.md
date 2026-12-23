@@ -495,7 +495,7 @@ in your project; the hook mark only shows that work began.
 ## Extensions
 
 The skills in this section are LitFamily extensions. LitClaude's core works on its own, and these
-ten skills that make files sit on the extension shelf,
+17 skills that make files and 3D scenes sit on the extension shelf,
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Installing the ones you use beside
 LitClaude gives you the full LitFamily experience. Add the shelf once with
 `claude plugin marketplace add wjgoarxiv/wjgoarxiv-skills`; each part below names the plugin to

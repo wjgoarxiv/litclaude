@@ -11,8 +11,8 @@ import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import {
-  EXTENSION_SKILLS,
   MARKETPLACE_LINE,
+  PACK_SKILLS,
   extensionLeftovers,
   installLine,
   oldVersionFolders,
@@ -22,12 +22,12 @@ import {
 export const MARKETPLACE = "wjgoarxiv-skills";
 export const DEFAULT_SOURCE = "wjgoarxiv/wjgoarxiv-skills";
 export const CLI = "litclaude-ai extensions";
-export const FAMILIES = Object.freeze([...new Set(Object.values(EXTENSION_SKILLS))]);
+export const FAMILIES = Object.freeze([...new Set(Object.values(PACK_SKILLS))]);
 const STAMP = /^\d{8}-\d{6}$/u;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const pluginId = (family) => `${family}@${MARKETPLACE}`;
-const idsOf = (family) => Object.keys(EXTENSION_SKILLS).filter((id) => EXTENSION_SKILLS[id] === family);
+const idsOf = (family) => Object.keys(PACK_SKILLS).filter((id) => PACK_SKILLS[id] === family);
 
 const readJson = (path) => {
   try {
@@ -111,7 +111,13 @@ export const readExtensionsState = ({ claudeHome, cwd, home = homedir() }) => {
   let marketplace = null;
   if (record) {
     const source = describeSource(record);
-    marketplace = { source: source.text, path: source.path ?? null, missing: Boolean(source.path) && !lstat(source.path) };
+    // The plugins the host's own copy of the shelf lists; null when that copy cannot be read.
+    const copy = typeof record.installLocation === "string" ? record.installLocation : source.path;
+    const listed = copy ? readJson(join(copy, ".claude-plugin", "marketplace.json"))?.plugins : null;
+    marketplace = {
+      source: source.text, path: source.path ?? null, missing: Boolean(source.path) && !lstat(source.path),
+      plugins: Array.isArray(listed) ? listed.map((plugin) => plugin?.name) : null,
+    };
   }
   const installed = {};
   for (const family of FAMILIES) {
@@ -128,7 +134,7 @@ export const readExtensionsState = ({ claudeHome, cwd, home = homedir() }) => {
     }
   }
   const sameName = sameNameSkills({ claudeHome, cwd, home });
-  const extensions = Object.entries(EXTENSION_SKILLS).map(([id, family]) => {
+  const extensions = Object.entries(PACK_SKILLS).map(([id, family]) => {
     const install = installed[family] ?? [];
     const others = sameName.filter((row) => row.id === id);
     const state = install.length > 0 ? (others.length > 0 ? "competing" : "installed") : others.length > 0 ? "user-managed" : "not installed";
@@ -251,6 +257,7 @@ const usageText = `Usage: ${CLI} <list|check|install|update|remove|prune-backups
   remove <id|plugin...>             claude plugin uninstall; never touches a skill folder of your own
   prune-backups [--older-than <days>]  list dated backups in extension-backups; delete them with --yes
   prune-versions                    list the version folders older LitClaude installs left; delete them with --yes
+Plugins: ${FAMILIES.join(", ")} (--family <plugin> names one; --all names every one).
 Write verbs print their plan; in a terminal install, update and remove then ask y/N, and --yes runs it. --from <path> uses a local wjgoarxiv-skills clone,
 and --allow-shadow lets install go on beside a same-name skill of your own (with a warning).
 `;
@@ -288,8 +295,8 @@ export const parseExtensionsArgs = (args) => {
 export const resolveFamilies = (targets) => {
   const families = [];
   for (const target of targets) {
-    const family = FAMILIES.includes(target) ? target : EXTENSION_SKILLS[target];
-    if (!family) throw new Error(`Unknown extension: ${target}. Extensions: ${Object.keys(EXTENSION_SKILLS).join(", ")}; plugins: ${FAMILIES.join(", ")}`);
+    const family = FAMILIES.includes(target) ? target : PACK_SKILLS[target];
+    if (!family) throw new Error(`Unknown extension: ${target}. Extensions: ${Object.keys(PACK_SKILLS).join(", ")}; plugins: ${FAMILIES.join(", ")}`);
     if (!families.includes(family)) families.push(family);
   }
   return families;
@@ -588,6 +595,10 @@ export const runExtensionsCli = (args, {
         plan.push(["plugin", "install", pluginId(family)]);
       }
     }
+    // The host's copy of the shelf can be older than a plugin added since (the 3D family): refresh it before looking.
+    const stale = shelf.steps.length === 0 && state.marketplace && plan.some((step) => step[1] === "install")
+      && families.some((family) => plan.some((step) => step[2] === pluginId(family)) && !state.marketplace.plugins?.includes(family));
+    if (stale) plan.unshift(["plugin", "marketplace", "update", MARKETPLACE]);
   } else {
     if (shelf.steps.length === 0) plan.push(["plugin", "marketplace", "update", MARKETPLACE]);
     for (const family of families) {

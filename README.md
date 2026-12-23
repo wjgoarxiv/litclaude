@@ -55,7 +55,8 @@ Copy the whole block:
 ```text
 Please install LitClaude, a plugin for Claude Code, on this computer.
 
-- Use only the official npm package @litfamily/litclaude; add no other source. Leave hook approvals,
+- Use only the official npm package @litfamily/litclaude; add no other source, except the skill pack
+  below if I say yes to it. Leave hook approvals,
   folder trust and sign-in to me.
 - Check that Node.js, npm and Claude Code are here. Then preview, which changes nothing:
   npx --yes @litfamily/litclaude@latest --dry-run install --yes
@@ -71,7 +72,10 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
   Co-Authored-By line: stays. I can turn it off later with
   npx --yes @litfamily/litclaude@latest config attribution off
   LitFamily block: added to my global CLAUDE.md; --no-agent-file leaves that file alone.
-  Skill pack: No; --yes never installs it, and a later deck, document or figure request asks me y/N.
+  Skill pack: No. It would add 17 skills that make decks, documents, workbooks, figures, web interfaces,
+  covers and films, and 3D scenes, from github.com/wjgoarxiv/wjgoarxiv-skills (rendering 3D needs Blender,
+  which it does not install). If I give no answer, or say keep every default, install nothing and say no
+  more about it. The install's --yes is not a yes to it.
   The status line and the LIT card are on after the install, with no flag.
   Wait for my answer.
 - When I say yes, install:
@@ -82,6 +86,8 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
   npx --yes @litfamily/litclaude@latest doctor
   It should end in DOCTOR_PASS, and print one ROUND_ENDS: line. If a step fails, show me the lines
   and stop.
+- Only if I said yes to the skill pack, and only after the install finished, run:
+  npx --yes @litfamily/litclaude@latest extensions install --all --yes
 - Show me this and ask if both ends are round:  LIT 
   If I see boxes, tell me that round ends need a full Nerd Font as my terminal's own font, or Symbols
   Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily,
@@ -167,9 +173,10 @@ is a careful helper and not a sandbox. [How a run works, and the run that asks f
 
 ## Extensions
 
-Slides, Word reports, Excel sheets, figures, web pages and short films come from six extra plugins on the
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up: ask for a deck,
-Claude asks once whether to install the plugin, and after your `y` it installs it and makes the deck.
+Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seven extra plugins on the
+[wjgoarxiv/wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up: ask for a deck,
+Claude asks once whether to install the plugin, and after your `y` it installs it and makes the deck. The 3D scenes
+plugin has no such prompt; the installer's skill-pack question adds it, or `npx @litfamily/litclaude extensions install 3dscenes`.
 
 <table>
 <tr><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="200" alt="Contact sheet of a ten-slide newsroom-style deck: black masthead bands, an orange data series, bar and line charts and big figures." /><br /><b>lit-pptx</b> · a deck</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="200" alt="Three pages of a Korean operations report: a title page with three key figures and an approval box, then pages with ruled tables and numbered sections." /><br /><b>lit-docx</b> · a Word report</td><td width="25%" valign="top"><img src="./docs/assets/showcase/pid-column.webp" width="200" alt="P&amp;ID of a distillation column overhead section: column, shell-and-tube condenser, reflux drum, two reflux pumps, ISA instrument bubbles, a legend column on the right and a title block at the bottom." /><br /><b>lit-schematic</b> · a P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/ui-dashboard.webp" width="200" alt="Coldline operations dashboard: four figure cards (on-time rate 91.7%, five temperature excursions, trucks on the road, deliveries), a planned-versus-delivered bar chart with a now marker and an excursion list." /><br /><b>frontend-ui-ux</b> · a dashboard page</td></tr>
@@ -183,6 +190,7 @@ Claude asks once whether to install the plugin, and after your `y` it installs i
 | `figures` | Diagrams, P&IDs and cutaways, journal figures |
 | `design` | Web pages, and a visual check of a finished one |
 | `video-covers` | Short films and README covers |
+| `3dscenes` | 3D scenes (rendering needs Blender, which the pack does not install) |
 
 [Installing by hand, updating and removing them](./docs/reference.md#extensions)
 

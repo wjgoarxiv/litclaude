@@ -13,10 +13,13 @@ const FAKE = join(root, "test", "helpers", "fake-claude-plugins.mjs");
 const FAMILIES = {
   decks: ["lit-pptx"],
   documents: ["lit-docx"],
+  sheets: ["lit-xlsx"],
   figures: ["lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization"],
   design: ["frontend-ui-ux", "visual-qa"],
   "video-covers": ["lit-typographic-motion", "readme-studio"],
+  "3dscenes": ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"],
 };
+const THREE_D = FAMILIES["3dscenes"];
 
 const writeShelf = (dir, versions = {}) => {
   mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
@@ -86,15 +89,84 @@ const ok = (result) => {
 };
 
 describe("litclaude-ai extensions", () => {
-  it("lists the ten extensions as not installed on a fresh machine, also as JSON", (t) => {
+  it("lists the extensions as not installed on a fresh machine, also as JSON", (t) => {
     const box = sandbox(t);
     const text = ok(box.run("list"));
     for (const ids of Object.values(FAMILIES)) for (const id of ids) assert.match(text, new RegExp(`${id}\\s+\\S+\\s+not installed`, "u"));
     assert.match(text, /Marketplace: not added/u);
     const json = JSON.parse(ok(box.run("list", "--json")));
-    assert.equal(json.extensions.length, 10);
+    assert.equal(json.extensions.length, 17);
+    assert.deepEqual(json.extensions.slice(10).map((row) => [row.id, row.plugin]), THREE_D.map((id) => [id, "3dscenes"]));
     assert.ok(json.extensions.every((row) => row.state === "not installed"));
     assert.deepEqual(box.hostCalls(), []);
+  });
+
+  it("one 3D skill installs its plugin, lists as installed, updates to current and is removed; no stub is needed", (t) => {
+    const box = sandbox(t);
+    const done = ok(box.run("install", "3d-build", "--from", box.shelf, "--yes"));
+    assert.match(done, /installed 3dscenes@wjgoarxiv-skills 0\.1\.0/u);
+    for (const id of THREE_D) assert.ok(done.includes(`${id}: ${join(box.claude, "plugins", "cache", "wjgoarxiv-skills", "3dscenes", "0.1.0", "skills", id, "SKILL.md")}`), id);
+    assert.deepEqual(box.hostCalls(), [`plugin marketplace add ${box.shelf}`, "plugin install 3dscenes@wjgoarxiv-skills"]);
+    const list = ok(box.run("list"));
+    for (const id of THREE_D) assert.match(list, new RegExp(`${id}\\s+3dscenes\\s+installed 0\\.1\\.0 \\(user`, "u"));
+    assert.match(list, /lit-pptx\s+decks\s+not installed/u);
+    assert.match(ok(box.run("update", "--yes")), /current 3dscenes@wjgoarxiv-skills 0\.1\.0/u);
+    assert.equal(box.run("check").status, 0);
+    const plan = ok(box.run("remove", "3d-web"));
+    assert.match(plan, /3dscenes@wjgoarxiv-skills carries 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant; removing it removes all of them/u);
+    assert.match(ok(box.run("remove", "3d-web", "--yes")), /removed 3dscenes@wjgoarxiv-skills/u);
+    assert.equal(box.registry()["3dscenes@wjgoarxiv-skills"], undefined);
+    assert.match(ok(box.run("list")), /3d-plant\s+3dscenes\s+not installed/u);
+  });
+
+  it("--family 3dscenes and --all name the 3D plugin; --all installs every family from one run", (t) => {
+    const box = sandbox(t);
+    assert.match(ok(box.run("install", "--family", "3dscenes", "--from", box.shelf)), /claude plugin install 3dscenes@wjgoarxiv-skills/u);
+    assert.deepEqual(box.hostCalls(), []);
+    ok(box.run("install", "--all", "--from", box.shelf, "--yes"));
+    assert.deepEqual(Object.keys(box.registry()).sort(), Object.keys(FAMILIES).map((name) => `${name}@wjgoarxiv-skills`).sort());
+    assert.match(ok(box.run("help")), /3dscenes/u);
+  });
+
+  it("a skill of the user's own named like a 3D skill stops the install of that plugin and is never touched", (t) => {
+    const box = sandbox(t);
+    const own = box.ownSkill(box.claude, "3d-build");
+    const stopped = box.run("install", "3dscenes", "--from", box.shelf, "--yes");
+    assert.equal(stopped.status, 1, stopped.stdout);
+    assert.ok(stopped.stderr.includes("~/claude/skills/3d-build would compete with 3dscenes:3d-build"), stopped.stderr);
+    assert.deepEqual(box.hostCalls(), []);
+    assert.ok(existsSync(join(own, "notes.txt")));
+    assert.match(ok(box.run("list")), /3d-build\s+3dscenes\s+not installed; a skill of your own has this name/u);
+  });
+
+  it("a real install fetches the shelf first when the cached copy is older than the plugin asked for, and not otherwise", (t) => {
+    const box = sandbox(t);
+    ok(box.run("install", "decks", "--from", box.shelf, "--yes"));
+    const known = join(box.claude, "plugins", "known_marketplaces.json");
+    // The host's own clone, left from before the 3D editions: same source, an older catalogue in its install location.
+    const stale = join(box.path, "stale-clone");
+    writeShelf(stale);
+    const catalog = join(stale, ".claude-plugin", "marketplace.json");
+    const older = JSON.parse(readFileSync(catalog, "utf8"));
+    older.plugins = older.plugins.filter((plugin) => plugin.name !== "3dscenes");
+    writeFileSync(catalog, JSON.stringify(older));
+    const record = JSON.parse(readFileSync(known, "utf8"));
+    record["wjgoarxiv-skills"].installLocation = stale;
+    writeFileSync(known, JSON.stringify(record));
+    const before = box.hostCalls().length;
+
+    const plan = ok(box.run("install", "3dscenes"));
+    assert.ok(plan.includes("claude plugin marketplace update wjgoarxiv-skills"), plan);
+    assert.equal(box.hostCalls().length, before, "a dry run calls no host command");
+    ok(box.run("install", "3dscenes", "--yes"));
+    assert.deepEqual(box.hostCalls().slice(before), ["plugin marketplace update wjgoarxiv-skills", "plugin install 3dscenes@wjgoarxiv-skills"]);
+
+    // A cached copy that already lists the plugin needs no fetch.
+    const fresh = sandbox(t);
+    ok(fresh.run("install", "decks", "--from", fresh.shelf, "--yes"));
+    const mark = fresh.hostCalls().length;
+    ok(fresh.run("install", "3dscenes", "--yes"));
+    assert.deepEqual(fresh.hostCalls().slice(mark), ["plugin install 3dscenes@wjgoarxiv-skills"]);
   });
 
   it("install only prints its plan without --yes, then runs the host lines with --yes", (t) => {

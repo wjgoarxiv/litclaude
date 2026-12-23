@@ -54,7 +54,7 @@ import {
 } from "../plugins/litclaude/lib/agent-file/attribution.mjs";
 import { applySpinnerVerbs, readSpinnerMode, removeSpinnerVerbs, SPINNER_MODES, writeSpinnerMode } from "../plugins/litclaude/lib/spinner-verbs.mjs";
 import { officialBuildLines } from "../plugins/litclaude/lib/official-build.mjs";
-import { extensionLeftovers, extensionsNoticeLines, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
+import { extensionLeftovers, extensionsNoticeLines, packSkillCount, packWords, sameNameSkills } from "../plugins/litclaude/lib/extensions-notice.mjs";
 import { FAMILIES as EXTENSION_FAMILIES, askYesNo, extensionsDoctorLine, readExtensionsState, runExtensionsCli } from "./extensions.mjs";
 import { verifyBundledSkillsIntegrity } from "../plugins/litclaude/lib/bundled-skills-integrity.mjs";
 import { verifyCanonicalRuntimeClosures } from "../plugins/litclaude/lib/canonical-runtime-closures.mjs";
@@ -162,8 +162,8 @@ Commands:
   update        Reinstall this package version and refresh the Claude plugin registry.
   uninstall     Remove LitClaude-managed install state.
   extensions <list|check|install|update|remove|prune-backups|prune-versions>
-                Manage the LitFamily extensions (decks, documents, figures, design,
-                video-covers) through Claude Code's own plugin commands. list and
+                Manage the LitFamily extensions (decks, documents, sheets, figures,
+                design, video-covers, 3dscenes) through Claude Code's own plugin commands. list and
                 check only read; install, update and remove print the claude
                 plugin lines they would run, ask y/N in a terminal, and run them
                 with --yes. install stops
@@ -1136,7 +1136,10 @@ const installAttribution = async ({ assumeYes, tag }) => {
 // install's own --yes is not consent to it, and a run with no person at the terminal prints one line.
 const EXTENSIONS_OFFER_FILE = "extensions-offer.json";
 const PACK_LATER = "litclaude-ai extensions install --all";
-const PACK_QUESTION = "Install the LitFamily skill pack now? It adds the decks, documents, sheets, figures, design and video-covers plugins to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills. [y/N] ";
+// What the offer says it adds: only the plugins still missing, counted from the catalogue; the Blender clause only
+// when the 3D family is among them.
+const packAdds = (missing) => `It adds ${packSkillCount(missing)} skills (${packWords(missing)}) to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills.${missing.includes("3dscenes") ? " Rendering 3D needs Blender, which it does not install." : ""}`;
+const packQuestion = (missing) => `Install the LitFamily skill pack now? ${packAdds(missing)} [y/N] `;
 
 const shouldPromptExtensions = () => {
   if (process.env.LITCLAUDE_EXTENSIONS_PROMPT === "1") return true;
@@ -1180,12 +1183,12 @@ const offerExtensionPack = async ({ offer, assumeYes, tag }) => {
     ? await installUi.confirm({
       tag,
       title: questionTitle("extensions"),
-      note: `Adds the ${offer.missing.join(", ")} plugins to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills. No, or Enter, skips it.`,
+      note: `${packAdds(offer.missing)} No, or Enter, skips it.`,
       initial: false,
       foldYes: "install",
       foldNo: "later",
     })
-    : await askYesNo(PACK_QUESTION);
+    : await askYesNo(packQuestion(offer.missing));
   if (!yes) {
     try {
       mkdirSync(litHome(), { recursive: true });

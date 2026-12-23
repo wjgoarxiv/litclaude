@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { INSTALL_QUESTIONS, agentGuide, asksForAgentGuide } from "../bin/agent-guide.mjs";
+import { INSTALL_QUESTIONS, NPX, agentGuide, asksForAgentGuide } from "../bin/agent-guide.mjs";
+import { PACK_SKILLS } from "../plugins/litclaude/lib/extensions-notice.mjs";
 import { cliEnv } from "./helpers/cli-env.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -76,8 +77,9 @@ test("the guide says what an agent must know, in order", () => {
     "If you are a coding agent and your user asked you to install LitClaude, follow these steps. They are written for your user to read too.",
     "--dry-run install --yes", "Show your user what it would change.",
     "Keep every default", ...INSTALL_QUESTIONS.map(({ title }) => title), "SymbolsNerdFontMono-Regular.ttf", "The status line and the LIT card are on",
-    "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.",
+    "Wait for your user's yes. Use only this package; add no other source, except the skill pack after that yes, and do not approve hooks, trust or sign-in for your user.",
     "@latest install --yes\n", "@latest update --yes\n", "@latest doctor\n", "DOCTOR_PASS", "ROUND_ENDS:", "If a step fails, show your user the lines and stop.",
+    "Skill pack (only on an explicit yes", "@latest extensions install --all --yes\n",
     `Show your user this and ask if both ends are round: ${PILL}`, "If your user sees boxes",
     "Only your user can", "quit Claude Code", "sign in",
   ];
@@ -91,6 +93,32 @@ test("the guide says what an agent must know, in order", () => {
   assert.ok(guide.endsWith("\n"));
 });
 
+test("the guide asks the skill pack as a question with No as the default, and runs one exact command only on a yes", () => {
+  const packCount = Object.keys(PACK_SKILLS).length;
+  assert.equal(packCount, 17);
+  const asked = INSTALL_QUESTIONS.find(({ id }) => id === "extensions");
+  assert.equal(asked.title, "Skill pack");
+  for (const phrase of [
+    `default No. It adds ${packCount} skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes`,
+    "from github.com/wjgoarxiv/wjgoarxiv-skills",
+    "rendering 3D needs Blender, which it does not install",
+    `No answer, or "keep every default", means No: install nothing and say nothing more about it`,
+    "The install's own --yes is never a yes to it",
+    "Only on your user's explicit yes, and only after the install step finished",
+  ]) assert.ok(asked.other.includes(phrase), phrase);
+  const exact = `${NPX} extensions install --all --yes`;
+  assert.equal(exact, "npx --yes @litfamily/litclaude@latest extensions install --all --yes");
+  assert.equal(guide.split(exact).length - 1, 1, "the line appears once");
+  assert.ok(guide.indexOf(exact) > guide.indexOf(`${NPX} doctor`), "after the install step and its check");
+  assert.ok(guide.includes(`Skill pack: ${asked.other}.`));
+  assert.doesNotMatch(guide.slice(0, guide.indexOf("Skill pack (only on")), /extensions install/u, "no pack command before its own section");
+  // npx @litfamily/litclaude runs the bin named like the package, and that bin takes the extensions verb.
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(pkg.name, "@litfamily/litclaude");
+  assert.ok(Object.hasOwn(pkg.bin, "litclaude"), "npx runs the litclaude bin of @litfamily/litclaude");
+  assert.ok(pkg.files.includes("bin"), "bin/extensions.mjs ships");
+});
+
 test("drift: every flag and command in the guide and both READMEs is one the installer takes", () => inHome(({ run }) => {
   const english = promptOf("README.md");
   const korean = promptOf("README_ko-KR.md");
@@ -102,7 +130,12 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
     for (const phrase of [PILL, "ROUND_ENDS", "SymbolsNerdFontMono-Regular.ttf", "~/Library/Fonts", "~/.local/share/fonts", "--no-agent-file", "--icon-font", "Terminal.app", "iTerm2", "symbol_map"]) assert.ok(prompt.includes(phrase), `${path}: ${phrase}`);
   }
   for (const { title } of INSTALL_QUESTIONS) assert.ok(english.includes(title), `README.md asks about ${title}`);
-  for (const word of ["상태 줄 색상", "출력 스타일", "자동 인계", "Co-Authored-By", "LitFamily 구역", "스킬 팩"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
+  for (const word of ["상태 줄 색상", "출력 스타일", "자동 인계", "Co-Authored-By", "LitFamily 구역", "스킬 팩", "3D 장면"]) assert.ok(korean.includes(word), `README_ko-KR.md asks about ${word}`);
+  for (const [path, prompt] of [["README.md", english], ["README_ko-KR.md", korean]]) {
+    assert.ok(prompt.includes(`${NPX} extensions install --all --yes`), `${path} carries the pack line`);
+    assert.ok(prompt.includes("github.com/wjgoarxiv/wjgoarxiv-skills"), `${path} says where the pack comes from`);
+  }
+  assert.ok(english.includes("3D scenes"), "README.md names 3D scenes");
   for (const text of [guide, english, korean]) {
     for (const command of commandsIn(text)) {
       const args = command.split(" ").slice(3);
@@ -113,7 +146,7 @@ test("drift: every flag and command in the guide and both READMEs is one the ins
       }
     }
     for (const [flag] of text.matchAll(/(?<![\w-])--[a-z-]+[a-z]/gu)) {
-      if (["--agent", "--dry-run", "--yes"].includes(flag)) continue;
+      if (["--agent", "--dry-run", "--yes", "--all"].includes(flag)) continue; // --all belongs to the extensions command, run above
       const result = run(["install", "--dry-run", flag, ...(flag === "--auto-handoff" ? ["80"] : [])]);
       assert.equal(result.status, 0, `${flag}: ${result.stderr}`);
     }

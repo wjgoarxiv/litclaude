@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE = join(root, "test", "helpers", "fake-claude-plugins.mjs");
 const CLI = join(root, "bin", "litclaude-ai.js");
-const FAMILIES = { decks: ["lit-pptx"], documents: ["lit-docx"], sheets: ["lit-xlsx"], figures: ["lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization"], design: ["frontend-ui-ux", "visual-qa"], "video-covers": ["lit-typographic-motion", "readme-studio"] };
+const FAMILIES = { decks: ["lit-pptx"], documents: ["lit-docx"], sheets: ["lit-xlsx"], figures: ["lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization"], design: ["frontend-ui-ux", "visual-qa"], "video-covers": ["lit-typographic-motion", "readme-studio"], "3dscenes": ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"] };
+const TEN = ["decks", "documents", "sheets", "figures", "design", "video-covers"];
 
 const writeShelf = (dir, { broken = [] } = {}) => {
   mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
@@ -177,6 +178,47 @@ describe("the skill pack is offered once at the end of install and update", () =
     assert.match(result.stdout, QUESTION);
     assert.deepEqual(Object.keys(box.registry()).filter((key) => key.endsWith("@wjgoarxiv-skills")).sort(), Object.keys(FAMILIES).map((name) => `${name}@wjgoarxiv-skills`).sort());
     assert.doesNotMatch(result.stdout, /claude plugin install decks@wjgoarxiv-skills\s+# or/u, "no command list in place of the offer");
+  });
+
+  it("the question says what it adds: 17 skills, 3D scenes among them, from the shelf, and that Blender is not installed", { timeout: 300_000 }, (t) => {
+    const box = sandbox(t);
+    box.addShelf();
+    const result = install(box, [], { input: "\n", extra: ASK });
+    const question = result.stdout.match(/Install the LitFamily skill pack now\?[^\n]*\[y\/N\]/u)[0];
+    assert.ok(question.includes("It adds 17 skills (decks, documents, sheets, figures, design, video covers and 3D scenes) to Claude Code from github.com/wjgoarxiv/wjgoarxiv-skills"), question);
+    assert.ok(question.includes("Rendering 3D needs Blender, which it does not install."), question);
+    assert.ok(question.endsWith("[y/N]"), question);
+  });
+
+  it("a person who has the ten is offered only the missing seven, and Enter installs nothing", { timeout: 300_000 }, (t) => {
+    const box = sandbox(t);
+    box.addShelf();
+    mkdirSync(join(box.claude, "plugins"), { recursive: true });
+    writeFileSync(join(box.claude, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: Object.fromEntries(TEN.map((name) => [`${name}@wjgoarxiv-skills`, [{ scope: "user", version: "0.1.0", installPath: join(box.claude, "plugins", "cache", name) }]])) }));
+    const no = install(box, [], { input: "\n", extra: ASK });
+    const question = no.stdout.match(/Install the LitFamily skill pack now\?[^\n]*\[y\/N\]/u)[0];
+    assert.ok(question.includes("It adds 7 skills (3D scenes)"), question);
+    assert.doesNotMatch(question, /decks|documents/u);
+    assert.deepEqual(box.hostCalls(), []);
+    assert.equal(box.registry()["3dscenes@wjgoarxiv-skills"], undefined);
+    rmSync(join(box.lit, "extensions-offer.json"), { force: true });
+    const yes = install(box, [], { input: "y\n", extra: ASK });
+    assert.equal(yes.status, 0, yes.stderr);
+    assert.deepEqual(box.hostCalls(), ["plugin install 3dscenes@wjgoarxiv-skills"], "only the missing family");
+    assert.match(yes.stdout, /EXTENSIONS: installed 3dscenes;/u);
+  });
+
+  it("a person who has the ten and said No before is not asked about the 3D family", { timeout: 300_000 }, (t) => {
+    const box = sandbox(t);
+    box.addShelf();
+    mkdirSync(join(box.claude, "plugins"), { recursive: true });
+    writeFileSync(join(box.claude, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: Object.fromEntries(TEN.map((name) => [`${name}@wjgoarxiv-skills`, [{ scope: "user", version: "0.1.0", installPath: join(box.claude, "plugins", "cache", name) }]])) }));
+    mkdirSync(box.lit, { recursive: true });
+    writeFileSync(join(box.lit, "extensions-offer.json"), `${JSON.stringify({ answer: "no", version: "earlier" })}\n`);
+    const result = install(box, [], { input: "y\n", extra: ASK });
+    assert.doesNotMatch(result.stdout, QUESTION);
+    assert.match(result.stdout, /EXTENSIONS: not installed \(you said no before/u);
+    assert.deepEqual(box.hostCalls(), []);
   });
 
   it("Enter is No: nothing installed, one line on how to add it later, and the No is remembered", { timeout: 300_000 }, (t) => {
