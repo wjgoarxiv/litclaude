@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.13 - 2026-12-23
+
+- The skill pack now carries seven 3D scenes skills (`3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`), 17 skills in all. The question at the end of `install` names them and still defaults to No. Someone who has the ten and never said no is asked only about the seven. Rendering 3D needs Blender, which the pack does not install.
+- `install --agent` and the install prompts tell an agent to ask its user about the skill pack. No answer means No, and only an explicit yes installs it, after LitClaude itself is installed.
+- `extensions install` gets the newest shelf first when the copy on this computer lacks a skill you asked for. Before, an old copy could stop the install.
+
 ## 1.1.12 - 2026-12-23
 
 - `install` and `update` from a copy older than the installed LitClaude say so in plain words and name both ways on: get the newest, or uninstall first to go back on purpose. The older copy was already refused, with an error that was hard to read.
