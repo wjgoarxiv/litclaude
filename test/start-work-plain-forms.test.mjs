@@ -237,7 +237,7 @@ const REFUSED = [
   // Second review 2026-12-24. Names listed in one string.
   heredoc("for f in 'config.py .env'.split(): open('docs/x.txt','a').write(open(f).read())"),
   heredoc("for f in 'README.md ../sibling/README.md'.split(): open(f,'w').write('x')"),
-  heredoc("for f in 'README.md /Users/me/other/README.md'.split(): open(f,'w').write('x')"),
+  heredoc("for f in 'README.md /usr/me/other/README.md'.split(): open(f,'w').write('x')"),
   heredoc("import os\nfor f in 'notes ~/.zshrc'.split(): open(os.path.expanduser(f),'a').write('x')"),
   heredoc("import shutil\nshutil.rmtree('./build')\nfor d in 'dist ../other'.split(): shutil.rmtree(d)"),
   heredoc("names = 'dist and ../other'\nimport shutil\nfor d in names.split(' and '): shutil.rmtree(d)"),

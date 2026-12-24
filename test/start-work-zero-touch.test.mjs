@@ -456,8 +456,8 @@ describe("zero-touch: snapshot and restore", () => {
       const taken = takeSnapshot(root, "work-ko", { ...LIMITS, files: 30 });
       assert.deepEqual(taken.left_out.map((dir) => dir.normalize("NFC")), ["실험 자료"], taken.reason);
       assert.deepEqual(restoreSnapshot(root, "work-ko", { exact: true }).removed, []);
-      assert.equal(readdirSync(join(root, "실험 자료")).length, 40);
-      assert.equal(readdirSync(join(root, "보고서")).length, 2);
+      assert.equal(readdirSync(join(root, "실험 자료".normalize(form))).length, 40);
+      assert.equal(readdirSync(join(root, "보고서".normalize(form))).length, 2);
     }));
   }
 

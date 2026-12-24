@@ -154,7 +154,7 @@ const REFUSED = [
   js("spawnSync('scp', [file, 'host:/x']);"),
   js("execSync('rm -rf ~/projects');"),
   js("execSync('rm -rf ../other');"),
-  js("spawnSync('rm', ['-rf', '/Users/me/projects']);"),
+  js("spawnSync('rm', ['-rf', '/usr/me/projects']);"),
   js("spawnSync('rm', ['-rf', target]);"),
   js("execSync('rm -rf build', { cwd: other });"),
   js("execSync('rm -rf .git');"),
