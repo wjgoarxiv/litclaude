@@ -120,6 +120,16 @@ describe("9.151 (a) a finished run closes at one Stop", () => {
     assert.equal(readWork(root).status, "completed", message);
   }));
 
+  // Backlog 9.255: no answer runs a held step and a remote read changes nothing, so neither keeps the guard on.
+  for (const command of ["cat $V/release.md", "rg \"$V publish\" src | tee out.txt", "npm view left-pad version", "npm view left-pad version --json && git fetch origin main", "git -C src fetch origin"]) {
+    it(`a parked \`${command}\` does not hold the finished run`, withProject(TICKED_ROWS, (root) => {
+      init(root);
+      assert.equal(decisionOf(bash(root, command)), "deny");
+      const message = stopOnce(root, "stop-1")?.systemMessage ?? "";
+      assert.equal(readWork(root).status, "completed", message);
+    }));
+  }
+
   it("control: an open row keeps the run active", withProject(["- [x] 1. First", "- [ ] 2. Second"], (root) => {
     init(root);
     stopOnce(root, "stop-1");

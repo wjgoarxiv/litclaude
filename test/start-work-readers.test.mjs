@@ -8,6 +8,12 @@ import { fileURLToPath } from "node:url";
 import { cancelStartWorkFromUserPrompt, handleStartWorkPreToolUse, initializeStartWork, recordStartWorkSessionEnd, startWorkFromInvocation } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
 import { parseReaders, posixDrivePath } from "../plugins/litclaude/lib/start-work-readers.mjs";
 
+// These tests describe the parking (`ask`) guard, so they get a private lit home with `autonomy: ask`.
+const askHome = mkdtempSync(join(tmpdir(), "litclaude-readers-home-"));
+writeFileSync(join(askHome, "config.json"), JSON.stringify({ autonomy: "ask" }));
+process.env.LITCLAUDE_HOME = askHome;
+process.on("exit", () => rmSync(askHome, { recursive: true, force: true }));
+
 const makeProject = (base) => {
   const root = join(base, "project");
   const outside = join(base, "outside");

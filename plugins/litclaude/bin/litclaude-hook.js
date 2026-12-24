@@ -59,6 +59,7 @@ import {
   recordStartWorkSubagentStart,
   recordStartWorkSubagentStop,
   laneRootFor,
+  recordNamedReads,
   resumeStartWorkFromUserPrompt,
   StartWorkLifecycleError,
   startWorkStructuredContext,
@@ -1514,6 +1515,15 @@ switch (eventName) {
         pauseAutoloopForPrompt(resolveProjectStateRoot(typeof input.cwd === "string" ? input.cwd : process.cwd()), input.prompt_id);
       } catch {
         // An unreadable counter already lets the session stop.
+      }
+    }
+    if (typedPromptEvent && !invocation && typeof input.session_id === "string") {
+      try {
+        const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
+        process.env.LITCLAUDE_START_WORK_LOCK_TIMEOUT_MS ??= "1500";
+        recordNamedReads(lifecycleRootFor(cwd, input.session_id), { sessionId: input.session_id, text: withoutHostNotifications(prompt) });
+      } catch {
+        // A path that is not kept is asked about, as before.
       }
     }
     let adoption = null;

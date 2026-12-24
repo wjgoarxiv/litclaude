@@ -28,8 +28,10 @@ Commands:
   repair-ledger Settle a ledger that parallel lanes split (two events at one revision): the losing
              bookkeeping event moves to ledger.quarantine.jsonl. Refuses when authority is involved.
   restore <work-id> [--exact]
-             Write back the project files a zero-touch run's start snapshot holds, leaving newer files
-             alone; --exact also removes files the snapshot did not have. The last 5 runs are kept.
+             Write back the project files a zero-touch run's start snapshot holds, where they differ;
+             --exact also takes away files made since, but not a copy that kept an older date. Whatever
+             is written over or taken away is moved to .litclaude/restored-over/ first. The last 5 runs
+             are kept.
 
 Resume is intentionally not a generic CLI mutation. A user must submit exactly:
   /litclaude:start-work resume --work-id <id> --revision <n> --boundary-id <id> --prompt-id <id> --grant-id <id>

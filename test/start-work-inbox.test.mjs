@@ -374,8 +374,8 @@ describe("9.13 the list is short and each answer is on its own line", () => {
       readOutside(root, join(outside, "f.txt"));
       assert.equal(parked(root).length, 5, "all five were parked");
       const text = stopText(root, "stop-1");
-      assert.match(text, /^2\. \[B\] `touch zz\.txt && node ok\.mjs` \(in src\)$/mu, "newest first: the first [B] step parked is listed last");
-      assert.match(text, /^\d+\. \[[BX]\] `touch dots\.txt && node ok\.mjs` \(in \.\.foo\)$/mu, "a folder named ..foo is inside the project");
+      assert.match(text, /^3\. \[B\] `touch zz\.txt && node ok\.mjs` \(in src\)$/mu, "newest first: the first [B] step parked is listed last");
+      assert.match(text, /^\d+\. \[B\] `touch dots\.txt && node ok\.mjs` \(in \.\.foo\)$/mu, "a folder named ..foo is inside the project");
       assert.ok(text.includes("(in tab\\tdir)"), "a control character is written as an escape");
       assert.match(text, /^\d+\. \[X\] `git tag v1`$/mu, "the project root is not repeated");
       assert.ok(text.includes(outside), "a grant folder outside the project keeps its absolute path");

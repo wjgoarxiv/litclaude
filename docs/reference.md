@@ -539,8 +539,9 @@ to end. You can leave the room.
 - **A restore point first.** Before the first step LitClaude saves a copy of your project files in
   `.litclaude/snapshots.git`, a private store. Your own git, its index and its hooks are not touched. The copy
   leaves out `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` files and any file over
-  5 MB. A project over 500 MB or fifty thousand files gets no copy, and neither does one where git is missing
-  or the copy takes more than 20 seconds. Then the run falls back to the asking run below and says why once.
+  5 MB. In a project over 500 MB or fifty thousand files the largest folders are left out until the rest fits;
+  the start and the end report name them, and a change or a delete in there cannot be undone. When git is missing
+  or the copy takes more than 60 seconds there is no copy. Then the run falls back to the asking run below and says why once.
   The last five runs keep their copy.
 - **Every local step runs.** Claude edits, runs your tests and scripts, and uses plain `git add` and
   `git status` without waiting for you. A commit needs the plan's `Run charter:` line, described under
@@ -559,14 +560,14 @@ What the run guard refuses, in plain words:
 | Deletes and writes outside the project | `rm -rf` of a folder outside the project, writes into `.git` or the state folder (the run's own temp folder and the host's session folders are allowed) |
 | History that cannot come back | `git reset`, `git clean`, `git config`, a forced branch delete, `git stash drop`, `git checkout .`, and a merge, rebase, revert, cherry-pick or pull that would make a commit the run charter never named |
 | A download piped into a shell, and `sudo` | `curl ... \| sh` |
-| Code the guard cannot see through | Inline code that starts programs (`python -c`, `node -e`), a script this run wrote that starts programs, a program or git or npm verb built from a variable, a hidden shell body (`bash -c`, `eval`, a here-doc into a shell), a launcher such as `npx` or `bunx` that hides a publisher or a printer, a variable that makes git or npm run a program of its own (`GIT_SSH_COMMAND`, npm's `script-shell`), `git -c` or an alias that carries a push, and a preload or hook on the command line (`node -r`, `--import`, `bun --preload`, `LD_PRELOAD`) |
+| Code the guard cannot see through | Inline code that starts programs (`python -c`, `node -e`), a script this run wrote that starts a program the guard cannot read or one it would refuse if you typed it, a program or git or npm verb built from a variable, a hidden shell body (`bash -c`, `eval`, a here-doc into a shell), a launcher such as `npx` or `bunx` that hides a publisher or a printer, a variable that makes git or npm run a program of its own (`GIT_SSH_COMMAND`, npm's `script-shell`), `git -c` or an alias that carries a push, and a preload or hook on the command line (`node -r`, `--import`, `bun --preload`, `LD_PRELOAD`) |
 
 A step the guard cannot read to the end, such as a script named by a variable or a glob, is set aside unrun, and
 its command stays in `.litclaude/boulder.json`. The check is careful on purpose, so a harmless line that carries
 one of these shapes, for example `ssh host ls && echo "npm publish"`, is refused too.
 
 **A known limit.** The run guard is not a sandbox. Running your tests runs code the run wrote. A script the
-run wrote is judged by its own text, and chains of scripts are not followed, so a script that reads a secret in
+run wrote is judged by its own text and by the programs it starts, and a script that reads a secret in
 its own text still runs. Files a tool loads by itself (`pytest.ini`, `conftest.py`, workspace packages' scripts,
 `node_modules`) and programs the run compiled are not read either. The restore point covers your files. It
 cannot take back something that already left your machine, which is why the sends above are refused.
@@ -574,9 +575,12 @@ cannot take back something that already left your machine, which is why the send
 **To put the project back:**
 
 ```bash
-npx @litfamily/litclaude@latest start-work restore <work-id>          # write back the saved files, leave newer ones alone
-npx @litfamily/litclaude@latest start-work restore <work-id> --exact  # also remove files the run made
+npx @litfamily/litclaude@latest start-work restore <work-id>          # write back the saved files, also over newer edits
+npx @litfamily/litclaude@latest start-work restore <work-id> --exact  # also take away files made since
 ```
+
+Nothing is lost: what a restore writes over or takes away is first moved to a folder in `.litclaude/restored-over/`,
+and the answer names it.
 
 The end report names the work id. An unknown id, or a run that took no copy, answers with a plain error.
 
@@ -619,7 +623,7 @@ where they are. You answer it in one prompt:
 | Type | What happens |
 | --- | --- |
 | `lit approve` | Runs the [B] steps of the list you were shown (`cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`) in order, each in its folder. A failure stops only the later steps parked by the same request; the rest still run. A list older than 30 minutes is shown again instead of run, and a step nobody retried for 12 hours drops off the list |
-| `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every command LitClaude cannot show to be local and undoable |
+| `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every command LitClaude cannot show to be local and undoable. A list older than 30 minutes is shown again first, unless it holds only pushes and tags and nothing about them changed |
 | `lit deny` | Drops the parked steps and keeps those exact commands refused |
 | `lit clear` | Empties the list without refusing anything, so a step can be parked again later |
 | `lit skip-row` or `lit skip-row 3` | Skips every waiting row, or row 3, and drops its parked steps |

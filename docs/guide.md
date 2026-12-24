@@ -300,10 +300,11 @@ start to end. Four things make that safe enough to leave.
    store, `.litclaude/snapshots.git`, as `refs/runs/<work id>`, through a private index, so your own
    git (index, refs, hooks) is untouched. Ignored files such as plans, handoffs and evidence are taken
    too. Left out: `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file
-   over 5 MB. A folder that holds its own `.git` is recorded as a link, so its files are not saved and
-   `--exact` never removes anything inside it. A project over 500 MB or fifty thousand files gets no
-   copy, and neither does one where git is missing or the copy takes more than 20 seconds. Without a copy
-   the run keeps the asking guard (below) and says why once. The last five runs keep their copy.
+   over 5 MB. A folder that holds its own `.git` is not saved, and
+   `--exact` never removes anything inside it. In a project over 500 MB or fifty thousand files the
+   largest folders are left out until the rest fits. The start and the end report name them. The run
+   refuses to delete such a folder whole, and any other change or delete in it cannot be undone. When git is
+   missing or the copy takes more than 60 seconds there is no copy. Then the run keeps the asking guard (below) and says why once. The last five runs keep their copy.
 2. **Every local call runs.** Edits, your tests, scripts, builds, reads of the network, local git reads
    and `git add`. Only a commit needs the plan's `Run charter:` line (next section).
 3. **A short list is refused.** A refused call is skipped. It is never stored to be approved later, it
@@ -325,7 +326,7 @@ What the run guard refuses, in plain words:
 | History that cannot come back | `git reset`, `git clean`, `git config`, a forced or capital-D branch delete, `git stash drop`, `git checkout .`, `git restore .`, `git filter-branch`, `git reflog expire`; and a commit the run charter never named, including one that a merge, rebase, revert, cherry-pick, pull or am would make |
 | A download piped into a shell, and `sudo` | `curl ... \| sh`, `wget ... \| python3`, `sudo`, `doas`, `su -c` |
 | Code started through a hook or a preload | A preload on the command line (`node -r`, `--import`, `--loader`, `bun --preload`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, a `NODE_OPTIONS` that loads a file), a variable that makes git or npm run a program of its own (`GIT_SSH_COMMAND`, `GIT_PAGER` other than a plain pager, npm's `script-shell`), and a package-manager config the run wrote (`.npmrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`) that the next call would read |
-| Code the guard cannot see through | Inline code, or a script the run wrote, that starts programs (`python -c`, `node -e`, `perl -e`, an `awk` that calls `system()`, a here-doc into an interpreter); a shell body hidden in `bash -c`, `eval`, `env -S`, a here-string or a `$'...'` word; a program, a verb or an argument built from a variable or a command substitution (`x=push; git $x`); a launcher that hides a publisher or a printer (`npx`, `bunx`, `pnpm dlx`, `yarn exec`, `npm exec -c`); and `git -c` or an alias that carries a push |
+| Code the guard cannot see through | A script the run wrote that starts a program the guard cannot read, or one it would refuse if you typed it (any other JavaScript or Python script runs); inline code that starts programs (`python -c`, `node -e`, `perl -e`, an `awk` that calls `system()`, a here-doc into an interpreter); a shell body hidden in `bash -c`, `eval`, `env -S`, a here-string or a `$'...'` word; a program, a verb or an argument built from a variable or a command substitution (`x=push; git $x`); a launcher that hides a publisher or a printer (`npx`, `bunx`, `pnpm dlx`, `yarn exec`, `npm exec -c`); and `git -c` or an alias that carries a push |
 
 The check errs on the side of refusing. A harmless line that holds one of these shapes, such as
 `ssh host ls && echo "npm publish"`, is refused as well. A row that needs a refused step is marked
@@ -335,7 +336,7 @@ The check errs on the side of refusing. A harmless line that holds one of these 
 against hostile code.
 
 - Running your tests runs code the run wrote. A script, a file named with `source` or `.` and a makefile
-  the run wrote are judged by their own text, and chains of scripts and imports are not followed. A
+  the run wrote are judged by their own text and by the programs they start; imports are not followed. A
   run-written script that reads a secret in its own text still runs. That is a documented limit: the
   rule that watches secret reads does not cover a read the script performs itself.
 - Files a tool loads on its own (`pytest.ini`, `conftest.py`, the scripts of workspace packages,
@@ -344,7 +345,8 @@ against hostile code.
   your machine, which is why those are refused.
 
 **Restore.** The end report prints the line. `litclaude-ai start-work restore <work id>` writes the saved
-files back and leaves files that are newer alone. `--exact` also removes files the saved copy did not have.
+files back, also over newer edits. `--exact` also takes away files made since the copy. Nothing is lost: what it
+writes over or takes away is first moved to a folder in `.litclaude/restored-over/`, and the answer names it.
 Run it from the project. An unknown id, or a run that saved nothing, answers with an error and changes
 nothing.
 
@@ -384,7 +386,7 @@ prompt:
 | Type | What happens |
 | --- | --- |
 | `lit approve` | Runs the [B] steps of the list you were shown (local and undoable: `cd`, `mkdir`, `touch`, `git add`, and `cp` or `mv` onto a new path, all inside the project and outside `.git`; a package script or any program is X) in order, each in its folder. A failure stops only the later steps parked by the same request; the rest still run. A list older than 30 minutes is shown again instead of run, and a step nobody retried for 12 hours drops off the list |
-| `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every other command not known to be local and undoable. The reply starts by saying how many of them ran, or that nothing ran when no [X] step was waiting or the list had not been shown yet; a step parked after you saw the list waits for the next one |
+| `lit approve x` | Typed alone as the whole prompt, runs the list's [X] steps: push, publish, tag, bumps and every other command not known to be local and undoable. The reply starts by saying how many of them ran, or that nothing ran when no [X] step was waiting or the list had not been shown yet; a step parked after you saw the list waits for the next one. A list older than 30 minutes is shown again first, unless it holds only pushes and tags and nothing about them changed |
 | `lit deny` | Drops the parked steps and keeps those commands refused |
 | `lit clear` | Empties the list without refusing anything, so a step can be parked again later (`lit 비우기`) |
 | `lit skip-row`, `lit skip-row 3` | Skips the waiting rows, or row 3, and drops their parked steps |
@@ -747,8 +749,8 @@ once the global install is in place; both answer that LitClaude is not installed
 Three commands belong to long runs, and each answers with plain JSON.
 
 - `litclaude start-work restore <work id> [--exact]` writes back the files a no-question run saved at its
-  start and leaves newer files alone; `--exact` also removes files the saved copy did not have. It exits with
-  an error for an unknown id or a run that took no copy.
+  start; `--exact` also takes away files made since. What it writes over or takes away is moved to
+  `.litclaude/restored-over/` first. It exits with an error for an unknown id or a run that took no copy.
 - `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` closes a helper that never
   stopped. Only the session that owns the run may use it, and the run's own message prints the full line.
 - `litclaude start-work repair-ledger` settles a run record that two helpers wrote at once: the event that lost

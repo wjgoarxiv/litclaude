@@ -11,11 +11,12 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
@@ -33,9 +34,11 @@ import { idleMs, isStale, lastActivityMs, START_WORK_STALE_MS } from "./start-wo
 import { gitFlagIsUnsafe, isReaderFilter, parseReaders, posixDrivePath, quoteGlobValues } from "./start-work-readers.mjs";
 import { pathIdentity, samePathIdentity } from "./secure-path-read.mjs";
 import { classifyByMeaning } from "./start-work-meaning.mjs";
+import { inMadeFolder, plainForms } from "./start-work-plain-forms.mjs";
 import { takeSnapshot } from "./start-work-snapshot.mjs";
+import { newToolCall } from "./start-work-started-commands.mjs";
 import {
-  AUTONOMY_MODES, blockedReasons, carriesCode, commandLinePreload, covers, dataBlanked, deniedByText, deniedUnread, insideProtected, copiesSecret, globsSecret, inlineCodeStartsPrograms, MAX_SKIPPED_STEPS, outwardSend, printsCredential, readAutonomyMode, secretFile, secretPathReader, readsSecret, recursiveDeleteTargets, RULE, runsArgumentCode, runWrittenScriptStarts, unresolvedScriptOperand, SAFE_ENV_KEYS,
+  AUTONOMY_MODES, blockedReasons, carriesCode, commandLinePreload, covers, dataBlanked, deniedByText, deniedUnread, insideProtected, copiesSecret, globsSecret, inlineCodeStartsPrograms, MAX_SKIPPED_STEPS, outwardSend, printsCredential, readAutonomyMode, secretFile, secretPathReader, readsSecret, recursiveDeleteTargets, RULE, runsArgumentCode, runWrittenScriptStarts, scriptStarts, unresolvedScriptOperand, SAFE_ENV_KEYS,
 } from "./start-work-zero-touch.mjs";
 
 const SCHEMA_VERSION = 3;
@@ -293,7 +296,7 @@ const canonicalPlan = (root, plan) => {
 // are one folder; both sides compare in NFC.
 const rootCovers = (grantRoot, requestedRoot) => {
   const path = relative(grantRoot.normalize("NFC"), requestedRoot.normalize("NFC"));
-  return path === "" || (!path.startsWith("..") && !isAbsolute(path));
+  return path === "" || (!/^\.\.(?:[\\/]|$)/u.test(path) && !isAbsolute(path));
 };
 
 const publicState = (state) => {
@@ -745,6 +748,7 @@ export const initializeStartWork = (root, request) => withLock(root, () => {
     work.snapshot = takeSnapshot(canonicalCwd, request.workId);
     work.autonomy = work.snapshot.ok ? "zero-touch" : "ask";
     if (!work.snapshot.ok) work.autonomy_note = `Zero-touch is off for this run: there is no snapshot to restore from (${work.snapshot.reason}), so the ask guard parks what it cannot check.`;
+    else if (leftOutDirs(work).length) work.autonomy_note = `The project is too large for one restore point, so it ${leftOutText(work)}; a change or a delete in there cannot be undone. This run refuses to delete those folders whole.`;
   }
   if (left && leftProgress) {
     left.progress = leftProgress;
@@ -2928,6 +2932,13 @@ const parkCommand = (canonicalRoot, state, work, input, cwd, askedTier, reason, 
   if (queued) {
     queued.hits = (queued.hits ?? 1) + 1;
     queued.last_seen = nowIso();
+    // Backlog 9.247: a script that changed since the first parking is the one the answer is for, once the list has
+    // shown it again.
+    if (changedTargets(queued).length) {
+      queued.targets = parkedTargets(command, cwd);
+      queued.requested_at = queued.last_seen;
+      if (work.inbox_snapshot) work.inbox_snapshot.steps = work.inbox_snapshot.steps.filter(({ boundary_id: id }) => id !== boundaryId);
+    }
     saveState(canonicalRoot, state);
     return denial(parkedCommandMessage(queued, work));
   }
@@ -3118,6 +3129,58 @@ const harnessAccess = (classified, work, input, projectDirs) => {
   const roots = harnessRoots(work, input, projectDirs)[classified.action];
   return (classified.targetRoots ?? [classified.targetRoot]).every((target) => roots.some((root) => rootCovers(root, target)));
 };
+
+// Backlog 9.249: a file outside the project that the user names by its full path in a prompt is one the run may read,
+// for as long as the run lasts (`named_reads`, the newest first): that file, never a folder or a secret.
+const MAX_NAMED_READS = 8;
+const NAMED_PATH = /(?<![^\s("'`=:,])(?:(["'`])((?:~\/|\/)[^"'`\n]+)\1|((?:~\/|\/)(?:\\.|[^\s\\"'`<>|])+))/gu;
+const NOT_TO_READ = /\b(?:do|can|ca|may|must|should|need|wo)\s?n(?:o|['’])?t\b|\b(?:never|without|except|ignor\w*|avoid\w*|skip\w*|exclud\w*|omit\w*)\b|\b(?:all|every\w*|any\w*) but\b|지\s*(?:마|말)|(?:보|읽|열|건드리|쓰|하)지\s*않|안\s?(?:봐|보|읽|열)|말고|금지|빼고|제외|무시/iu;
+// Files that hold a secret by their name alone. Wider than `secretFile`, which also stops commands: this only means the
+// run asks before it reads one. So does everything under a hidden name of the home folder.
+const MAY_BE_SECRET = /token|secret|passw|credential|cookie|history|wallet|vault|private|service[-_]?account|(?:^|[-_.])auth(?:[-_.]|$)|\.(?:gpg|asc|kdbx?|ovpn|sqlite3?|db)$/iu;
+const PARTICLE = /[)\]}>.,;:!?"'`]*(?:을|를|은|는|이|가|의|와|과|도|만|로|으로|에|에서|에는|에도|부터|까지|랑|이랑|하고|이나|나|처럼|보고|읽고)[.,!?]*$/u;
+const namedPath = (written, root) => {
+  const typed = written.replace(/^~(?=\/)/u, homedir());
+  // As written first, then without a line number, a closing mark or a Korean particle behind it.
+  const plain = typed.replace(/[)\]}>.,;:!?]+$/u, "");
+  for (const path of [typed, plain, plain.replace(/(?::\d+){1,2}$/u, ""), plain.replace(PARTICLE, "")]) {
+    if (path.length < 2 || !existsSync(path)) continue;
+    const target = realpathSync(path);
+    if (!statSync(target).isFile() || [path, target].some((file) => secretFile(file) || MAY_BE_SECRET.test(basename(file)))) return null;
+    // A link does not stand for a file in a host tool's own folder; that one counts only when it is named itself.
+    const homes = [homedir(), realHome()].filter((home) => home && existsSync(home)).map((home) => realpathSync.native(home));
+    if (homes.some((home) => rootCovers(home, target) && relative(home, target).startsWith("."))) return null;
+    const linked = lstatSync(path).isSymbolicLink();
+    if (linked && homes.some((home) => HOST_HOMES.some((name) => rootCovers(join(home, name), realpathSync.native(path))))) return null;
+    return target;
+  }
+  return null;
+};
+/** Keeps the paths in a prompt the user typed (`text`: without host notices) for the asking run of this session. */
+export const recordNamedReads = (root, { sessionId, text }) => {
+  const canonicalRoot = canonicalDirectory(root, "cwd root");
+  if (!existsSync(startWorkStatePath(canonicalRoot))) return;
+  // A paste is not the user's own words, also one that is never closed. A closing mark left over means one closed early.
+  const typed = String(text).replace(/<pasted_content\b[^>]*>[\s\S]*?(?:<\/pasted_content\b[^>]*>|$)/gu, " ");
+  if (/<\/(?:pasted_content|system-reminder|task-notification|cross-session-message|teammate-message)\b/u.test(typed)) return;
+  // A prompt that forbids or leaves out something opens nothing: which file it means is not for a pattern to say.
+  if (NOT_TO_READ.test(typed.replace(NAMED_PATH, " "))) return;
+  const named = [...new Set([...typed.matchAll(NAMED_PATH)].slice(0, 64).map(([, , quoted, bare]) => namedPath(quoted ?? bare.replace(/\\(.)/gu, "$1"), canonicalRoot)).filter(Boolean))];
+  const workOf = (state) => {
+    const work = state.active_work_id ? state.works[state.active_work_id] : null;
+    return work && ["active", "paused"].includes(work.status) && work.root_session_id === sessionId && !zeroTouch(work) ? work : null;
+  };
+  if (!named.length || !workOf(readState(canonicalRoot))) return;
+  withLock(canonicalRoot, () => {
+    const state = readState(canonicalRoot);
+    const work = workOf(state);
+    if (!work) return;
+    work.named_reads = [...new Set([...named, ...(work.named_reads ?? [])])].slice(0, MAX_NAMED_READS);
+    saveState(canonicalRoot, state);
+  });
+};
+const namedRead = (classified, work) => classified.action === "read"
+  && (classified.targetRoots ?? [classified.targetRoot]).every((target) => (work.named_reads ?? []).includes(target));
 
 // What an approved boundary covers: a read reaches the target's folder, or the toplevel of another
 // git checkout the target sits in; a write reaches the target's folder only. The next file beside
@@ -3543,6 +3606,7 @@ const preToolLockWait = () => {
 export const handleStartWorkPreToolUse = (root, input, { now = Date.now() } = {}) => {
   const canonicalRoot = canonicalDirectory(root, "cwd root");
   if (!existsSync(startWorkStatePath(canonicalRoot))) return { decision: "allow-normal" };
+  newToolCall();
   // The verdict only reads the state, which every writer replaces whole by rename, so it is taken
   // from a snapshot without the lock. Waiting on the lock here let other sessions' writes of a large
   // state on a slow drive refuse every tool call. A snapshot that cannot be read is retried under
@@ -3627,12 +3691,49 @@ const allowedRead = (canonicalRoot, executionRoot, work, input) => {
   if (classified.denied || classified.control) return false;
   const links = classified.chain ?? [classified];
   if (links.some((link) => link.control || !READ_ACTIONS.has(link.action)) || sensitiveDenial(classified)) return false;
-  if (pluginSelfRead(classified) || (!classified.chain && harnessAccess(classified, work, input, [canonicalRoot, input.cwd]))) return true;
+  if (pluginSelfRead(classified) || (!classified.chain && (harnessAccess(classified, work, input, [canonicalRoot, input.cwd]) || namedRead(classified, work)))) return true;
   return links.every((link) => linkCovered(work.authority.grants, { ...link, targetRoots: link.targetRoots ?? [link.targetRoot] }));
 };
 
 // Zero-touch (lib/start-work-zero-touch.mjs): only a run whose start snapshot succeeded uses it.
 const zeroTouch = (work) => work.autonomy === "zero-touch" && work.snapshot?.ok === true;
+// The folders of a project over the snapshot limits that the restore point does not hold, the first few by name.
+const leftOutDirs = (work) => [...new Set([...(work.snapshot?.left_out ?? []), ...(work.snapshot?.large_in ?? [])])];
+const leftOutText = (work) => {
+  const dirs = leftOutDirs(work);
+  const named = dirs.slice(0, 5).map((dir) => (work.snapshot.left_out?.includes(dir) ? "" : "files over 5 MB in ") + codeSpan(visibleText(dir || "the project folder"))).join(", ");
+  return `leaves out ${named}${dirs.length > 5 ? ` and ${dirs.length - 5} more (listed in .litclaude/boulder.json)` : ""}`;
+};
+// A recursive delete that no restore would undo: it takes a left-out folder, the large files of one, or something in one
+// that was there before the run. In a glob, what stands before it counts, and any name its first part can match.
+const deletesLeftOut = (canonicalRoot, work, target) => {
+  const parts = target.split("/");
+  const globAt = parts.findIndex((part) => /[*?[{]/u.test(part));
+  const base = globAt < 0 ? target : parts.slice(0, globAt).join("/") || "/";
+  const takes = (dir) => {
+    if (globAt < 0) return covers(target, dir);
+    const next = covers(base, dir) && base !== dir ? relative(base, dir).split("/")[0] : null;
+    return next !== null && (/[[{]/u.test(parts[globAt]) || new RegExp(`^${parts[globAt].replace(/[.+^$()|\\}\]]/gu, "\\$&").replace(/\*/gu, ".*").replace(/\?/gu, ".")}$`, "iu").test(next));
+  };
+  const olderThanRun = () => {
+    try {
+      // The start is stored in whole milliseconds, so a folder from that same one counts as older.
+      return Math.floor(statSync(base).birthtimeMs) <= runStartMs(work);
+    } catch {
+      return false;
+    }
+  };
+  const named = (dir) => safeTarget(join(canonicalRoot, dir));
+  return leftOutDirs(work).some((dir) => takes(named(dir))) || (work.snapshot.left_out ?? []).some((dir) => covers(named(dir), base) && olderThanRun());
+};
+// The path as the disk spells it (`Plans/Old` is `plans/old` where case does not count).
+const spelled = (path) => {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+};
 const safeTarget = (path) => {
   try {
     return canonicalTarget(path, "zero-touch target");
@@ -3670,8 +3771,39 @@ const skipStep = (canonicalRoot, state, work, input, cwd, rule) => {
   saveState(canonicalRoot, state);
   return denial(`LitClaude start-work did not run (${rule}) ${codeSpan(visibleText(clipCommand(command)))}. This run refuses only forbidden actions, git history changes, secrets and settings, writes into .git, the state folder or outside the project, downloads piped into a shell, and sudo; nothing was parked and nobody is asked. The step is listed in the end report for the user to run if they want it. Do not retry it or reach the same effect another way: carry on with the next step, and if a row cannot be done without it, add a \`BLOCKED: <reason>\` line under that row.`);
 };
-const zeroTouchDecision = (canonicalRoot, state, work, input, executionRoot) => {
-  const refuse = (rule) => skipStep(canonicalRoot, state, work, input, executionRoot, rule);
+// `input` holds the form being judged (lib/start-work-plain-forms.mjs), `typed` the call as it was made, which the report lists.
+const zeroTouchDecision = (canonicalRoot, state, work, input, executionRoot, typed) => {
+  const verdict = zeroTouchVerdict(canonicalRoot, work, input, executionRoot);
+  if (verdict.rule) return skipStep(canonicalRoot, state, work, typed, executionRoot, verdict.rule);
+  if (verdict.park) return parkCommand(canonicalRoot, state, work, typed, executionRoot, "X", verdict.park);
+  return verdict;
+};
+// A program that a script of this run starts is judged as if it had been typed there, and so are the scripts it starts
+// in turn. The first rule one of them breaks stops the call; so do too many of them, and one that cannot be read.
+const MAX_STARTED = 80;
+const MAX_STARTED_MS = 4000;
+const startedRule = (canonicalRoot, work, input, executionRoot, starts) => {
+  const until = Date.now() + MAX_STARTED_MS;
+  const seen = new Set();
+  const queue = [...starts];
+  for (const { command, cwd, writes } of queue) {
+    const text = cwd === executionRoot ? command : `cd ${JSON.stringify(cwd ?? "$UNKNOWN")}\n${command}`;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    if (seen.size > MAX_STARTED || Date.now() > until) return RULE.written;
+    for (const form of plainForms(text)) {
+      if (Buffer.byteLength(form) > MAX_GUARD_COMMAND_BYTES || secretAssignment(form)) return RULE.written;
+      if (leaksSecret(form, executionRoot)) return RULE.secret;
+      const verdict = zeroTouchVerdict(canonicalRoot, work, { ...input, tool_input: { ...input.tool_input, command: form } }, executionRoot, { writes, queue });
+      if (verdict.decision !== "allow-normal") return verdict.rule ?? RULE.written;
+    }
+  }
+  return null;
+};
+// The verdict without its effects: `{ rule }` to refuse, `{ park }` to park, or a decision. `started` marks a program
+// that a script starts; its own scripts' programs then join the queue.
+const zeroTouchVerdict = (canonicalRoot, work, input, executionRoot, started = null) => {
+  const refuse = (rule) => ({ rule });
   const isBash = input.tool_name === "Bash";
   const command = isBash ? String(input.tool_input?.command ?? "") : "";
   const textRule = isBash ? deniedByText(command) : null;
@@ -3680,16 +3812,27 @@ const zeroTouchDecision = (canonicalRoot, state, work, input, executionRoot) => 
   if (isBash && commandLinePreload(command, 0, executionRoot)) return refuse(RULE.preload);
   // Follow-up 7: code read from a file into an interpreter, and a script this run wrote, meet the inline-code rule.
   if (isBash && inlineCodeStartsPrograms(command, executionRoot)) return refuse(RULE.inline);
-  if (isBash && runWrittenScriptStarts(command, executionRoot, runStartMs(work), canonicalRoot)) return refuse(RULE.written);
-  // Follow-up 8b: a variable or a glob where a script would be is parked, not refused. The file it names is not known.
-  if (isBash && unresolvedScriptOperand(command, executionRoot, runStartMs(work), canonicalRoot)) {
-    return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "a script operand is a variable or a glob");
+  if (isBash) {
+    const { verdict, starts } = scriptStarts(command, executionRoot, runStartMs(work), canonicalRoot, started?.writes, Boolean(started));
+    if (verdict === "hit") return refuse(RULE.written);
+    // Follow-up 8b: a variable or a glob where a script would be is parked, not refused. The file it names is not known.
+    if (verdict === "unresolved") return { park: "a script operand is a variable or a glob" };
+    if (started) started.queue.push(...starts);
+    else {
+      const rule = startedRule(canonicalRoot, work, input, executionRoot, starts);
+      if (rule) return refuse(rule);
+    }
   }
   // A recursive delete stays inside the project or the run's own temp folder (follow-up 4).
   if (isBash) {
     const inside = [canonicalRoot, work.effective_worktree_root, runScratch(work)].filter(Boolean).map(safeTarget);
     const named = (target) => safeTarget(resolve(executionRoot, target.replace(/^~(?=\/|$)/u, homedir())));
-    if (recursiveDeleteTargets(command).some((target) => target === null || !inside.some((root) => covers(root, named(target))))) return refuse(RULE.outside);
+    const targets = recursiveDeleteTargets(command);
+    if (targets.some((target) => target === null || !(inside.some((root) => covers(root, named(target))) || inMadeFolder(resolve(executionRoot, target))))) return refuse(RULE.outside);
+    // Each folder a `cd` of the command enters is one its later words may be read from.
+    const froms = [executionRoot];
+    for (const [, to] of command.matchAll(/(?:^|[\s;&|(])(?:cd|pushd)\s+["']?([^\s;&|)"']+)/gu)) froms.push(resolve(froms.at(-1), to.replace(/^~(?=\/|$)/u, homedir())));
+    if (leftOutDirs(work).length && targets.some((target) => froms.some((from) => deletesLeftOut(canonicalRoot, work, spelled(safeTarget(resolve(from, target))))))) return refuse(RULE.uncovered);
   }
   let classified;
   try {
@@ -3771,7 +3914,7 @@ const askDataReread = (work, input, executionRoot, classified) => {
 // S09 and follow-up 4: a credential printer, a secret read (a secret-named expansion handed to a printer, a secret
 // lookup in code) or an upload of a secret path.
 const leaksSecret = (command, cwd) => printsCredential(command) || readsSecret(command) || outwardSend(command) === "secret"
-  || copiesSecret(command, cwd) || globsSecret(command);
+  || copiesSecret(command, cwd) || globsSecret(command, cwd);
 // Follow-up 7: the run's start; a script changed at or after it counts as one this run wrote.
 const runStartMs = (work) => {
   const started = Date.parse(work.created_at);
@@ -3783,11 +3926,20 @@ const LONG_REFUSAL = `LitClaude start-work did not run this command: it is longe
 const CREDENTIAL_REFUSAL = "LitClaude start-work did not run this command: it prints a credential (a token, a stored password or the environment), so it is refused and not parked, and no answer runs it. Do not retry it or reach the same output another way; if a row needs it, add a `BLOCKED: <reason>` line under that row and continue.";
 // The owner session's verdict for one tool call, from the caller's state snapshot.
 const ownerToolDecision = (canonicalRoot, state, work, input) => {
+  if (input.tool_name !== "Bash" || !zeroTouch(work)) return formDecision(canonicalRoot, state, work, input, input);
+  let verdict;
+  for (const command of plainForms(input.tool_input?.command)) {
+    verdict = formDecision(canonicalRoot, state, work, { ...input, tool_input: { ...input.tool_input, command } }, input);
+    if (verdict.decision !== "allow-normal") break;
+  }
+  return verdict;
+};
+const formDecision = (canonicalRoot, state, work, input, typed) => {
   const executionRoot = canonicalDirectory(typeof input.cwd === "string" ? input.cwd : canonicalRoot, "tool cwd");
   // F2 finding 3: the text rules take time that grows with the square of the length, so a very long command would run
   // the hook into its timeout. Over the cap the call is refused at once in both modes, before any rule reads it.
   if (input.tool_name === "Bash" && Buffer.byteLength(String(input.tool_input?.command ?? "")) > MAX_GUARD_COMMAND_BYTES) {
-    if (zeroTouch(work)) return skipStep(canonicalRoot, state, work, input, executionRoot, RULE.long);
+    if (zeroTouch(work)) return skipStep(canonicalRoot, state, work, typed, executionRoot, RULE.long);
     return denial(LONG_REFUSAL);
   }
   if (input.tool_name === "Bash" && secretAssignment(input.tool_input?.command ?? "")) {
@@ -3795,10 +3947,10 @@ const ownerToolDecision = (canonicalRoot, state, work, input) => {
   }
   // S09: a credential printer is refused in both modes and never parked (zero-touch lists it in the end report).
   if (input.tool_name === "Bash" && leaksSecret(input.tool_input?.command ?? "", executionRoot)) {
-    if (zeroTouch(work)) return skipStep(canonicalRoot, state, work, input, executionRoot, RULE.secret);
+    if (zeroTouch(work)) return skipStep(canonicalRoot, state, work, typed, executionRoot, RULE.secret);
     return denial(CREDENTIAL_REFUSAL);
   }
-  if (zeroTouch(work)) return zeroTouchDecision(canonicalRoot, state, work, input, executionRoot);
+  if (zeroTouch(work)) return zeroTouchDecision(canonicalRoot, state, work, input, executionRoot, typed);
   // Follow-up 8: a preload hook is [X]. The run asks; nothing about it runs on its own.
   if (input.tool_name === "Bash" && commandLinePreload(input.tool_input?.command ?? "", 0, executionRoot)) {
     return parkCommand(canonicalRoot, state, work, input, executionRoot, "X", "a preload hook on the command line");
@@ -3832,7 +3984,7 @@ const ownerToolDecision = (canonicalRoot, state, work, input) => {
   if (input.tool_name === "Bash" && secretPathReader(input.tool_input?.command ?? "")) return denial(CREDENTIAL_REFUSAL);
   if (classified.control) return { decision: "allow-normal", action: "control", root: executionRoot, roots: [executionRoot] };
   if (pluginSelfRead(classified)) return { decision: "allow-normal", action: "read", root: PLUGIN_ROOT, roots: [PLUGIN_ROOT] };
-  if (!classified.chain && harnessAccess(classified, work, input, [canonicalRoot, input.cwd])) {
+  if (!classified.chain && (harnessAccess(classified, work, input, [canonicalRoot, input.cwd]) || namedRead(classified, work))) {
     return { decision: "allow-normal", action: "read", root: classified.targetRoots?.[0] ?? classified.targetRoot, roots: classified.targetRoots ?? [classified.targetRoot] };
   }
   if (classified.chain) {
@@ -4166,8 +4318,12 @@ const hasPipe = (command) => {
   }
   return false;
 };
+// Backlog 9.255: reads of a remote or a registry change nothing there, so an unanswered one is no reason to stay open.
+const REMOTE_READ = /^(?:git(?:[ \t]+-C[ \t]+[\w./@-]+)?[ \t]+fetch(?:[ \t]+(?!--upload-pack)[\w./@^~=-]+)*|(?:npm|pnpm|yarn)[ \t]+(?:view|info|show)(?:[ \t]+[\w./@:^~=-]+)*)$/u;
 const outwardStep = (boundary, projectRoot) => {
-  if (boundary.kind !== "command") return false;
+  // No answer runs a held step, so it never keeps a finished run open.
+  if (boundary.kind !== "command" || !canRunParked(boundary)) return false;
+  if ((shellSegments(boundary.command) ?? [""]).every((part) => REMOTE_READ.test(part))) return false;
   if (!boundary.irreversible && boundary.tier === "B" && lsRemoteChain(boundary.command)) return false;
   const parts = shellSegments(boundary.command) ?? [boundary.command];
   const residues = parts.map(readResidue);
@@ -4244,6 +4400,29 @@ const heldClass = (reason) => {
 };
 const answerBlock = (answers) => `Answer with one of:\n${answers.map((answer) => `  ${answer}`).join("\n")}`;
 const INBOX_COMMANDS = 8;
+// What a parked `git push` or `git tag` would send or mark, as a digest of the branches, tags and HEAD it reads; null
+// for any other step, whose code or files may have changed since it was shown.
+const REFS_STEP = /^git(?:[ \t]+-C[ \t]+([\w./@-]+))?[ \t]+(?:push|tag)(?:[ \t]+[\w./@:^~=+"', -]+)?$/u;
+const refsOf = (boundary, projectRoot) => {
+  let dir = resolve(projectRoot, boundary.cwd ?? "");
+  const read = [];
+  for (const segment of shellSegments(boundary.command) ?? [""]) {
+    const [, folder] = /^cd[ \t]+([\w./@-]+)$/u.exec(segment.trim()) ?? [];
+    const step = REFS_STEP.exec(segment.trim());
+    if (folder) dir = resolve(dir, folder);
+    else if (!step) return null;
+    else {
+      const cwd = resolve(dir, step[1] ?? "");
+      for (const args of [["for-each-ref", "refs/heads", "refs/tags"], ["config", "--get-regexp", "^(remote|url|branch|push)\\."], ["rev-parse", "HEAD"], ["rev-parse", "--symbolic-full-name", "HEAD"]]) {
+        const { status, stdout } = spawnSync("git", args, { cwd, encoding: "utf8", timeout: 5_000 });
+        // `git config` ends with 1 when nothing is set.
+        if (status !== 0 && !(args[0] === "config" && status === 1)) return null;
+        read.push(stdout);
+      }
+    }
+  }
+  return read.length ? shortHash(read.join("\0")) : null;
+};
 // Draws the parked list and records it on the work as the only set the next `lit approve` may run.
 // The list holds the steps that can run, shown newest first, up to INBOX_COMMANDS per tier; an answer
 // runs them in the order they were parked (bottom up). Older steps past that, steps parked later and held
@@ -4261,7 +4440,7 @@ const showParked = (work, projectRoot) => {
   work.inbox_snapshot = {
     snapshot_id: snapshotId,
     shown_at: shownAt,
-    steps: listed.map(({ boundary_id: id, command, cwd, tier }) => ({ boundary_id: id, command, cwd, tier })),
+    steps: listed.map((entry) => ({ boundary_id: entry.boundary_id, command: entry.command, cwd: entry.cwd, tier: entry.tier, refs: refsOf(entry, projectRoot) })),
   };
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   const parts = [];
@@ -4337,7 +4516,7 @@ const skippedText = (work, projectRoot) => {
   return `Skipped, not run (${steps.length}); run any you want yourself:\n${lines.join("\n")}${more}`;
 };
 const restoreLine = (work) => (work.snapshot?.ok
-  ? `To put the project back as it was when the run started: \`litclaude-ai start-work restore ${work.work_id}\` (add \`--exact\` to also remove files made since).`
+  ? `To put the project back as it was when the run started: \`litclaude-ai start-work restore ${work.work_id}\` (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.litclaude/restored-over/\`.${leftOutDirs(work).length ? ` The restore point ${leftOutText(work)}.` : ""}`
   : "");
 const endReport = (work, progress, failedCheck, projectRoot) => {
   let rows = [];
@@ -4921,10 +5100,18 @@ export const approveStartWorkBoundary = (root, { sessionId, promptId, tier = "B"
     }
     granted.push({ action: boundary.action, root: boundary.root });
   }
-  // A list shown more than LIST_FRESH_MS ago is not what the user has in mind now: it is shown again, not run.
+  // A list shown more than LIST_FRESH_MS ago is shown again, not run, unless it is still the queue and each step in it
+  // is a push or a tag that would send or mark what it did then (backlog 9.246).
   const shownAt = Date.parse(first.inbox_snapshot?.shown_at ?? "");
-  const listOld = !(Date.now() - shownAt <= LIST_FRESH_MS);
-  const listedIds = listOld ? [] : (first.inbox_snapshot?.steps ?? []).filter((entry) => entry.tier === tier).map(({ boundary_id: id }) => id);
+  const shownSteps = (first.inbox_snapshot?.steps ?? []).filter((entry) => entry.tier === tier);
+  const shownIds = shownSteps.map(({ boundary_id: id }) => id);
+  const queue = first.pending_boundaries.filter((entry) => isCommand(entry) && canRunParked(entry) && entry.tier === tier && entry.origin_session_id === sessionId);
+  const stillTheList = () => queue.length === shownIds.length && queue.every((entry) => {
+    const shown = shownSteps.find(({ boundary_id: id }) => id === entry.boundary_id);
+    return Boolean(shown?.refs) && !changedTargets(entry).length && shown.refs === refsOf(entry, canonicalRoot);
+  });
+  const listOld = !(Date.now() - shownAt <= LIST_FRESH_MS) && !stillTheList();
+  const listedIds = listOld ? [] : shownIds;
   const shownFirst = !listedIds.length
     && first.pending_boundaries.some((entry) => isCommand(entry) && canRunParked(entry) && entry.tier === tier);
   const reshown = shownFirst && (first.inbox_snapshot?.steps ?? []).some((entry) => entry.tier === tier);
@@ -4941,7 +5128,7 @@ export const approveStartWorkBoundary = (root, { sessionId, promptId, tier = "B"
     const work = pendingFor(state, sessionId);
     const pending = (work?.pending_boundaries ?? []).filter(isCommand);
     summary = shownFirst
-      ? `LitClaude start-work${tier === "B" && granted.length ? ` granted the parked access: ${grantedText()}. No step ran yet` : ": nothing ran yet"}, because ${reshown ? "the list you saw is more than 30 minutes old; this is the list as it is now" : "this list had not been shown to you before"}. Answer it to run its steps.`
+      ? `LitClaude start-work${tier === "B" && granted.length ? ` granted the parked access: ${grantedText()}. No step ran yet` : ": nothing ran yet"}, because ${reshown ? "the list you saw is more than 30 minutes old and something in it changed; this is the list as it is now" : "this list had not been shown to you before"}. Answer it to run its steps.`
       : newer.length
         ? `LitClaude start-work${tier === "B" && granted.length ? ` granted the parked access: ${grantedText()}. Still,` : ":"} nothing ran, because ${newer.length} [${tier}] step${newer.length === 1 ? " was" : "s were"} parked after the list you answered (${stepNames(newer)}). This is the list as it is now; answer it to run its steps.`
         : approveSummary({ tier, granted, replayed, stale, pending, listedIds, outOfTime, projectRoot: canonicalRoot });

@@ -867,7 +867,7 @@ message for a check that itself broke (`start-work authority check failed closed
 | Prompt | What the prompt hook does |
 | --- | --- |
 | `lit approve` / `lit 승인` | Grants the parked path boundaries, then replays the B commands of the list the user was last shown, in order, each in its stored folder, within a 100 s budget (the `UserPromptSubmit` timeout is 120 s); a failure stops only the later steps parked by the same prompt (they stay parked) while the rest still run, and one that times out stays parked, marked "timed out"; a later answer holds it with that reason instead of running it first, so the steps after it run. With no list shown yet, or a list shown more than 30 minutes ago, it runs nothing, says which folder access it granted and shows the list |
-| `lit approve x` | Only as the exact whole prompt: replays the X steps of the list last shown; nothing else ever runs them. The reply opens with how many of them ran (`LitClaude start-work ran 1 of 3 listed [X] steps.`), then names a failed step and the listed ones after it that did not run, and the [X] steps that were not in the answered list; those appear in the next list. With no [X] step waiting the reply is `LitClaude start-work: no [X] step is waiting, so nothing ran.`; with [X] steps that no list has shown yet it runs nothing and shows the list |
+| `lit approve x` | Only as the exact whole prompt: replays the X steps of the list last shown; nothing else ever runs them. The reply opens with how many of them ran (`LitClaude start-work ran 1 of 3 listed [X] steps.`), then names a failed step and the listed ones after it that did not run, and the [X] steps that were not in the answered list; those appear in the next list. With no [X] step waiting the reply is `LitClaude start-work: no [X] step is waiting, so nothing ran.`; with [X] steps that no list has shown yet it runs nothing and shows the list. A list shown more than 30 minutes ago is shown again too, unless every step in it is a `git push` or a `git tag`, none came or went, and the branches, tags, HEAD and remote addresses are as they were |
 | `lit deny` / `lit 거절` | Drops the parked steps and keeps those exact commands refused |
 | `lit clear` / `lit 비우기` | Drops this session's parked and held steps with no grant and no refusal; the same call may be parked again |
 | `lit skip-row [N]` | Ticks the `BLOCKED` or `IMPOSSIBLE` rows (or row N) as skipped and drops their parked steps: each step remembers the row that was the next open one when it was parked, and a step parked under no row stays |
@@ -966,19 +966,32 @@ started (a typed `/litclaude:start-work`, or the `yes` that answers lit-plan's a
 and a run an agent initialized is `ask`. The mode is fixed when the run starts and kept in the work record.
 
 **The restore point.** Before `initializeStartWork` returns, `takeSnapshot` records the project root as the commit
-`refs/runs/<work id>` in the private bare store `.litclaude/snapshots.git`, through a private index and with every
+`refs/runs/<work id>` (`refs/partial/<work id>` when folders were left out) in the private bare store `.litclaude/snapshots.git`, through a private index and with every
 `GIT_*` variable removed from the environment, so the project's own index, refs and hooks are never touched.
 `add -A --force` takes ignored files too (plans, handoffs, evidence). Left out: `.git`, the state folder,
-`node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB; a folder with its own `.git` is recorded as
-a link. A project over 500 MB or 50,000 files, a missing `git` or a copy slower than 20 s gives no snapshot, and the
-work then records `autonomy: ask` and an `autonomy_note` that says why; the run keeps the asking guard. The newest five
-run refs are kept. `litclaude-ai start-work restore <work id> [--exact]` writes the files back and leaves newer
-files alone; `--exact` also removes what the snapshot lacked, except inside folders that hold their own `.git`. Exit
-codes: 64 for a missing or malformed work id, 66 when the project has no store or the id has no ref.
+`node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB; a folder with its own `.git` is
+not saved. In a project over 500 MB or 50,000 files the largest folders are left out until the rest fits (a folder's own
+files first, then its subfolders from the smallest up); the work records them as `snapshot.left_out`, the start and the
+end report name them, and `rm -r` or `find -delete` on one, or on something in it that is older than the run, is
+refused. Any other change or delete in there runs and cannot be undone. When only the files over 5 MB put the project
+over the limit, their folders are named the same way (`snapshot.large_in`). A missing `git`,
+a copy slower than 60 s or too many files directly in the project folder gives no snapshot, and the work then records `autonomy: ask` and an `autonomy_note` that says why; the run keeps the asking guard. The
+newest five run refs are kept. `litclaude-ai start-work restore <work id> [--exact]` writes the saved files back byte for byte,
+also over a newer edit; a file that did not change is not touched. `--exact` also takes away the files made since, except
+inside folders that hold their own `.git` and the folders it left out. Nothing is deleted: what a restore writes over
+(`overwritten`) or takes away (`removed`) is first moved, under the same names, to the folder its answer gives as
+`saved_in` (`.litclaude/restored-over/<work id>-<time>/`). A file the snapshot lacks that is older than the snapshot
+stays and is named in `kept_older`. A file saved while the restore runs stays as well, and the restore then ends with an error that names it. Exit codes: 64 for a missing or malformed work id, 66 when the project has no store or the id has no ref.
 
 **What `zeroTouchDecision` does with a Bash call.** It runs these checks in order and refuses at the first hit.
 A refusal is never parked: it is appended to `skipped_steps` (at most 64) with its rule and shown in the end report.
 The rule names are the codes in the report.
+
+A command is judged as typed and, when that refuses it, once more in its plain forms
+(`plugins/litclaude/lib/start-work-plain-forms.mjs`): text that only writes a file (a quoted here-doc, the strings of
+inline Python that starts nothing) is set aside, a name given a plain value earlier in the command or by a `for` list
+is filled in, and a setting read such as `git config user.name` counts as a read. Every form must pass every rule, and
+a command the reader does not fully understand keeps the verdict it got as typed.
 
 | Rule | Refuses |
 | --- | --- |
@@ -987,11 +1000,12 @@ The rule names are the codes in the report.
 | `a: commit outside the run charter` | a commit with no grant, on another branch, with `--amend` or `--no-verify`; a merge, rebase, revert, cherry-pick, pull or am that would make a commit |
 | `b: secret or settings` | a secret or settings path, a command that prints the environment or a stored credential (`printsCredential`), `git credential`, `git var -l`, a reader of a secret path |
 | `c: .git or the state folder`, `c: outside the project` | a write, move or delete that targets `.git`, the state folder or a place outside the project, the run's temp folder, the system temp folder and the host's session folders; a recursive delete whose target is not inside the project |
+| `c: a folder the restore point leaves out` | a recursive delete of a folder in `snapshot.left_out`, of a folder that holds one, or of something in one that is older than the run |
 | `d: download piped into a shell`, `d: sudo` | `curl` or `wget` into a shell or interpreter, `sudo`, `doas`, `su -c` |
 | `a: forbidden-unknown (a program or verb built from an expansion)` | a program, a git, npm, pnpm, yarn, bun or gh verb, or a word of `rm`, taken from a `$` or a backtick outside single quotes |
 | `a: outward send of a local file` | `curl -d @file`, `scp`, `rsync`, `sftp` and `ssh` with a local file for another host |
 | `a: inline code that starts programs` | `python -c`, `node -e`, `perl -e`, `php -r`, `awk` with `system()`, a here-doc or pipe into an interpreter, when the code launches a program or names a forbidden verb |
-| `a: a script this run wrote starts programs` | an interpreter, `source`, `make` or `find -exec` on a file this run wrote (judged by its own text; a file written and run in one command is judged by what it writes) |
+| `a: a script this run wrote starts programs` | an interpreter, `source`, `make` or `find -exec` on a file this run wrote that starts a program the guard cannot read. A JavaScript or Python script may start a program that would run when typed: `plugins/litclaude/lib/start-work-started-commands.mjs` writes each start as the shell command it amounts to, and every rule in this table judges it, also through scripts that start scripts. In such a script, reading, writing, moving or deleting a file whose name it holds is judged the same way (`rmSync("../other")` as `rm -rf ../other`). All scripts of one call together may hold 800,000 characters; past that the call is refused. A start it cannot follow, or one in another language that is not plain in the text, is refused. A test file under `node --test` or `pytest` runs. A file written and run in one command may start no program at all |
 | `a: a preload hook on the command line` | `node -r`, `--import`, `--loader`, `bun --preload`, `LD_PRELOAD`, `DYLD_*`, `NODE_OPTIONS` with a file, `RUBYOPT`, `PERL5OPT`, `BASH_ENV`, `GIT_SSH_COMMAND`, a non-plain `GIT_PAGER`, npm's `script-shell` |
 
 Shell bodies are read as the shell reads them. A body in `bash -c`, `sh -c`, `eval`, `env -S`, `flock -c`, a
@@ -1039,7 +1053,9 @@ the session's own Claude Code folders never park: `<config>/projects/<key>/<sess
 through its link), the host's `tasks` and `scratchpad` under
 `<CLAUDE_CODE_TMPDIR or /tmp>/claude-<uid>/<key>/<session>/` (the scratchpad may also be
 written), the host's `bundled-skills`, and the run's private temp folder; the key comes
-from `transcript_path` first. Secrets and settings are refused outright, never parked:
+from `transcript_path` first. Nor does a read of one file the user named by its full path in a prompt
+of their own during the run (`named_reads`, the newest eight): never a folder, a path in a paste, a file whose name says it may hold a secret, or
+one under a hidden name of the home folder. A prompt that forbids or leaves out anything ("never", "skip", "제외") opens nothing. Secrets and settings are refused outright, never parked:
 `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.codex`, `~/.npmrc`, `~/.claude.json`, shell rc files,
 Claude Code `settings*.json` (user and project), `.mcp.json`, `.env` files (not
 `.example`, `.sample`, `.template`), `.envrc`, `id_rsa`-style private keys, `*.pem`, and

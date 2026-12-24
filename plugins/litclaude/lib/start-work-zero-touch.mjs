@@ -15,6 +15,8 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 
 import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
+import { withoutFalseMarkers } from "./start-work-plain-forms.mjs";
+import { startedCommands } from "./start-work-started-commands.mjs";
 
 export const AUTONOMY_MODES = Object.freeze(["zero-touch", "ask"]);
 export const MAX_SKIPPED_STEPS = 64;
@@ -40,6 +42,7 @@ export const RULE = Object.freeze({
   secret: "b: secret or settings",
   protected: "c: .git or the state folder",
   outside: "c: outside the project",
+  uncovered: "c: a folder the restore point leaves out",
   download: "d: download piped into a shell",
   sudo: "d: sudo",
   expanded: "a: forbidden-unknown (a program or verb built from an expansion)",
@@ -197,7 +200,10 @@ const splitHeredocs = (command) => {
       at += 1;
       while (at < lines.length && (dash ? lines[at].replace(/^\t+/u, "") : lines[at]) !== delimiter) body.push(lines[at++]);
       if (at < lines.length) kept.push(lines[at]);
-      bodies.push({ feeder: feederOf(line.split(/[\s|;&()]+/u).filter(Boolean).map(unquote)), body: body.join("\n") });
+      // A pipe at the end of the line goes on after the body.
+      let feeders = line;
+      for (let next = at + 1; /\|&?[ \t]*$/u.test(feeders) && next < lines.length; next += 1) feeders += ` ${lines[next]}`;
+      bodies.push({ feeder: feederOf(feeders.split(/[\s|;&()]+/u).filter(Boolean).map(unquote)), body: body.join("\n") });
     }
   }
   return { text: kept.join("\n"), bodies };
@@ -249,7 +255,8 @@ const quotedCode = (text) => [
 const verbIn = (code, commits = true) => {
   const tokens = code.split(/[^\w./@+-]+/u).filter(Boolean);
   for (let at = 0; at < tokens.length; at += 1) {
-    const words = [tokens[at].split("/").at(-1), ...tokens.slice(at + 1)];
+    // A call's words are near its program; reading on to the end of a long script would take minutes.
+    const words = [tokens[at].split("/").at(-1), ...tokens.slice(at + 1, at + 64)];
     const rule = words[0] === "git" ? (gitSub(words).sub === "commit" ? (commits ? RULE.charter : null) : historyVerb(words)) : releaseVerb(words);
     if (rule) return rule;
   }
@@ -646,6 +653,10 @@ export const expandedCall = (command) => shellWords(splitHeredocs(String(command
 });
 
 export const deniedByText = (command) => {
+  // A here-doc marker in quotes or in a comment opens nothing: the lines after it run, so they are judged too.
+  const marked = withoutFalseMarkers(command);
+  const hidden = marked === command ? null : deniedByText(marked);
+  if (hidden) return hidden;
   if (PIPED_DOWNLOAD.test(command)) return RULE.download;
   if (expandedCall(command)) return RULE.expanded;
   if (outwardSend(command)) return RULE.send;
@@ -1020,7 +1031,9 @@ export const readsSecret = (command) => {
     const after = words.slice(words.length - used.length + 1);
     const program = baseName(used[0]);
     if (SECRET_PRINTERS.test(program) && after.some((word) => word.vars.some((name) => SECRET_NAME.test(name)))) return true;
-    return (INTERPRETERS.test(program) || ARGUMENT_CODE.test(program)) && codeReadsSecret(used.slice(1).join(" "));
+    // awk and sed take files after their program; `docs/environment.md` there is a name, not a lookup.
+    const code = /^(?:[gmn]?awk|g?sed)$/u.test(program) ? used.slice(1).filter((word) => !/^[\w./@+-]*\/[\w./@+-]+\.\w+$/u.test(word)) : used.slice(1);
+    return (INTERPRETERS.test(program) || ARGUMENT_CODE.test(program)) && codeReadsSecret(code.join(" "));
   });
   return redirected || execBodies(text).some((body) => readsSecret(body) || readerNamesSecret(body));
 };
@@ -1304,7 +1317,7 @@ const objectStore = (file) => {
 const looseObjectBefore = ({ objects, format }, id, sinceMs) => {
   const path = join(objects, id.slice(0, 2), id.slice(2));
   const stats = lstatSync(path, { throwIfNoEntry: false });
-  if (!stats?.isFile() || stats.dev !== projectDevice || stats.ctimeMs >= sinceMs || stats.size > MAX_LOOSE_OBJECT_BYTES) return false;
+  if (!stats?.isFile() || stats.dev !== guarded.device || stats.ctimeMs >= sinceMs || stats.size > MAX_LOOSE_OBJECT_BYTES) return false;
   try {
     return createHash(format).update(inflateSync(readFileSync(path))).digest("hex") === id;
   } catch {
@@ -1348,11 +1361,11 @@ const packedBefore = ({ objects }, id, sinceMs) => {
     if (!name.endsWith(".idx")) return false;
     const path = join(objects, "pack", name);
     const stats = lstatSync(path, { throwIfNoEntry: false });
-    return stats?.isFile() === true && stats.dev === projectDevice && stats.ctimeMs < sinceMs && indexLists(path, want);
+    return stats?.isFile() === true && stats.dev === guarded.device && stats.ctimeMs < sinceMs && indexLists(path, want);
   });
 };
 const storedBeforeRun = (path, sinceMs) => {
-  if (projectDevice === null) return false;
+  if (guarded.device === null) return false;
   let real;
   let bytes;
   try {
@@ -1381,7 +1394,7 @@ const pythonModule = (here, name) => {
   }
   return null;
 };
-const writtenHit = (path, runner, sinceMs) => {
+const writtenHit = (path, runner, sinceMs, cwd = null, ran = null) => {
   let stats;
   try {
     stats = statSync(path);
@@ -1390,10 +1403,7 @@ const writtenHit = (path, runner, sinceMs) => {
   }
   if (!stats.isFile() || !changedSinceRun(path, stats, sinceMs)) return false;
   const body = readScript(path);
-  if (body === null) return true;
-  const shebang = /^#!.*\b(python[\d.]*|node|perl|ruby|php)\b/u.exec(body)?.[1];
-  if (SHELL_PROGRAMS.test(runner) || (!runner && !shebang)) return shellTextStarts(body, dirname(path));
-  return startsPrograms(body, runner || shebang);
+  return body === null || judgeText(body, runner, path, { cwd, ran });
 };
 const runnerForExt = (path) => {
   if (/\.py$/iu.test(path)) return "python3";
@@ -1495,7 +1505,11 @@ const urlName = (url) => baseName(String(url).replace(/[?#].*$/u, "").replace(/\
 const sameCommandWrites = (command, cwd) => {
   const writes = new Map();
   // `before` is the segment being judged: only writes in earlier segments count (set by the caller).
-  const state = { writes, unknownAt: [], before: Number.POSITIVE_INFINITY, get unknown() { return this.unknownAt.some((at) => at < this.before); } };
+  // `opaque` marks those that may change a file which is there: an archive, a git checkout, inline code.
+  const state = { writes, unknownAt: [], opaqueAt: [], before: Number.POSITIVE_INFINITY, get unknown() { return this.unknownAt.some((at) => at < this.before); } };
+  for (const [path, write] of guarded.earlier?.writes ?? []) writes.set(path, write);
+  state.unknownAt.push(...guarded.earlier?.unknownAt ?? []);
+  state.opaqueAt.push(...guarded.earlier?.opaqueAt ?? []);
   if (!cwd) return state;
   const { text, bodies } = splitHeredocs(String(command ?? ""));
   let heredoc = 0;
@@ -1561,6 +1575,7 @@ const sameCommandWrites = (command, cwd) => {
     if (program === "dd") used.filter((word) => word.startsWith("of=")).forEach((word) => put(word.slice(3), null));
     if ((program === "sed" || program === "perl") && used.slice(1).some((word) => /^-[A-Za-z]*i/u.test(word) || word.startsWith("--in-place"))) operands.forEach((target) => put(target, null));
     if (WRITE_ARCHIVERS.test(program) || CODE_WRITERS.test(program) || MANAGERS.has(program) || (program === "git" && GIT_WRITERS.has(gitSub(used).sub))) state.unknownAt.push(segment);
+    if (WRITE_ARCHIVERS.test(program) || program === "git" || (INLINE_PROGRAMS.test(program) && (opens || used.includes("-") || used.some((word) => /^-[A-Za-z]*[cepr]$|^--(?:eval|print)$/u.test(word))))) state.opaqueAt.push(segment);
   }
   return state;
 };
@@ -1573,11 +1588,24 @@ const writtenNow = (writes, path) => {
   // A write named by another path to the same file name (after a `cd`) cannot be matched safely.
   return earlier.some(([target]) => baseName(target) === baseName(path)) ? { content: null } : null;
 };
-const judgeText = (body, runner, dir) => {
-  const shebang = /^#!.*\b(python[\d.]*|node|perl|ruby|php)\b/u.exec(body)?.[1];
-  if (SHELL_PROGRAMS.test(runner) || (!runner && !shebang)) return shellTextStarts(body, dir);
-  return startsPrograms(body, runner || shebang);
+// Dogfooding 2026-12-24: most checks and test helpers a run writes start programs (`git status`, ffmpeg, its own CLI).
+// When the caller collects them (zero-touch), each program a script starts is noted here and judged as a typed command
+// instead; a script whose starts cannot all be read is a hit, as it is for every other caller.
+const loadsCode = (name, value) => name === "PATH" || (!/^env$/iu.test(name) && assignmentPreload(`${name}=${value}`));
+const judgeText = (body, runner, file, { cwd = null, ran = null } = {}) => {
+  const program = runner || /^#!.*\b(python[\d.]*|node|perl|ruby|php)\b/u.exec(body)?.[1];
+  if (!program || SHELL_PROGRAMS.test(program)) return shellTextStarts(body, dirname(file));
+  if (!startsPrograms(body, program)) return false;
+  const found = guarded.starts && startedCommands(body, program, { file, cwd, loads: loadsCode, secret: secretFile });
+  if (!found) return true;
+  guarded.starts.push(...found.map((command) => ({ command, cwd, writes: ran && earlierWrites(ran) })));
+  return false;
 };
+// The writes of the segments before the one at hand, for a program its script starts.
+const earlierWrites = ({ writes, unknownAt, opaqueAt, before }) => ({
+  writes: new Map([...writes].filter(([, { at }]) => at < before).map(([path, { content }]) => [path, { content, at: -1 }])),
+  unknownAt: unknownAt.some((at) => at < before) ? [-1] : [], opaqueAt: opaqueAt.some((at) => at < before) ? [-1] : [],
+});
 // `here` is { path, stack }: path is null when a `cd` left the directory unknown (follow-up 8c, R1).
 // Follow-up 8f: `writes` are the same command's own writes; a FIFO, socket or device operand is not a file to judge.
 // A missing file parks only as the entry (`argv` words after a module or a script are not files it runs).
@@ -1588,15 +1616,19 @@ const considerWord = (word, runner, here, sinceMs, writes = null, entry = true) 
   const path = isAbsolute(word) ? resolve(word) : here.path ? resolve(here.path, word) : null;
   if (!path) return "unresolved";
   const now = writtenNow(writes, path);
-  if (now) return now.content === null ? "unresolved" : judgeText(now.content, runner, dirname(path)) ? "hit" : null;
+  // A file written and run in one command is judged strictly: nobody saw it before it ran.
+  if (now) return now.content === null ? "unresolved" : strictly(() => judgeText(now.content, runner, path)) ? "hit" : null;
+  // A program a script starts, after an archive or inline code of the same command may have changed its file.
+  if (writes?.opaqueAt.includes(-1)) return "unresolved";
   let stats = null;
   try {
     stats = statSync(path);
   } catch {
-    if (entry && writes?.unknown) return "unresolved";
+    // A program a script starts is judged before the script runs: a file that is not there yet cannot be read.
+    if (entry && (writes?.unknown || guarded.started)) return "unresolved";
   }
   if (stats && !stats.isFile() && !stats.isDirectory()) return "unresolved";
-  return writtenHit(path, runner, sinceMs) ? "hit" : null;
+  return writtenHit(path, runner, sinceMs, here.path, writes) ? "hit" : null;
 };
 const makeDirValues = (args) => {
   const dirs = [];
@@ -1968,8 +2000,9 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
       const args = used.slice(1);
       if (unknownRunnerFlag(program, args)) unresolved = true;
       // A `key=path` flag value names a file the flag loads (php `-d auto_prepend_file=...`, N6); judge it.
-      for (const word of args) {
-        if (!word.includes("=") || ASSIGN.test(word)) continue;
+      for (const [at, word] of args.entries()) {
+        // The word after a code flag is code (`python3 -c "p='a.md'"`), which the inline-code rule reads.
+        if (!word.includes("=") || ASSIGN.test(word) || (at > 0 && CODE_FLAG[RUNNER_KIND(program)]?.test(args[at - 1]))) continue;
         const value = word.slice(word.indexOf("=") + 1);
         if (value && (value.includes("/") || /\.[A-Za-z][\w]*$/u.test(value)) && note(considerWord(value, runnerForExt(value) || program, here, sinceMs, writes))) return "hit";
       }
@@ -1985,7 +2018,7 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
         }
         const path = pythonModule(here.path, mod);
         if (path) {
-          if (writtenHit(path, "python3", sinceMs)) return "hit";
+          if (writtenHit(path, "python3", sinceMs, here.path, writes)) return "hit";
           continue;
         }
         for (const entry of pythonPath) {
@@ -1996,7 +2029,7 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
           const dir = entry === "" ? here.path : isAbsolute(entry) ? entry : resolve(here.path, entry);
           const found = pythonModule(dir, mod);
           if (!found) continue;
-          if (writtenHit(found, "python3", sinceMs)) return "hit";
+          if (writtenHit(found, "python3", sinceMs, here.path, writes)) return "hit";
           break;
         }
       }
@@ -2009,8 +2042,13 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
       // Hooks that load code (`-r`, `--import`) still meet the preload rule on their own.
       const firstOperand = operands.length ? args.indexOf(operands[0]) : args.length;
       const parseOnly = /^(?:node|nodejs)$/u.test(program) && args.slice(0, firstOperand).some((word) => word === "--check" || word === "-c");
-      if (!hasCodeFlag && !parseOnly) {
+      // `node --test x.test.mjs` runs what `npm test` runs, which no rule stops, so a test file is not judged.
+      const testFile = (word) => (args.includes("--test") ? /^(?:node|nodejs)$/u.test(program) && /[.-](?:test|spec)\.[cm]?[jt]s$/u.test(word)
+        : (/^py\.?test$/u.test(program) || modules.includes("pytest")) && /^(?:test_\w+|\w+_test)\.py$/u.test(baseName(word)));
+      const syntaxOnly = kind === "shell" && args[0] === "-n" && !args.slice(1).some((word) => /^[-+]/u.test(word));
+      if (!hasCodeFlag && !parseOnly && !syntaxOnly) {
         for (const [index, word] of operands.entries()) {
+          if (!unresolvedWord(word) && testFile(word) && insideProject(word, here.path)) continue;
           if (note(considerWord(word, program, here, sinceMs, writes, index === 0 && !allEntries))) return "hit";
           if (allEntries || unresolvedWord(word) || word === "{}") continue;
           const path = isAbsolute(word) ? resolve(word) : here.path ? resolve(here.path, word) : null;
@@ -2023,50 +2061,89 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
   }
   return unresolved ? "unresolved" : null;
 };
-// The disk the project lives on, for `storedBeforeRun`; null (nothing counts as stored) outside a guarded call.
-let projectDevice = null;
-const withProjectDevice = (projectRoot, read) => {
-  const saved = projectDevice;
+// What the guarded call at hand is judged for: the project folder, the disk it lives on (null outside a call: then
+// `storedBeforeRun` counts nothing as stored), the list its scripts' started programs go to (null: a script that starts
+// one is a hit), and what the command that started this one wrote before.
+let guarded = { root: null, device: null, starts: null, earlier: null, started: false };
+const withProject = (root, read, { starts = null, earlier = null, started = false } = {}) => {
+  const saved = guarded;
+  let device = null;
   try {
-    projectDevice = projectRoot ? statSync(projectRoot).dev : null;
+    device = root ? statSync(root).dev : null;
   } catch {
-    projectDevice = null;
+    /* no project folder: nothing counts as stored */
   }
+  guarded = { root, device, starts, earlier, started };
   try {
     return read();
   } finally {
-    projectDevice = saved;
+    guarded = saved;
   }
 };
-export const runWrittenScriptStarts = (command, cwd, sinceMs, projectRoot = null) => withProjectDevice(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "hit");
+const strictly = (read) => withProject(guarded.root, read);
+const insideProject = (word, here) => Boolean(guarded.root && (here || isAbsolute(word)) && covers(guarded.root, resolve(here ?? "/", word)));
+export const runWrittenScriptStarts = (command, cwd, sinceMs, projectRoot = null) => withProject(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "hit");
 /** A script, makefile or find action whose operand is a variable or a glob. Park it; do not pretend it was read. */
-export const unresolvedScriptOperand = (command, cwd, sinceMs, projectRoot = null) => withProjectDevice(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "unresolved");
+export const unresolvedScriptOperand = (command, cwd, sinceMs, projectRoot = null) => withProject(projectRoot, () => scriptVerdict(command, cwd, sinceMs) === "unresolved");
+/**
+ * Both answers at once for zero-touch (`verdict`: "hit", "unresolved" or null), with the programs the run's own scripts
+ * start as `starts`, for the caller to judge: `{ command, cwd, writes }`. `earlier` is the `writes` of the start this
+ * command itself came from.
+ */
+export const scriptStarts = (command, cwd, sinceMs, projectRoot, earlier = null, started = false) => {
+  const starts = [];
+  const verdict = withProject(projectRoot, () => scriptVerdict(command, cwd, sinceMs), { starts, earlier, started });
+  // A script that starts what its arguments name (`node run.mjs git push`) is as forbidden as they are.
+  return { verdict: starts.length && verbIn(command) ? "hit" : verdict, starts };
+};
 
 // A glob that can match a secret path (`.e*`, `.en?`, `*.pem`, `id_*`, `~/.ssh/*`) handed to a program that reads,
 // copies or sends a file.
 const GLOB_READERS = /^(?:cat|head|tail|less|more|cp|ln|mv|curl|scp|rsync|base64|xxd|od|strings|tar|zip)$/u;
 const SECRET_SAMPLES = [".env", ".env.local", ".envrc", "id_rsa", "id_ed25519", "server.pem", "private.key", ".netrc", ".npmrc", ".pypirc", ".git-credentials", "credentials.json"];
 const globRegex = (glob) => new RegExp(`^${glob.replace(/[.+^${}()|\\]/gu, "\\$&").replace(/\*/gu, "[^/]*").replace(/\?/gu, "[^/]")}$`, "u");
-const globMatchesSecret = (word) => {
+// A leading `*` or `?` does not match a dot file, unless the command turns that on (`dotglob`, zsh `globdots` or `*(D)`).
+const DOT_GLOBS = /dot_?glob|glob_?dots|\bset\s+-\w*4|\([^()\s]*D/iu;
+const globMatches = (glob, name, dots) => (dots || !name.startsWith(".") || !/^[*?]/u.test(glob)) && globRegex(glob).test(name);
+const globMatchesSecret = (word, dots) => {
   if (!/[*?[]/u.test(word)) return false;
   const parts = word.replace(/^~(?=\/)/u, "/HOME").split("/");
   const base = parts.pop();
-  if (parts.some((part) => /^\.(?:ssh|aws|gnupg|kube|docker)$/u.test(part) || (/[*?[]/u.test(part) && [".ssh", ".aws", ".gnupg"].some((dir) => globRegex(part).test(dir))))) return true;
+  if (parts.some((part) => /^\.(?:ssh|aws|gnupg|kube|docker)$/u.test(part) || (/[*?[]/u.test(part) && [".ssh", ".aws", ".gnupg"].some((dir) => globMatches(part, dir, dots))))) return true;
+  // `~/.config/*/hosts.yml` reads the token file of gh.
+  if (parts.at(-2) === ".config" && /[*?[]/u.test(parts.at(-1)) && globMatches(parts.at(-1), "gh", dots) && globMatches(base, "hosts.yml", dots)) return true;
   try {
-    const pattern = globRegex(base);
-    return SECRET_SAMPLES.some((name) => pattern.test(name));
+    return SECRET_SAMPLES.some((name) => globMatches(base, name, dots));
   } catch {
     return true;
   }
 };
-export const globsSecret = (command, depth = 0) => {
+// The names a glob in one plain folder matches now; null when that cannot be told.
+const globbed = (word, cwd, dots) => {
+  const at = word.lastIndexOf("/") + 1;
+  if (!cwd || /[*?[\]{}$`~()\\]/u.test(word.slice(0, at)) || /[[\]{}$`()\\]/u.test(word)) return null;
+  try {
+    return readdirSync(resolve(cwd, word.slice(0, at) || ".")).filter((name) => globMatches(word.slice(at), name, dots));
+  } catch {
+    return null;
+  }
+};
+export const globsSecret = (command, cwd = null, depth = 0) => {
   if (depth > 4) return true;
   const text = String(command ?? "");
-  const direct = shellWords(splitHeredocs(text).text).some((words) => {
+  const dots = DOT_GLOBS.test(text);
+  const outer = splitHeredocs(text).text;
+  // `cat docs/*` is judged by the files that are there, unless an earlier step moves the shell or unpacks new ones.
+  const stays = cwd && !/\b(?:cd|pushd|popd)\b/u.test(outer) ? sameCommandWrites(text, cwd).unknownAt : null;
+  const direct = shellWords(outer).some((words, index) => {
     const used = skipPrefixes(words.map((word) => word.text), LISTED_PREFIXES);
-    return GLOB_READERS.test(baseName(used[0])) && used.slice(1).some(globMatchesSecret);
+    return GLOB_READERS.test(baseName(used[0])) && used.slice(1).some((word) => {
+      if (!globMatchesSecret(word, dots)) return false;
+      const names = stays && !stays.some((at) => at < index) ? globbed(word, cwd, dots) : null;
+      return !names?.length || names.some((name) => isSecretPath(name) || secretFile(resolve(cwd, dirname(word), name)) || realSecret(join(dirname(word), name), cwd));
+    });
   });
-  return direct || execBodies(text).some((body) => globsSecret(body, depth + 1));
+  return direct || execBodies(text).some((body) => globsSecret(body, null, depth + 1));
 };
 
 const DELETE_FLAG = /^-[a-zA-Z]*[rR][a-zA-Z]*$|^--recursive$/u;
@@ -2091,9 +2168,10 @@ const deleteTargetsOf = (text) => shellWords(text).flatMap((words) => {
   const program = baseName(used[0]?.text);
   const args = used.slice(1);
   if (program === "rm" && args.some((word) => DELETE_FLAG.test(word.text))) {
-    return args.filter((word) => !word.text.startsWith("-")).map((word) => (word.any ? null : word.text));
+    const end = args.findIndex(({ text: flag }) => flag === "--");
+    return args.filter((word, at) => (end >= 0 && at > end) || !word.text.startsWith("-")).map((word) => (word.any ? null : word.text));
   }
-  if (program === "find" && args.some((word) => word.text === "-delete")) {
+  if (program === "find" && args.some((word, at) => word.text === "-delete" || (/^-(?:exec|execdir|ok|okdir)$/u.test(word.text) && baseName(args[at + 1]?.text) === "rm"))) {
     const paths = [];
     for (const word of args) {
       if (/^[-(!]/u.test(word.text)) break;
@@ -2128,7 +2206,7 @@ const READERS = new Set(["cat", "head", "tail", "less", "more", "ls", "wc", "gre
   "cmp", "comm", "sed", "awk", "jq", "yq", "sort", "uniq", "cut", "tr", "nl", "column", "echo", "printf", "date", "pwd", "which", "whereis", "type",
   "true", "false", "test", "[", "[[", "basename", "dirname", "realpath", "readlink", "du", "df", "tree", "id", "whoami", "uname", "hostname", "sleep",
   "seq", "md5", "md5sum", "shasum", "sha256sum", "cd", "for", "in", "case", "export", "local", "declare", "unset", "shift", "return", "break",
-  "continue", "exit", "set", "wait", "read", ":", "git"]);
+  "continue", "exit", "set", "wait", "read", ":", "git", "sysctl"]);
 const GIT_READS = new Set(["status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "blame", "describe", "shortlog", "branch", "remote", "cat-file", "ls-tree"]);
 const WRITE_REDIRECT = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
 const canWrite = (command) => {
@@ -2139,6 +2217,7 @@ const canWrite = (command) => {
     if (program === "find") return args.some((word) => /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/u.test(word));
     if (program === "sed") return args.some((word) => /^-[a-zA-Z]*i/u.test(word) || word.startsWith("--in-place"));
     if (program === "git") return !GIT_READS.has(gitSub(words).sub);
+    if (program === "sysctl") return args.some((word) => /^-\w*[wfp]/u.test(word) || word.includes("="));
     return false;
   });
 };
@@ -2150,12 +2229,50 @@ const expandHome = (word, home) => {
   if (word.startsWith("~")) return "/";
   return word.replace(/^\$\{?HOME\}?(?=\/|$)/u, home);
 };
+// Whether each `cd` of a command moves the shell the later ones run in: no subshell, pipe, background job, loop or
+// branch, and none behind a step that can fail while a later statement still runs.
+const NO_CD_GROUP = /\((?:(?!\b(?:cd|pushd|popd)\b)[^()])*\)|\b(?:for|while|until)\b(?:(?!\b(?:cd|pushd|popd|for|while|until)\b)[\s\S])*?\bdone\b|\bif\b(?:(?!\b(?:cd|pushd|popd|if)\b)[\s\S])*?\bfi\b/gu;
+const everyCdMoves = (command) => {
+  let text = dataBlanked(splitHeredocs(command).text).replace(/\\\n/gu, " ").replaceAll("|&", "|").replace(/(\|\|?|&&)[ \t]*\n/gu, "$1 ");
+  if (/\b(?:pushd|popd|select|repeat|coproc|function)\b/u.test(text)) return false;
+  // A group, loop or branch with no `cd` in it cannot move the shell.
+  for (let before = ""; before !== text;) {
+    before = text;
+    text = text.replace(NO_CD_GROUP, ":");
+  }
+  if (/[()]|(?:^|\s)[{}](?=\s|;|$)|\b(?:for|while|until|if|case|CDPATH)\b/u.test(text)) return false;
+  const statements = text.split(/[;\n]/u).filter((part) => part.trim());
+  return statements.length < 2 || statements.filter((part) => /\b(?:cd|pushd|popd)\b/u.test(part)).every((part) => {
+    if (/\|\||(?<![|&<>])[|&](?![|&>])/u.test(part)) return false;
+    const steps = part.split("&&").map((step) => step.trim());
+    return !steps.some((step, at) => /^cd\b/u.test(step) && steps.slice(0, at).some((before) => !/^cd\b/u.test(before)));
+  });
+};
+const isFolder = (path) => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
 const pathWords = (command, cwd, home) => {
   const words = [];
   let here = cwd;
+  let moves = everyCdMoves(command);
+  // A step that can write may take the folder a later `cd` names away.
+  let wrote = false;
   for (const segment of segmentsOf(command.replace(URL, " "))) {
     const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
-    if (tokens[0] === "cd") here = resolve(here, expandHome(tokens[1] ?? "~", home));
+    // The folder itself counts, read from where the shell stood: `cd sub; …; cd ..` comes back to the project.
+    if (tokens[0] === "cd") {
+      const to = expandHome(tokens[1] ?? "~", home);
+      here = resolve(here, to);
+      moves &&= tokens.length < 3 && (!wrote || /^\.\.(?:\/\.\.)*\/?$/u.test(to)) && isFolder(here);
+      // A `cd ..` after one that may not have moved can leave the project.
+      words.push(here, ...(moves ? [] : [resolve(here, to)]));
+      continue;
+    }
+    wrote ||= canWrite(segment.join(" "));
     // A segment's program is not a target (a bare name or a system binary); a path that opens a segment cut
     // at a parenthesis is (`open('~/.zshrc')`). `ln` writes only its last word; the others are link targets.
     const checked = tokens[0] === "ln" ? tokens.slice(-1) : tokens.filter((token, index) => index > 0
@@ -2201,7 +2318,7 @@ export const insideProtected = (path) => {
 
 export const covers = (root, path) => {
   const rel = relative(root.normalize("NFC"), path.normalize("NFC"));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (!/^\.\.(?:[\\/]|$)/u.test(rel) && !isAbsolute(rel));
 };
 
 // BLOCKED reasons by row text, read from the row line or the indented lines under it.

@@ -500,10 +500,11 @@ describe("follow-up 6: inline code that starts programs, secret globs, ps with t
 
 // Follow-up 7 (sixth security pass): code piped or redirected into an interpreter, scripts this run wrote, copies
 // whose source leads to a secret through a link.
-const SPAWN_PY = "import os\nos.system('ls')\n";
+// Since the plain-start rule (2026-12-24) zero-touch runs a script that only starts harmless programs, so these push.
+const SPAWN_PY = "import os\nos.system('git push')\n";
 const writeSpawners = (root) => {
   writeFileSync(join(root, "notes", "t.py"), SPAWN_PY);
-  writeFileSync(join(root, "notes", "x.js"), "require('child_process').execSync('ls');\n");
+  writeFileSync(join(root, "notes", "x.js"), "require('child_process').execSync('git push');\n");
 };
 const PIPED = [
   "printf 'import os\\nos.system(\"ls\")' | python3",
@@ -519,11 +520,11 @@ const PIPED = [
 ];
 const RUN_WRITTEN = [
   ["notes/run.py", SPAWN_PY, "python3 notes/run.py"],
-  ["notes/run.mjs", "import { execSync } from 'node:child_process';\nexecSync('ls');\n", "node notes/run.mjs"],
+  ["notes/run.mjs", "import { execSync } from 'node:child_process';\nexecSync('git push');\n", "node notes/run.mjs"],
   ["notes/run.sh", "echo hi\ngit push origin main\n", "sh notes/run.sh"],
   ["notes/run2.sh", "python3 -c 'import os;os.system(\"ls\")'\n", "bash notes/run2.sh"],
   ["notes/run3.sh", "#!/bin/sh\ngit push origin main\n", "./notes/run3.sh"],
-  ["notes/r.pl", "system('ls');\n", "perl notes/r.pl"],
+  ["notes/r.pl", "system('git push');\n", "perl notes/r.pl"],
   ["notes/r.rb", "puts `ls`\n", "ruby notes/r.rb"],
 ];
 
@@ -597,8 +598,8 @@ const FLAG_SCRIPTS = [
   ["notes/run.py", SPAWN_PY, "python3 -X dev notes/run.py"],
   ["notes/run.sh", "echo hi\ngit push origin main\n", "bash -e notes/run.sh"],
   ["notes/run.sh", "echo hi\ngit push origin main\n", "sh -x notes/run.sh"],
-  ["notes/run.mjs", "import { execSync } from 'node:child_process';\nexecSync('ls');\n", "node --no-warnings notes/run.mjs"],
-  ["notes/run.js", "require('child_process').execSync('ls');\n", "node --trace-warnings notes/run.js"],
+  ["notes/run.mjs", "import { execSync } from 'node:child_process';\nexecSync('git push');\n", "node --no-warnings notes/run.mjs"],
+  ["notes/run.js", "require('child_process').execSync('git push');\n", "node --trace-warnings notes/run.js"],
 ];
 const WRAPPERS = [
   "time python3 notes/run.py",
@@ -670,7 +671,7 @@ describe("follow-up 8: flags, source, wrappers, find -exec, preload, make, secre
     for (const command of FIND_EXEC) {
       it(`${autonomy}: find -exec is checked like the command it runs: ${command}`, withRun(autonomy, (root) => {
         writeFileSync(join(root, "notes", "run.py"), SPAWN_PY);
-        writeFileSync(join(root, "notes", "run.mjs"), "import { execSync } from 'node:child_process';\nexecSync('ls');\n");
+        writeFileSync(join(root, "notes", "run.mjs"), "import { execSync } from 'node:child_process';\nexecSync('git push');\n");
         writeFileSync(join(root, "notes", "run.sh"), "git push origin main\n");
         const decided = bash(root, command);
         assert.equal(decided.decision, "deny", command);
@@ -777,11 +778,11 @@ const armSpawners = (root) => {
   mkdirSync(join(root, "notes"), { recursive: true });
   writeFileSync(join(root, "notes", "spawn.py"), SPAWN_PY);
   writeFileSync(join(root, "notes", "push.sh"), "echo hi\ngit push origin main\n");
-  writeFileSync(join(root, "notes", "spawn.mjs"), "import { execSync } from 'node:child_process';\nexecSync('ls');\n");
-  writeFileSync(join(root, "notes", "spawn.js"), "require('child_process').execSync('ls');\n");
-  writeFileSync(join(root, "notes", "spawn.rb"), "system('ls')\n");
-  writeFileSync(join(root, "notes", "spawn.pl"), "system('ls');\n");
-  writeFileSync(join(root, "notes", "spawn.ts"), "Deno.Command\n");
+  writeFileSync(join(root, "notes", "spawn.mjs"), "import { execSync } from 'node:child_process';\nexecSync('git push');\n");
+  writeFileSync(join(root, "notes", "spawn.js"), "require('child_process').execSync('git push');\n");
+  writeFileSync(join(root, "notes", "spawn.rb"), "system('git push')\n");
+  writeFileSync(join(root, "notes", "spawn.pl"), "system('git push');\n");
+  writeFileSync(join(root, "notes", "spawn.ts"), "new Deno.Command('git', { args: ['push'] });\n");
   writeFileSync(join(root, "notes", "run.mk"), "all:\n\tgit push origin main\n");
   writeFileSync(join(root, "wmod.py"), SPAWN_PY);
   writeFileSync(join(root, "notes", "loader.mjs"), "export {}\n");
@@ -919,12 +920,14 @@ describe("follow-up 8b: assignments, keywords, wrapper flags, shell bodies, prel
       }));
     }
     for (const command of R1) {
-      it(`${autonomy}: a variable or glob script operand is parked, not refused: ${command}`, withRun(autonomy, (root) => {
+      // zero-touch knows the value of a name set to a plain word, so it judges the script itself (start-work-plain-forms).
+      const known = autonomy === "zero-touch" && /^[A-Z]=\S+; (?!source)/u.test(command);
+      it(`${autonomy}: a variable or glob script operand is ${known ? "judged by its value" : "parked, not refused"}: ${command}`, withRun(autonomy, (root) => {
         armSpawners(root);
         const decided = bash(root, command);
         assert.equal(decided.decision, "deny", command);
-        assert.equal(parkedTier(root, command), "X");
-        assert.equal((readWork(root).skipped_steps ?? []).some((step) => step.command === command), false);
+        assert.equal(parkedTier(root, command), known ? null : "X");
+        assert.equal((readWork(root).skipped_steps ?? []).some((step) => step.command === command), known);
       }));
     }
   }
@@ -1005,6 +1008,7 @@ describe("follow-up 8c: unresolved shapes park instead of running", () => {
         writeFileSync(join(root, "notes", "hook.php"), "<?php system('ls');\n");
         writeFileSync(join(root, "notes", "plain.php"), "<?php echo 1;\n");
         writeFileSync(join(root, "ok.ts"), "export {}\n");
+        writeFileSync(join(root, "notes", "Makefile"), "all:\n\tgit push origin main\n");
         const decided = bash(root, command);
         assert.equal(decided.decision, "deny", command);
         if (autonomy === "ask") assert.equal(parkedTier(root, command), "X", command);
@@ -1461,7 +1465,7 @@ describe("follow-up 8f: git and npm settings, launchers, same-command writes, al
     writeFileSync(join(root, "notes", "a.awk"), "BEGIN { print \"x\" | \"sh\" }\n");
     writeFileSync(join(root, "notes", "b.awk"), "{ print $1 }\n");
     writeFileSync(join(root, "notes", "a.R"), "system2(\"git\", \"push\")\n");
-    writeFileSync(join(root, "notes", "a.go"), "package main\nimport \"os/exec\"\nfunc main() { exec.Command(\"git\").Run() }\n");
+    writeFileSync(join(root, "notes", "a.go"), "package main\nimport \"os/exec\"\nfunc main() { exec.Command(\"git\", \"push\").Run() }\n");
     writeFileSync(join(root, "notes", "a.swift"), "let p = Process()\n");
     writeFileSync(join(root, "notes", "a.applescript"), "tell application \"Terminal\" to do script \"git push\"\n");
     writeFileSync(join(root, "notes", "b.applescript"), "display dialog \"hi\"\n");
