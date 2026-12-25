@@ -136,7 +136,7 @@ describe("--yes non-interactive install", () => {
       assert.equal(result.status, 0, result.stderr);
       const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
       assert.equal(settings.litclaude.permissionMode, "balanced");
-      assert.equal(settings.outputStyle, "LitClaude — ELI5");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ELI5");
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -158,7 +158,7 @@ describe("uninstall clears the managed output style", () => {
       });
       assert.equal(install.status, 0, install.stderr);
       let settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
-      assert.equal(settings.outputStyle, "LitClaude — ELI5");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ELI5");
 
       const uninstall = runCliWithEnv(["uninstall"], {
         LITCLAUDE_HOME: home,
@@ -172,6 +172,23 @@ describe("uninstall clears the managed output style", () => {
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("9.267: clears the unprefixed name an older LitClaude wrote, whichever of the two names is set now", () => {
+    for (const current of ["LitClaude — ELI5", "litclaude:LitClaude — ELI5"]) {
+      const home = makeHome();
+      const claudeHome = makeClaudeHome();
+      try {
+        const settingsPath = join(claudeHome, "settings.json");
+        writeFileSync(settingsPath, JSON.stringify({ outputStyle: current, litclaude: { outputStyleChoice: "eli5", outputStyleWrittenName: "LitClaude — ELI5" } }));
+        const uninstall = runCliWithEnv(["uninstall"], { LITCLAUDE_HOME: home, CLAUDE_CONFIG_DIR: claudeHome, CI: "1" });
+        assert.equal(uninstall.status, 0, uninstall.stderr);
+        assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).outputStyle, undefined, current);
+      } finally {
+        rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      }
     }
   });
 

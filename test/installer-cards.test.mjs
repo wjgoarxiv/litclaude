@@ -79,7 +79,7 @@ test("arrows, digits and letters store what they chose", { skip }, () => {
   const run = session([[COLOUR, "\x1b[B\x1b[B"], ["teal", "\r"], [STYLE, "3"], ["ELI5", "\r"], [AUTO, "\r"], [CREDIT, "n"], [BLOCK, "n"], [PACK, "n"]], { size: [110, 50] });
   assert.equal(run.exit, 0, run.text);
   assert.equal(run.settings.litclaude.hudAccent, "teal");
-  assert.equal(run.settings.outputStyle, "LitClaude — ELI5");
+  assert.equal(run.settings.outputStyle, "litclaude:LitClaude — ELI5");
   assert.deepEqual(run.settings.attribution.commit, "");
   assert.deepEqual(run.config, { attribution: "off", agentFile: "off" });
   assert.equal(run.claudeMd, null);

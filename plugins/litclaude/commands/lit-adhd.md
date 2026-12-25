@@ -1,5 +1,5 @@
 ---
-description: "After a break: what changed, next step. 어디까지 했지."
+description: "Card of recent sessions. 어디까지 했지."
 argument-hint: '<자세히 | detail | recap [session], --here, --since 7d, --max 12, --en>'
 disable-model-invocation: true
 ---

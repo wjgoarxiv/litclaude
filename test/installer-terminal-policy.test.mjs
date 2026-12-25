@@ -108,7 +108,7 @@ for (const [name, policy, blocks] of modes) {
       }
       assert.equal(result.settings.litclaude.permissionMode, explicit ? "balanced" : "safe");
       assert.equal(result.settings.litclaude.hudAccent, explicit ? "gold" : "cyan");
-      assert.equal(result.settings.outputStyle, explicit ? "LitClaude — ELI5" : undefined);
+      assert.equal(result.settings.outputStyle, explicit ? "litclaude:LitClaude — ELI5" : undefined);
     }
     const prompted = install({
       env: { ...policy, LITCLAUDE_SPINNER: "1", LITCLAUDE_HUD_ACCENT_PROMPT: "1", LITCLAUDE_OUTPUT_STYLE_PROMPT: "1", LITCLAUDE_AUTO_HANDOFF_PROMPT: "1", LITCLAUDE_ATTRIBUTION_PROMPT: "1", LITCLAUDE_AGENT_FILE_PROMPT: "1", LITCLAUDE_EXTENSIONS_PROMPT: "1" },
@@ -117,7 +117,7 @@ for (const [name, policy, blocks] of modes) {
     assert.doesNotMatch(prompted.output, /\x1b/u);
     assert.doesNotMatch(prompted.output, /ICON_FONT_|icon font for LitClaude/u, "no question, and no download under an opt-out");
     assert.equal(prompted.settings.litclaude.hudAccent, "gold");
-    assert.equal(prompted.settings.outputStyle, "LitClaude — ELI5");
+    assert.equal(prompted.settings.outputStyle, "litclaude:LitClaude — ELI5");
   });
 }
 
@@ -144,9 +144,9 @@ for (const mode of ["truecolor", "256"]) {
     const plain = install({ env: { ...env, LITCLAUDE_HUD_ACCENT_PROMPT: "1" }, args: [], replies: prompts });
     assert.match(plain.output, /HUD_COLOR_SELECTED: gold/u);
     assert.match(plain.output, /\x1b\[0m \| O4\.8 │ ctx/u);
-    assert.equal(plain.settings.outputStyle, "LitClaude — ELI5");
+    assert.equal(plain.settings.outputStyle, "litclaude:LitClaude — ELI5");
     assert.equal(prompted.settings.litclaude.hudAccent, "gold");
-    assert.equal(prompted.settings.outputStyle, "LitClaude — ELI5");
+    assert.equal(prompted.settings.outputStyle, "litclaude:LitClaude — ELI5");
   });
 }
 

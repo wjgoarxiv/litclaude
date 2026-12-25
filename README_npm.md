@@ -90,6 +90,7 @@ Then open the file and try the three actions yourself. That is how you find out 
 | `lit hijack <sources> into <skill>` | Someone's published technique, ported into your own skill and proven |
 | `lit ultra-brainstorm <topic>` | A scored top 10 from 30 to 300 idea agents |
 | `lit team <goal>` | This session runs a team for you and reports back |
+| `lit now` | Where things stand and what you do now; in a new session, a card of your recent sessions |
 | `lit adhd recap` | A map of what you finished, what runs, what waits for you and the next step |
 | `lit adhd` (or `lit rewind`), then `go` | A six-line card with the one thing to do now, then that step |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | An Excel workbook with live formulas (the `sheets` extension) |

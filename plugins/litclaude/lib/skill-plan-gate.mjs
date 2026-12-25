@@ -143,6 +143,7 @@ const isSettled = (entry, { loaded, skipped, decided }) => isLoaded(entry, loade
 export const evaluateSkillPlanStop = ({ cwd, sessionId, transcriptPath, now = Date.now() }) => {
   const turn = readTurn(cwd, sessionId);
   if (!turn) return { action: "allow", why: "no-plan" };
+  if (turn.held === true) return { action: "allow", why: "held" };
   if (turn.blockCount >= SKILL_PLAN_MAX_BLOCKS) return { action: "allow", why: "reminded" };
   if (now - turn.promptAt > SKILL_PLAN_MAX_AGE_MS) return { action: "allow", why: "expired" };
   if (typeof transcriptPath !== "string" || !transcriptPath) return { action: "allow", why: "no-transcript" };
@@ -212,9 +213,15 @@ export const carrySkillPlanTurn = (cwd, sessionId) => {
   } catch {
     turn = null;
   }
-  if (turn?.asked === true) return writeTurn(cwd, { ...turn, asked: false });
+  if (turn?.asked === true) return writeTurn(cwd, { ...turn, asked: false, held: false });
   clearSkillPlanTurn(cwd, sessionId);
   return null;
+};
+
+/** `lit now` or a plain status question while the plan waits for an answer: this turn is not held for its skills. */
+export const holdSkillPlanTurn = (cwd, sessionId) => {
+  const turn = readTurn(cwd, sessionId);
+  return turn?.asked === true ? writeTurn(cwd, { ...turn, held: true }) : null;
 };
 
 export const clearSkillPlanTurn = (cwd, sessionId) => {

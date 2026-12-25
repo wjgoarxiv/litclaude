@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` (or `lit 지금`, `lit 현황`) says where this session stands: the stages, what is happening, and what you have to do, which may be nothing. In a new session it shows the `lit adhd` card of your recent sessions instead. `lit adhd` and `lit recap` work as before. A plain question such as "What should I do now?" or "현재 상황은?" gets the same answer without `lit`, when it is the whole prompt. It only reads: a running job goes on, and a question waiting for your answer stays open.
+- An answer style picked at install now takes effect. LitClaude wrote its name without the `litclaude:` prefix, and Claude Code did not find it. The next `update` corrects the name it wrote, `uninstall` removes either form, and a style you set yourself is left alone.
+
 ## 1.1.14 - 2026-12-25
 
 - A run without questions is stopped less often by mistake. Writing or editing text that mentions `git push` is no push, a name set to a plain value is read as that value, and a Node or Python script the run wrote is judged by the programs it starts. What was refused for a reason stays refused, and several ways around the guard that used to work are now refused too.

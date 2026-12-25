@@ -287,12 +287,17 @@ const OUTPUT_STYLE_DETAILS = {
   "eli5": "small words, only what you need",
   "eli5-ko": "the same, in Korean",
 };
+// Claude Code knows a plugin's style as `<plugin>:<name>`; without the prefix it finds no style and says nothing.
+const OUTPUT_STYLE_PREFIX = "litclaude:";
 const OUTPUT_STYLE_NAMES = {
-  "asd-ste100": "LitClaude — ASD-STE100",
-  "asd-ste100-ko": "LitClaude — ASD-STE100 (한국어)",
-  "eli5": "LitClaude — ELI5",
-  "eli5-ko": "LitClaude — ELI5 (한국어)",
+  "asd-ste100": `${OUTPUT_STYLE_PREFIX}LitClaude — ASD-STE100`,
+  "asd-ste100-ko": `${OUTPUT_STYLE_PREFIX}LitClaude — ASD-STE100 (한국어)`,
+  "eli5": `${OUTPUT_STYLE_PREFIX}LitClaude — ELI5`,
+  "eli5-ko": `${OUTPUT_STYLE_PREFIX}LitClaude — ELI5 (한국어)`,
 };
+// Older installs recorded the bare name; the same style with its prefix is still LitClaude's.
+const ownsOutputStyle = (current, writtenName) =>
+  Boolean(writtenName) && (current === writtenName || current === `${OUTPUT_STYLE_PREFIX}${writtenName}`);
 const permissionModes = new Set(["safe", "balanced", "yolo"]);
 const permissionOwnershipDescription =
   "preserves pre-existing entries; removes only LitClaude-inserted entries on mode change or uninstall";
@@ -1553,7 +1558,7 @@ const installOutputStyle = (choice, home = claudeHome()) => {
   const previousWrittenName = existingLitClaude.outputStyleWrittenName ?? null;
 
   const currentOutputStyle = settings.outputStyle;
-  if (currentOutputStyle === undefined || currentOutputStyle === previousWrittenName) {
+  if (currentOutputStyle === undefined || ownsOutputStyle(currentOutputStyle, previousWrittenName)) {
     settings.outputStyle = writtenName;
   } else {
     say(`Note: outputStyle was changed outside LitClaude (currently "${currentOutputStyle}"). Switch it via /config if you want LitClaude's style.`);
@@ -1616,7 +1621,7 @@ const uninstallOutputStyle = (home = claudeHome()) => {
   if (!litClaude) return;
 
   const writtenName = litClaude.outputStyleWrittenName ?? null;
-  if (writtenName && settings.outputStyle === writtenName) {
+  if (ownsOutputStyle(settings.outputStyle, writtenName)) {
     delete settings.outputStyle;
   } else if (writtenName && settings.outputStyle !== undefined) {
     process.stdout.write("OUTPUT_STYLE_WARNING: outputStyle changed by user; leaving it untouched\n");

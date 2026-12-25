@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "After a break: what changed, next step. 어디까지 했지."
+description: "`lit now`: where we stand, what to do. 어디까지 했지."
 goal: never
 ---
 
@@ -33,6 +33,7 @@ verdicts: [PASS, FAIL, BLOCKED]
 | hook-injected | `lit adhd`, `lit rewind`, `$lit-adhd`, `$lit-rewind` | The hook pointed at this body and named the view. Run the collector, then print what it drew. |
 | command-routed | `/litclaude:lit-adhd`, `/litclaude:lit-rewind` | Same procedure; the command file names this skill. |
 | here | `--here`, `여기만`, `this folder only` | Pass `--here`; the board format stays the same. |
+| now | `lit now`, `lit 지금`, `lit 현황`, `/litclaude:lit-now`, or a plain question that is the whole prompt ("What should I do now?", "현재 상황은?") | A session with work answers from `references/lit-now.md` in the plugin folder, without this body; a fresh one prints the verdict card. The hook decides and says which. |
 | verdict (default) | `lit adhd` with no view word | `--verdict`: the six-line card below. |
 | detail | `lit adhd 자세히`, `lit adhd detail`, `자세히`, `details`, `per session` | `--brief --detail`: the KPI board first, the per-session brief under a `---` rule. |
 | recap | `lit adhd recap [session]`, `lit recap`, `litrecap`, `/litclaude:lit-recap` | `--recap`: the journey map; `--recap <session>`: that session's cards. The old lit-recap routes open with `lit-recap moved into lit-adhd (lit adhd recap).` |

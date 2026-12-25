@@ -20,7 +20,7 @@ Claude Code용 LitClaude 플러그인의 핵심 스킬을 통째로 옮겨 담�
 ## lit 단어
 
 메시지를 `lit`과 단어로 시작하면 절차를 고를 수 있습니다: `lit plan`, `lit review`, `lit brainstorm`,
-`lit debug`, `lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit recap` 등. 전체 표는
+`lit debug`, `lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit now`, `lit recap` 등. 전체 표는
 lit-loop 스킬에 있습니다. 그 밖의 `lit` 작업은 증거로 움직이는 lit-loop이 맡습니다.
 
 ## 설치
@@ -39,7 +39,7 @@ lit-loop 스킬에 있습니다. 그 밖의 `lit` 작업은 증거로 움직이�
 - `comment-checker`: Prune noisy code comments.
 - `debugging`: Root-cause a failure, fix, verify.
 - `deep-interview`: Clarify a vague request before planning.
-- `lit-adhd`: After a break: what changed in this conversation, where things stand, and the one next step.
+- `lit-adhd`: Where this conversation stands and what to do now, or what changed after a break.
 - `lit-brainstorm`: Brainstorm and score options.
 - `lit-burnoff`: Remove AI code bloat across files, tests kept.
 - `lit-burnoff-file`: Remove AI code smells from a SINGLE file.

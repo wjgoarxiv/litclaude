@@ -111,7 +111,8 @@ The reply opens with `🔥 LIT IGNITED · lit-loop 🔥`. When your project has 
 "the tests pass and this is done" the goal, and you answer `yes` or `no`. Then it writes a test that fails, fixes the
 bug, runs the test again, and ends by telling you what it checked and what it could not.
 
-When you stop for the day, type `handoff`. Next time, type `lit adhd recap` and Claude shows you where you were.
+When you stop for the day, type `handoff`. Next time, or whenever you lose the thread, type
+`lit now` and Claude tells you where things stand and what you have to do.
 If you chose an Auto handoff percent at install, Claude also writes that note by itself once the context fills
 that far, and asks you to run `/compact` ([automatic handoff](./docs/reference.md#automatic-handoff)).
 
@@ -131,7 +132,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | Have work reviewed | `/litclaude:review-work` | A review from five angles, problems first |
 | Research a question | `/litclaude:litresearch <question>` | An answer with its sources |
 | Stop for now | `handoff` | Decisions and the next step, saved to a file |
-| Come back | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole map |
+| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions |
 
 [All skills, with pictures](./docs/skills.md) · [every command and setting](./docs/reference.md#commands-and-settings)
 
@@ -154,7 +155,7 @@ puts your files back.
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="End-of-run list from a zero-touch run: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /><br /><b>start-work</b> · the end-of-run list of the zero-touch run</td></tr>
 </table>
 
-**When you come back,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you,
+**When you want the whole map,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you,
 how far the goal still is, and one next step.
 
 <p align="center"><img src="./docs/assets/showcase/recap-en.webp" width="860" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a route with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars on record, 4 of 7 roadmap rows) and the next step, start Get ready for 1.0 with go." /></p>

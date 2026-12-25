@@ -20,7 +20,7 @@ the app has no place for those, and [NOT-PORTED.md](NOT-PORTED.md) lists what is
 ## The lit words
 
 Start a message with `lit` and a word to pick a workflow: `lit plan`, `lit review`, `lit brainstorm`, `lit debug`,
-`lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit recap` and more. The full table is in
+`lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit now`, `lit recap` and more. The full table is in
 the lit-loop skill. Any other `lit` task runs lit-loop, the evidence-driven build loop.
 
 ## Install
@@ -42,7 +42,7 @@ bundled script.
 - `comment-checker`: Prune noisy code comments.
 - `debugging`: Root-cause a failure, fix, verify.
 - `deep-interview`: Clarify a vague request before planning.
-- `lit-adhd`: After a break: what changed in this conversation, where things stand, and the one next step.
+- `lit-adhd`: Where this conversation stands and what to do now, or what changed after a break.
 - `lit-brainstorm`: Brainstorm and score options.
 - `lit-burnoff`: Remove AI code bloat across files, tests kept.
 - `lit-burnoff-file`: Remove AI code smells from a SINGLE file.

@@ -5,6 +5,7 @@
 
 import { renameAliases } from "./rename-aliases.mjs";
 import { hasInterfaceModeWord } from "./interface-mode.mjs";
+import { isNowRoute } from "./now-question.mjs";
 import { DELIVERABLES, LOOP_BASE, UNDER_LOOP, parseSkillHatch } from "./skill-plan.mjs";
 
 const plainWordBoundary = /^[A-Za-z0-9]$/u;
@@ -455,6 +456,9 @@ const findAdhdPhraseTrigger = (raw) => {
   return { ...triggerByToken["lit-adhd"], source: "bare-command", ...(recap ? { view: "recap", ...(nextId ? { recapSession: nextId } : recapArguments(recap[1])) } : detail ? { view: "detail" } : {}) };
 };
 
+// `lit now` / `lit 지금` / `lit 현황`: a view of lit-adhd whose range the hook picks (this session, or the cross-session card).
+const findNowPhraseTrigger = (prompt) => (isNowRoute(prompt) ? { ...triggerByToken["lit-adhd"], source: "bare-command", view: "now" } : undefined);
+
 const hasExplicitWorkflowRoute = (normalized) => /\blit(?:work)?\s+(?:dynamic\s+workflow|workflow|ultracode)\b/u.test(normalized);
 // Open ideation. A route word must sit directly after `lit` (`lit brainstorm a name`), or the stronger
 // verbs may lead a prompt that carries `lit` anywhere (`brainstorm a name for my app lit`). `idea` and
@@ -874,6 +878,8 @@ const findWorkflowTrigger = (prompt) => {
   if (comprehendPhraseTrigger) return comprehendPhraseTrigger;
   const adhdPhraseTrigger = findAdhdPhraseTrigger(raw);
   if (adhdPhraseTrigger) return adhdPhraseTrigger;
+  const nowPhraseTrigger = findNowPhraseTrigger(prompt);
+  if (nowPhraseTrigger) return nowPhraseTrigger;
   const bareCommandTrigger = findLeadingBareCommandTrigger(named);
   if (bareCommandTrigger) return bareCommandTrigger;
   const trailingRunTrigger = findTrailingRunTokenTrigger(named);
@@ -954,6 +960,7 @@ const ROUTE_RULES = [
   { id: "stop:slash-command-mention", stop: "all", match: ({ raw }) => containsSlashCommandMention(raw) },
   { id: "phrase:lit-comprehend", match: ({ named }) => findComprehendPhraseTrigger(named) },
   { id: "phrase:lit-adhd", match: ({ raw }) => findAdhdPhraseTrigger(raw) },
+  { id: "phrase:lit-now", match: ({ prompt }) => findNowPhraseTrigger(prompt) },
   { id: (trigger) => namedRuleId("bare-command", trigger), match: ({ named }) => findLeadingBareCommandTrigger(named) },
   { id: (trigger) => namedRuleId("trailing-command", trigger), match: ({ named }) => findTrailingRunTokenTrigger(named) },
   {

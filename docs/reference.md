@@ -305,7 +305,12 @@ run, where those steps wait in a list for your answer. The pictures show the two
 <tr><td colspan="2" valign="top"><img src="./assets/showcase/end-report.webp" width="820" alt="End-of-run list from a zero-touch run: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /><br /><b>start-work</b> · the end-of-run list of the zero-touch run</td></tr>
 </table>
 
-### Come back after a break
+### See where things stand
+
+`lit now` says where things stand. In a session that has work, it shows each stage, what is happening, and what you have
+to do, which may be nothing. In a new session it shows the card of your recent sessions. You can also just ask, without
+`lit`: "What should I do now?" gets the same answer when it is the whole message. It only reads, so running work goes on
+and a question waiting for your answer stays open.
 
 `lit adhd` reads your sessions, plans and Git and answers in six lines: what changed since you last
 looked, the one thing to do now, and what to type. It answers in Korean; add `--en` (or say "in English")
@@ -654,7 +659,7 @@ The no-question run needs no answer and ends with its report. When a run asks, t
 
 ## What you get
 
-LitClaude ships 30 core skills you can start, three that run on their own, 21 slash commands and 11 agents,
+LitClaude ships 30 core skills you can start, three that run on their own, 22 slash commands and 11 agents,
 plus ten stubs that lead to the extension skills. Most days you will use a handful of them, one per job:
 
 | Job | Type | What you get |
@@ -669,7 +674,8 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
 | Many ideas at once | `lit ultra-brainstorm names for my coffee logging CLI` | A scored top 10 from 30 to 300 idea agents |
 | Hand a big job to a team | `lit team move the docs to the new layout` | This session runs the team and reports back |
 | Carry work into the next session | `handoff` | A continuation file |
-| Where was I? | `lit adhd`, then `go` | A six-line card with the one thing to do now, then that step |
+| Where are we, what do I do? | `lit now` | The stages, what is happening, and what you do now |
+| Where was I across sessions? | `lit adhd`, then `go` | A six-line card with the one thing to do now, then that step |
 
 <details>
 <summary>How each job runs</summary>
@@ -856,6 +862,7 @@ answers to `litclaude-ai` as well.
 | `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | Answer the asking run's list |
 | `lit pause`, `lit resume`, `lit cancel` | Hold, release or end a start-work run |
 | `lit continue` | Pick up an interrupted loop |
+| `lit now` | Where this session stands and what you do now |
 | `lit adhd`, `handoff`, `lit-handoff auto on 65` | The break card, the handoff note, the automatic handoff |
 | `lit prune` | A read-only report on the text every session loads |
 | `lit invite @<github-id>` | Record who invited you |

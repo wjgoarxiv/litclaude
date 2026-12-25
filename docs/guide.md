@@ -238,6 +238,7 @@ compare it with the files as they are now, and then carry on.
 | `lit ultra-brainstorm <topic>`, `ultra-brainstorm <topic>` | Asks one launch question (30, 100 or 300 idea agents, with the token cost), then runs the brainstorm as a Claude Code Workflow and returns a scored top 10; also `$ultra-brainstorm` and `/litclaude:ultra-brainstorm` |
 | `lit team <goal>`, `lit teammates` | This session becomes the orchestrator: it picks subagents, a Workflow, herdr panes or worktrees, writes the team packet, launches the members, watches them, merges and re-checks the result, then reports. Members never commit, and each gets its own scratch folder |
 | `$deep-interview`, `/deep-interview` | Turn an underspecified request into a decision-complete brief |
+| `lit now`, `lit 지금`, `lit 현황`, `/litclaude:lit-now` | Where things stand and what you do now. A session with work answers about itself; a new one shows the `lit adhd` card. A question that is the whole message ("What should I do now?", "현재 상황은?") gets the same answer without `lit`. Words about language or form may follow (`lit now in English`); any other words make it an ordinary lit task |
 | `lit adhd recap [session]` | A read-only journey map: the plans you finished, what runs now, what waits for you, how far the goal is, and one next step; with a session, that session's card. `en`, `ko`, `english`, `korean`, `영어로` or `한국어로` after it picks the language, alone or beside a session; with any other words after `recap` it is an ordinary word. The old `lit recap`, `litrecap` and `/litclaude:lit-recap` still work: they open this view with a note that lit-recap moved into lit-adhd |
 | `lit adhd`, `lit rewind`, `$lit-adhd`, `$lit-rewind`, `/litclaude:lit-adhd`, `/litclaude:lit-rewind` | A six-line verdict card in Korean (`--en` for English): what changed since you last looked, the one thing to do now, and how much it read. `lit adhd detail` (or `lit adhd 자세히`) opens the full board, a read-only KPI board across your recent sessions of this repo: the one thing to do now and exactly what to type, done / in progress / waiting on you / left with an overall bar, a milestone table, what you finished lately, what is left in plan order, and reminders shaped `thing → what to do` (uncommitted changes, unpushed commits, lanes still working, plans untouched for a week). `lit adhd detail` adds the per-session cards under it; say `go` to take the step (`lit-rewind` is a permanent alias) |
 | `handoff`, `/litclaude:lit-handoff` | Write a verified continuation packet |
@@ -1025,7 +1026,7 @@ HUD shows it as is and invents no value.
 Claude Code tells the plugin when things happen: a session starts, you send a prompt, a
 tool runs, a subagent starts or stops, the session ends. Those events feed four parts of the plugin: the rules that load project
 guidance, the routing that picks a workflow, the authority checks, and the ledger that
-keeps the record. Through them, the package's 40 skills (30 core skills and ten extension stubs), 21 current commands, three hidden
+keeps the record. Through them, the package's 40 skills (30 core skills and ten extension stubs), 22 current commands, three hidden
 compatibility redirects, and 11 agents reach you inside Claude Code, and whatever Claude
 Code allows or blocks still applies.
 

@@ -1377,8 +1377,8 @@ describe("litclaude-ai CLI", () => {
 
       const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
       assert.equal(settings.litclaude.outputStyleChoice, "asd-ste100");
-      assert.equal(settings.litclaude.outputStyleWrittenName, "LitClaude — ASD-STE100");
-      assert.equal(settings.outputStyle, "LitClaude — ASD-STE100");
+      assert.equal(settings.litclaude.outputStyleWrittenName, "litclaude:LitClaude — ASD-STE100");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ASD-STE100");
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -1442,12 +1442,36 @@ describe("litclaude-ai CLI", () => {
 
       assert.equal(result.status, 0, result.stderr);
       const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
-      assert.equal(settings.outputStyle, "LitClaude — ELI5 (한국어)");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ELI5 (한국어)");
       assert.equal(settings.litclaude.outputStyleChoice, "eli5-ko");
-      assert.equal(settings.litclaude.outputStyleWrittenName, "LitClaude — ELI5 (한국어)");
+      assert.equal(settings.litclaude.outputStyleWrittenName, "litclaude:LitClaude — ELI5 (한국어)");
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("9.267: takes over the unprefixed name an older install wrote and leaves any other style alone", () => {
+    for (const [before, after] of [
+      [{ outputStyle: "LitClaude — ELI5 (한국어)", litclaude: { outputStyleChoice: "eli5-ko", outputStyleWrittenName: "LitClaude — ELI5 (한국어)" } }, "litclaude:LitClaude — ELI5 (한국어)"],
+      [{ outputStyle: "litclaude:LitClaude — ELI5 (한국어)", litclaude: { outputStyleChoice: "eli5-ko", outputStyleWrittenName: "LitClaude — ELI5 (한국어)" } }, "litclaude:LitClaude — ELI5 (한국어)"],
+      [{ outputStyle: "LitClaude — ELI5" }, "LitClaude — ELI5"],
+      [{ outputStyle: "Explanatory", litclaude: { outputStyleChoice: "eli5-ko", outputStyleWrittenName: "LitClaude — ELI5 (한국어)" } }, "Explanatory"],
+    ]) {
+      const home = makeHome();
+      const claudeHome = makeClaudeHome();
+      try {
+        writeFileSync(join(claudeHome, "settings.json"), JSON.stringify(before));
+        const env = { LITCLAUDE_HOME: home, CLAUDE_CONFIG_DIR: claudeHome, LITCLAUDE_HUD_ACCENT_PROMPT: "0" };
+        const result = runCliWithEnv(["install", "--yes"], env);
+        assert.equal(result.status, 0, result.stderr);
+        const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
+        assert.equal(settings.outputStyle, after);
+        if (before.litclaude) assert.equal(settings.litclaude.outputStyleWrittenName, "litclaude:LitClaude — ELI5 (한국어)");
+      } finally {
+        rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      }
     }
   });
 
@@ -1473,9 +1497,9 @@ describe("litclaude-ai CLI", () => {
       assert.equal(second.status, 0, second.stderr);
 
       const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
-      assert.equal(settings.outputStyle, "LitClaude — ELI5");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ELI5");
       assert.equal(settings.litclaude.outputStyleChoice, "eli5");
-      assert.equal(settings.litclaude.outputStyleWrittenName, "LitClaude — ELI5");
+      assert.equal(settings.litclaude.outputStyleWrittenName, "litclaude:LitClaude — ELI5");
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -1512,7 +1536,7 @@ describe("litclaude-ai CLI", () => {
       const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
       assert.equal(settings.outputStyle, "My Custom Style", "external change must not be clobbered");
       assert.equal(settings.litclaude.outputStyleChoice, "eli5", "tracking must reflect new pick");
-      assert.equal(settings.litclaude.outputStyleWrittenName, "LitClaude — ELI5", "written name must reflect new pick");
+      assert.equal(settings.litclaude.outputStyleWrittenName, "litclaude:LitClaude — ELI5", "written name must reflect new pick");
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       rmSync(claudeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -1557,7 +1581,7 @@ describe("litclaude-ai CLI", () => {
       assert.equal(result.status, 0, result.stderr);
       const settings = JSON.parse(readFileSync(join(claudeHome, "settings.json"), "utf8"));
       assert.equal(settings.litclaude.outputStyleChoice, "asd-ste100-ko");
-      assert.equal(settings.outputStyle, "LitClaude — ASD-STE100 (한국어)");
+      assert.equal(settings.outputStyle, "litclaude:LitClaude — ASD-STE100 (한국어)");
       assert.doesNotMatch(result.stdout, /Choose LitClaude output style/u);
     } finally {
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

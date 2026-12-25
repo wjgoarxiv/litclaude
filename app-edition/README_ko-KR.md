@@ -20,7 +20,7 @@ Claude Code용 LitClaude 플러그인의 핵심 스킬을 통째로 옮겨 담�
 ## lit 단어
 
 메시지를 `lit`과 단어로 시작하면 절차를 고를 수 있습니다: `lit plan`, `lit review`, `lit brainstorm`,
-`lit debug`, `lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit recap` 등. 전체 표는
+`lit debug`, `lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit now`, `lit recap` 등. 전체 표는
 lit-loop 스킬에 있습니다. 그 밖의 `lit` 작업은 증거로 움직이는 lit-loop이 맡습니다.
 
 ## 설치

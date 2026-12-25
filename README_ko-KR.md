@@ -105,7 +105,8 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 목표로 삼을지 먼저 묻고, `yes`나 `no`로 답하면 됩니다. 그다음 실패하는 테스트를 쓰고, 버그를 고치고, 테스트를 다시 돌린 뒤
 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다.
 
-하루를 마칠 때는 `handoff`라고 치세요. 다음에 와서 `lit adhd recap`을 치면 어디까지 했는지 보여 줍니다.
+하루를 마칠 때는 `handoff`라고 치세요. 다음에 돌아왔을 때나 흐름을 놓쳤을 때 `lit now`를 치면 지금 어디까지
+왔고 내가 할 일이 무엇인지 알려 줍니다.
 설치할 때 자동 핸드오프 비율을 골라 두었다면, 컨텍스트가 그만큼 찼을 때 Claude가 그 기록을 알아서 남기고 `/compact`를 실행하라고
 알려 줍니다([자동 핸드오프](./docs/reference_ko-KR.md#자동-핸드오프)).
 
@@ -125,7 +126,7 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 | 한 일을 검토받기 | `/litclaude:review-work` | 다섯 갈래의 검토, 문제부터 |
 | 궁금한 것 조사하기 | `/litclaude:litresearch <질문>` | 출처가 달린 답 |
 | 오늘은 여기까지 | `handoff` | 결정한 것과 다음 할 일을 적은 파일 |
-| 돌아와서 이어 가기 | `lit adhd`, `lit adhd recap` | 지금 할 일 하나, 또는 전체 지도 |
+| 지금 상황 보기 | `lit now` | 끝난 일, 돌아가는 일, 지금 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
 
 [그림으로 보는 모든 스킬](./docs/skills_ko-KR.md) · [모든 명령과 설정](./docs/reference_ko-KR.md#명령과-설정)
 
@@ -147,7 +148,7 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="무터치 실행의 끝 목록. start-work가 스스로 끝났고 답을 기다리는 것이 없다; 끝난 줄: 1. First task (전체 2줄 중 1줄); 막힌 줄: 2. Second task (needs the release token); 뛰지 않은 단계 1개 git push origin main; 되돌리는 줄 litclaude-ai start-work restore work-pics가 있다." /><br /><b>start-work</b> · 무터치 실행의 끝 목록</td></tr>
 </table>
 
-**돌아왔을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은
+**전체 지도가 보고 싶을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은
 거리, 그리고 다음 한 걸음입니다.
 
 <p align="center"><img src="./docs/assets/showcase/recap-ko.webp" width="860" alt="지어낸 csv-tools 프로젝트의 lit adhd recap 화면. 한 줄 요약, 끝난 계획 세 개와 다음 계획이 북극성까지 이어지는 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 게이지 두 개(기준 3개 중 2개, 로드맵 7줄 중 4줄), 그리고 go로 1.0 준비를 시작하는 다음 한 걸음이 있다." /></p>

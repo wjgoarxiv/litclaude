@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "After a break: what changed in this conversation, where things stand, and the one next step. Use when the message says lit recap, lit 어디까지, or asks where we left off. 어디까지 했지."
+description: "Where this conversation stands and what to do now, or what changed after a break. Use when the message says lit now, lit 지금, lit 현황, lit recap, lit 어디까지, or is only a question like 'What should I do now?', '현재 상황은?' or where we left off. 어디까지 했지."
 ---
 
 # Lit Recap
@@ -20,6 +20,18 @@ In Cowork, a `HANDOFF.md`, a plan file, a `litgoal.md` ledger or the git state o
 3. Sort what you found into three buckets. Done means proven: a check output, a file the user can open, a result shown on the page. Something that was only said to be done is "said done", and the recap names it that way. Open means started or planned. Waiting means it needs the user.
 4. Pick the single next action, from the first rule that fits: a question the user has not answered; a check that failed or never ran; the first unticked row of a plan in the conversation or folder; the next step in a handoff; a deliverable ready to review. If nothing is left, say "nothing to start" and say why.
 5. Print the card below. Add nothing before it. After it, add at most one short line, and only when it helps.
+
+## `lit now` and the plain questions
+
+`lit now`, `lit 지금`, `lit 현황` and a message that is only "What should I do now?" or "현재 상황은?" get this shape instead of the card, in the user's language and at most about 25 lines:
+
+1. One bold sentence: where it stands.
+2. A plain-text block, one line per stage: name, a bar of ten cells (`██████░░░░`), state (done, now, waits for you, not started), and `<<<` at the current one. Fill a bar only from something counted; without a count, write the state and no bar.
+3. What is happening now, in one to three short sentences, trouble first.
+4. **What you do now** (**지금 할 일**): the exact words to type or the one decision, or "nothing, you can wait". Never leave it out.
+5. Time left only if it was measured; otherwise what it waits for.
+
+It answers no open question, starts nothing and stops nothing: work that was under way goes on in the same reply. If the conversation has done nothing yet, say so in one line and ask what the user wants to do.
 
 ## The card (default reply)
 

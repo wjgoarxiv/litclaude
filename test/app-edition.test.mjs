@@ -260,10 +260,10 @@ describe("LitClaude App edition", () => {
       }
       assert.doesNotMatch(text, /writeFile|fetch\(|\bhttps?\b|child_process|claimSessionExtensionsNotice/u, name);
     }
-    // route.mjs reaches the copied matcher only through its three routing entry points.
+    // route.mjs reaches the copied matchers only through its routing entry points.
     const routeImports = [...readFileSync(join(dir, "route.mjs"), "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["']\.\/lib\/([^"']+)["']/gu)]
       .map(([, names, file]) => `${file}:${names.split(",").map((name) => name.trim()).filter(Boolean).sort().join(",")}`);
-    assert.deepEqual(routeImports, ["route-match.mjs:findWorkflowTrigger,hasLitTrigger,rawTriggerText"]);
+    assert.deepEqual(routeImports, ["now-question.mjs:isStatusQuestion", "route-match.mjs:findWorkflowTrigger,hasLitTrigger,rawTriggerText"]);
     for (const name of readdirSync(join(dir, "lib"))) {
       assert.ok(readFileSync(join(dir, "lib", name)).equals(readFileSync(join(coreLib, name))), `hooks/lib/${name} differs from core`);
     }
@@ -289,6 +289,12 @@ describe("LitClaude App edition", () => {
       assert.equal(run.status, 0, run.stderr);
       assert.match(contextOf(run.stdout), new RegExp(`litclaude-app:${skill}\\b`, "u"), prompt);
     }
+    for (const [prompt, banner] of [["lit now", true], ["lit 지금", true], ["내가 뭐하면 돼?", false], ["What's next?", false]]) {
+      const now = contextOf(runHook("route.mjs", JSON.stringify({ prompt }), home).stdout);
+      assert.match(now, /litclaude-app:lit-adhd\b/u, prompt);
+      assert.equal(/LIT IGNITED/u.test(now), banner, prompt);
+    }
+    assert.match(contextOf(runHook("route.mjs", JSON.stringify({ prompt: "lit now add a login page" }), home).stdout), /litclaude-app:lit-loop\b/u);
     const office = runHook("route.mjs", JSON.stringify({ prompt: "lit make a docx report" }), home);
     assert.match(contextOf(office.stdout), /litclaude-app:lit-loop\b/u);
     assert.match(contextOf(office.stdout), /not in (this|the) app/iu);

@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 34007,
-        "sha256": "053abd0254a1eff380013b34b55f0c77b26ed0ab3a4afb37ae6a204d6ed226eb"
+        "bytes": 34339,
+        "sha256": "c04a6bdcf685bc0d64daa0e7b11a5f676128cb29bc1e7808c354a3b665714405"
       },
       "files": 4,
-      "bytes": 47253,
-      "sha256": "9f86b92d8eb93a9a44e75d5fad2ee199129d0ca5ff17ffc355363d631fbcba88"
+      "bytes": 47585,
+      "sha256": "17080cdd7ed62d0ffdd0b3877b238381a123b03e7c69ee46cec51ad20e562fd9"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -810,6 +810,7 @@
     "plugins/litclaude/commands/lit-init.md",
     "plugins/litclaude/commands/lit-korean.md",
     "plugins/litclaude/commands/lit-loop.md",
+    "plugins/litclaude/commands/lit-now.md",
     "plugins/litclaude/commands/lit-plan.md",
     "plugins/litclaude/commands/lit-recap.md",
     "plugins/litclaude/commands/lit-rewind.md",
@@ -897,6 +898,7 @@
     "plugins/litclaude/lib/mod/workflow.mjs",
     "plugins/litclaude/lib/mutated-file-paths.mjs",
     "plugins/litclaude/lib/native-goal-binding.mjs",
+    "plugins/litclaude/lib/now-question.mjs",
     "plugins/litclaude/lib/npm-invocation.mjs",
     "plugins/litclaude/lib/official-build.mjs",
     "plugins/litclaude/lib/output_mark.py",
@@ -953,6 +955,7 @@
     "plugins/litclaude/lib/secure-path-read.mjs",
     "plugins/litclaude/lib/session-liveness.mjs",
     "plugins/litclaude/lib/session-state.mjs",
+    "plugins/litclaude/lib/session-work.mjs",
     "plugins/litclaude/lib/shown-ledger.mjs",
     "plugins/litclaude/lib/skill-cores.mjs",
     "plugins/litclaude/lib/skill-plan-gate.mjs",
@@ -982,6 +985,7 @@
     "plugins/litclaude/output-styles/eli5.md",
     "plugins/litclaude/output-styles/eli5_ko-KR.md",
     "plugins/litclaude/references/lit-humanizer-rule.md",
+    "plugins/litclaude/references/lit-now.md",
     "plugins/litclaude/references/lit-route.md",
     "plugins/litclaude/references/reader-contract.md",
     "plugins/litclaude/scripts/goal-propose.mjs",

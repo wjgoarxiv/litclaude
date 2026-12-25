@@ -1162,6 +1162,7 @@ lit-comprehend
 comprehend
 $lit-comprehend
 $comprehend
+lit now
 lit adhd
 lit rewind
 lit-adhd
@@ -1507,6 +1508,14 @@ typed `/litclaude:lit-recap` command, open the same view, and the reply starts w
 `lit-recap moved into lit-adhd (lit adhd recap).` Recap activation is side-effect-free: it never
 writes ledgers or files. Near-miss tokens (`recapture`, `recaptcha`, `리캡처`) and the slash
 forms `/lit-recap`, `/litrecap` and `/lit recap` do not activate the hook.
+
+`lit now`, `lit 지금` and `lit 현황` are a view of lit-adhd that picks its own range, and so is a question such as
+"What should I do now?" or "현재 상황은?" typed without `lit`, when it is the whole prompt (`lib/now-question.mjs`). The hook
+reads the start of the session's transcript (`lib/session-work.mjs`). Once the session has been asked for real work, which
+includes a compacted or resumed session, the context carries `references/lit-now.md`: five parts about this session. A
+fresh session gets the verdict card of `lit adhd`. Neither loads the lit-adhd body, answers a waiting question or touches the
+workflow stack. A plain question shows no banner and gets a short note that names the file. Anything else in the
+prompt, a quote mark or code fence included, keeps a plain question silent, and `lit now <task>` is an ordinary lit task.
 
 `lit adhd`, `lit rewind`, `lit-adhd`, `lit-rewind`, `$lit-adhd` and `$lit-rewind` load
 `/litclaude:lit-adhd` / `Skill(lit-adhd)` for a read-only brief across every recent session of

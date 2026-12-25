@@ -45,9 +45,9 @@ LitClaude 핵심에는 직접 시작하는 스킬 30개와 알아서 도는 스�
 <td>끝낼 선을 정하고 지킵니다. 목표 하나와 확인 가능한 기준을 디스크에 남기면 <code>lit-loop</code>와 <code>start-work</code>가 그 선을 향해 일합니다.</td>
 </tr>
 <tr>
-<td><img src="./assets/skills/lit-adhd.webp" width="240" alt="여섯 줄짜리 한국어 카드입니다(--en이면 영어). 마지막으로 본 뒤 바뀐 것과 지금 할 한 가지를 알려 줍니다. lit adhd 자세히는 전체 보드를 열고, lit adhd recap은 끝낸 일과 기다리는 일, 다음 한 걸음을 지도로 그립니다." /></td>
-<td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>lit-rewind</code></sub></td>
-<td>여섯 줄짜리 한국어 카드입니다(<code>--en</code>이면 영어). 마지막으로 본 뒤 바뀐 것과 지금 할 한 가지를 알려 줍니다. <code>lit adhd 자세히</code>는 전체 보드를 열고, <code>lit adhd recap</code>은 끝낸 일과 기다리는 일, 다음 한 걸음을 지도로 그립니다.</td>
+<td><img src="./assets/skills/lit-adhd.webp" width="240" alt="lit now는 이 세션의 상황과 지금 내가 할 일을 알려 주고, 새 세션에서는 최근 세션들을 모은 카드를 보여 줍니다. lit adhd(또는 lit-rewind)가 그 카드이고, 여섯 줄짜리 한국어입니다(--en이면 영어). lit adhd 자세히는 전체 보드를 열고, lit adhd recap은 끝낸 일과 기다리는 일, 다음 한 걸음을 지도로 그립니다." /></td>
+<td><code>lit-adhd</code><br /><sub><code>lit now</code> · <code>lit adhd</code></sub></td>
+<td><code>lit now</code>는 이 세션의 상황과 지금 내가 할 일을 알려 주고, 새 세션에서는 최근 세션들을 모은 카드를 보여 줍니다. <code>lit adhd</code>(또는 <code>lit-rewind</code>)가 그 카드이고, 여섯 줄짜리 한국어입니다(<code>--en</code>이면 영어). <code>lit adhd 자세히</code>는 전체 보드를 열고, <code>lit adhd recap</code>은 끝낸 일과 기다리는 일, 다음 한 걸음을 지도로 그립니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-handoff.webp" width="240" alt="handoff라고 치면 다음 세션이 읽고 이어갈 인수인계 파일이 생깁니다." /></td>

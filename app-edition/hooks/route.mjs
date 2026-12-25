@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isStatusQuestion } from "./lib/now-question.mjs";
 import { findWorkflowTrigger, hasLitTrigger, rawTriggerText } from "./lib/route-match.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,12 +23,16 @@ const pick = (prompt) => {
   const text = prompt.trim().toLowerCase().replace(/^\/lit\b/u, "lit").replace(/\s+/gu, " ");
   const hit = routes.routes.find(({ words }) => words.some((word) => startsWithWord(text, word.toLowerCase())));
   if (hit) return { skill: hit.skill, wanted: hit.skill };
+  if (isStatusQuestion(prompt)) return { skill: "lit-adhd", wanted: "lit-adhd", question: true };
   if (!hasLitTrigger(rawTriggerText(prompt))) return null;
   const wanted = findWorkflowTrigger(prompt)?.skillId ?? routes.fallback;
   return { skill: ships(wanted) ? wanted : routes.fallback, wanted };
 };
 
-const context = ({ skill, wanted }) => {
+const context = ({ skill, wanted, question }) => {
+  if (question) {
+    return `The user asks where this conversation stands or what to do now. Load the skill litclaude-app:${skill}, answer in its \`lit now\` shape without a banner, then go on with any work that was running.`;
+  }
   const lines = [
     `LitClaude App route: the user's message starts a lit workflow. Load the skill litclaude-app:${skill} and follow it.`,
     `Begin the reply with the line 🔥 **LIT IGNITED · ${skill}** 🔥 once, then do the work.`,

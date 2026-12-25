@@ -69,7 +69,7 @@ export const canonicalSkillResourceManifest = Object.freeze(
     ["skills/frontend-ui-ux/scripts/interface-probe-server.mjs", "310abdc6a4dbb3224a0d1fb928ccf6e8a608e4abd6c3b6b632ceb3f3f96940a2"],
     ["skills/frontend-ui-ux/scripts/interface-probe-static.mjs", "96d16a48a5447a55ed1651cb50a14c7664ae6d42ec1dc2f09950ec9b8ceba652"],
     ["skills/frontend-ui-ux/scripts/interface-probe.mjs", "6176c784bdf41d6b8e0313889083dbedcc98444b55a1ade9fd2d04754d6a7d95"],
-    ["skills/lit-adhd/SKILL.md", "053abd0254a1eff380013b34b55f0c77b26ed0ab3a4afb37ae6a204d6ed226eb"],
+    ["skills/lit-adhd/SKILL.md", "c04a6bdcf685bc0d64daa0e7b11a5f676128cb29bc1e7808c354a3b665714405"],
     ["skills/lit-adhd/references/card-examples.md", "184e0ff1af9922e67042c45015b131a4a9fccd30285423400082811d646c00c4"],
     ["skills/lit-adhd/references/status-taxonomy.md", "b1bffe4aa029c2be3160412e4a6a7e719ff105d526181cb151ee29b7406bd00d"],
     ["skills/lit-adhd/scripts/rewind.mjs", "23810ec5afaf9b90cfb784d380739d85a752a9405c594052b3dc21af74ecd175"],
