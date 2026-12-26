@@ -279,7 +279,9 @@ const ENV_VALUE_FLAGS = new Set(["-u", "--unset", "-C", "--chdir", "-S", "--spli
 const PREFIXES = ["nice", "nohup", "command", "exec", "xargs", "timeout", "time", "setsid", "stdbuf", "ionice", "flock", "xcrun", "arch", "sandbox-exec", "unbuffer", "builtin"];
 // One walk for every shellWords checker: leading assignments (including the first word), group
 // keywords, and wrappers with the flags they actually take.
+// `__proto__: null`: a program may be called `constructor` or `toString`, names every ordinary object already has.
 const WRAPPER_SPEC = {
+  __proto__: null,
   nice: { bool: new Set(), value: new Set(["-n", "--adjustment"]), numeric: true },
   time: { bool: new Set(["-p", "-a", "-v", "--portability", "--append", "--verbose"]), value: new Set(["-f", "--format", "-o", "--output"]) },
   timeout: { bool: new Set(["-v", "--verbose", "--preserve-status", "--foreground"]), value: new Set(["-k", "--kill-after", "-s", "--signal"]), duration: true },

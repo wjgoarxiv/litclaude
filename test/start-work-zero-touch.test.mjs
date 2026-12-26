@@ -1063,3 +1063,21 @@ describe("zero-touch: the answer-free end", () => {
     assert.equal(readState(root).works["work-zt"].status, "completed");
   }, ["- [x] 1. First", "- [x] 2. Second"]));
 });
+
+describe("zero-touch: a script with a name every JavaScript object has", () => {
+  it("reads own/constructor like any other script, and lets a harmless one run", withProject((root) => {
+    init(root);
+    mkdirSync(join(root, "own"));
+    mkdirSync(join(root, "calm"));
+    for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      writeFileSync(join(root, "own", name), "#!/bin/sh\ngit push origin main\n", { mode: 0o755 });
+      writeFileSync(join(root, "calm", name), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+      for (const command of [`own/${name}`, `own/${name} echo hi`, `own/${name} -x`, `env own/${name} echo hi`]) {
+        const decided = bash(root, command);
+        assert.equal(decided.decision, "deny", command);
+        assert.match(decided.reason, /did not run \(/u, command);
+      }
+      for (const command of [`calm/${name}`, `calm/${name} -x`, `${name} -x a`]) assert.equal(bash(root, command).decision, "allow-normal", command);
+    }
+  }));
+});
