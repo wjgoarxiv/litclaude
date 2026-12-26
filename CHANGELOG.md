@@ -7,6 +7,8 @@
 - Plans and reviews look harder at lost data. A plan step that adds a way to write, replace or delete says which of your files it could destroy, the program's own data file included, and its check tries that case. A backup nobody asked for is offered, not planned. A review keeps lost data and security problems at full weight also when they were already known, until the code prevents them or you say to leave them.
 - A security audit with `autoresearch` no longer counts a risk as handled because Claude accepted it. Only you can accept one.
 - When the computer's clock is set back during a run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
+- The restore point a run takes at its start stays when older ones carry a later time, from a clock that ran ahead and was put right. Before, with five such older ones, the new one was deleted at once and the run still said it had one.
+- A run without questions no longer refuses a command only because one of its steps lists or reads something outside the project (`npm test; ls ..`). It still refuses when another step could use the names from that list, and secret files stay closed.
 
 ## 1.1.15 - 2026-12-25
 

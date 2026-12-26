@@ -2289,6 +2289,42 @@ const pathWords = (command, cwd, home) => {
   return words;
 };
 
+// Backlog 9.283: beside a step that may write, `ls ~/notes` only looks, so what it names is no write target. That holds for
+// a whole statement of the programs below whose output goes to the screen, in a command where nothing can take the names
+// up again: no substitution, group, loop, here-doc or `$_`, and nothing that gives `ls` another meaning. Any other command
+// comes back as it is.
+const SHELL_PIECE = /'[^']*'|"(?:[^"\\`$]|\\[\s\S]|\$\{\w+\}|\$(?![({]))*"|\d?>&\d|&>|&&|\|\||\|&|\$\{\w+\}|\$(?![({'"])|<(?![<(])|(?<=[^\s;&|])#|[^'"\\`(){}#$<]/gyu;
+const LOOK = /^(?:\/(?:usr\/)?bin\/)?(?:ls|cat|head|tail|wc|stat|du|grep)(?=\s|$)/u;
+const LOOK_LEAD = /^\s*(?:(?:command|builtin)\s+(?:-\w+\s+)*|\w+\+?=\S*\s+)*/u;
+const CHANGES_SHELL = /^(?:\S*[\0$]|\w*aliases\[|functions\[|(?:alias|hash|enable|autoload|eval|source|exec|trap|function|coproc|declare|typeset|local|for|while|until|if|case|select|repeat|do|then|else|elif|fi|done|esac|time|!|\.)(?=\s|$))/u;
+const TO_NOWHERE = /[\d&]?>>?\s*\/dev\/null(?![^\s|])/gu;
+const withoutLooks = (command) => {
+  const pieces = command.match(SHELL_PIECE) ?? [];
+  if (/\$_(?!\w)|\$\{_\}|(?<![$\w{])(?:PATH\b|path\+?=)/u.test(command) || pieces.join("").length !== command.length) return command;
+  const kept = [];
+  let text = "";
+  // The statement with its quoted pieces as one mark each, so an operator in a quote does not count.
+  let bare = "";
+  let changes = false;
+  const finish = (operator) => {
+    changes ||= CHANGES_SHELL.test(bare.replace(LOOK_LEAD, ""));
+    const looks = !/[<>]/u.test(bare.replace(TO_NOWHERE, "")) && bare.split("|").every((part) => LOOK.test(part.trim()));
+    kept.push(looks ? " : " : text, operator);
+    text = bare = "";
+  };
+  for (const piece of pieces) {
+    // A line that ends in a pipe goes on in the next one.
+    if (/^(?:&&|\|\||[;&\n])$/u.test(piece) && !(piece === "\n" && /\|\s*$/u.test(bare))) {
+      finish(piece);
+      continue;
+    }
+    text += piece;
+    bare += /^['"]/u.test(piece) ? "\0" : piece === "|&" ? "|" : /^\d?>&\d$/u.test(piece) ? " " : piece;
+  }
+  finish("");
+  return changes ? command : kept.join("");
+};
+
 /**
  * The rules (b) and (c) for a command the classifier cannot read: every path-like word is checked for
  * secrets, and in a command that can write, a word inside `.git` or the state folder, or outside the
@@ -2299,8 +2335,9 @@ export const deniedUnread = (command, cwd, { secret, writable, protectedPath, ho
   const paths = pathWords(command, cwd, home);
   if (paths.some((path) => secret(path))) return RULE.secret;
   if (!canWrite(command)) return null;
-  if (paths.some((path) => protectedPath(path))) return RULE.protected;
-  if (paths.some((path) => !writable(path))) return RULE.outside;
+  const targets = pathWords(withoutLooks(command), cwd, home);
+  if (targets.some((path) => protectedPath(path))) return RULE.protected;
+  if (targets.some((path) => !writable(path))) return RULE.outside;
   return null;
 };
 

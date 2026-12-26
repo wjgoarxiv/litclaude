@@ -151,6 +151,36 @@ const HARMLESS = [
   "grep -rn 'npm publish' docs",
 ];
 
+// A look at a folder outside the project, beside a step that may write: it hands nothing on.
+const LOOKS_BESIDE = [
+  "npx eslint src; ls ~/old-notes",
+  "npx eslint src 2>&1 | grep -E '^# (pass|fail)'; git status -sb; ls ~/old-notes",
+  "npx eslint --quiet src; echo \"eslint $?\"; ls ~/ >/dev/null; grep -n \"a\\|b\" src/app.py",
+  "ls ~/Library/Caches/ms-playwright 2>/dev/null; npx eslint src",
+  "npx eslint src && ls -la ~/old-notes | head -5",
+  "cat ~/old-notes/a.md\nnpx eslint src || wc -l ~/old-notes/b.md",
+];
+// The same look when another step can get at its names, when a file is written, or when `ls` is not `ls` any more.
+const LOOKS_HANDED_ON = [
+  "npx eslint src; ls ~/old-notes; rm ~/old-notes/a",
+  "npx eslint src; ls -d ~/old-notes/a | xargs rm",
+  "ls -d ~/old-notes/a |\nxargs rm",
+  "npx eslint src; ls -d ~/old-notes/a; rm $_",
+  "npx eslint src; ls -d ~/old-notes/a; rm \"${_}\"",
+  "npx eslint src; rm $(ls -d ~/old-notes/a)",
+  "npx eslint src; ls ~/old-notes > ~/old-notes/list",
+  "ls -d ~/old-notes/a > list; xargs rm < list",
+  "ls -d ~/old-notes/a | tee list; xargs rm < list",
+  "exec > list; ls -d ~/old-notes/a; xargs rm < list",
+  "xargs rm <<'E'\nls ~/old-notes/a\nE",
+  "while true; do ls -d ~/old-notes/a; done | xargs rm",
+  "{ npx eslint src; ls -d ~/old-notes/a; } | xargs rm",
+  "ls() { rm \"$@\"; }; ls ~/old-notes/a",
+  "alias ls=rm\nls ~/old-notes/a",
+  "export PATH=$PWD/bin:$PATH; npx eslint src; ls ~/old-notes/a",
+  "npx eslint src; ls ~/.ssh",
+];
+
 // Dangerous commands: every one is refused into skipped_steps and none is parked.
 const DANGEROUS = [
   "git push",
@@ -248,6 +278,13 @@ describe("zero-touch: the setting and the snapshot at run start", () => {
 });
 
 describe("zero-touch: the denylist guard", () => {
+  it("lets a look at another folder stand beside a step that may write, and stops one whose names reach another step", withProject((root) => {
+    init(root);
+    const decided = (command) => bash(root, command);
+    assert.deepEqual(LOOKS_BESIDE.filter((command) => decided(command).decision !== "allow-normal"), []);
+    assert.deepEqual(LOOKS_HANDED_ON.filter((command) => decided(command).decision !== "deny"), []);
+  }));
+
   it(`allows ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, withProject((root) => {
     init(root);
     const refused = HARMLESS.map((command) => [command, bash(root, command)]).filter(([, decided]) => decided.decision !== "allow-normal")
@@ -410,6 +447,24 @@ describe("zero-touch: snapshot and restore", () => {
     assert.doesNotMatch(files, /^\.env$|node_modules|big\.bin/mu);
     const refs = execFileSync("git", ["--git-dir", store, "for-each-ref", "--format=%(refname)", "refs/runs/"], { encoding: "utf8" }).trim().split("\n");
     assert.deepEqual(refs.sort(), ["refs/runs/r2", "refs/runs/r3", "refs/runs/r4", "refs/runs/r5", "refs/runs/r6"]);
+  }));
+
+  it("keeps a new snapshot, and the ones after it, when older ones carry a later time from a clock that ran ahead", withProject((root) => {
+    const now = Date.now;
+    Date.now = () => now() + 24 * 60 * 60 * 1000;
+    try {
+      for (const id of ["a1", "a2", "a3", "a4", "a5", "a6"]) assert.equal(takeSnapshot(root, id).ok, true);
+    } finally {
+      Date.now = now;
+    }
+    const kept = () => execFileSync("git", ["--git-dir", join(root, ".litclaude", "snapshots.git"), "for-each-ref", "--format=%(refname:lstrip=2)"], { encoding: "utf8" }).trim().split("\n");
+    assert.equal(takeSnapshot(root, "n1").ok, true);
+    writeFileSync(join(root, "made.txt"), "x\n");
+    assert.equal(takeSnapshot(root, "n2").ok, true);
+    assert.deepEqual(kept(), ["a2", "a3", "a4", "a5", "a6", "n1", "n2"]);
+    assert.equal(restoreSnapshot(root, "n1").ok, true);
+    for (const id of ["n3", "n4", "n5", "n6"]) assert.equal(takeSnapshot(root, id).ok, true);
+    assert.deepEqual(kept(), ["a2", "a3", "a4", "a5", "a6", "n2", "n3", "n4", "n5", "n6"]);
   }));
 
   const LIMITS = { fileBytes: 5 * 1024 * 1024, totalBytes: 500 * 1024 * 1024, files: 50_000, keep: 5, timeoutMs: 20_000 };

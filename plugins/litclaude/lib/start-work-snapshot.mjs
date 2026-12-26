@@ -138,13 +138,16 @@ const failure = (error) => {
 };
 
 // Keeps the newest `keep` run refs (by the time in their message) and drops the rest.
-const pruneRuns = (git, keep) => {
+// A ref dated after `now`, the snapshot just taken, came from a clock that ran ahead: those are counted apart, so they
+// never push out that snapshot or the ones after it.
+const pruneRuns = (git, keep, now) => {
   const listed = git(["for-each-ref", "--format=%(refname) %(contents:subject)", "refs/runs/", "refs/partial/"]).split("\n").filter(Boolean);
   const runs = listed.map((line) => {
     const [ref, ...subject] = line.split(" ");
     return { ref, at: Number(/at (\d+)/u.exec(subject.join(" "))?.[1] ?? 0) };
   }).sort((a, b) => b.at - a.at);
-  for (const { ref } of runs.slice(keep)) git(["update-ref", "-d", ref]);
+  const extra = [...runs.filter(({ at }) => at > now).slice(keep), ...runs.filter(({ at }) => at <= now).slice(keep)];
+  for (const { ref } of extra) git(["update-ref", "-d", ref]);
 };
 
 const sizeOf = (files) => files.reduce((sum, { size }) => sum + size, 0);
@@ -187,7 +190,7 @@ export const takeSnapshot = (root, workId, limits = SNAPSHOT_LIMITS) => {
     const ref = `refs/${kind}/${workId}`;
     git(["update-ref", ref, commit]);
     git(["update-ref", "-d", `refs/${other}/${workId}`]);
-    pruneRuns(git, limits.keep);
+    pruneRuns(git, limits.keep, at);
     const kept = filesIn(project).filter(outside);
     const bytes = sizeOf(kept);
     // Large files are named when the project is over the limit only because of them.
