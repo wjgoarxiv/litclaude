@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.16 - 2026-12-26
 
 - `lit now` and `lit adhd` are now one and the same: where things stand and what you do now. So are `lit 지금`, `lit 현황`, `lit 어디까지` and `lit rewind`. A session with work answers about itself, a new session shows the card of your recent sessions, and `lit now detail` (or `lit now 자세히`) opens the full board from anywhere. With other words after it, `lit adhd fix the login bug` is an ordinary task.
 - `lit recap` is gone, with its map of finished plans. Type `lit now` instead of `lit recap`. The next `update` removes the old `/litclaude:lit-recap` command.
