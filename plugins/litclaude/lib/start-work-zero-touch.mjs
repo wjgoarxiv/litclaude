@@ -2209,8 +2209,23 @@ const READERS = new Set(["cat", "head", "tail", "less", "more", "ls", "wc", "gre
   "continue", "exit", "set", "wait", "read", ":", "git", "sysctl"]);
 const GIT_READS = new Set(["status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "blame", "describe", "shortlog", "branch", "remote", "cat-file", "ls-tree"]);
 const WRITE_REDIRECT = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
+// Backlog 9.289: after `PATH=$PWD/bin:$PATH` a plain `ls` can be a program this run wrote, so no reader is one for sure. A
+// PATH made only of the old one and the folders below, which the system or an installer fills, changes nothing.
+const QUOTED_PIECE = /'[^']*'|"(?:[^"\\]|\\[\s\S])*"/gu;
+const PATH_SET = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:export|declare|local)\s(?:[^\n;&|]*\s)?|(?:\w+\+?=[^\s;&|]*[ \t]+)*)(?:PATH|path)(?:\[\w+\])?(\+?)=([^\s;&|()`]*)/gu;
+const PATH_LOST = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:\w+\+?=[^\s;&|]*[ \t]+)*(?:read|unset)\s[^\n;&|]*\bPATH\b|(?:export|declare|local|read|unset)\s(?:[^\n;&|()`]*\s)?[$`]|for\s+PATH\b|set\s+-A\s+(?:PATH|path)\b|printf\s+-v\s*PATH\b)|\$\{(?:PATH|path):?:?=/u;
+const PROGRAM_FOLDER = /^(?:\$\{?(?:PATH|path)\}?|(?:(?:\$PWD|\$\{PWD\}|\.)\/)?node_modules\/\.bin|(?:\/(?:usr|bin|sbin|nix|System|Library)|\/opt\/(?:homebrew|local)|(?:~|\$HOME|\$\{HOME\})\/\.(?:local|cargo|bun|deno|volta|pyenv|rbenv|nvm|npm-global))(?:\/(?!\.\.?(?:\/|$))[\w.@+-]+)*)$/u;
+const swapsPrograms = (command) => {
+  // Quotes go, and a space or an operator inside them becomes a mark; a substitution in double quotes still runs.
+  const text = command.replace(QUOTED_PIECE, (piece) => {
+    const inner = piece.slice(1, -1);
+    return piece[0] === '"' && /\$\(|`/u.test(inner) ? inner : inner.replace(/[\s;&|()`]/gu, "\0");
+  }).replaceAll("\\", "");
+  if (PATH_LOST.test(text)) return true;
+  return [...text.matchAll(PATH_SET)].some(([, added, value]) => !(added ? value.replace(/^:/u, "") : value).split(":").every((folder) => PROGRAM_FOLDER.test(folder)));
+};
 const canWrite = (command) => {
-  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, ""))) return true;
+  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, "")) || swapsPrograms(command)) return true;
   return segmentsOf(command).some((words) => {
     const [program, ...args] = words;
     if (!READERS.has(program)) return true;

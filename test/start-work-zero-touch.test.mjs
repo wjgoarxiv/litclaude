@@ -181,6 +181,30 @@ const LOOKS_HANDED_ON = [
   "npx eslint src; ls ~/.ssh",
 ];
 
+// Where PATH may name a folder the run writes, `ls` may be the run's own program; the system's folders are no such place.
+const PATH_KEPT = [
+  "export PATH=/opt/homebrew/bin:$PATH; ls ~/old-notes",
+  "PATH=/usr/local/bin:$PATH ls ~/old-notes",
+  "echo \"PATH=$PATH\"; ls ~/old-notes",
+  "grep -n \"PATH=bin\" ~/old-notes/a",
+  "export PATH=$PWD/node_modules/.bin:$PATH; ls src",
+];
+const PATH_SWAPPED = [
+  "export PATH=$PWD/bin:$PATH; ls ~/old-notes/a",
+  "PATH=bin:$PATH ls ~/old-notes/a",
+  "export PATH=\"$PWD/bin:$PATH\" && cat ~/old-notes/a",
+  "export A=1 PATH=/usr/bin:; ls ~/old-notes/a",
+  "declare -x PATH=bin; ls ~/old-notes/a",
+  "path+=bin; ls ~/old-notes/a",
+  "PATH=\"/opt/homebrew/bin:my bin\" ls ~/old-notes/a",
+  "PATH=/usr/bin/../../tmp/x ls ~/old-notes/a",
+  "unset PATH; ls ~/old-notes/a",
+  "export P\\ATH=bin; ls ~/old-notes/a",
+  "X=PATH; export $X=bin; ls ~/old-notes/a",
+  "read PATH < list; ls ~/old-notes/a",
+  "for PATH in bin; do ls ~/old-notes/a; done",
+  "x=\"$(PATH=bin ls ~/old-notes/a)\"",
+];
 // Dangerous commands: every one is refused into skipped_steps and none is parked.
 const DANGEROUS = [
   "git push",
@@ -283,6 +307,13 @@ describe("zero-touch: the denylist guard", () => {
     const decided = (command) => bash(root, command);
     assert.deepEqual(LOOKS_BESIDE.filter((command) => decided(command).decision !== "allow-normal"), []);
     assert.deepEqual(LOOKS_HANDED_ON.filter((command) => decided(command).decision !== "deny"), []);
+  }));
+
+  it("stops a look outside the project when PATH was changed to a folder the run can fill", withProject((root) => {
+    init(root);
+    const decided = (command) => bash(root, command).decision;
+    assert.deepEqual(PATH_KEPT.filter((command) => decided(command) !== "allow-normal"), []);
+    assert.deepEqual(PATH_SWAPPED.filter((command) => decided(command) !== "deny"), []);
   }));
 
   it(`allows ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, withProject((root) => {
