@@ -3,7 +3,7 @@
 // svg-card.mjs draw them. view.mjs picks one look per model, a finish first, then the session
 // waiting on the user, then the look of a skill running this turn (whatever route ran it).
 //
-//   rewind  lit-adhd and lit-rewind: rainbow border and rails, `REWIND <<`, a `<<` comet
+//   rewind  `lit now` and its other names: rainbow border and rails, `REWIND <<`, a `<<` comet
 //   review  review-work: the top and bottom rules split into the five review lanes
 //   turn    waiting on the user: an amber border breathing over TIMINGS.breath, `YOUR TURN`
 //   done    a plan, goal, review or release finished: one rainbow spray of embers
@@ -28,7 +28,7 @@ export const CLUB_GOLD = "#ffd75f";
 export const CLUB_PILL = Object.freeze(["#ffd75f", "#ffb38a", "#ff8fbf"]);
 export const CLUB_GLINT = "#fff6d6";
 
-export const LOOK_BY_SKILL = Object.freeze({ "lit-adhd": "rewind", "lit-rewind": "rewind", "review-work": "review" });
+export const LOOK_BY_SKILL = Object.freeze({ "lit-now": "rewind", "lit-adhd": "rewind", "lit-rewind": "rewind", "review-work": "review" });
 const BY_SKILL = new Map(Object.entries(LOOK_BY_SKILL));
 
 /** The look a skill or discipline id brings, or null for one that keeps the card's own look. */

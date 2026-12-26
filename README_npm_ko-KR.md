@@ -82,9 +82,8 @@ Claude Code를 다시 시작하세요.
 | `lit hijack <자료> into <스킬>` | 남이 공개한 기법을 내 스킬로 옮기고 증명한 결과 |
 | `lit ultra-brainstorm <주제>` | 아이디어 에이전트 30~300개가 낸 것 중 점수 매긴 상위 10개 |
 | `lit team <목표>` | 이 세션이 팀을 굴리고 결과를 알려 줌 |
-| `lit now` | 지금 상황과 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
-| `lit adhd recap` | 끝낸 일, 돌아가는 일, 나를 기다리는 일, 다음 한 걸음을 그린 지도 |
-| `lit adhd`(또는 `lit rewind`), 이어서 `go` | 지금 할 한 가지를 담은 여섯 줄 카드, 그리고 그 일 |
+| `lit now` (`lit adhd`도 같음) | 지금 상황과 내가 할 일. 새 세션에서는 최근 세션들을 모은 여섯 줄 카드가 나오고, `go`라고 하면 그 일을 이어 감 |
+| `lit now 자세히` | 최근 세션들을 모은 전체 보드. 어느 세션에서나 됨 |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | 수식이 살아 있는 Excel 통합 문서(`sheets` 확장) |
 | `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | 긴 작업이 모아 둔 받은편지함에 대한 답 |
 | `lit pause`, `lit resume` | 긴 작업을 그 자리에 멈춰 두었다가 다시 이어 가기 |

@@ -312,12 +312,12 @@ to do, which may be nothing. In a new session it shows the card of your recent s
 `lit`: "What should I do now?" gets the same answer when it is the whole message. It only reads, so running work goes on
 and a question waiting for your answer stays open.
 
-`lit adhd` reads your sessions, plans and Git and answers in six lines: what changed since you last
-looked, the one thing to do now, and what to type. It answers in Korean; add `--en` (or say "in English")
-for English.
+That card reads your sessions, plans and Git and answers in six lines: what changed since you last looked, the one thing
+to do now, and what to type. Add `--en` or "in English" for English. `lit now detail` opens the whole board from any
+session. `lit adhd` is the same command as `lit now`.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en: Since 09:10: 1 finished, 1 waiting on you; Do now: in payments-api: approve or cancel the parked step of release-v2; Type: lit approve; Why: the run waits for approval (1 parked step(s)), and if not, the run stays parked with nothing lost; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the six-line card in English<br /><code>lit adhd --en</code></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd in Korean: 09:10 이후: 1개 끝남, 1개가 너를 기다림; 지금 할 일: payments-api에서 release-v2의 멈춘 단계 승인 또는 취소; 입력: lit approve; 이유: 작업이 승인을 기다림 (멈춘 단계 1개), 안 하면 계속 멈춰 있고 잃는 것은 없음; 읽음 2/2 세션." /><br /><b>lit-adhd</b> · the default, in Korean<br /><code>lit adhd</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="The lit now card in English: Since 09:10: 1 finished, 1 waiting on you; Do now: in payments-api: approve or cancel the parked step of release-v2; Type: lit approve; Why: the run waits for approval (1 parked step(s)), and if not, the run stays parked with nothing lost; Read 2/2 sessions." /><br /><b>lit now</b> · the six-line card in English<br /><code>lit now --en</code></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="The lit now card in Korean: 09:10 이후: 1개 끝남, 1개가 너를 기다림; 지금 할 일: payments-api에서 release-v2의 멈춘 단계 승인 또는 취소; 입력: lit approve; 이유: 작업이 승인을 기다림 (멈춘 단계 1개), 안 하면 계속 멈춰 있고 잃는 것은 없음; 읽음 2/2 세션." /><br /><b>lit now</b> · in Korean<br /><code>lit 지금</code></td></tr>
 </table>
 
 ### Learn from others
@@ -675,7 +675,7 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
 | Hand a big job to a team | `lit team move the docs to the new layout` | This session runs the team and reports back |
 | Carry work into the next session | `handoff` | A continuation file |
 | Where are we, what do I do? | `lit now` | The stages, what is happening, and what you do now |
-| Where was I across sessions? | `lit adhd`, then `go` | A six-line card with the one thing to do now, then that step |
+| Where was I across sessions? | `lit now` in a new session, then `go` | A six-line card with the one thing to do now, then that step |
 
 <details>
 <summary>How each job runs</summary>
@@ -723,11 +723,11 @@ plus ten stubs that lead to the extension skills. Most days you will use a handf
   into slices, picks how to run them (subagents, a Workflow, herdr panes or worktrees), writes a short brief
   for each member, launches them and keeps watch. When they finish it merges the work, checks it again and
   tells you the result. Members never commit, and each one works in its own scratch folder.
-- **Where was I?** After a day of several windows, worktrees and interruptions, `lit adhd`
-  (or its alias `lit rewind`) reads every recent Claude Code session of this repository and answers with a
-  six-line card in Korean (add `--en` for English): what changed since you last looked, the one thing to do
-  now and what to type, and how much it could read. `lit adhd detail` opens the whole board with progress
-  gauges, and `lit adhd recap` draws the road so far in one map. It changes nothing.
+- **Where was I?** After a day of several windows, worktrees and interruptions, open a new
+  session and type `lit now`. It reads every recent Claude Code session of this repository and answers with a
+  six-line card (add `--en` for English): what changed since you last looked, the one thing to do
+  now and what to type, and how much it could read. `lit now detail` opens the whole board with progress
+  gauges. It changes nothing.
   If that step is what you want, type `go` in the same session within two hours, and Claude takes it.
 
 </details>
@@ -862,8 +862,8 @@ answers to `litclaude-ai` as well.
 | `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | Answer the asking run's list |
 | `lit pause`, `lit resume`, `lit cancel` | Hold, release or end a start-work run |
 | `lit continue` | Pick up an interrupted loop |
-| `lit now` | Where this session stands and what you do now |
-| `lit adhd`, `handoff`, `lit-handoff auto on 65` | The break card, the handoff note, the automatic handoff |
+| `lit now` | Where things stand and what you do now; in a new session, the card of your recent ones |
+| `handoff`, `lit-handoff auto on 65` | The handoff note, the automatic handoff |
 | `lit prune` | A read-only report on the text every session loads |
 | `lit invite @<github-id>` | Record who invited you |
 

@@ -109,7 +109,9 @@ Audit these dimensions proportionately:
    negative controls, or Manual-QA match the risk and can falsify the claim.
 5. **Decision, failure, and cleanup gates** — material unknowns are resolved or
    gated; failure changes the branch explicitly; rollback, stop conditions, and
-   temporary-resource cleanup exist where relevant.
+   temporary-resource cleanup exist where relevant. An item that adds a write,
+   replace or delete names the user data it could destroy and what happens then,
+   and its check tries it; a plan that leaves this out gets `ITERATE`.
 6. **Orchestration** — the plan says who runs each row. Run
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold-plan.mjs" --check <plan>` and
    read its `orchestration:` lines first; then read what a checker cannot judge.
@@ -596,6 +598,10 @@ stays the review's evidence.
 
 ## Aggregation Rules
 
+- Lost user data is P0. A finding keeps its severity when the author, the plan or
+  the user already knew of it: list it, marked `known`, until the code prevents it
+  or the user said to leave it. Naming a problem is not leaving it, and a known
+  problem is not residual risk.
 - Any P0 or P1 finding makes the overall review `FAIL`.
 - Any lane verdict of `FAIL` makes the overall review `FAIL`.
 - Any lane verdict of `BLOCKED` makes the overall review `BLOCKED` unless the
@@ -629,7 +635,8 @@ Every finding needs:
 - File path and line when available.
 - Reproduction command or concrete scenario.
 - Expected behavior and actual behavior.
-- Severity: P0, P1, or P2.
+- Severity: P0 (user data lost, a security hole, or the main use broken; a lane's
+  CRITICAL), P1 (a serious defect to fix before merge; MAJOR), or P2 (the rest).
 - Suggested fix that preserves the user's intent.
 
 Do not report vague discomfort. Turn it into an observable claim or omit it.

@@ -752,7 +752,7 @@ const chipSpans = (chip, timed, glyphs, accent, sweep = null) => {
 const mutedPill = (text, glyphs) => pill([span(text, { fg: PALETTE.dim, bg: PILL.muted })], PILL.muted, glyphs);
 
 // After a break the idle card offers the cross-session brief, in the longest form that fits.
-const AWAY_HINTS = Object.freeze([[" · back? type ", "lit adhd", " to catch up"], [" · back? ", "lit adhd", ""], [" ", "lit adhd", ""]]);
+const AWAY_HINTS = Object.freeze([[" · back? type ", "lit now", " to catch up"], [" · back? ", "lit now", ""], [" ", "lit now", ""]]);
 const awayHint = (room, accent) => {
   const hint = AWAY_HINTS.find((parts) => textWidth(parts.join("")) <= room);
   return hint ? [span(hint[0], { fg: PALETTE.dim }), span(hint[1], { fg: accent }), ...(hint[2] ? [span(hint[2], { fg: PALETTE.dim })] : [])] : [];

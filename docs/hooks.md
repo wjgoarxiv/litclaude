@@ -1154,23 +1154,23 @@ lit team
 lit team mode
 lit teammates
 lit start work
-lit recap
-litrecap
-recap
-리캡
 lit-comprehend
 comprehend
 $lit-comprehend
 $comprehend
 lit now
+lit 지금
+lit 현황
+lit 어디까지
 lit adhd
 lit rewind
+lit-now
 lit-adhd
 lit-rewind
+$lit-now
 $lit-adhd
 $lit-rewind
 $lit-plan
-$lit-recap
 $lit-loop
 $deep-interview
 $lit-brainstorm
@@ -1306,7 +1306,7 @@ Autoresearch requires the `lit-plan` → explicit budget/authority approval →
 requires root multi-agent capability and returns `BLOCKED_MULTI_AGENT_UNAVAILABLE`
 rather than faking concurrency; children return results while the root owns shared
 state. Wikify keeps local and fetched sources inert, routes public retrieval through
-`litresearch`, and closes through `review-work` plus `lit adhd recap` or `handoff`.
+`litresearch`, and closes through `review-work` plus `lit now` or `handoff`.
 Its structured knowledge runtime receives only `fact`, `decision`, `failure`,
 `risk`, `rule`, or `checkpoint` events through the local CLI or MCP tools. It
 stores review-needed claims under `.litclaude/knowledge/claims.jsonl`. Explicit
@@ -1501,45 +1501,38 @@ litgoal sets and keeps the finish line; lit-loop and start-work run toward it. `
 `/litclaude:litgoal` / `Skill(litgoal)` for durable local goal state and
 the litgoal CLI.
 
-lit-recap moved into lit-adhd. `lit adhd recap [session]` loads `/litclaude:lit-adhd` /
-`Skill(lit-adhd)` with the recap view (`litclaude-ai rewind --recap [session]`), a read-only
-session recap. The old forms, `recap`, `lit recap`, `litrecap`, `리캡`, `$lit-recap` and the
-typed `/litclaude:lit-recap` command, open the same view, and the reply starts with
-`lit-recap moved into lit-adhd (lit adhd recap).` Recap activation is side-effect-free: it never
-writes ledgers or files. Near-miss tokens (`recapture`, `recaptcha`, `리캡처`) and the slash
-forms `/lit-recap`, `/litrecap` and `/lit recap` do not activate the hook.
+`lit now`, `lit 지금`, `lit 현황`, `lit 어디까지`, `lit adhd` and `lit rewind` are one route with one answer, and so are
+`lit-now`, `lit-adhd` and `lit-rewind` with or without `$`, the typed commands of those names, and a question such as
+"What should I do now?" or "현재 상황은?" typed without `lit`, when it is the whole prompt (`lib/now-question.mjs`). The
+banner, the probe line and the card's chip say `lit-now` for all of them. The hook picks the range itself:
 
-`lit now`, `lit 지금` and `lit 현황` are a view of lit-adhd that picks its own range, and so is a question such as
-"What should I do now?" or "현재 상황은?" typed without `lit`, when it is the whole prompt (`lib/now-question.mjs`). The hook
-reads the start of the session's transcript (`lib/session-work.mjs`). Once the session has been asked for real work, which
-includes a compacted or resumed session, the context carries `references/lit-now.md`: five parts about this session. A
-fresh session gets the verdict card of `lit adhd`. Neither loads the lit-adhd body, answers a waiting question or touches the
-workflow stack. A plain question shows no banner and gets a short note that names the file. Anything else in the
-prompt, a quote mark or code fence included, keeps a plain question silent, and `lit now <task>` is an ordinary lit task.
+- A word for detail (`자세히`, `detail`) asks for the board, from any session.
+- Otherwise the hook reads the start of the session's transcript (`lib/session-work.mjs`). Once the session has been asked
+  for real work, which includes a compacted or resumed session, the context carries `references/lit-now.md`: five parts
+  about this session.
+- A fresh session gets the verdict card, and so does `--here`, `--since` or `--max` in any session.
 
-`lit adhd`, `lit rewind`, `lit-adhd`, `lit-rewind`, `$lit-adhd` and `$lit-rewind` load
-`/litclaude:lit-adhd` / `Skill(lit-adhd)` for a read-only brief across every recent session of
-the repository's worktrees. `lit-rewind` is a permanent alias with the same skill and discipline.
-The context tells the model to run `litclaude-ai rewind --verdict` once and print the verdict card
-it draws (`lib/rewind/verdict.mjs`): about six lines, Korean by default and English on `--en`,
-with what changed since the last look (a cursor under `~/.litclaude/adhd/`), the one action from
-a fixed rule ladder with what to type, the fingerprints behind it, a `네 확인 필요` line when the
-action needs the user, and how much of the sessions it read. A withdrawn verdict says so. `lit adhd
-자세히` / `lit adhd detail` asks for the KPI board instead (`--brief --detail`): the collector reads transcripts, plans, litgoal, handoff headings, git log and per-worktree
+It loads no skill body, answers no waiting question and does not touch the workflow stack. A plain question shows no banner
+and gets a short note that names the file. Anything else in the prompt, a quote mark or code fence included, keeps a
+plain question silent, and `lit now <task>` or `lit adhd <task>` is an ordinary lit task. Near-miss words (`lit adhder`,
+`lit rewinding`, bare `adhd`) and the forms `/lit now` and `/lit adhd` do not activate the hook.
+
+For the card, the context tells the model to run the plugin's collector with `--verdict` once and print what it draws
+(`lib/rewind/verdict.mjs`): about six lines, with what changed since the last look (a cursor under `~/.litclaude/adhd/`),
+the one action from a fixed rule ladder with what to type, the fingerprints behind it, a `네 확인 필요` line when the
+action needs the user, and how much of the sessions it read. A withdrawn verdict says so. The board
+(`--brief --detail`) reads transcripts, plans, litgoal, handoff headings, git log and per-worktree
 `git status` / unpushed counts, workflow stacks, start-work state and herdr (with `HERDR_ENV=1`)
-under one byte budget, redacts secrets, and computes and draws the board itself
+under one byte budget, redacts secrets, and draws itself
 (`lib/rewind/board.mjs`): 🎯 the one thing to do now with what to type, 📊 four bucket counts
 (✅ done, 🔄 in progress, ⏳ waiting on you, ⬜ left) and an overall bar, 🏁 a milestone table,
 ✅ what finished lately, ⬜ what is left in plan order, and 🔔 at most five reminders shaped
 `thing → what to do`, all within 40 lines and without session ids, commit hashes or raw status
-codes. Only when the user asks for detail (`lit adhd 자세히`, `lit adhd detail`) does the context
-add `--detail`, and the per-session brief follows under the board
+codes. The per-session brief follows under the board
 (`lib/rewind/brief.mjs`): a headline, one card per live session
 grouped by worktree and branch, one table row per ended session, a roadmap timeline scoped to this
 worktree and recently changed plans, and one boxed next step that is always a real one. A gauge (`[▉▉▉░░] 3/5`)
-appears only when both numbers are recorded; otherwise the card states the known facts. A brief is read-only on the workflow stack. Near-miss words (`lit adhder`,
-`lit rewinding`, bare `adhd`) and the slash forms do not activate the hook; `recap` stays with
-the recap view (`lit adhd recap`).
+appears only when both numbers are recorded; otherwise the card states the known facts.
 
 The collector also records this session's one next step under `.litclaude/adhd/`. When the whole
 next prompt is `go`, `lit go`, `ㄱㄱ`, `고` or `진행` and that record is at most 2 hours old, the
@@ -1555,8 +1548,7 @@ understanding rather than status: it anchors on what the reader already knew,
 explains the intuition before the code, walks the change in conceptual order
 instead of file order, offers an interactive micro-world, discloses what is
 **not** verified, and closes with a quiz that shows where to slow down. The trigger surface is deliberately wider than the skill id, because bare
-`comprehend` is what users actually type — the same reasoning that keeps bare
-`recap` routed to the lit-adhd recap view. Breadth is affordable only because **activation is
+`comprehend` is what users actually type. Breadth is affordable only because **activation is
 not execution**: with no explicit scope the skill states what it would explain and
 waits, so a loose match costs one line rather than a multi-minute build. The
 natural-language forms (`explain this`, `설명해줘`, `이해가 안 돼`) stay out of the

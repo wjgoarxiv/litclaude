@@ -62,9 +62,13 @@ const KEEP = 12;
 // A Skill call and the prompt expansion it causes arrive moments apart; they are one firing.
 const SAME_FIRING_MS = 1500;
 
+// One status skill with several names: its chip says lit-now whichever one fired.
+const STATUS_NAMES = new Set(["lit-now", "lit-adhd", "lit-rewind"]);
+
 /** The chip id for a skill or command name, or null when it is not LitClaude's. */
 export const litSkillId = (name) => {
   const raw = typeof name === "string" ? name.trim() : "";
+  if (STATUS_NAMES.has(raw.startsWith(PLUGIN_PREFIX) ? raw.slice(PLUGIN_PREFIX.length) : raw)) return "lit-now";
   if (raw.startsWith(PLUGIN_PREFIX)) {
     const id = raw.slice(PLUGIN_PREFIX.length);
     return /^[a-z0-9][a-z0-9-]{0,63}$/u.test(id) ? id : null;

@@ -10,7 +10,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { sessionHasWork } from "../plugins/litclaude/lib/session-work.mjs";
-import { isNowRoute, isStatusQuestion } from "../plugins/litclaude/lib/now-question.mjs";
+import { isStatusQuestion, isStatusRoute } from "../plugins/litclaude/lib/now-question.mjs";
 import { explainRoute } from "../plugins/litclaude/lib/route-match.mjs";
 import { evaluateSkillPlanStop, recordSkillPlanTurn } from "../plugins/litclaude/lib/skill-plan-gate.mjs";
 import { proposeGoal, proposeLoopGoal } from "../plugins/litclaude/scripts/goal-propose.mjs";
@@ -108,14 +108,14 @@ describe("lit now", () => {
   }
   for (const prompt of phrases.route_does_not_fire) {
     it(`does not fire: ${prompt}`, () => {
-      assert.equal(isNowRoute(prompt), false);
+      assert.equal(isStatusRoute(prompt), false);
       const { context } = hook(cwd, prompt);
       assert.doesNotMatch(context, NOTE);
       assert.match(context, /lit-loop|LITWORK MODE/u, "still an ordinary lit task");
     });
   }
   it("keeps `lit status` and near words where they were", () => {
-    for (const prompt of ["lit status", "lit nowhere", "lit 지금 고쳐줘", "lit now `x`"]) assert.equal(isNowRoute(prompt), false, prompt);
+    for (const prompt of ["lit status", "lit nowhere", "lit 지금 고쳐줘", "lit now `x`"]) assert.equal(isStatusRoute(prompt), false, prompt);
   });
 });
 
@@ -187,11 +187,68 @@ describe("fresh session or a session with work", () => {
     assert.equal(has(save([], "{broken\n")), false, "a broken line is skipped");
     assert.equal(has(save([typed("고쳐줘 ".repeat(40_000))])), true, "a prompt longer than one read");
   });
-  it("`lit adhd` and `lit recap` do not look at the session", () => {
-    for (const records of [[], WORK["a task and its answer"]]) {
-      assert.match(hook(cwd, "lit adhd", "user-prompt-submit", { transcript_path: save(records) }).context, /--verdict --lang ko/u);
-      assert.match(hook(cwd, "lit recap", "user-prompt-submit", { transcript_path: save(records) }).context, /--recap/u);
+  // One status skill: every word gets the same bytes, in a fresh session and in a session with work.
+  const context = (ask, records) => hook(cwd, ask, "user-prompt-submit", { transcript_path: save(records) }).context;
+  const banner = (ask) => hook(cwd, ask, "user-prompt-submit", { transcript_path: save([]) }).banner;
+  const SESSIONS = { fresh: [], working: WORK["a task and its answer"] };
+  const WORDS = ["lit now", "lit 지금", "lit 현황", "lit adhd", "lit rewind", "lit 어디까지", "lit 어디까지 했지?", "lit-now", "lit-adhd", "lit-rewind", "$lit-now", "$lit-adhd", "$lit-rewind", "litwork adhd"];
+  const COMMANDS = ["/litclaude:lit-now", "/litclaude:lit-adhd", "/litclaude:lit-rewind", "/lit-adhd"];
+  // The Hangul in a word settles the card's language; everything else must be byte for byte the same.
+  const sameLang = (text) => text.replace(/--lang (?:ko|<ko if[^>]*>)/gu, "--lang X");
+  for (const [name, records] of Object.entries(SESSIONS)) {
+    it(`every status word gives the same answer in a ${name} session`, () => {
+      const expected = sameLang(context("lit now", records));
+      assert.match(expected, name === "fresh" ? /rewind\.mjs" --verdict/u : NOTE);
+      for (const ask of [...WORDS, ...COMMANDS]) assert.equal(sameLang(context(ask, records)), expected, ask);
+    });
+    it(`a detail word opens the board in a ${name} session`, () => {
+      const expected = sameLang(context("lit now 자세히", records));
+      assert.match(expected, /rewind\.mjs" --brief --detail --lang X`/u);
+      assert.doesNotMatch(expected, /Skill\(lit-adhd\)|<litclaude-skill-body/u);
+      for (const word of [...WORDS.filter((ask) => !ask.includes("했지")), ...COMMANDS]) {
+        for (const detail of ["자세히", "detail", "in detail", "per session", "자세히 보여줘"]) assert.equal(sameLang(context(`${word} ${detail}`, records)), expected, `${word} ${detail}`);
+      }
+    });
+    it(`the collector's options reach it after any word in a ${name} session`, () => {
+      for (const word of [...WORDS, ...COMMANDS]) {
+        assert.match(context(`${word} --here --since 2d --max 5 --en`, records), /rewind\.mjs" --verdict --lang en --here --since 2d --max 5`/u, word);
+        assert.match(context(`${word} detail --here`, records), /--brief --detail --lang .* --here`/u, word);
+      }
+    });
+  }
+  it("a language word alone does not change the range, and says which language", () => {
+    for (const word of WORDS) {
+      assert.match(context(`${word} --en`, SESSIONS.fresh), /--verdict --lang en`/u, word);
+      assert.match(context(`${word} --en`, SESSIONS.working), NOTE, word);
+      assert.match(context(`${word} 한국어로`, SESSIONS.fresh), /--verdict --lang ko`/u, word);
     }
+  });
+  it("banner and probe line say lit-now for every word", () => {
+    for (const ask of WORDS) {
+      assert.match(banner(ask), /LIT IGNITED · lit-now/u, ask);
+      assert.match(context(ask, SESSIONS.fresh), /LIT IGNITED · lit-now/u, ask);
+    }
+  });
+  it("a word with a task after it is an ordinary lit task, the same for each", () => {
+    for (const word of ["now", "adhd", "rewind", "지금", "어디까지"]) {
+      const text = context(`lit ${word} fix the login bug`, SESSIONS.fresh);
+      assert.match(text, /lit-loop/u, word);
+      assert.doesNotMatch(text, NOTE, word);
+      assert.doesNotMatch(text, /rewind\.mjs/u, word);
+    }
+  });
+  it("lit recap is nothing special any more", () => {
+    for (const ask of ["lit recap", "lit adhd recap", "lit now recap", "lit 리캡"]) {
+      const { context: text, banner: shown } = hook(cwd, ask, "user-prompt-submit", { transcript_path: save([]) });
+      assert.match(shown, /LIT IGNITED · lit-loop/u, ask);
+      assert.doesNotMatch(text, /rewind\.mjs|--recap|Skill\(lit-adhd\)/u, ask);
+    }
+    for (const ask of ["recap", "리캡", "litrecap", "$lit-recap", "/litclaude:lit-recap"]) {
+      const { context: text, banner: shown } = hook(cwd, ask, "user-prompt-submit", { transcript_path: save([]) });
+      assert.equal(shown, "", ask);
+      assertNoWorkflowActivationContext(text, ask);
+    }
+    assert.equal(existsSync(join(plugin, "commands", "lit-recap.md")), false);
   });
 });
 
@@ -268,7 +325,6 @@ describe("a question changes nothing", () => {
 
   it("neighbouring words keep their routes", () => {
     const cwd = project();
-    for (const prompt of ["recap", "lit recap", "lit adhd"]) assert.match(hook(cwd, prompt).context, /rewind\.mjs/u, prompt);
     assert.match(hook(cwd, "handoff").context, /HANDOFF MODE ENABLED/u);
     assert.match(hook(cwd, "go").context, /LitClaude go:/u);
     assertNoWorkflowActivationContext(hook(cwd, "계속").context, "계속");
@@ -283,7 +339,7 @@ describe("the answer text", () => {
     assert.doesNotMatch(text, /rewind|collector|SKILL\.md/u);
   });
   it("holds the parts, both examples and the traps", () => {
-    for (const part of [/ten cells/u, /<<</u, /What you do now/u, /지금 할 일/u, /nothing, you can wait/u, /never (?:estimate|guess|invent)/iu, /read-only/iu, /commit ids/u, /go on/u, /`lit adhd`/u]) assert.match(text, part);
+    for (const part of [/ten cells/u, /<<</u, /What you do now/u, /지금 할 일/u, /nothing, you can wait/u, /never (?:estimate|guess|invent)/iu, /read-only/iu, /commit ids/u, /go on/u, /`lit now detail`/u]) assert.match(text, part);
     for (const bar of text.match(/[█░]+/gu)) assert.equal([...bar].length, 10, bar);
   });
 });

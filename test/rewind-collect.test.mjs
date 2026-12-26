@@ -544,3 +544,19 @@ test("a plan's gauge takes the start-work record of the worktree it names, and n
   assert.equal(open["plans/2026-10-28-three.md"].recordedIn, undefined);
   assert.match(renderBrief(data, { lang: "en", now: NOW }), /2026-10-28-two\.md` `\[▉▉░░\] 2\/4`/u);
 });
+
+test("a plan whose Status line says dropped is not open work: no roadmap rows and no stale reminder", () => {
+  const { repo, env } = fixture();
+  mkdirSync(join(repo, "plans"));
+  const put = (name, status) => {
+    const path = join(repo, "plans", name);
+    writeFileSync(path, `# ${name}\n\n${status}## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n`);
+    utimesSync(path, new Date(NOW - 8 * 86_400_000), new Date(NOW - 8 * 86_400_000));
+  };
+  put("open.md", "");
+  put("zeta.md", "**Status:** dropped (maintainer, 2026-10-20)\n\n");
+  put("fenced.md", "```\nStatus: dropped\n```\n\n");
+  const data = collectRewind({ cwd: repo, env, now: NOW, exec: noGit, record: false, since: "30d" });
+  assert.deepEqual(data.roadmap.plans.map(({ plan }) => plan).sort(), ["plans/fenced.md", "plans/open.md"]);
+  assert.deepEqual(data.stalePlans.map(({ plan }) => plan).sort(), ["plans/fenced.md", "plans/open.md"]);
+});

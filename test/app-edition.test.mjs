@@ -289,12 +289,12 @@ describe("LitClaude App edition", () => {
       assert.equal(run.status, 0, run.stderr);
       assert.match(contextOf(run.stdout), new RegExp(`litclaude-app:${skill}\\b`, "u"), prompt);
     }
-    for (const [prompt, banner] of [["lit now", true], ["lit 지금", true], ["내가 뭐하면 돼?", false], ["What's next?", false]]) {
+    for (const [prompt, banner] of [["lit now", true], ["lit 지금", true], ["lit adhd", true], ["lit 어디까지", true], ["lit adhd 자세히", true], ["내가 뭐하면 돼?", false], ["What's next?", false]]) {
       const now = contextOf(runHook("route.mjs", JSON.stringify({ prompt }), home).stdout);
       assert.match(now, /litclaude-app:lit-adhd\b/u, prompt);
-      assert.equal(/LIT IGNITED/u.test(now), banner, prompt);
+      assert.equal(/LIT IGNITED · lit-now/u.test(now), banner, prompt);
     }
-    assert.match(contextOf(runHook("route.mjs", JSON.stringify({ prompt: "lit now add a login page" }), home).stdout), /litclaude-app:lit-loop\b/u);
+    for (const prompt of ["lit now add a login page", "lit 어디까지 구현할지 정해줘", "lit recap"]) assert.match(contextOf(runHook("route.mjs", JSON.stringify({ prompt }), home).stdout), /litclaude-app:lit-loop\b/u, prompt);
     const office = runHook("route.mjs", JSON.stringify({ prompt: "lit make a docx report" }), home);
     assert.match(contextOf(office.stdout), /litclaude-app:lit-loop\b/u);
     assert.match(contextOf(office.stdout), /not in (this|the) app/iu);

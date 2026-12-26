@@ -6,7 +6,7 @@ draft in your own voice, and Claude follows the same written workflow each time 
 
 It carries LitClaude's core skills, copied whole from the Claude Code plugin. Each one opens with a short "In the
 Claude app" note that says how it behaves in chat, Duet and Cowork. Planning, plan runs (start-work), goal ledgers
-(litgoal), teams (lit-team), handoffs and recaps all work here, in a form that fits a conversation. The Claude Code
+(litgoal), teams (lit-team), handoffs and status answers all work here, in a form that fits a conversation. The Claude Code
 plugin also has a start-work guard, a status card, automatic handoffs and a command-line helper on your own machine;
 the app has no place for those, and [NOT-PORTED.md](NOT-PORTED.md) lists what is left out and why.
 
@@ -20,7 +20,7 @@ the app has no place for those, and [NOT-PORTED.md](NOT-PORTED.md) lists what is
 ## The lit words
 
 Start a message with `lit` and a word to pick a workflow: `lit plan`, `lit review`, `lit brainstorm`, `lit debug`,
-`lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit now`, `lit recap` and more. The full table is in
+`lit research`, `lit goal`, `lit start work`, `lit team`, `lit handoff`, `lit now` and more. The full table is in
 the lit-loop skill. Any other `lit` task runs lit-loop, the evidence-driven build loop.
 
 ## Install
@@ -42,7 +42,7 @@ bundled script.
 - `comment-checker`: Prune noisy code comments.
 - `debugging`: Root-cause a failure, fix, verify.
 - `deep-interview`: Clarify a vague request before planning.
-- `lit-adhd`: Where this conversation stands and what to do now, or what changed after a break.
+- `lit-adhd`: Where this conversation stands and what to do now, also after a break.
 - `lit-brainstorm`: Brainstorm and score options.
 - `lit-burnoff`: Remove AI code bloat across files, tests kept.
 - `lit-burnoff-file`: Remove AI code smells from a SINGLE file.

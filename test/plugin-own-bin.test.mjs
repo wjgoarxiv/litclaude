@@ -21,7 +21,7 @@ const rootCli = join(repoRoot, "bin", "litclaude-ai.js");
 const SERVED = "litgoal|start-work-next|start-work|workflow-stage|agent-file|rewind";
 const FILES = [
   ...["litgoal", "start-work", "lit-loop", "lit-crucible", "review-work", "lit-init", "lit-adhd"].map((id) => join(pluginRoot, "skills", id, "SKILL.md")),
-  ...["litgoal", "start-work", "lit-adhd", "lit-rewind", "lit-recap"].map((id) => join(pluginRoot, "commands", `${id}.md`)),
+  ...["litgoal", "start-work", "lit-adhd", "lit-now", "lit-rewind"].map((id) => join(pluginRoot, "commands", `${id}.md`)),
 ];
 const OWN_FORM = '"${CLAUDE_PLUGIN_ROOT}/bin/litclaude-ai"';
 
@@ -99,14 +99,14 @@ test("9.133: the litgoal autoloop block reason names the plugin's own bin, not a
   assert.doesNotMatch(reason, /(?<![\w/"-])litclaude-ai litgoal/u);
 });
 
-test("9.133: the lit-adhd mode contract does not send the model to a bare litclaude-ai rewind", () => {
+test("9.133: the status note does not send the model to a bare litclaude-ai rewind", () => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-own-bin-adhd-")));
   try {
     const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], {
       cwd,
       encoding: "utf8",
       env: { ...process.env, HOME: join(cwd, "home"), CLAUDE_CONFIG_DIR: join(cwd, "home", ".claude"), LITCLAUDE_DISABLE_UPDATE_CHECK: "1" },
-      input: JSON.stringify({ cwd, hook_event_name: "UserPromptSubmit", session_id: "own-bin-adhd", prompt: "lit adhd" }),
+      input: JSON.stringify({ cwd, hook_event_name: "UserPromptSubmit", session_id: "own-bin-adhd", prompt: "lit adhd", transcript_path: join(cwd, "fresh-session.jsonl") }),
     });
     assert.equal(result.status, 0, result.stderr);
     const context = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;

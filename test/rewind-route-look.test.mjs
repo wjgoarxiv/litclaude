@@ -41,11 +41,11 @@ const withHook = (body) => {
   }
 };
 
-test("a typed /lit-adhd or /lit-rewind, with or without the plugin prefix, turns the card to the rewind look", () => {
+test("a typed /lit-now, /lit-adhd or /lit-rewind, with or without the plugin prefix, turns the card to the rewind look", () => {
   withHook((submit) => {
-    for (const [prompt, discipline] of [["lit adhd", "lit-adhd"], ["/lit-adhd", "lit-adhd"], ["/litclaude:lit-adhd", "lit-adhd"], ["/lit-adhd --here", "lit-adhd"], ["/lit-rewind", "lit-rewind"], ["/litclaude:lit-rewind --since 2d", "lit-rewind"]]) {
+    for (const prompt of ["lit now", "lit adhd", "/lit-now", "/lit-adhd", "/litclaude:lit-adhd", "/lit-adhd --here", "/lit-rewind", "/litclaude:lit-rewind --since 2d"]) {
       const ignition = submit(prompt);
-      assert.equal(ignition?.discipline, discipline, prompt);
+      assert.equal(ignition?.discipline, "lit-now", prompt);
       for (const isWorking of [true, false]) {
         const model = buildBandModel({ snapshot: snapshotOf(ignition), now: ignition.at + 1000, isWorking });
         assert.equal(model.rewind, true, `${prompt} working=${isWorking}`);
@@ -62,8 +62,7 @@ test("only the typed command routes: a near name or a later mention keeps the no
   withHook((submit) => {
     for (const prompt of ["/lit-adhdx", "/litclaude:lit-adhd-notes", "please explain /lit-adhd to me", "/lit-loop"]) {
       const ignition = submit(prompt);
-      assert.notEqual(ignition?.discipline, "lit-adhd", prompt);
-      assert.notEqual(ignition?.discipline, "lit-rewind", prompt);
+      assert.notEqual(ignition?.discipline, "lit-now", prompt);
       if (ignition) assert.equal(buildBandModel({ snapshot: snapshotOf(ignition), now: ignition.at + 1000, isWorking: true }).rewind, false, prompt);
     }
   });

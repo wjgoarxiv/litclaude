@@ -148,11 +148,6 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="무터치 실행의 끝 목록. start-work가 스스로 끝났고 답을 기다리는 것이 없다; 끝난 줄: 1. First task (전체 2줄 중 1줄); 막힌 줄: 2. Second task (needs the release token); 뛰지 않은 단계 1개 git push origin main; 되돌리는 줄 litclaude-ai start-work restore work-pics가 있다." /><br /><b>start-work</b> · 무터치 실행의 끝 목록</td></tr>
 </table>
 
-**전체 지도가 보고 싶을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은
-거리, 그리고 다음 한 걸음입니다.
-
-<p align="center"><img src="./docs/assets/showcase/recap-ko.webp" width="860" alt="지어낸 csv-tools 프로젝트의 lit adhd recap 화면. 한 줄 요약, 끝난 계획 세 개와 다음 계획이 북극성까지 이어지는 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 게이지 두 개(기준 3개 중 2개, 로드맵 7줄 중 4줄), 그리고 go로 1.0 준비를 시작하는 다음 한 걸음이 있다." /></p>
-
 [더 많은 화면: 목표 질문, 여섯 줄 카드, 옮겨 온 스킬과 그 증거](./docs/reference_ko-KR.md#더-많은-화면)
 
 ## 자리를 비워도 이어집니다

@@ -16,11 +16,11 @@ export const AGENT_STALE_MS = 30 * 60 * 1000;
 // The context warning starts this many points before the auto-handoff percent.
 export const CONTEXT_LEAD = 5;
 
-// How long the rewind look stays after `lit adhd` was sent. The ignition keeps naming lit-adhd
+// How long the rewind look stays after `lit now` was sent. The ignition keeps naming lit-now
 // until the next prompt, so the look lasts while the user reads the brief, but no longer than this.
 export const REWIND_LINGER_MS = 15 * 60 * 1000;
 
-// How long the card must have sat idle since its newest skill before it offers `lit adhd`.
+// How long the card must have sat idle since its newest skill before it offers `lit now`.
 export const BREAK_MS = 30 * 60 * 1000;
 
 const LIVE_AGENT = new Set(["running", "pending", "waiting", "idle"]);

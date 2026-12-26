@@ -63,7 +63,7 @@ How to read it in ten seconds:
 - ⬆️ 푸시 안 된 커밋 1개 (demo) → 준비되면 `git push`
 - 🕰️ 13일째 멈춘 계획: Dark theme → 이어 할지, 접을지 정하기
 
-*세션별 자세한 내용: `lit adhd 자세히`*
+*세션별 자세한 내용: `lit now 자세히`*
 ````
 
 ### English
@@ -105,7 +105,7 @@ Overall  █████░░░░░ 7/12 (58%)
 - ⬆️ 1 unpushed commit (demo) → `git push` when ready
 - 🕰️ A plan untouched for 13 days: Dark theme → decide to resume or drop it
 
-*Per-session detail: `lit adhd detail`*
+*Per-session detail: `lit now detail`*
 ````
 
 The 13-day-old plan is not a milestone (it is outside the 7-day window), so it is not counted

@@ -279,11 +279,11 @@ LIT 카드는 프롬프트 아래에서 지금 도는 일을 그립니다. 여�
 보여 줍니다. 할 일이 없으면 없다고 말합니다. 새 세션이면 최근 세션들을 모은 카드가 나옵니다. `lit` 없이 "현재 상황은?"이나
 "내가 뭐하면 돼?"라고만 물어도 같은 답이 나옵니다. 읽기만 하므로 하던 일은 계속되고, 답을 기다리던 질문도 그대로 남습니다.
 
-`lit adhd`는 세션, 계획, Git을 읽고 여섯 줄로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금 할 한 가지, 그리고 칠 명령입니다. 기본은 한국어이고,
-영어로 받으려면 `lit adhd --en`을 치거나 "영어로", "in English"를 붙이세요.
+이 카드는 세션, 계획, Git을 읽고 여섯 줄로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금 할 한 가지, 그리고 칠 명령입니다. 영어로 받으려면
+`--en`이나 "영어로"를 붙이세요. `lit now 자세히`는 어느 세션에서나 전체 보드를 엽니다. `lit adhd`는 `lit now`와 똑같은 명령입니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 09:10 이후: 1개 끝남, 1개가 너를 기다림으로 시작하고, 지금 할 일(payments-api의 release-v2 멈춘 단계 승인 또는 취소), 입력 lit approve, 이유(작업이 승인을 기다림, 안 하면 계속 멈춰 있고 잃는 것은 없음), 읽음 2/2 세션 줄이 있다." /><br /><b>lit-adhd</b> · 기본, 한국어 여섯 줄 카드<br /><code>lit adhd</code></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 lit adhd 카드. Since 09:10: 1 finished, 1 waiting on you, Do now: in payments-api: approve or cancel the parked step of release-v2, Type: lit approve, 이유와 안 하면 생기는 일, Read 2/2 sessions가 있다." /><br /><b>lit-adhd</b> · 영어로<br /><code>lit adhd --en</code></td></tr>
+<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어로 나온 lit now 카드. 09:10 이후: 1개 끝남, 1개가 너를 기다림으로 시작하고, 지금 할 일(payments-api의 release-v2 멈춘 단계 승인 또는 취소), 입력 lit approve, 이유(작업이 승인을 기다림, 안 하면 계속 멈춰 있고 잃는 것은 없음), 읽음 2/2 세션 줄이 있다." /><br /><b>lit now</b> · 한국어 여섯 줄 카드<br /><code>lit 지금</code></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="영어로 나온 lit now 카드. Since 09:10: 1 finished, 1 waiting on you, Do now: in payments-api: approve or cancel the parked step of release-v2, Type: lit approve, 이유와 안 하면 생기는 일, Read 2/2 sessions가 있다." /><br /><b>lit now</b> · 영어로<br /><code>lit now --en</code></td></tr>
 </table>
 
 ### 남의 기법 배워 오기
@@ -578,7 +578,7 @@ LitClaude에는 직접 시작하는 핵심 스킬 30개와 알아서 도는 스�
 | 큰 일을 팀에 맡기기 | `lit team 문서를 새 구조로 옮겨줘` | 이 세션이 팀을 굴리고 결과를 알려 줌 |
 | 다음 세션으로 이어가기 | `handoff` | 이어가기 파일 |
 | 지금 어디쯤이고 내가 뭘 하면 돼? | `lit now` | 단계별 상황, 지금 하는 일, 내가 할 일 |
-| 여러 세션에서 어디까지 했더라? | `lit adhd`, 그다음 `go` | 지금 할 한 가지를 담은 여섯 줄 카드, 그리고 그 일 |
+| 여러 세션에서 어디까지 했더라? | 새 세션에서 `lit now`, 그다음 `go` | 지금 할 한 가지를 담은 여섯 줄 카드, 그리고 그 일 |
 
 <details>
 <summary>할 일마다 어떻게 돌아가는지</summary>
@@ -611,9 +611,9 @@ LitClaude에는 직접 시작하는 핵심 스킬 30개와 알아서 도는 스�
 - **큰 일을 팀에 맡기기.** `lit team <목표>`를 입력하면 이 세션이 오케스트레이터가 됩니다. 목표를 조각으로 나누고, 서브에이전트·Workflow·herdr 창·worktree 중
   알맞은 방법을 고르고, 팀원마다 짧은 지시서를 써서 띄운 뒤 지켜봅니다. 다 끝나면 결과를 합쳐 다시 확인하고 알려 줍니다. 팀원은 커밋하지 않고, 저마다 따로 쓰는
   임시 폴더에서 일합니다.
-- **어디까지 했더라?** 창 여러 개와 워크트리, 끼어든 일들로 하루를 보내고 나면 `lit adhd`(별칭 `lit rewind`)를 입력하세요. 이 저장소의 최근 Claude Code 세션을
-  모두 읽고 여섯 줄짜리 카드로 답합니다(`--en`이면 영어). 마지막으로 본 뒤 바뀐 것, 지금 할 한 가지와 입력할 말, 얼마나 읽었는지가 들어 있습니다. `lit adhd 자세히`는
-  진행 게이지가 있는 전체 보드를 열고, `lit adhd recap`은 지나온 길을 지도 하나로 그려 줍니다. 읽기만 하고 아무것도 바꾸지 않으며, 제안한 일이 마음에 들면 같은 세션에서 2시간 안에 `go`라고 입력하세요(`ㄱㄱ`나 `진행`도 됩니다). Claude가 그 일을 이어서 합니다.
+- **어디까지 했더라?** 창 여러 개와 워크트리, 끼어든 일들로 하루를 보내고 나면 새 세션을 열고 `lit now`를 입력하세요. 이 저장소의 최근 Claude Code 세션을
+  모두 읽고 여섯 줄짜리 카드로 답합니다(`--en`이면 영어). 마지막으로 본 뒤 바뀐 것, 지금 할 한 가지와 입력할 말, 얼마나 읽었는지가 들어 있습니다. `lit now 자세히`는
+  진행 게이지가 있는 전체 보드를 엽니다. 읽기만 하고 아무것도 바꾸지 않으며, 제안한 일이 마음에 들면 같은 세션에서 2시간 안에 `go`라고 입력하세요(`ㄱㄱ`나 `진행`도 됩니다). Claude가 그 일을 이어서 합니다.
 
 </details>
 
@@ -722,8 +722,8 @@ LitClaude를 움직이는 말은 두 종류입니다. 첫째는 Claude Code 프�
 | `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]` | 묻는 실행의 목록에 답합니다 |
 | `lit pause`, `lit resume`, `lit cancel` | start-work 실행을 멈추고, 풀고, 끝냅니다 |
 | `lit continue` | 끊긴 루프를 이어 갑니다 |
-| `lit now` | 이 세션의 상황과 지금 내가 할 일 |
-| `lit adhd`, `handoff`, `lit-handoff auto on 65` | 쉬었다 돌아온 사람용 카드, 핸드오프 노트, 자동 핸드오프 |
+| `lit now` | 지금 상황과 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
+| `handoff`, `lit-handoff auto on 65` | 핸드오프 노트, 자동 핸드오프 |
 | `lit prune` | 세션마다 불러오는 글에 대한 읽기 전용 보고서 |
 | `lit invite @<github-id>` | 누가 초대했는지 기록합니다 |
 

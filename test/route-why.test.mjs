@@ -35,7 +35,7 @@ const GOLDEN = [
   ["lit deep-interview a plan for the launch", "deep-interview", "two"],
   ["lit comprehend the scheduler", "lit-comprehend", "single"],
   ["lit adhd", "lit-adhd", "single"],
-  ["lit recap", "lit-adhd", "single"],
+  ["lit recap", "lit-loop", "single"],
   ["refactor the payment module", "refactor", "single"],
   ["$lit-plan the onboarding flow", "lit-plan", "single"],
   ["lit-init", "lit-init", "single"],
@@ -51,7 +51,7 @@ const GOLDEN = [
   ["find all import statements of lodash", "structural-search", "single"],
   ["lit render a lyric video for the chorus", "lit-loop", "single"],
   ["최신 벡터DB 조사해줘 lit", "lit-loop", "single"],
-  ["lit 리캡", "lit-adhd", "single"],
+  ["lit 리캡", "lit-loop", "single"],
   ["lit", "lit-loop", "single"],
   ["litwork tidy the logs", "litwork", "single"],
   ["comprehend the auth flow", "lit-comprehend", "single"],
@@ -156,7 +156,8 @@ const hookRoute = (prompt, index) => {
   const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], { cwd: project, env, encoding: "utf8", input: JSON.stringify(input) });
   assert.equal(result.status, 0, result.stderr);
   const record = readdirSync(state).find((name) => name.endsWith(".json") && !name.includes(".activation"));
-  return JSON.parse(readFileSync(join(state, record), "utf8")).discipline;
+  const shown = JSON.parse(readFileSync(join(state, record), "utf8")).discipline;
+  return shown === "lit-now" ? "lit-adhd" : shown; // The status words show one name, lit-now, for the lit-adhd skill.
 };
 
 describe("litclaude-ai why: golden routing table", () => {

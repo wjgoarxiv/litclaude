@@ -1,6 +1,5 @@
 // Hotfix 9.200 / 9.202 (2026-12-20): a route word picks a route only as a word of its own. Inside a path, a file
-// name, a URL or a hyphen, underscore or dot joined name it never does. `lit adhd recap` reads a language word as
-// the language, never as a session id.
+// name, a URL or a hyphen, underscore or dot joined name it never does.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -9,16 +8,9 @@ import { explainRoute, findWorkflowTrigger } from "../plugins/litclaude/lib/rout
 const disciplineOf = (prompt) => findWorkflowTrigger(prompt)?.discipline ?? null;
 
 describe("a route word inside a name picks no route", () => {
-  it("keeps lit continue with a path or file as lit-loop, not the recap", () => {
+  it("keeps lit continue with a path or file as lit-loop, not a named route", () => {
     assert.equal(disciplineOf("lit continue /x/2026-12-19-recap-readme/RESUME.md"), "lit-loop");
     assert.equal(disciplineOf("lit continue HANDOFF.md"), "lit-loop");
-  });
-
-  it("does not read recap inside a hyphenated name", () => {
-    assert.equal(disciplineOf("recap-oc2닫아줘"), null);
-    assert.equal(disciplineOf("close the herdr tab recap_oc2"), null);
-    assert.equal(disciplineOf("see https://example.com/recap/notes"), null);
-    assert.equal(disciplineOf("open recap.md"), null);
   });
 
   it("does not read review, plan or debug inside a path or file name", () => {
@@ -29,11 +21,6 @@ describe("a route word inside a name picks no route", () => {
   });
 
   it("still routes the words that stand alone", () => {
-    for (const prompt of ["recap", "lit recap", "lit-recap", "litrecap", "recap 보여줘", "recap해줘", "recap.", "recap!", "리캡"]) {
-      const trigger = findWorkflowTrigger(prompt);
-      assert.equal(trigger?.discipline, "lit-adhd", prompt);
-      assert.equal(trigger?.view, "recap", prompt);
-    }
     assert.equal(disciplineOf("lit review the parser"), "review-work");
     assert.equal(disciplineOf("lit review-work the parser"), "review-work");
     assert.equal(disciplineOf("lit plan the migration"), "lit-plan");
@@ -84,7 +71,6 @@ describe("ordinary compounds and slash alternatives keep their route", () => {
       "lit fix docs/review", "lit fix src/plan/index.ts", "lit fix plan-b.md", "lit fix my_review_notes", "lit fix https://x.y/review",
       "lit fix docs/plan/review", "lit fix docs/review-notes.md",
     ]) assert.equal(disciplineOf(prompt), "lit-loop", prompt);
-    assert.equal(disciplineOf("recap-oc2"), null);
   });
 });
 
@@ -102,7 +88,6 @@ describe("hyphen compounds, bracket and colon forms, Hangul attached to a name, 
       ["lit PR-12리뷰해줘", "review-work"],
       ["lit 1주차-계획 세워줘", "lit-plan"],
     ]) assert.equal(disciplineOf(prompt), route, prompt);
-    assert.equal(disciplineOf("recap-oc2"), null, "the recap word alone stays strict");
   });
 
   it("reads a route word before a bracket or a colon", () => {
@@ -134,9 +119,7 @@ describe("the dot rule", () => {
     assert.equal(disciplineOf("lit.고쳐줘"), "lit-loop");
   });
 
-  it("sets a Hangul or ASCII file name aside for the recap and the bare route words", () => {
-    assert.equal(disciplineOf("리캡.md 고쳐줘"), null);
-    assert.equal(disciplineOf("lit fix 리캡.md"), "lit-loop");
+  it("sets a Hangul or ASCII file name aside for the bare route words", () => {
     assert.equal(disciplineOf("lit 코드리뷰.md 고쳐줘"), "lit-loop");
   });
 
@@ -183,7 +166,6 @@ describe("route words next to a comma or a Markdown link, and a very long token"
       ["marks", () => `lit fix ${"!".repeat(100000)}x`],
       ["braces", () => `lit fix ${"}".repeat(100000)}x`],
       ["commas", () => `lit fix ${"a.ts,".repeat(20000)}x`],
-      ["recap paths", () => `lit fix ${"recap/".repeat(20000)}x`],
       ["many tokens", () => `lit ${"review/tidy ".repeat(20000)}`],
     ]) assert.ok(longest(make) < 3000, `${label} must stay fast`);
   });
@@ -202,98 +184,7 @@ describe("links and other separators", () => {
     for (const [prompt, route] of [
       ["lit review=src/a.ts", "review-work"], ["lit review;src/a.ts", "review-work"], ["lit review[src/a.ts](#)", "review-work"],
       ["lit plan=src/a.ts", "lit-plan"], ["lit debug;src/a.ts", "debugging"], ["lit goal[src/a.ts](#)", "litgoal"],
-      ["fix recap;src/a.ts", "lit-adhd"],
     ]) assert.equal(disciplineOf(prompt), route, prompt);
     assert.equal(disciplineOf("lit fix https://x.y/p?q=review"), "lit-loop", "a URL stays one name");
-  });
-
-  it("strips the punctuation after recap in linear time", () => {
-    const started = process.hrtime.bigint();
-    findWorkflowTrigger(`lit adhd recap ${".".repeat(100000)}x`);
-    findWorkflowTrigger(`lit adhd recap\n${";".repeat(100000)}x`);
-    assert.ok(Number(process.hrtime.bigint() - started) / 1e6 < 3000);
-  });
-});
-
-describe("lit adhd recap language words", () => {
-  const recap = (prompt) => findWorkflowTrigger(prompt);
-
-  it("reads a language word as the language, never a session", () => {
-    for (const [prompt, lang] of [
-      ["lit adhd recap en", "en"],
-      ["lit adhd recap english", "en"],
-      ["lit adhd recap English", "en"],
-      ["lit adhd recap --en", "en"],
-      ["lit adhd recap 영어로", "en"],
-      ["lit adhd recap ko", "ko"],
-      ["lit adhd recap korean", "ko"],
-      ["lit adhd recap --ko", "ko"],
-      ["lit adhd recap 한국어로", "ko"],
-    ]) {
-      const trigger = recap(prompt);
-      assert.equal(trigger?.view, "recap", prompt);
-      assert.equal(trigger?.recapSession, null, `${prompt} must not name a session`);
-      assert.equal(trigger?.recapLang, lang, prompt);
-    }
-  });
-
-  it("counts a language word only when nothing but language words and at most one id follow recap", () => {
-    for (const prompt of ["lit adhd recap english homework session", "lit adhd recap en the weekly notes", "lit adhd recap english. then fix the bug"]) {
-      assert.equal(recap(prompt).view, "recap", prompt);
-      assert.equal(recap(prompt).recapLang, undefined, `${prompt} stays in the prompt's own language`);
-      assert.equal(recap(prompt).recapSession, null, prompt);
-    }
-    assert.equal(recap("lit adhd recap abc12345 and tell me more").recapSession, "abc12345");
-    assert.equal(recap("lit adhd recap in English").recapLang, undefined);
-  });
-
-  it("asks for a digit in an id that stands beside a language word", () => {
-    assert.equal(recap("lit adhd recap english homework").recapLang, undefined);
-    assert.equal(recap("lit adhd recap english homework").recapSession, null);
-    assert.equal(recap("lit adhd recap homework english").recapLang, undefined);
-    assert.equal(recap("lit adhd recap english abc12345").recapLang, "en");
-  });
-
-  it("opens an id on the line after recap, as at HEAD, when it looks like an id", () => {
-    assert.equal(recap("lit adhd recap\nabcd1234").recapSession, "abcd1234");
-    assert.equal(recap("lit adhd recap\n\n  abcd1234 please").recapSession, "abcd1234");
-    assert.equal(recap("lit adhd recap\nthen fix the bug").recapSession, null);
-    assert.equal(recap("lit adhd recap\n").recapSession, null);
-  });
-
-  it("still opens a real session id, alone or beside a language word", () => {
-    assert.equal(recap("lit adhd recap abc12345").recapSession, "abc12345");
-    assert.equal(recap("lit adhd recap abc12345").recapLang, undefined);
-    for (const prompt of ["lit adhd recap abc12345 english", "lit adhd recap english abc12345", "lit adhd recap abc12345 --en"]) {
-      assert.equal(recap(prompt).recapSession, "abc12345", prompt);
-      assert.equal(recap(prompt).recapLang, "en", prompt);
-    }
-  });
-});
-
-describe("the hook passes the recap language on", () => {
-  it("runs the recap collector with the language the prompt named", async () => {
-    const { spawnSync } = await import("node:child_process");
-    const { fileURLToPath } = await import("node:url");
-    const { mkdtempSync, rmSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const root = fileURLToPath(new URL("..", import.meta.url));
-    const home = mkdtempSync(join(tmpdir(), "litclaude-recap-lang-"));
-    try {
-      const context = (prompt) => {
-        const result = spawnSync(process.execPath, [join(root, "plugins", "litclaude", "bin", "litclaude-hook.js"), "user-prompt-submit"], {
-          cwd: home, encoding: "utf8", env: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude") },
-          input: JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "recap-lang", prompt, cwd: home }),
-        });
-        assert.equal(result.status, 0, result.stderr);
-        return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-      };
-      assert.match(context("lit adhd recap english"), /--recap --lang en --format md/u);
-      assert.match(context("lit adhd recap 한국어로"), /--recap --lang ko --format md/u);
-      assert.match(context("lit adhd recap abc12345 en"), /--recap abc12345 --lang en/u);
-    } finally {
-      rmSync(home, { recursive: true, force: true });
-    }
   });
 });

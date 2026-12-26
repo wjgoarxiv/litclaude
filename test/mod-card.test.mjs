@@ -230,6 +230,7 @@ test("chips: LitFamily skills only, newest first, a refire within the same momen
   assert.deepEqual([...LIT_SKILL_IDS].sort(), [...canonicalSkillIds].sort(), "the mod's skill list follows the catalog");
   assert.equal(litSkillId("litclaude:lit-plan"), "lit-plan");
   assert.equal(litSkillId("lit-plan"), "lit-plan");
+  for (const id of ["lit-now", "lit-adhd", "litclaude:lit-adhd", "lit-rewind"]) assert.equal(litSkillId(id), "lit-now", `${id}: one skill, one name on the card`);
   assert.equal(litSkillId("litclaude:lit-korean"), "lit-korean", "a LitClaude slash command is ours too");
   for (const [id, plugin] of Object.entries(EXTENSION_SKILLS)) {
     assert.equal(litSkillId(`${plugin}:${id}`), id, `a LitFamily extension skill lights the card: ${plugin}:${id}`);

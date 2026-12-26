@@ -504,14 +504,16 @@ in one line why the tier held.
 2. Verify each concern yourself against the evidence. A concern blocks when it
    names a success criterion the evidence fails. A concern that cites no
    criterion is recorded as a note with a one-line reason, then fixed or
-   declined at your judgment — recorded either way.
-3. Fix every criterion-cited blocker. Re-run ONLY the scenario QA the fix
+   declined at your judgment — recorded either way. Lost user data or a security
+   hole always blocks, criterion or not, until it is fixed or the user says to
+   leave it.
+3. Fix every blocker. Re-run ONLY the scenario QA the fix
    affected, capture fresh evidence for the delta, and update the notepad.
 4. Re-submit to the SAME reviewer at most twice, passing only the delta diff,
    the blockers it cited, and the already-approved criteria marked
    out-of-scope. An approval whose only remaining items are notes counts as
    approval.
-5. On approval, declare done. If criterion-cited blockers remain after two
+5. On approval, declare done. If blockers remain after two
    re-reviews, stop and surface them to the user instead of looping further.
 
 ## Commits

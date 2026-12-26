@@ -38,8 +38,7 @@ const routes = [
   ["debugging why does the build hang", 3_500],
   ["litgoal show", 3_500],
   ["lit start-work", 3_500],
-  // lit-recap moved into lit-adhd: `lit recap` now points at the lit-adhd body like `lit adhd` does.
-  ["lit recap", 3_500],
+  ["lit now", 3_500],
   ["lit adhd", 3_500],
 ];
 
@@ -90,7 +89,7 @@ const runHook = (eventName, input) => {
 const routeNote = (context) => context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
 const promptContext = (prompt, { cwd = freshCwd(), sessionId = `budget-${counter++}` } = {}) => {
   runHook("session-start", { hook_event_name: "SessionStart", cwd, session_id: sessionId, source: "startup" });
-  return routeNote(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1" }));
+  return routeNote(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1", transcript_path: join(cwd, "fresh-session.jsonl") }));
 };
 
 // The pointer names an absolute path, so a checkout's own location would move the count. Measure
@@ -250,7 +249,6 @@ describe("deferred skill bodies stay reachable", () => {
     ["litresearch heat pumps", "litresearch"],
     ["lit review-work", "review-work"],
     ["comprehend this repo", "lit-comprehend"],
-    ["lit adhd", "lit-adhd"],
     ["deep-interview a mobile app idea", "deep-interview"],
     ["lit brainstorm a name for my app", "lit-brainstorm"],
     ["lit hijack the brief technique from this post into my skill", "lit-hijack"],

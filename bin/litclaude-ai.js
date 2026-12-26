@@ -152,7 +152,7 @@ Commands:
                 Record where a review, loop, iteration or crucible run stands, for
                 the LIT card's workflow map (.litclaude/workflow-stack/<session>.json).
   rewind [--brief [--lang ko|en] | --json] [--here] [--since 7d] [--max 12]
-                Draw the lit-adhd brief: what recent sessions in this project's
+                Draw the lit now board: what recent sessions in this project's
                 worktrees asked, did and wait on, with plan gauges and one next step.
   sessions      List this project's per-session state folders (session, last seen, owned
                 start-work, LitClaude goal). Read-only.

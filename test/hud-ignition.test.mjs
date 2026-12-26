@@ -93,7 +93,7 @@ test("NO_COLOR keeps the lit status line free of escape codes and of the ignitio
   try {
     mkdirSync(join(tmp, "workspace"));
     const env = colorEnv({ HOME: tmp, LITCLAUDE_HUD_STATE_ROOT: join(tmp, "hud-state"), NO_COLOR: "1" });
-    const ignite = runHook({ session_id: "plain-session", cwd: join(tmp, "workspace"), prompt: "recap lit" }, env);
+    const ignite = runHook({ session_id: "plain-session", cwd: join(tmp, "workspace"), prompt: "lit now" }, env);
     assert.equal(ignite.status, 0, ignite.stderr);
 
     const hud = runHud(statusFor(tmp, "plain-session"), env);

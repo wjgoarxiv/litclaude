@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` and `lit adhd` are now one and the same: where things stand and what you do now. So are `lit 지금`, `lit 현황`, `lit 어디까지` and `lit rewind`. A session with work answers about itself, a new session shows the card of your recent sessions, and `lit now detail` (or `lit now 자세히`) opens the full board from anywhere. With other words after it, `lit adhd fix the login bug` is an ordinary task.
+- `lit recap` is gone, with its map of finished plans. Type `lit now` instead of `lit recap`. The next `update` removes the old `/litclaude:lit-recap` command.
+- Plans and reviews look harder at lost data. A plan step that adds a way to write, replace or delete says which of your files it could destroy, the program's own data file included, and its check tries that case. A backup nobody asked for is offered, not planned. A review keeps lost data and security problems at full weight also when they were already known, until the code prevents them or you say to leave them.
+- A security audit with `autoresearch` no longer counts a risk as handled because Claude accepted it. Only you can accept one.
+
 ## 1.1.15 - 2026-12-25
 
 - `lit now` (or `lit 지금`, `lit 현황`) says where this session stands: the stages, what is happening, and what you have to do, which may be nothing. In a new session it shows the `lit adhd` card of your recent sessions instead. `lit adhd` and `lit recap` work as before. A plain question such as "What should I do now?" or "현재 상황은?" gets the same answer without `lit`, when it is the whole prompt. It only reads: a running job goes on, and a question waiting for your answer stays open.

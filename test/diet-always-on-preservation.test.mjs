@@ -46,11 +46,11 @@ const startSession = (cwd, sessionId) => runHook("session-start", { hook_event_n
 const normalized = (text, cwd) =>
   text.split(plugin).join("{plugin}").split(cwd).join("{cwd}").split(temp).join("{tmp}").replace(/\[lit:[0-9a-f]{8}\]/gu, "[lit:{hash}]");
 
-const routeContext = (prompt, pkg = {}) => {
+const routeContext = (prompt, pkg = {}, extra = {}) => {
   const cwd = cwdWith(pkg);
   const sessionId = `preservation-${counter++}`;
   startSession(cwd, sessionId);
-  return normalized(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1" }), cwd);
+  return normalized(runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", cwd, session_id: sessionId, prompt, prompt_id: "p1", ...extra }), cwd);
 };
 
 before(() => {
@@ -74,7 +74,7 @@ before(() => {
   // A project with a test command gets the goal question shown by the hook instead of the goal-propose line.
   surfaces["lit-loop-goal-question-route"] = routeContext("lit fix the typo in README.md", { scripts: { test: "node --test" } });
   surfaces["lit-plan-route"] = routeContext("lit-plan fix the typo in README.md");
-  surfaces["lit-adhd-route"] = routeContext("lit adhd");
+  surfaces["lit-adhd-route"] = routeContext("lit adhd", {}, { transcript_path: join(temp, "fresh-session.jsonl") });
   surfaces["lit-comprehend-route"] = routeContext("comprehend this repo");
 });
 

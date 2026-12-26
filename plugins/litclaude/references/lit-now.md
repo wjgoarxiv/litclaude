@@ -8,7 +8,7 @@ It is no reason to stop either: after the answer, go on with the work that was r
 Take the facts from this conversation, the plan file that is running (its ticked rows), helpers and background
 commands still running, and steps waiting for approval. Check what is cheap to check instead of remembering it, with
 at most two quick read-only checks. This is about this session only. If it turns out to have done nothing yet, say so in
-one line, name `lit adhd` for the other sessions, and skip the parts below.
+one line, name `lit now detail` for the other sessions, and skip the parts below.
 
 ## The answer: five parts, at most about 25 lines, in the user's language
 

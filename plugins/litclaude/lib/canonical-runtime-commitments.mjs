@@ -24,21 +24,21 @@ export const CANONICAL_RUNTIME_COMMITMENTS = Object.freeze(new Map([
 export const CANONICAL_RUNTIME_ADAPTER_COMMITMENTS = Object.freeze([
   Object.freeze({
     path: "skills/autoresearch/SKILL.md",
-    size: 7841,
+    size: 8041,
     executable: false,
-    sha256: "0c03c995e55ae910a2d9ecdcd4e211036fc9cd2cee85be02f633f2f5d3c3b275",
+    sha256: "6cfd6834d01bf5ead948df79c9712e905f4bec7c377c215bd81190a3c8c0b0b0",
   }),
   Object.freeze({
     path: "skills/autoconference/SKILL.md",
-    size: 7960,
+    size: 7953,
     executable: false,
-    sha256: "eb08cc41dae01c98f5334cf5c195a98bd3d4b84995c6a3391c0907ed2b37a12e",
+    sha256: "8f9568a4de0679bc3d5248a380f17ad65ec0f27a856d2632a353aa65bcceb27c",
   }),
   Object.freeze({
     path: "skills/wikify/SKILL.md",
-    size: 9916,
+    size: 9896,
     executable: false,
-    sha256: "e4c25ee70496a45d261343bd92f8425382c3b6dfc274e5c9022fd4983b4c1719",
+    sha256: "9e6a444978869c0454130efe09ef4cdac04c75ae300b2abf0f0c41fed32964a8",
   }),
   Object.freeze({
     path: "commands/autoresearch.md",
@@ -54,9 +54,9 @@ export const CANONICAL_RUNTIME_ADAPTER_COMMITMENTS = Object.freeze([
   }),
   Object.freeze({
     path: "commands/wikify.md",
-    size: 3446,
+    size: 3439,
     executable: false,
-    sha256: "377b89d3cff3f756281227d569c909b30033129f71f759657eb4d49ac15b9555",
+    sha256: "41eda4225809409d29aa430a591daf30dd67785de3e62b3ac6ad2806d3c1ed3d",
   }),
 ]);
 

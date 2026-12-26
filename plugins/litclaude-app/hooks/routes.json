@@ -2,7 +2,6 @@
   "about": "The lit words of the Claude app edition. lit-loop's router table, every target skill's description, the Cowork route hook and test/app-edition.test.mjs all read this file. The first entry whose word starts the text after `lit` wins; anything else goes to lit-loop.",
   "routes": [
     { "words": ["lit handoff"], "skill": "lit-handoff" },
-    { "words": ["lit recap", "lit 어디까지"], "skill": "lit-adhd" },
     { "words": ["lit comprehend", "lit explain"], "skill": "lit-comprehend" },
     { "words": ["lit init"], "skill": "lit-init" },
     { "words": ["lit burnoff-file"], "skill": "lit-burnoff-file" },

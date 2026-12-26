@@ -406,7 +406,7 @@ const middleRow = (model, accent, animate, shift = 0, rewind = false) => {
     x = drawn.end + 8;
   });
   if (rewind && animate.sweep && x !== null) out.push(sparksSvg(x, width - pad, y));
-  if (model.away && x !== null && x + widthOf("back? type lit adhd to catch up") <= room) out.push(run(x, y, [["back? type ", { fill: C.dim }], ["lit adhd", { fill: accent }], [" to catch up", { fill: C.dim }]]).markup);
+  if (model.away && x !== null && x + widthOf("back? type lit now to catch up") <= room) out.push(run(x, y, [["back? type ", { fill: C.dim }], ["lit now", { fill: accent }], [" to catch up", { fill: C.dim }]]).markup);
   else out.push(inviteChipSvg(model, y, x));
   return out.join("");
 };

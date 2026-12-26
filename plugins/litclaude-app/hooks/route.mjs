@@ -33,9 +33,10 @@ const context = ({ skill, wanted, question }) => {
   if (question) {
     return `The user asks where this conversation stands or what to do now. Load the skill litclaude-app:${skill}, answer in its \`lit now\` shape without a banner, then go on with any work that was running.`;
   }
+  const name = skill === "lit-adhd" ? "lit-now" : skill;
   const lines = [
     `LitClaude App route: the user's message starts a lit workflow. Load the skill litclaude-app:${skill} and follow it.`,
-    `Begin the reply with the line 🔥 **LIT IGNITED · ${skill}** 🔥 once, then do the work.`,
+    `Begin the reply with the line 🔥 **LIT IGNITED · ${name}** 🔥 once, then do the work.`,
   ];
   if (wanted !== skill) {
     lines.push(`The ${wanted} skill is not in this app; say so in one line and continue with lit-loop.`);

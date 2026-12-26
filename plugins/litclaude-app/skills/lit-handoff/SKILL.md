@@ -45,7 +45,7 @@ goal: never
 
 - A continuation packet at the destination chosen above.
 - A short receipt: where it is, whether an existing file was updated or replaced, and the final status `PASS`, `DEGRADED:`, `FAIL` or `BLOCKED:`.
-- One closing line for whoever resumes: this packet covers this conversation; `lit recap` summarizes a conversation on request.
+- One closing line for whoever resumes: this packet covers this conversation; `lit now` says where a conversation stands on request.
 
 ## Output channels
 

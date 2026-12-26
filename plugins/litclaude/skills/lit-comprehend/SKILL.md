@@ -92,7 +92,7 @@ deliverable. The document is only its packaging.
 
 | The user needs | Use | Because |
 | --- | --- | --- |
-| *What happened? Where are we?* | `lit-adhd` (`lit adhd recap`) | Status, chronology, blockers — fast, in-terminal, read-only. |
+| *What happened? Where are we?* | `lit-adhd` (`lit now`) | Status, chronology, blockers — fast, in-terminal, read-only. |
 | *I don't understand what you built.* | `lit-comprehend` | Intuition, mental model, verified understanding. |
 | *Is this correct / safe to ship?* | `review-work` | Judgment against criteria, not comprehension. |
 | *Continue this in a fresh session.* | `lit-handoff` | Machine-resumable state, not human intuition. |

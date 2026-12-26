@@ -104,9 +104,31 @@ export const isStatusQuestion = (prompt) => {
   return found;
 };
 
-/** True for `lit now`, `lit 지금` or `lit 현황` as the whole prompt, with only such a question or words about language or form after it. */
-export const isNowRoute = (prompt) => {
+// The words that open the status view after `lit`. They are one word with several spellings: nothing below asks which.
+const WHERE = "어디까지(?:\\s*(?:진행\\s*)?(?:했|됐|되었|왔)(?:어요?|나요?|니|냐|지|죠|더라|습니까)?)?";
+const STATUS_HEAD = new RegExp(`^\\s*lit(?:work)?(?:\\s+|-)(?:now|adhd|rewind|지금|현황|${WHERE})(?:은|는)?(?![a-z0-9_-])`, "iu");
+const DETAIL = "(?:in\\s+|with\\s+)?details?|per[\\s-]session|상세(?:히|하게)?|세션별(?:로)?";
+const HERE = "--here|여기만|this\\s+folder\\s+only";
+const options = [DETAIL, WHERE, HERE, "--since\\s+\\d{1,4}[dhm]", "--max\\s+\\d{1,2}", "--(?:lang\\s+)?(?:en|ko)"].map((pattern) => ({ regex: sticky(pattern), form: true }));
+
+/**
+ * True when the whole prompt is `lit` and a status word (`lit now`, `lit adhd`, `lit 어디까지`, ...), with only such a
+ * question, words about language or form, or the card's own options after it. One word more makes it a lit task.
+ */
+export const isStatusRoute = (prompt) => {
   if (typeof prompt !== "string" || prompt.length > MAX_LENGTH) return false;
-  const rest = /^\s*lit\s+(?:now|지금|현황)(?:은|는)?(?![a-z0-9_-])(.*)$/isu.exec(prompt)?.[1];
-  return rest !== undefined && sentencesOf(rest).every(({ words }) => partsOf(words, [...questions, ...forms]) !== null);
+  const head = STATUS_HEAD.exec(prompt)?.[0];
+  return head !== undefined && sentencesOf(prompt.slice(head.length)).every(({ words }) => partsOf(words, [...questions, ...forms, ...options]) !== null);
+};
+
+/** What the words after a status word ask for: the board with detail, the card's flags, and the language they show. */
+export const statusOptions = (prompt) => {
+  const text = String(prompt ?? "");
+  const since = /--since\s+(\d{1,4}[dhm])\b/iu.exec(text)?.[1];
+  const max = /--max\s+(\d{1,2})\b/iu.exec(text)?.[1];
+  return {
+    detail: new RegExp(`자세히|자세하게|\\b(?:${DETAIL})\\b(?!\\.\\w)|상세|세션별`, "iu").test(text),
+    flags: [new RegExp(`(?:${HERE})(?![\\w-])`, "iu").test(text) ? "--here" : "", since ? `--since ${since}` : "", max ? `--max ${max}` : ""].filter(Boolean).join(" "),
+    lang: /--(?:lang\s+)?en\b|\benglish\b|\ben-us\b|영어/iu.test(text) ? "en" : /\p{Script=Hangul}|--(?:lang\s+)?ko\b|ko-kr|korean/iu.test(text) ? "ko" : null,
+  };
 };

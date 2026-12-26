@@ -155,11 +155,6 @@ puts your files back.
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="End-of-run list from a zero-touch run: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /><br /><b>start-work</b> · the end-of-run list of the zero-touch run</td></tr>
 </table>
 
-**When you want the whole map,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you,
-how far the goal still is, and one next step.
-
-<p align="center"><img src="./docs/assets/showcase/recap-en.webp" width="860" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a route with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars on record, 4 of 7 roadmap rows) and the next step, start Get ready for 1.0 with go." /></p>
-
 [More screens: the goal question, the six-line card, a ported skill and its proof](./docs/reference.md#more-screens)
 
 ## Let it run while you are away

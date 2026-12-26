@@ -1,7 +1,7 @@
 // Interleaved workflows on the LIT card, driven through the real hook binary and the model's
 // `litclaude-ai workflow-stage` call: a lit command asked for in the middle of a lit-loop pauses the
 // loop with its stage and count instead of erasing it, asking for the loop again resumes it, a
-// read-only recap changes nothing, `lit new` still starts clean, and two sessions in one project keep
+// read-only status question changes nothing, `lit new` still starts clean, and two sessions in one project keep
 // separate stacks. The card is read the way the mod reads it (readLitSnapshot → buildBandModel →
 // composeBand) with a private HOME and HUD roots.
 import assert from "node:assert/strict";
@@ -139,10 +139,10 @@ test("asking for lit-loop again by name resumes its frame at RED 1/4 instead of 
   assert.deepEqual(readStack(s.ws, s.sid).frames.map(({ skill }) => skill), ["lit-loop"], "the brainstorm side frame is closed");
 });
 
-test("a read-only recap leaves the running loop's map alone", async () => {
+test("a read-only status question leaves the running loop's map alone", async () => {
   const s = session();
   loopAtRed(s);
-  s.prompt("recap where we are");
+  s.prompt("lit now");
   const card = await s.card();
   assert.match(card.map, /RED/u);
   assert.match(card.detail, /criterion 1\/4/u);

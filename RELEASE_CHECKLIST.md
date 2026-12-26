@@ -36,14 +36,11 @@ installer with success/failure receipts and adaptive
 planning, draft-plan review, and orchestration-safety release on top of the portable
 details, public-read, litgoal-status, and evidence-wording release and the auxiliary
 skill inventory and advisory-probe release and the full bare
-skill-body prompt-hook routing release, planning-only Lit Crucible skill, and read-only `lit-recap`
-session recap surface (command, skill, and bounded hook routing
-including the Korean `리캡` trigger), the dry-run-first native `/goal`
+skill-body prompt-hook routing release, planning-only Lit Crucible skill, the dry-run-first native `/goal`
 worker launcher, WSL2 HUD gradient hotfix, Korean AI-slop removal workflow
 release, litresearch activation and usability polish track, JS-only
 public-source reader runtime, resilient public-source research pass, and
-Claude-native goal/workflow/team route hardening. Recap activation stays
-side-effect-free, the launcher starts only a separate Claude Code
+Claude-native goal/workflow/team route hardening. The launcher starts only a separate Claude Code
 print/background worker, and the release preserves the Korean polishing
 command, strict multi-agent review pipeline, fidelity guardrails, package
 hygiene checks, native route gates, and safe start-work handoff behavior.

@@ -1,7 +1,7 @@
 // The lit-adhd skill and its lit-rewind alias (plans/lit-adhd.md todo 11): every route reaches
-// lit-adhd through the real hook binary, near-miss words do not, recap keeps its own route, the
+// lit-adhd through the real hook binary, near-miss words do not, the
 // skill is enrolled on every surface that lists skills, and the gauge rule (D9) is written into
-// both the skill's output contract and the hook's context.
+// the skill's output contract.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -35,7 +35,7 @@ const runHook = (prompt, cwd, sessionId = "adhd-route-test") => {
   const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], {
     cwd,
     encoding: "utf8",
-    input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd, session_id: sessionId, prompt_id: `adhd-prompt-${promptCount}` }),
+    input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd, session_id: sessionId, prompt_id: `adhd-prompt-${promptCount}`, transcript_path: join(cwd, "fresh-session.jsonl") }),
     env: { ...process.env, CLAUDE_CODE_SESSION_ID: "" },
   });
   assert.equal(result.status, 0, result.stderr);
@@ -57,40 +57,38 @@ const section = (text, heading) => {
 };
 const GAUGE_RULE = [/\[▉▉▉░░\] 3\/5/u, /both numbers are (?:real|recorded)/iu, /known facts/iu];
 
-describe("lit-adhd language (Korean by default, --en for English)", () => {
-  it("the hook picks the language itself: ko unless the prompt asks for English", () => withProject((cwd) => {
+describe("the card's language", () => {
+  it("the prompt's language wins; a bare word leaves it to the language this user is answered in", () => withProject((cwd) => {
     for (const [prompt, flags] of [
-      ["lit adhd", "--verdict --lang ko"],
+      ["lit adhd", "--verdict --lang <ko|en>"],
       ["lit adhd 요약해줘", "--verdict --lang ko"],
       ["lit adhd --en", "--verdict --lang en"],
       ["lit adhd in English", "--verdict --lang en"],
-      ["lit adhd detail", "--brief --detail --lang ko"],
-      ["lit adhd recap --en", "--recap --lang en --format md"],
+      ["lit adhd detail --en", "--brief --detail --lang en"],
     ]) {
       const context = runHook(prompt, cwd).hookSpecificOutput.additionalContext;
-      assert.ok(context.includes(`rewind.mjs" ${flags}\``), `${prompt} -> ${flags}`);
-      assert.doesNotMatch(context, /--lang <ko\|en>/u, `${prompt}: no language left for the model to guess`);
+      const shown = flags.replace("<ko|en>", "<ko if you answer this user in Korean, else en>");
+      assert.ok(context.includes(`rewind.mjs" ${shown}\``), `${prompt} -> ${shown}\n${context}`);
     }
   }));
 });
 
 describe("lit-adhd routes", () => {
-  it("every typed route activates lit-adhd with the read-only brief contract", () => withProject((cwd) => {
+  it("every typed route draws the same read-only card", () => withProject((cwd) => {
     for (const prompt of ["lit adhd", "lit rewind", "$lit-rewind", "$lit-adhd", "lit adhd 요약해줘", "lit-adhd", "lit-rewind --here", "litwork rewind"]) {
       const parsed = runHook(prompt, cwd);
-      assert.match(stripAnsi(parsed.systemMessage ?? ""), /lit-adhd/u, `${prompt} should ignite lit-adhd`);
+      assert.match(stripAnsi(parsed.systemMessage ?? ""), /lit-now/u, `${prompt} should ignite lit-now`);
       const context = parsed.hookSpecificOutput.additionalContext;
-      assert.match(context, /Skill\(lit-adhd\)/u, prompt);
       // The plugin's own collector, by absolute path: a different `litclaude-ai` on PATH (an older global
       // install) rejected --verdict on the real host and the model fell back to the old board (R3).
       assert.ok(context.includes(`node "${join(plugin, "skills", "lit-adhd", "scripts", "rewind.mjs")}" --verdict`), prompt);
-      assert.match(context, /READ-ONLY/u, prompt);
-      assert.doesNotMatch(context, /Skill\(lit-recap\)|Skill\(lit-loop\)/u, prompt);
+      assert.match(context, /start nothing/u, prompt);
+      assert.doesNotMatch(context, /Skill\(lit-loop\)/u, prompt);
     }
   }));
 
-  it("near-miss words do not activate it and the old recap routes open its recap view", () => withProject((cwd) => {
-    for (const prompt of ["adhdx", "rewinding the tape", "adhd", "/litclaude:lit-rewind", "/litclaude:lit-adhd"]) {
+  it("near-miss words do not activate it", () => withProject((cwd) => {
+    for (const prompt of ["adhdx", "rewinding the tape", "adhd", "/lit adhd", "/lit now"]) {
       const parsed = runHook(prompt, cwd);
       assert.equal(parsed.systemMessage, undefined, `${prompt} should not activate`);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
@@ -98,14 +96,8 @@ describe("lit-adhd routes", () => {
     // A bare `lit` still routes as it always did; the near-miss word just must not reach lit-adhd.
     for (const prompt of ["lit adhder", "lit adhdx now", "lit rewinding"]) {
       const parsed = runHook(prompt, cwd);
-      assert.doesNotMatch(stripAnsi(parsed.systemMessage ?? ""), /lit-adhd/u, prompt);
-      assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, prompt);
-    }
-    for (const prompt of ["recap", "lit recap", "리캡"]) {
-      const context = runHook(prompt, cwd).hookSpecificOutput.additionalContext;
-      assert.match(context, /Skill\(lit-adhd\)/u, prompt);
-      assert.match(context, /rewind(?:\.mjs")? --recap/u, prompt);
-      assert.doesNotMatch(context, /Skill\(lit-recap\)/u, prompt);
+      assert.doesNotMatch(stripAnsi(parsed.systemMessage ?? ""), /lit-now/u, prompt);
+      assert.doesNotMatch(parsed.hookSpecificOutput.additionalContext, /rewind\.mjs/u, prompt);
     }
   }));
 
@@ -119,15 +111,12 @@ describe("lit-adhd routes", () => {
     assert.ok(READ_ONLY_DISCIPLINES.includes("lit-adhd") && READ_ONLY_DISCIPLINES.includes("lit-rewind"));
   }));
 
-  it("both slash commands exist and load the one skill", () => {
-    for (const name of ["lit-adhd", "lit-rewind"]) {
-      const text = read(join(plugin, "commands", `${name}.md`));
-      assert.match(text, /Skill\(lit-adhd\)/u, name);
-      assert.match(text, /"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/litclaude-ai" rewind --verdict/u, name);
-      assert.match(text, /--brief --detail/u, name);
-      assert.match(text, /--recap/u, name);
-      assert.doesNotMatch(text, /^user-invocable: false$/mu, `${name} is a live alias, not a redirect`);
-    }
+  it("the slash commands are one command under three names", () => {
+    const body = (name) => read(join(plugin, "commands", `${name}.md`)).replace(/^---\n[\s\S]*?\n---\n/u, "");
+    assert.match(body("lit-now"), /"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/litclaude-ai" rewind --verdict/u);
+    assert.match(body("lit-now"), /--brief --detail/u);
+    assert.match(body("lit-now"), /references\/lit-now\.md/u);
+    for (const name of ["lit-adhd", "lit-rewind"]) assert.equal(body(name), body("lit-now"), name);
   });
 });
 
@@ -219,15 +208,11 @@ describe("go continues the briefed next step", () => {
 });
 
 describe("lit-adhd skill body and enrollment", () => {
-  it("states the gauge rule in the skill's output contract and in the hook context", () => withProject((cwd) => {
+  it("states the gauge rule in the skill's output contract", () => {
     const outputs = section(read(skillPath), "## Outputs");
-    const context = runHook("lit adhd", cwd).hookSpecificOutput.additionalContext;
-    for (const rule of GAUGE_RULE) {
-      assert.match(outputs, rule, `SKILL.md Outputs: ${rule}`);
-      assert.match(context, rule, `adhdContext: ${rule}`);
-    }
+    for (const rule of GAUGE_RULE) assert.match(outputs, rule, `SKILL.md Outputs: ${rule}`);
     assert.match(outputs, /never a guess/iu);
-  }));
+  });
 
   // lit-adhd v2: the KPI board is the reply, the per-session cards come only on request.
   it("states the verdict card, the KPI board behind the detail switch, in the skill, the hook context and both commands", () => withProject((cwd) => {
@@ -236,17 +221,16 @@ describe("lit-adhd skill body and enrollment", () => {
       assert.ok(outputs.includes(part), `SKILL.md Outputs names ${part}`);
     }
     assert.match(outputs, /`--detail`/u);
-    assert.match(outputs, /`lit adhd 자세히`/u);
-    assert.match(outputs, /`lit adhd detail`/u);
-    for (const part of ["### The verdict card (the default reply)", "지금 할 일:", "입력:", "이유:", "다음 대기:", "읽음 6/7 세션", "네 확인 필요:", "지금 할 일 없음 — 확인한 기록 N개"]) {
+    assert.match(outputs, /`lit now 자세히`/u);
+    assert.match(outputs, /`lit now detail`/u);
+    for (const part of ["### The verdict card", "지금 할 일:", "입력:", "이유:", "다음 대기:", "읽음 6/7 세션", "네 확인 필요:", "지금 할 일 없음 — 확인한 기록 N개"]) {
       assert.ok(outputs.includes(part), `SKILL.md Outputs names ${part}`);
     }
     const context = runHook("lit adhd", cwd).hookSpecificOutput.additionalContext;
     assert.match(context, /rewind\.mjs" --verdict/u);
-    assert.match(context, /verdict card/u);
-    assert.match(context, /lit adhd 자세히/u);
+    assert.match(context, /the card it draws, exactly as drawn/u);
     const detail = runHook("lit adhd 자세히", cwd).hookSpecificOutput.additionalContext;
-    assert.match(detail, /KPI board/u);
+    assert.match(detail, /whole board/u);
     assert.match(detail, /rewind\.mjs" --brief --detail/u);
     for (const name of ["lit-adhd", "lit-rewind"]) {
       const text = read(join(plugin, "commands", `${name}.md`));
@@ -266,8 +250,6 @@ describe("lit-adhd skill body and enrollment", () => {
       assert.ok(text.includes(ref), `SKILL.md names ${ref}`);
       assert.ok(existsSync(join(plugin, "skills", "lit-adhd", ref)), ref);
     }
-    assert.match(text, /lit adhd recap/u, "the recap view replaced lit-recap");
-    assert.equal(existsSync(join(plugin, "skills", "lit-recap")), false, "lit-recap skill removed");
   });
 
   it("is enrolled in the catalog, the card's skill list, the resource pins, parity, README and docs", () => {
@@ -281,8 +263,7 @@ describe("lit-adhd skill body and enrollment", () => {
     assert.equal(parity.products.p27.inventory.count, readdirSync(join(plugin, "skills"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length);
     assert.ok(README_SKILL_IMAGE_PATHS.includes("docs/assets/skills/lit-adhd.webp"), "README image");
     for (const doc of ["docs/skills.md", "docs/skills_ko-KR.md", "docs/guide.md", "docs/guide_ko-KR.md", "docs/hooks.md", "CHANGELOG.md"]) {
-      assert.match(read(join(root, doc)), /lit-adhd/u, doc);
-      assert.match(read(join(root, doc)), /lit-rewind/u, `${doc} names the alias`);
+      assert.match(read(join(root, doc)), /lit[- ]adhd/u, doc);
     }
   });
 });

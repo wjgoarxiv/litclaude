@@ -154,10 +154,9 @@ describe("verdict CLI and its cursor", () => {
     assert.deepEqual(readdirSync(repo).filter((name) => name !== ".git"), [], "nothing written into the repository");
   });
 
-  it("--recap draws the per-session view and --brief --detail keeps the board", () => {
+  it("--recap is gone and --brief --detail keeps the board", () => {
     const repo = join(temp, "repo");
-    assert.equal(run(repo, "--recap").status, 0);
-    assert.equal(run(repo, "--recap", "1a2b3c4d").status, 0);
+    assert.notEqual(run(repo, "--recap").status, 0);
     const board = run(repo, "--brief", "--detail");
     assert.equal(board.status, 0, board.stderr);
     assert.match(board.stdout, /🎯/u);

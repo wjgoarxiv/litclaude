@@ -253,7 +253,7 @@ describe("Claude hook runner", () => {
     try {
       const result = runHook("user-prompt-submit", {
         hook_event_name: "UserPromptSubmit",
-        prompt: "lit recap summarize this",
+        prompt: "lit adhd",
         cwd: temp,
         session_id: "activation-color-pipe",
       }, { env, stdio: ["pipe", "pipe", "pipe"] });
@@ -263,11 +263,11 @@ describe("Claude hook runner", () => {
       assert.equal(systemMessage.startsWith("\n"), true);
       assert.ok(systemMessage.startsWith(`\n${synthwaveRows({ cols: 24, mode: "truecolor" })[0]}\n`), "the first row is the sunset mark");
       assert.match(systemMessage, /\x1b\[1m\x1b\[38;2;255;99;55mL/u);
-      assert.match(systemMessage, /\x1b\[38;2;0;229;255md\x1b\[0m 🔥/u);
+      assert.match(systemMessage, /\x1b\[38;2;0;229;255mw\x1b\[0m 🔥/u);
       assert.match(systemMessage, /\n🔥 \x1b\[1m/u);
       assert.match(systemMessage, /\x1b\[0m 🔥$/u);
-      assert.match(systemMessage.replace(/\x1b\[[\d;]*m/gu, ""), /🔥 LIT IGNITED · lit-adhd 🔥/u);
-      assert.match(payload.hookSpecificOutput.additionalContext, /🔥 \*\*LIT IGNITED · lit-adhd\*\* 🔥/u);
+      assert.match(systemMessage.replace(/\x1b\[[\d;]*m/gu, ""), /🔥 LIT IGNITED · lit-now 🔥/u);
+      assert.match(payload.hookSpecificOutput.additionalContext, /🔥 \*\*LIT IGNITED · lit-now\*\* 🔥/u);
       assert.equal(payload.hookSpecificOutput.additionalContext.includes("\x1b"), false);
     } finally {
       rmSync(temp, { recursive: true, force: true });
@@ -569,8 +569,6 @@ describe("Claude hook runner", () => {
       ["$lit-init --max-depth=2", "/litclaude:lit-init", "Skill(lit-init)"],
       ["review-work check this diff", "/litclaude:review-work", "Skill(review-work)"],
       ["litgoal bind release readiness", "/litclaude:litgoal", "Skill(litgoal)"],
-      // lit-recap moved into lit-adhd: the old token opens lit-adhd's recap view.
-      ["lit-recap --brief", "/litclaude:lit-adhd", "Skill(lit-adhd)"],
     ]) {
       const result = runHook("user-prompt-submit", {
         hook_event_name: "UserPromptSubmit",
@@ -594,7 +592,6 @@ describe("Claude hook runner", () => {
       ["lit-loop implement it", "lit-loop"],
       ["lit-plan build a plan", "lit-plan"],
       ["lit plan build a plan", "lit-plan"],
-      ["lit-recap --brief", "lit-adhd"],
       ["lit-crucible this release change", "lit-crucible"],
       ["litresearch compare async runtimes", "litresearch"],
       ["lit research compare async runtimes", "litresearch"],
@@ -1115,11 +1112,11 @@ describe("Claude hook runner", () => {
       assert.equal(parsed.systemMessage, undefined, prompt);
       assertNoWorkflowActivationContext(parsed.hookSpecificOutput.additionalContext, prompt);
     }
-    const outside = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: `<cross-session-message>${body}</cross-session-message>\nlit adhd`, cwd: root });
+    const outside = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: `<cross-session-message>${body}</cross-session-message>\nlit plan the fix`, cwd: root });
     assert.equal(outside.status, 0, outside.stderr);
-    assert.match(parseHookOutput(outside.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "the user's own words outside the wrapper still route");
-    const unclosed = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "<cross-session-message> lit adhd", cwd: root });
-    assert.match(parseHookOutput(unclosed.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-adhd\)/u, "an unclosed wrapper hides nothing");
+    assert.match(parseHookOutput(outside.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-plan\)/u, "the user's own words outside the wrapper still route");
+    const unclosed = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt: "<cross-session-message> lit plan the fix", cwd: root });
+    assert.match(parseHookOutput(unclosed.stdout).hookSpecificOutput.additionalContext, /Skill\(lit-plan\)/u, "an unclosed wrapper hides nothing");
   });
 
   // Another Claude session's message reaches the prompt hook as a `<teammate-message …>` block, in a real
@@ -1170,7 +1167,7 @@ describe("Claude hook runner", () => {
     }
     routed(`<teammate-message teammate_id="a" summary="fwd"><teammate-message teammate_id="b" summary="inner">x</teammate-message> lit review it</teammate-message>\nlit plan the next steps`, /Skill\(lit-plan\)/u, "text after a forwarded message");
     routed("Explain the <teammate-message> wrapper, then lit plan the fix, and close it with </teammate-message>", /lit-plan|Skill\(lit-plan\)/u, "a bare tag typed in prose");
-    routed('<teammate-message teammate_id="x"> lit adhd', /Skill\(lit-adhd\)/u, "an unclosed block hides nothing");
+    routed('<teammate-message teammate_id="x"> lit plan the fix', /Skill\(lit-plan\)/u, "an unclosed block hides nothing");
   });
 
   it("treats closed tilde fences as inert without hiding outside or unclosed route text", () => {
@@ -1208,7 +1205,7 @@ describe("Claude hook runner", () => {
   });
 
   it("qualifies runtime guidance to closed fences while keeping unclosed content eligible", () => {
-    for (const prompt of ["litwork ship this", "recap"]) {
+    for (const prompt of ["litwork ship this", "lit now"]) {
       const result = runHook("user-prompt-submit", {
         hook_event_name: "UserPromptSubmit",
         prompt,

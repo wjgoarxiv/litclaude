@@ -208,7 +208,7 @@ test("the CLI prints the board by default and the per-session detail only with -
   const board = run(["--brief", "--lang", "ko", "--here"]);
   assert.ok(board.startsWith("## 🎯 지금 할 일"));
   assert.doesNotMatch(board, /^## 🧭/mu, "the session cards are not the default");
-  assert.match(board, /`lit adhd 자세히`/u, "the board says how to see the detail");
+  assert.match(board, /`lit now 자세히`/u, "the board says how to see the detail");
   const detail = run(["--brief", "--detail", "--lang", "ko", "--here"]);
   assert.ok(detail.startsWith("## 🎯 지금 할 일"), "the board still comes first");
   assert.ok(detail.indexOf("## 🧭") > detail.indexOf("## 🔔 잊지 말 것"), "the detail sits under the board");

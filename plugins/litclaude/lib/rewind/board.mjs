@@ -227,7 +227,7 @@ const WORDS = {
     typeOr: (text, alt) => `👉 입력: ${code(text)} (끝내려면 ${code(alt)})`,
     typeThere: (text, where) => `👉 ${plain(where)} 세션에서 입력: ${code(text)}`,
     goThere: (where) => `👉 그 세션(${plain(where)})으로 가서 답하기`,
-    wait: (n) => `👉 기다리기: 레인 ${n}개가 끝날 때까지 (끝나면 ${code("lit adhd")})`,
+    wait: (n) => `👉 기다리기: 레인 ${n}개가 끝날 때까지 (끝나면 ${code("lit now 자세히")})`,
     sayIt: "👉 저절로 실행되지 않아요: 시작하라고 직접 말해 주세요",
     openThere: (where) => `👉 ${plain(where)} 세션 화면을 열어 확인하기`,
     pickThere: (where) => `👉 ${plain(where)} 세션을 다시 열거나, 이어 할 일을 말해 주세요`,
@@ -263,7 +263,7 @@ const WORDS = {
     unread: (list) => `읽지 못함: ${list}.`,
     sources: { transcripts: "세션 기록", plans: "계획", git: "git" },
     budget: "오래된 기록 일부는 읽지 않았어요(읽기 예산 소진).",
-    detail: `세션별 자세한 내용: ${code("lit adhd 자세히")}`,
+    detail: `세션별 자세한 내용: ${code("lit now 자세히")}`,
   },
   en: {
     heads: ["🎯 Do this now", "📊 At a glance", "🏁 Milestones", "✅ Done lately", "⬜ Still to do", "🔔 Don't forget"],
@@ -280,7 +280,7 @@ const WORDS = {
     typeOr: (text, alt) => `👉 Type: ${code(text)} (or ${code(alt)} to end the run)`,
     typeThere: (text, where) => `👉 In the ${plain(where)} session, type: ${code(text)}`,
     goThere: (where) => `👉 Go to that session (${plain(where)}) and answer there`,
-    wait: (n) => `👉 Wait: until the ${n} ${n === 1 ? "lane finishes" : "lanes finish"} (then ${code("lit adhd")})`,
+    wait: (n) => `👉 Wait: until the ${n} ${n === 1 ? "lane finishes" : "lanes finish"} (then ${code("lit now detail")})`,
     sayIt: "👉 Nothing runs on its own here: say that you want to start it",
     openThere: (where) => `👉 Open the ${plain(where)} session and look`,
     pickThere: (where) => `👉 Reopen the ${plain(where)} session, or say what to continue`,
@@ -316,7 +316,7 @@ const WORDS = {
     unread: (list) => `Not read: ${list}.`,
     sources: { transcripts: "session records", plans: "plans", git: "git" },
     budget: "Some older records were not read (read budget used up).",
-    detail: `Per-session detail: ${code("lit adhd detail")}`,
+    detail: `Per-session detail: ${code("lit now detail")}`,
   },
 };
 

@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const hookPath = join(root, "plugins/litclaude/bin/litclaude-hook.js");
 const cliPath = join(root, "bin/litclaude-ai.js");
 const DAY = 24 * 60 * 60 * 1000;
-const NUDGE = (count) => `${count} other recent ${count === 1 ? "session" : "sessions"} here · type \`lit adhd\` for a one-screen brief of where each stands`;
+const NUDGE = (count) => `${count} other recent ${count === 1 ? "session" : "sessions"} here · type \`lit now\` for a one-screen brief of where each stands`;
 
 const fixture = (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-shown-")));

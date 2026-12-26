@@ -1,5 +1,5 @@
 // The SessionStart nudge toward lit-adhd: when this folder has other Claude Code sessions from the
-// last three days, say once a day that `lit adhd` briefs them all on one screen. It looks only at
+// last three days, say once a day that `lit now` briefs them all on one screen. It looks only at
 // this folder's own transcript folder (no scan of other projects) and stats file times, never
 // contents, so it stays cheap on every session start. A marker in the session's own folder
 // (`.litclaude/sessions/<id>/adhd-suggested.json`; the shared `.litclaude/adhd/suggested.json` is still
@@ -63,7 +63,7 @@ export const adhdSuggestion = ({ cwd, sessionId, configDir, stateRoot, now = Dat
       // No marker yet, or an unreadable one: suggest and rewrite it.
     }
   }
-  const text = `${count} other recent ${count === 1 ? "session" : "sessions"} here · type \`lit adhd\` for a one-screen brief of where each stands`;
+  const text = `${count} other recent ${count === 1 ? "session" : "sessions"} here · type \`lit now\` for a one-screen brief of where each stands`;
   // The same words were already shown here within the week: a new day alone is no reason to repeat them.
   if (wasShown({ stateRoot, text, now, ttlMs: REPEAT_MS })) return null;
   const staging = `${marker}.${process.pid}.tmp`;

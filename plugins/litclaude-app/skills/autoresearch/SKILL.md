@@ -43,7 +43,7 @@ source-owned attribution phrase without turning source claims into measured LitC
 | `predict` | Keep positions independent before cross-examination and calibrated synthesis. |
 | `reason` | Run bounded adversarial rounds and expose unresolved dissent. |
 | `scenario` | Cover an explicit dimension and domain matrix without inventing applicability. |
-| `security` | Audit only targets the user owns or may test; findings stay evidence-qualified. |
+| `security` | Audit only targets the user owns or may test; findings stay evidence-qualified. Only the user can accept a risk; until then it stays open and listed. |
 | `ship` | Readiness review only until a separate irreversible-action approval; no unattended publish or deploy. |
 
 ## Procedure

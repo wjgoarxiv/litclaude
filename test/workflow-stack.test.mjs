@@ -72,7 +72,7 @@ test("read-only disciplines never change the stack", () => {
     assert.deepEqual(stack.frames, base.frames, skill);
     assert.deepEqual(transitions, [], skill);
   }
-  assert.ok(READ_ONLY_DISCIPLINES.includes("lit-adhd") && READ_ONLY_DISCIPLINES.includes("lit-rewind") && !READ_ONLY_DISCIPLINES.includes("lit-recap"));
+  assert.ok(READ_ONLY_DISCIPLINES.includes("lit-adhd") && READ_ONLY_DISCIPLINES.includes("lit-rewind"));
 });
 
 test("asking for the same skill again resumes its frame with its count, never back at the entry stage", () => {

@@ -74,7 +74,6 @@
   "다음 작업 진행해주세요",
   "recap",
   "lit recap",
-  "lit adhd",
   "continue",
   "계속",
   "go",
@@ -98,13 +97,25 @@
   "lit now 알기 쉽게",
   "lit 지금 상황은?",
   "lit now 내가 뭐하면 돼?",
-  "lit now what should I do?"
+  "lit now what should I do?",
+  "lit adhd",
+  "lit rewind",
+  "lit 어디까지",
+  "lit 어디까지 했지?",
+  "lit adhd 요약해줘",
+  "lit adhd 알기 쉽게 한글로",
+  "lit 지금 어디까지 했지?"
  ],
  "route_does_not_fire": [
   "lit now add a login page",
   "lit now that the tests pass, refactor the parser",
   "let it be lit now",
   "turn the light on, lit now",
-  "lit 지금 상황 표를 README에 넣어줘"
+  "lit 지금 상황 표를 README에 넣어줘",
+  "lit now fix the login bug",
+  "lit adhd fix the login bug",
+  "lit 어디까지 구현할지 정해줘",
+  "lit adhd recap",
+  "lit now recap"
  ]
 }

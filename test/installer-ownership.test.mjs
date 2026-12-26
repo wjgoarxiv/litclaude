@@ -438,6 +438,25 @@ test("a newer package can replace clean older receipts while preserving older ca
   assert.equal(existsSync(f.compatibility), true);
 });
 
+// 2026-12-26: 1.1.15 shipped commands/lit-recap.md and the release after it does not.
+test("an update leaves no command file the newer package dropped, and refuses to drop one the user edited", (t) => {
+  const f = fixture(t);
+  pass(f.run("install"));
+  const { nextBin, nextVersion } = newerCandidate(f);
+  rmSync(join(dirname(nextBin), "..", "plugins/litclaude/commands/lit-rewind.md"));
+  const dropped = join(f.plugin, "commands/lit-rewind.md");
+  const original = readFileSync(dropped);
+  writeFileSync(dropped, "my own words\n");
+  assert.match(f.run("update", nextBin).stderr, /INSTALL_OWNERSHIP_CONFLICT/u);
+  assert.equal(readFileSync(dropped, "utf8"), "my own words\n");
+  writeFileSync(dropped, original);
+  pass(f.run("update", nextBin));
+  for (const active of [join(f.claude, "plugins/cache/litclaude-ai/litclaude", nextVersion), join(f.lit, "marketplaces/litclaude-ai/plugins/litclaude")]) {
+    assert.equal(existsSync(join(active, "commands/lit-now.md")), true, active);
+    assert.equal(existsSync(join(active, "commands/lit-rewind.md")), false, active);
+  }
+});
+
 test("the empty .in_use folder Claude Code adds to a cache version does not count as foreign state", (t) => {
   const f = fixture(t);
   pass(f.run("install"));

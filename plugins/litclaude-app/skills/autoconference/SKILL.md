@@ -52,7 +52,7 @@ verdicts: [PASS, FAIL, BLOCKED, BLOCKED_MULTI_AGENT_UNAVAILABLE]
 6. Dispatch only independent lanes concurrently. The chair waits for real receipts, records timeout, cancel and failure, and never lets one child overwrite another. Reviewer lanes challenge claims before knowledge transfer.
 7. On interruption, post one checkpoint in the reply (event order, artifacts, consumed budget, incomplete lanes) and stop children where the host allows. Resume only after checking that checkpoint against what exists now.
 8. Stop at approved success, exhausted budget, user stop, an all-lane blocker, or capability loss. Synthesize validated and dissenting findings; never elevate self-assessment, unverified performance claims or missing child output.
-9. Finish through `review-work`, then offer `lit recap` or `lit handoff` for continuity. Ship mode writes local drafts only until a separate explicit approval.
+9. Finish through `review-work`, then offer `lit now` or `lit handoff` for continuity. Ship mode writes local drafts only until a separate explicit approval.
 
 ## Outputs
 

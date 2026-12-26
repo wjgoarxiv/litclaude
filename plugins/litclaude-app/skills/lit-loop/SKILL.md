@@ -56,8 +56,7 @@ continuing here (the Skill column gives its name) and do the work under its rule
 | Words | Skill |
 | --- | --- |
 | `lit handoff` | `litclaude-app:lit-handoff` |
-| `lit now`, `lit 지금`, `lit 현황` with nothing after it but a language or a form | `litclaude-app:lit-adhd` |
-| `lit recap`, `lit 어디까지` | `litclaude-app:lit-adhd` |
+| `lit now`, `lit adhd`, `lit rewind`, `lit 지금`, `lit 현황`, `lit 어디까지` with nothing after it but a language, a form or `detail` | `litclaude-app:lit-adhd` |
 | `lit comprehend`, `lit explain` | `litclaude-app:lit-comprehend` |
 | `lit init` | `litclaude-app:lit-init` |
 | `lit burnoff-file` | `litclaude-app:lit-burnoff-file` |

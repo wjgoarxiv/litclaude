@@ -469,6 +469,12 @@ separate todos. Every todo must carry:
    evidence=<path>`; data-only or CLI-only behavior may name `cli`.
 6. **Commit boundary**: state whether commit/push is approved; when approved,
    suggest a Conventional Commit message.
+7. **Data at risk**: required when the action adds a way to write, replace or
+   delete. Name the user data it could destroy, the program's own data file as
+   the target included (also by another path or a link), say what happens then,
+   and have the Verification try that case. A force flag never covers the
+   program's own data. A safeguard nobody asked for, such as a backup or an
+   extra question, is offered in the reply, not planned.
 
 Every todo that depends on another names its dependency explicitly; anything
 without a dependency goes in Wave 1 and runs in parallel.
@@ -565,7 +571,8 @@ content (if it cannot verify without a read tool, it says so rather than
 assuming); every todo is startable with a clear trigger, no hidden
 pre-conditions, and a command-verifiable acceptance criterion; and every QA
 scenario names a real tool, real steps, and a binary expected outcome. It is
-approval-biased: when in doubt, approve.
+approval-biased: when in doubt, approve. A todo that adds a write, replace or
+delete without its **Data at risk** is not a doubt: return ITERATE.
 
 Verdict handling:
 

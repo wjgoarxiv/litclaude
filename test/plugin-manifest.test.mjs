@@ -109,7 +109,6 @@ describe("Claude plugin manifest", () => {
       "lit-loop.md",
       "lit-now.md",
       "lit-plan.md",
-      "lit-recap.md",
       "lit-rewind.md",
       "lit-scientific-visualization.md",
       "litgoal.md",
@@ -120,7 +119,7 @@ describe("Claude plugin manifest", () => {
       "ultra-brainstorm.md",
       "wikify.md",
     ]);
-    for (const command of ["autoconference.md", "autoresearch.md", "lit-adhd.md", "lit-now.md", "lit-rewind.md", "lit-brainstorm.md", "lit-comprehend.md", "deep-interview.md", "lit-init.md", "review-work.md", "start-work.md", "litgoal.md", "litresearch.md", "lit-loop.md", "lit-plan.md", "lit-recap.md", "lit-humanizer.md", "lit-handoff.md", "lit-hijack.md", "lit-scientific-visualization.md", "ultra-brainstorm.md", "wikify.md"]) {
+    for (const command of ["autoconference.md", "autoresearch.md", "lit-adhd.md", "lit-now.md", "lit-rewind.md", "lit-brainstorm.md", "lit-comprehend.md", "deep-interview.md", "lit-init.md", "review-work.md", "start-work.md", "litgoal.md", "litresearch.md", "lit-loop.md", "lit-plan.md", "lit-humanizer.md", "lit-handoff.md", "lit-hijack.md", "lit-scientific-visualization.md", "ultra-brainstorm.md", "wikify.md"]) {
       const commandText = readFileSync(join(commandsPath, command), "utf8");
       assert.match(commandText, /^---\n[\s\S]*description:/u, `${command} should have command frontmatter`);
       assertLlmCommandContract(commandText, command);

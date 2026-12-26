@@ -42,7 +42,7 @@ source-owned attribution phrase without turning source claims into measured LitC
 | `predict` | `skills/predict/SKILL.md` and `persona-templates.md` | Keep positions independent before cross-examination and calibrated synthesis. |
 | `reason` | `skills/reason/SKILL.md` | Run bounded adversarial rounds and expose unresolved dissent. |
 | `scenario` | `skills/scenario/SKILL.md` and `dimensions.md` | Cover an explicit dimension/domain matrix without inventing applicability. |
-| `security` | `skills/security/SKILL.md`, STRIDE, and OWASP references | Audit only authorized targets; findings remain evidence-qualified. |
+| `security` | `skills/security/SKILL.md`, STRIDE, and OWASP references | Audit only authorized targets; findings remain evidence-qualified. Only the user can accept a risk: a threat you marked `accepted-risk` or `wont-fix` without the user's word stays unaddressed in the coverage number and is listed as a gap, whatever the source counts. |
 | `ship` | `skills/ship/SKILL.md` and `type-checklists.md` | Readiness review only until a separate irreversible-action approval; no unattended publish or deploy. |
 
 ## Procedure

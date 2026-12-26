@@ -899,31 +899,15 @@ test("documentation lists review-work and litgoal trigger phrases", async () => 
   assert.match(combined, /malformed.*controlled error/i);
 });
 
-test("documentation explains that lit-recap moved into lit-adhd and its old triggers still open the recap", async () => {
-  const readme = await userDocs("en");
-  const readmeKo = await userDocs("ko");
-  const hooks = await text("docs/hooks.md");
-  const combined = `${readme}\n${hooks}`;
-
-  for (const trigger of ["lit recap", "litrecap", "recap", "리캡", "$lit-recap", "lit adhd recap"]) {
-    assert.match(combined, new RegExp(escapeRegExp(trigger), "iu"), `missing ${trigger}`);
+test("the docs lead with lit now, say once that lit adhd is the same, and name no lit recap", async () => {
+  for (const lang of ["en", "ko"]) {
+    const docs = await userDocs(lang);
+    assert.match(docs, /`lit now`/u);
+    assert.match(docs, /`lit adhd`/u);
+    assert.match(docs, lang === "en" ? /`lit now detail`/u : /`lit now 자세히`/u);
+    assert.doesNotMatch(docs, /lit[- ]?recap|adhd recap|리캡/iu);
   }
-
-  assert.match(hooks, /lit-recap moved into lit-adhd/u);
-  assert.match(hooks, new RegExp(escapeRegExp("/litclaude:lit-recap"), "u"));
-  assert.match(hooks, /Skill\(lit-adhd\)/u);
-  assert.match(hooks, /--recap \[session\]/u);
-  assert.match(hooks, /read-only\s+session recap/iu);
-  assert.match(hooks, /side-effect-free/iu);
-  assert.match(hooks, /never\s+writes ledgers or files/iu);
-  assert.match(hooks, /recapture/u);
-  assert.match(hooks, /리캡처/u);
-  assert.match(hooks, /`\/lit-recap`, `\/litrecap` and `\/lit recap` do not activate/u);
-  assert.doesNotMatch(hooks, /Skill\(lit-recap\)/u);
-
-  assert.match(readme, /`lit adhd recap/u, "the English docs name the recap view");
-  assert.match(readmeKo, /`lit adhd recap/u, "the Korean docs name the recap view");
-  assert.doesNotMatch(`${readme}\n${readmeKo}`, /`lit-plan`, `lit-recap`, `lit-loop`/u);
+  assert.doesNotMatch(await text("docs/hooks.md"), /lit[- ]?recap|adhd recap|리캡/iu);
 });
 
 test("README cover is the motion cover, and the retired static covers stay deleted", async () => {

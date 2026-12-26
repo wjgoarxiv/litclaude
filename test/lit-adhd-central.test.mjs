@@ -24,15 +24,15 @@ const cardAfter = (awayMs, columns = 100) => {
   return { model, text: composeBand(model, settledSample(model), { columns, glyphs: "basic", accent: "#5fd7ff" }).rows.map(rowText).join("\n") };
 };
 
-test("the idle card offers lit adhd after a break, and not while the work is fresh", () => {
+test("the idle card offers lit now after a break, and not while the work is fresh", () => {
   for (const columns of [60, 100]) {
     const { text } = cardAfter(BREAK_MS + 60_000, columns);
-    assert.match(text, /lit adhd/u, `${columns} columns:\n${text}`);
+    assert.match(text, /lit now/u, `${columns} columns:\n${text}`);
     assert.match(text, /lit-loop/u, "the chips stay");
   }
-  assert.doesNotMatch(cardAfter(60_000).text, /lit adhd/u);
+  assert.doesNotMatch(cardAfter(60_000).text, /lit now/u);
   const { model } = cardAfter(BREAK_MS + 60_000);
-  assert.match(composeSvgCard(model, { motion: "off" }).source, /lit adhd/u);
+  assert.match(composeSvgCard(model, { motion: "off" }).source, /lit now/u);
   assert.ok(BREAK_MS >= 15 * 60_000 && BREAK_MS <= 2 * 60 * 60_000);
 });
 
@@ -47,7 +47,7 @@ const hook = (cwd, configDir, sessionId) => {
   return JSON.parse(result.stdout);
 };
 
-test("SessionStart suggests lit adhd once a day in a repo with other recent sessions", () => {
+test("SessionStart suggests lit now once a day in a repo with other recent sessions", () => {
   const base = mkdtempSync(join(tmpdir(), "litclaude-adhd-central-"));
   try {
     const cwd = join(base, "repo");
@@ -56,26 +56,26 @@ test("SessionStart suggests lit adhd once a day in a repo with other recent sess
     const folder = join(configDir, "projects", projectSlug(cwd));
     mkdirSync(folder, { recursive: true });
     const quiet = hook(cwd, configDir, "s-0");
-    assert.doesNotMatch(`${quiet.systemMessage ?? ""}${quiet.hookSpecificOutput.additionalContext}`, /lit adhd/u, "no other session, no suggestion");
+    assert.doesNotMatch(`${quiet.systemMessage ?? ""}${quiet.hookSpecificOutput.additionalContext}`, /lit now/u, "no other session, no suggestion");
 
     const old = join(folder, "11111111-0000-0000-0000-000000000000.jsonl");
     writeFileSync(old, `${JSON.stringify({ cwd, type: "user" })}\n`);
     const stale = (Date.now() - 10 * 24 * 3600_000) / 1000;
     utimesSync(old, stale, stale);
-    assert.doesNotMatch(hook(cwd, configDir, "s-1").systemMessage ?? "", /lit adhd/u, "a session from ten days ago is not recent");
+    assert.doesNotMatch(hook(cwd, configDir, "s-1").systemMessage ?? "", /lit now/u, "a session from ten days ago is not recent");
 
     for (const id of ["22222222", "33333333"]) writeFileSync(join(folder, `${id}-0000-0000-0000-000000000000.jsonl`), `${JSON.stringify({ cwd, type: "user" })}\n`);
     const first = hook(cwd, configDir, "s-2");
-    assert.match(first.systemMessage ?? "", /2 other recent sessions here · type `lit adhd` for a one-screen brief/u);
-    assert.match(first.hookSpecificOutput.additionalContext, /lit adhd/u);
+    assert.match(first.systemMessage ?? "", /2 other recent sessions here · type `lit now` for a one-screen brief/u);
+    assert.match(first.hookSpecificOutput.additionalContext, /lit now/u);
     const second = hook(cwd, configDir, "s-3");
-    assert.doesNotMatch(`${second.systemMessage ?? ""}${second.hookSpecificOutput.additionalContext}`, /lit adhd/u, "once a day");
+    assert.doesNotMatch(`${second.systemMessage ?? ""}${second.hookSpecificOutput.additionalContext}`, /lit now/u, "once a day");
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
 });
 
-test("the handoff skill points at lit adhd for reading every session at once", () => {
+test("the handoff skill points at lit now for reading every session at once", () => {
   const body = readFileSync(join(plugin, "skills", "lit-handoff", "SKILL.md"), "utf8");
-  assert.match(body, /`lit adhd`/u);
+  assert.match(body, /`lit now`/u);
 });
