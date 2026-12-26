@@ -3618,20 +3618,40 @@ export const handleStartWorkPreToolUse = (root, input, { now = Date.now() } = {}
     state = withLock(canonicalRoot, () => readState(canonicalRoot), { timeoutMs: preToolLockWait() });
   }
   lockFreeSnapshots.add(state);
+  const clockBack = clockSetBack(canonicalRoot, state, input);
   let verdict;
   try {
-    verdict = preToolVerdict(canonicalRoot, state, input, now);
+    verdict = preToolVerdict(canonicalRoot, state, input, now, clockBack);
   } catch (error) {
     if (!(error instanceof SnapshotWrite)) throw error;
     // This call parks or records something: decide again under the lock from a fresh read. Waiting
     // for another lane's write is the retry; the lock wait stays inside the hook's budget.
-    verdict = withLock(canonicalRoot, () => preToolVerdict(canonicalRoot, readState(canonicalRoot), input, now), { timeoutMs: preToolLockWait() });
+    verdict = withLock(canonicalRoot, () => preToolVerdict(canonicalRoot, readState(canonicalRoot), input, now, clockBack), { timeoutMs: preToolLockWait() });
   }
   if (verdict.heartbeat) recordToolActivity(canonicalRoot, verdict.heartbeat, now);
   return verdict.decided;
 };
 
-const preToolVerdict = (canonicalRoot, state, input, now) => {
+// A clock that stands before the run's start was set back, so no file's time shows any more that it is older than the
+// run. Any tool call of the run looks, before the file it writes gets its time, and the run's record keeps the answer
+// for when the clock has passed the start again. A record that cannot be written leaves it to this call and the next.
+const clockSetBack = (canonicalRoot, state, input) => {
+  const work = activeRootWork(state, input?.session_id);
+  // The time is taken after the state was read: a run that started meanwhile is no clock set back.
+  if (!work || work.clock_back || Date.now() >= runStartMs(work)) return false;
+  try {
+    withLock(canonicalRoot, () => {
+      const fresh = readState(canonicalRoot);
+      fresh.works[work.work_id].clock_back = true;
+      saveState(canonicalRoot, fresh);
+    }, { timeoutMs: preToolLockWait() });
+  } catch {
+    /* the verdict below still counts the clock as set back */
+  }
+  return true;
+};
+
+const preToolVerdict = (canonicalRoot, state, input, now, clockBack) => {
   const work = state.active_work_id ? state.works[state.active_work_id] : null;
   const running = Boolean(work && ["active", "paused"].includes(work.status));
   if (!running || work.root_session_id !== input?.session_id) {
@@ -3644,6 +3664,7 @@ const preToolVerdict = (canonicalRoot, state, input, now) => {
     if (isStale(work, now)) return { decided: { decision: "allow-normal" } };
     return { decided: otherSessionDecision(canonicalRoot, work, input, now) };
   }
+  if (clockBack) work.clock_back = true;
   const decided = ownerToolDecision(canonicalRoot, state, work, input);
   return { decided, heartbeat: decided.decision === "allow-normal" ? work : null };
 };
@@ -3717,8 +3738,10 @@ const deletesLeftOut = (canonicalRoot, work, target) => {
   };
   const olderThanRun = () => {
     try {
-      // The start is stored in whole milliseconds, so a folder from that same one counts as older.
-      return Math.floor(statSync(base).birthtimeMs) <= runStartMs(work);
+      // The start is stored in whole milliseconds, so a folder from that same one counts as older. Every folder
+      // does after the clock was set back, or when the start cannot be read.
+      const newer = Math.floor(statSync(base).birthtimeMs) > Date.parse(work.created_at);
+      return work.clock_back || !newer;
     } catch {
       return false;
     }
@@ -3915,8 +3938,10 @@ const askDataReread = (work, input, executionRoot, classified) => {
 // lookup in code) or an upload of a secret path.
 const leaksSecret = (command, cwd) => printsCredential(command) || readsSecret(command) || outwardSend(command) === "secret"
   || copiesSecret(command, cwd) || globsSecret(command, cwd);
-// Follow-up 7: the run's start; a script changed at or after it counts as one this run wrote.
+// Follow-up 7: the run's start; a script changed at or after it counts as one this run wrote. 0, so every script does,
+// once the clock was set back.
 const runStartMs = (work) => {
+  if (work.clock_back) return 0;
   const started = Date.parse(work.created_at);
   return Number.isFinite(started) ? started : 0;
 };

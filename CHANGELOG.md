@@ -6,6 +6,7 @@
 - `lit recap` is gone, with its map of finished plans. Type `lit now` instead of `lit recap`. The next `update` removes the old `/litclaude:lit-recap` command.
 - Plans and reviews look harder at lost data. A plan step that adds a way to write, replace or delete says which of your files it could destroy, the program's own data file included, and its check tries that case. A backup nobody asked for is offered, not planned. A review keeps lost data and security problems at full weight also when they were already known, until the code prevents them or you say to leave them.
 - A security audit with `autoresearch` no longer counts a risk as handled because Claude accepted it. Only you can accept one.
+- When the computer's clock is set back during a run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
 
 ## 1.1.15 - 2026-12-25
 
