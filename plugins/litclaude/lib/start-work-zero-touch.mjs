@@ -2228,6 +2228,13 @@ const swapsPrograms = (command) => {
   if (PATH_LOST.test(text)) return true;
   return [...text.matchAll(PATH_SET)].some(([, added, value]) => !(added ? value.replace(/^:/u, "") : value).split(":").every((folder) => PROGRAM_FOLDER.test(folder)));
 };
+// `export PATH="/opt/homebrew/bin:$PATH"` writes to no folder: such a step names no target when every folder is a program
+// folder. A command that names PATH again, or zsh's `$path`, may hand those folders on, so it is read whole.
+const PATH_LINE = /(^|[\n;&|(){}])[ \t]*(?:export[ \t]+)?PATH=((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'`])+)(?=[ \t]*(?:$|[\n;&|]))/gu;
+const withoutProgramPath = (command) => {
+  const rest = command.replace(PATH_LINE, (step, lead, value) => (value.replace(/["']/gu, "").split(":").every((folder) => PROGRAM_FOLDER.test(folder)) ? `${lead} : ` : step));
+  return /\bPATH\b|\$(?:\{[^}]*|\S*)path\b/u.test(rest) ? command : rest;
+};
 const canWrite = (command) => {
   if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, "")) || swapsPrograms(command)) return true;
   return segmentsOf(command).some((words) => {
@@ -2344,6 +2351,18 @@ const withoutLooks = (command) => {
   return changes ? command : kept.join("");
 };
 
+// A script handed to an interpreter (a here-doc, `python3 -c "…"`) may keep a path in a variable: `p='/x/a.md'`. The word
+// readers drop a leading `NAME=value` as the shell's own, so inside such a script the name is set apart from its value.
+const INLINE_CODE =
+  /((?:^|[\s;&|(])(?:\S*\/)?(?:python[\d.]*|node|nodejs|deno|bun|ruby|perl|php|osascript|lua)(?:\s+[^\s;&|'"]+){0,8}?\s+(?:-[A-Za-z]*[cepr]|--eval|--print|eval)[\s=]*\$?)('[^']*'|"(?:[^"\\]|\\[\s\S])*")/gu;
+const NAME_GIVEN = /(^|[\n;(|&`'"{])([ \t]*[A-Za-z_]\w*\+?)=(?!=)/gu;
+const withNamedPaths = (command) => {
+  const apart = (script) => script.replace(NAME_GIVEN, "$1$2 = ");
+  let text = command.replace(INLINE_CODE, (_, start, script) => start + apart(script));
+  for (const { feeder, body } of splitHeredocs(text).bodies) if (feeder === "code" && body.includes("=")) text = text.split(body).join(apart(body));
+  return text;
+};
+
 /**
  * The rules (b) and (c) for a command the classifier cannot read: every path-like word is checked for
  * secrets, and in a command that can write, a word inside `.git` or the state folder, or outside the
@@ -2351,10 +2370,11 @@ const withoutLooks = (command) => {
  * lifecycle.
  */
 export const deniedUnread = (command, cwd, { secret, writable, protectedPath, home = homedir() }) => {
-  const paths = pathWords(command, cwd, home);
+  const read = withNamedPaths(command);
+  const paths = pathWords(read, cwd, home);
   if (paths.some((path) => secret(path))) return RULE.secret;
   if (!canWrite(command)) return null;
-  const targets = pathWords(withoutLooks(command), cwd, home);
+  const targets = pathWords(withoutLooks(withoutProgramPath(read)), cwd, home);
   if (targets.some((path) => protectedPath(path))) return RULE.protected;
   if (targets.some((path) => !writable(path))) return RULE.outside;
   return null;

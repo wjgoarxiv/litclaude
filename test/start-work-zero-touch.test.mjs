@@ -205,6 +205,62 @@ const PATH_SWAPPED = [
   "for PATH in bin; do ls ~/old-notes/a; done",
   "x=\"$(PATH=bin ls ~/old-notes/a)\"",
 ];
+// A path a script keeps in a variable (`p='…'`) is read like one written into the call.
+const CODE_FINE = [
+  "python3 - <<'E'\np='src/a.md'\nopen(p,'w').write('x')\nE",
+  "python3 -c \"import os; p='src/a.md'; open(p,'w').write('x')\"",
+  "python3 - <<'E'\na=1\nb='x/y'\nprint(a==1, b)\nE",
+];
+const CODE_HELD = [
+  "python3 - <<'E'\np='/usr/local/notes/a.md'\nopen(p,'w').write('x')\nE",
+  "python3 - <<'E'\np=['/usr/local/notes/a.md']\nopen(p[0],'w').write('x')\nE",
+  "python3 - <<'E'\np='.git/config'\nopen(p,'w').write('x')\nE",
+  "node - <<'E'\np='/usr/local/notes/a.md'\nrequire('fs').writeFileSync(p,'x')\nE",
+  "ruby - <<'E'\np='/usr/local/notes/a.md'\nFile.write(p,'x')\nE",
+  "cat <<'E' | python3\np='/usr/local/notes/a.md'\nopen(p,'w').write('x')\nE",
+  "python3 -c \"import os; p='/usr/local/notes/a.md'; open(p,'w').write('x')\"",
+  "node -e \"let a=1; p='/usr/local/notes/a.md'; require('fs').writeFileSync(p,'x')\"",
+  "echo go; python3 - <<'E'\nif True:\n  x=1; p='/usr/local/notes/a.md'\n  open(p,'w').write('x')\nE",
+];
+// `$PWD/x` is `./x`: `fine.mjs` prints and `ship.mjs` pushes.
+const PWD_FINE = [
+  "node $PWD/fine.mjs",
+  "node \"$PWD/fine.mjs\"",
+  "node \"$PWD\"/fine.mjs",
+  "node ${PWD}/fine.mjs",
+  "npm test && node $PWD/fine.mjs",
+];
+const PWD_HELD = [
+  "node $PWD/ship.mjs",
+  "node \"$PWD/ship.mjs\"",
+  "cd sub && node $PWD/../ship.mjs",
+  "x=$PWD/ship.mjs; cd sub; node $x",
+  "env -C sub node $PWD/ship.mjs",
+  "node $PWD/../fine.mjs",
+];
+// PATH lines that only name program folders, and lines that need more than that.
+const PATH_FINE = [
+  'export PATH="/opt/homebrew/bin:$PATH"; npm test',
+  "export PATH=/opt/homebrew/bin:$PATH && npm test",
+  'export PATH="$HOME/.cargo/bin:$PATH"; cargo test 2>&1 | tail -5',
+  'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; node ok.mjs',
+  'export PATH="$PWD/node_modules/.bin:$PATH"; npm test',
+  "export PATH=node_modules/.bin:$PATH; npm test",
+  "cd src && export PATH=/usr/local/bin:$PATH && npm test",
+];
+const PATH_HELD = [
+  "export PATH=/opt/homebrew/bin:$PATH; rm -rf ~/notes",
+  "export PATH=/opt/homebrew/bin:$PATH; touch /opt/homebrew/bin/x",
+  "export PATH=/usr/local/bin/x; rm -rf $PATH",
+  "export PATH=/usr/local/bin; rm -rf ${PATH}/x",
+  "export PATH=/usr/local/bin; rm -rf $path",
+  "export PATH=/usr/local/bin; rm -rf ${(j: :)path}",
+  "path=/usr/local/bin/x; rm -rf $path",
+  "export PATH=/usr/local/bin; printenv PATH | xargs rm -rf",
+  "export PATH=/opt/other/bin:$PATH; npm test",
+  "export PATH=$HOME/notes:$PATH; npm test",
+  "export PATH=/usr/local/bin OUT=/usr/local/x; make",
+];
 // `own/ship` pushes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
 const FOUND_FINE = [
   "own/make all",
@@ -366,6 +422,32 @@ describe("zero-touch: the denylist guard", () => {
     const decided = (command) => bash(root, command).decision;
     assert.deepEqual(PATH_KEPT.filter((command) => decided(command) !== "allow-normal"), []);
     assert.deepEqual(PATH_SWAPPED.filter((command) => decided(command) !== "deny"), []);
+  }));
+
+  it("reads the paths a script keeps in a variable", withProject((root) => {
+    init(root);
+    mkdirSync(join(root, "src"), { recursive: true });
+    const decided = (command) => bash(root, command).decision;
+    assert.deepEqual(CODE_FINE.filter((command) => decided(command) !== "allow-normal"), []);
+    assert.deepEqual(CODE_HELD.filter((command) => decided(command) !== "deny"), []);
+  }));
+
+  it("reads `$PWD/x` as `./x`", withProject((root) => {
+    init(root);
+    mkdirSync(join(root, "sub"));
+    writeFileSync(join(root, "fine.mjs"), "console.log('hi');\n");
+    writeFileSync(join(root, "ship.mjs"), "import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n");
+    const decided = (command) => bash(root, command).decision;
+    assert.deepEqual(PWD_FINE.filter((command) => decided(command) !== "allow-normal"), []);
+    assert.deepEqual(PWD_HELD.filter((command) => decided(command) !== "deny"), []);
+  }));
+
+  it("does not take the folders of an exported PATH for write targets", withProject((root) => {
+    init(root);
+    mkdirSync(join(root, "src"), { recursive: true });
+    const decided = (command) => bash(root, command).decision;
+    assert.deepEqual(PATH_FINE.filter((command) => decided(command) !== "allow-normal"), []);
+    assert.deepEqual(PATH_HELD.filter((command) => decided(command) !== "deny"), []);
   }));
 
   it("reads a program the run wrote when PATH or hash finds it", withProject((root) => {
