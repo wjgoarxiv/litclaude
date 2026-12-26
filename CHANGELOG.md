@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- On Windows, a run without questions now also reads a script it wrote when `PATH` leads to it, when it carries a known program's name (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). Before, a push or publish inside such a script went through there. It also refuses there to delete a folder the restore point leaves out through `rm -rf folder/*`.
+- In a project whose folder name holds a space, a run without questions no longer refuses harmless commands such as `own/make all` as "outside the project".
+
 ## 1.1.16 - 2026-12-26
 
 - `lit now` and `lit adhd` are now one and the same: where things stand and what you do now. So are `lit 지금`, `lit 현황`, `lit 어디까지` and `lit rewind`. A session with work answers about itself, a new session shows the card of your recent sessions, and `lit now detail` (or `lit now 자세히`) opens the full board from anywhere. With other words after it, `lit adhd fix the login bug` is an ordinary task.

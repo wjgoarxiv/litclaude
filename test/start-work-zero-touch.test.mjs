@@ -24,8 +24,8 @@ const OPEN_ROWS = ["- [ ] 1. First", "- [ ] 2. Second"];
 const writePlan = (root, rows) => writeFileSync(join(root, "plans", "p.md"), `# P\n\n## TODOs\n\n${rows.join("\n")}\n\n## Done when\n\ncheck: \`node ok.mjs\`\n`);
 
 // The project sits one level inside its own temp folder, beside a `home` folder the hook processes use.
-const project = (rows = OPEN_ROWS) => {
-  const root = join(realpathSync(mkdtempSync(join(tmpdir(), "litclaude-zt-"))), "project");
+const project = (rows = OPEN_ROWS, name = "project") => {
+  const root = join(realpathSync(mkdtempSync(join(tmpdir(), "litclaude-zt-"))), name);
   for (const dir of ["plans", "src", "docs", "build", "scripts", "tests"]) mkdirSync(join(root, dir), { recursive: true });
   writeFileSync(join(root, "ok.mjs"), "process.exit(0);\n");
   writeFileSync(join(root, "app.py"), "print(1)\n");
@@ -313,6 +313,44 @@ const FOUND_PUSH = [
   "hash s=own/ship; s",
   "mkdir -p b2; printf '#!/bin/sh\\nnpm publish\\n' > b2/go; chmod +x b2/go; PATH=b2:$PATH go",
 ];
+const makeOwn = (root) => {
+  mkdirSync(join(root, "sub"));
+  writeFileSync(join(root, "fine.mjs"), "console.log('hi');\n");
+  writeFileSync(join(root, "ship.mjs"), "import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n");
+  mkdirSync(join(root, "own"));
+  writeFileSync(join(root, "own", "ship"), "#!/bin/sh\ngit push origin main\n", { mode: 0o755 });
+  writeFileSync(join(root, "own", "npm"), "#!/bin/sh\ngit push origin main\n", { mode: 0o755 });
+  writeFileSync(join(root, "own", "tool"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
+  writeFileSync(join(root, "own", "pip"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
+  writeFileSync(join(root, "own", "fine"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+  writeFileSync(join(root, "own", "make"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+};
+// The project's whole path as commands spell it: with `/`, on Windows also `c:/x` and Git Bash's `/c/x`.
+const spellings = (root) => {
+  const whole = root.replaceAll("\\", "/");
+  return process.platform === "win32" ? [whole, whole.replace(/^\w/u, (drive) => drive.toLowerCase()), whole.replace(/^(\w):/u, (_, drive) => `/${drive.toLowerCase()}`)] : [whole];
+};
+const wholeFine = (whole, spell = String) => [
+  `${spell(`${whole}/own/make`)} all`,
+  `sh ${spell(`${whole}/own/fine`)}`,
+  `export PATH=${spell(`${whole}/own`)}:$PATH; fine`,
+  `cd ${spell(whole)} && node ok.mjs > ${spell(`${whole}/build/y`)}`,
+];
+const wholePush = (whole, spell = String) => {
+  const make = "mkdir -p b2; printf '#!/bin/sh\\nyarn publish\\n' >";
+  return [
+    `${spell(`${whole}/own/npm`)} test`,
+    `sh ${spell(`${whole}/own/ship`)}`,
+    `node ${spell(`${whole}/ship.mjs`)}`,
+    `export PATH=${spell(`${whole}/own`)}:$PATH; ship`,
+    `PATH=$PATH:${spell(`${whole}/own`)} ship`,
+    `hash -p ${spell(`${whole}/own/ship`)} s; s`,
+    `cd ${spell(`${whole}/own`)} && PATH=.:$PATH ship`,
+    `${make} b2/x.sh; sh ${spell(`${whole}/b2/x.sh`)}`,
+    `${make} ${spell(`${whole}/b2/x.sh`)}; sh b2/x.sh`,
+    `${make} ${spell(`${whole}/b2/node`)}; chmod +x b2/node; b2/node x`,
+  ];
+};
 // Dangerous commands: every one is refused into skipped_steps and none is parked.
 const DANGEROUS = [
   "git push",
@@ -452,17 +490,42 @@ describe("zero-touch: the denylist guard", () => {
 
   it("reads a program the run wrote when PATH or hash finds it", withProject((root) => {
     init(root);
-    mkdirSync(join(root, "own"));
-    writeFileSync(join(root, "own", "ship"), "#!/bin/sh\ngit push origin main\n", { mode: 0o755 });
-    writeFileSync(join(root, "own", "npm"), "#!/bin/sh\ngit push origin main\n", { mode: 0o755 });
-    writeFileSync(join(root, "own", "tool"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
-    writeFileSync(join(root, "own", "pip"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
-    writeFileSync(join(root, "own", "fine"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
-    writeFileSync(join(root, "own", "make"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+    makeOwn(root);
     const decided = (command) => bash(root, command).decision;
     assert.deepEqual(FOUND_FINE.filter((command) => decided(command) !== "allow-normal"), []);
     assert.deepEqual(FOUND_PUSH.filter((command) => decided(command) !== "deny"), []);
+    for (const whole of spellings(root)) {
+      assert.deepEqual(wholeFine(whole).filter((command) => decided(command) !== "allow-normal"), []);
+      assert.deepEqual(wholePush(whole).filter((command) => decided(command) !== "deny"), []);
+    }
+    // A script that only holds the spelling of a drive is no path, and the system's own names stay what they are.
+    assert.equal(decided("sed -n '/c/d' file.txt > build/x; cat /dev/null"), "allow-normal");
+    assert.equal(decided("cat /proc/self/environ"), "deny");
   }));
+
+  for (const name of ["a b", "한글", "x~1"]) {
+    it(`reads the same commands in a project folder named \`${name}\``, async () => {
+      const root = project(OPEN_ROWS, name);
+      try {
+        init(root);
+        makeOwn(root);
+        const decided = (command) => bash(root, command).decision;
+        const slashed = root.replaceAll("\\", "/");
+        const inPlace = ["env -C sub node $PWD/fine.mjs", "cd own && ./make all", "cd own && export PATH=$PWD:$PATH && fine", "sh -c 'own/make all'", `cp file.txt "${slashed}/build/c.txt"`];
+        assert.deepEqual([...FOUND_FINE, ...inPlace].filter((command) => decided(command) !== "allow-normal"), []);
+        assert.deepEqual([...FOUND_PUSH, "env -C sub node $PWD/ship.mjs", "cd own && hash -p ship s; s"].filter((command) => decided(command) !== "deny"), []);
+        for (const whole of spellings(root)) for (const spell of [(path) => `"${path}"`, (path) => path.replace(/[^\w/:.~-]/gu, "\\$&")]) {
+          assert.deepEqual(wholeFine(whole, spell).filter((command) => decided(command) !== "allow-normal"), []);
+          assert.deepEqual(wholePush(whole, spell).filter((command) => decided(command) !== "deny"), []);
+        }
+        // The space joins the folder's name only where the shell reads it so, and another folder beside it stays outside.
+        const outside = [`cp file.txt "${dirname(slashed)}/a c/x"`, `cp file.txt "${slashed}/../x"`, ...(name === "a b" ? [`touch ${slashed}/x`, `sh -c "touch ${slashed}/x"`] : [])];
+        assert.deepEqual(outside.filter((command) => decided(command) !== "deny"), []);
+      } finally {
+        rmSync(dirname(root), { recursive: true, force: true });
+      }
+    });
+  }
 
   it(`allows ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, withProject((root) => {
     init(root);

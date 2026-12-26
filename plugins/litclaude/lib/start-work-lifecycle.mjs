@@ -34,7 +34,7 @@ import { idleMs, isStale, lastActivityMs, START_WORK_STALE_MS } from "./start-wo
 import { gitFlagIsUnsafe, isReaderFilter, parseReaders, posixDrivePath, quoteGlobValues } from "./start-work-readers.mjs";
 import { pathIdentity, samePathIdentity } from "./secure-path-read.mjs";
 import { classifyByMeaning } from "./start-work-meaning.mjs";
-import { inMadeFolder, fromHere, namedByPath, plainForms } from "./start-work-plain-forms.mjs";
+import { inMadeFolder, fromHere, namedByPath, plainForms, withDrives } from "./start-work-plain-forms.mjs";
 import { takeSnapshot } from "./start-work-snapshot.mjs";
 import { newToolCall } from "./start-work-started-commands.mjs";
 import {
@@ -3728,12 +3728,12 @@ const leftOutText = (work) => {
 // A recursive delete that no restore would undo: it takes a left-out folder, the large files of one, or something in one
 // that was there before the run. In a glob, what stands before it counts, and any name its first part can match.
 const deletesLeftOut = (canonicalRoot, work, target) => {
-  const parts = target.split("/");
+  const parts = target.split(sep);
   const globAt = parts.findIndex((part) => /[*?[{]/u.test(part));
-  const base = globAt < 0 ? target : parts.slice(0, globAt).join("/") || "/";
+  const base = globAt < 0 ? target : parts.slice(0, globAt).join(sep) || sep;
   const takes = (dir) => {
     if (globAt < 0) return covers(target, dir);
-    const next = covers(base, dir) && base !== dir ? relative(base, dir).split("/")[0] : null;
+    const next = covers(base, dir) && base !== dir ? relative(base, dir).split(sep)[0] : null;
     return next !== null && (/[[{]/u.test(parts[globAt]) || new RegExp(`^${parts[globAt].replace(/[.+^$()|\\}\]]/gu, "\\$&").replace(/\*/gu, ".*").replace(/\?/gu, ".")}$`, "iu").test(next));
   };
   const olderThanRun = () => {
@@ -3954,7 +3954,7 @@ const ownerToolDecision = (canonicalRoot, state, work, input) => {
   if (input.tool_name !== "Bash" || !zeroTouch(work)) return formDecision(canonicalRoot, state, work, input, input);
   let verdict;
   const cwd = resolve(typeof input.cwd === "string" ? input.cwd : canonicalRoot);
-  const text = fromHere(String(input.tool_input?.command ?? ""), cwd);
+  const text = fromHere(withDrives(String(input.tool_input?.command ?? "")), cwd);
   const named = namedByPath(text, cwd, canonicalRoot);
   for (const command of [...plainForms(text), ...(named === null ? [] : plainForms(named))]) {
     verdict = formDecision(canonicalRoot, state, work, { ...input, tool_input: { ...input.tool_input, command } }, input);

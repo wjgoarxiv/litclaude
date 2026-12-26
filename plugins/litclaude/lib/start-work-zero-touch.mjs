@@ -11,11 +11,11 @@
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 
 import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
-import { withoutFalseMarkers } from "./start-work-plain-forms.mjs";
+import { keepSpaces, withoutFalseMarkers, withSpaces } from "./start-work-plain-forms.mjs";
 import { startedCommands } from "./start-work-started-commands.mjs";
 
 export const AUTONOMY_MODES = Object.freeze(["zero-touch", "ask"]);
@@ -1586,7 +1586,7 @@ const writtenNow = (writes, path) => {
   const exact = earlier.find(([target]) => target === path);
   if (exact) return { content: exact[1].content };
   // A write named by another path to the same file name (after a `cd`) cannot be matched safely.
-  return earlier.some(([target]) => baseName(target) === baseName(path)) ? { content: null } : null;
+  return earlier.some(([target]) => basename(target) === basename(path)) ? { content: null } : null;
 };
 // Dogfooding 2026-12-24: most checks and test helpers a run writes start programs (`git status`, ffmpeg, its own CLI).
 // When the caller collects them (zero-touch), each program a script starts is noted here and judged as a typed command
@@ -2287,8 +2287,8 @@ const pathWords = (command, cwd, home) => {
   let moves = everyCdMoves(command);
   // A step that can write may take the folder a later `cd` names away.
   let wrote = false;
-  for (const segment of segmentsOf(command.replace(URL, " "))) {
-    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
+  for (const segment of segmentsOf(keepSpaces(command.replace(URL, " "), cwd))) {
+    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean).map(withSpaces);
     // The folder itself counts, read from where the shell stood: `cd sub; …; cd ..` comes back to the project.
     if (tokens[0] === "cd") {
       const to = expandHome(tokens[1] ?? "~", home);
