@@ -34,7 +34,7 @@ import { idleMs, isStale, lastActivityMs, START_WORK_STALE_MS } from "./start-wo
 import { gitFlagIsUnsafe, isReaderFilter, parseReaders, posixDrivePath, quoteGlobValues } from "./start-work-readers.mjs";
 import { pathIdentity, samePathIdentity } from "./secure-path-read.mjs";
 import { classifyByMeaning } from "./start-work-meaning.mjs";
-import { inMadeFolder, plainForms } from "./start-work-plain-forms.mjs";
+import { inMadeFolder, namedByPath, plainForms } from "./start-work-plain-forms.mjs";
 import { takeSnapshot } from "./start-work-snapshot.mjs";
 import { newToolCall } from "./start-work-started-commands.mjs";
 import {
@@ -3953,7 +3953,8 @@ const CREDENTIAL_REFUSAL = "LitClaude start-work did not run this command: it pr
 const ownerToolDecision = (canonicalRoot, state, work, input) => {
   if (input.tool_name !== "Bash" || !zeroTouch(work)) return formDecision(canonicalRoot, state, work, input, input);
   let verdict;
-  for (const command of plainForms(input.tool_input?.command)) {
+  const named = namedByPath(String(input.tool_input?.command ?? ""), resolve(typeof input.cwd === "string" ? input.cwd : canonicalRoot), canonicalRoot);
+  for (const command of [...plainForms(input.tool_input?.command), ...(named === null ? [] : plainForms(named))]) {
     verdict = formDecision(canonicalRoot, state, work, { ...input, tool_input: { ...input.tool_input, command } }, input);
     if (verdict.decision !== "allow-normal") break;
   }

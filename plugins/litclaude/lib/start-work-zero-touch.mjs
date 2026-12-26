@@ -1868,6 +1868,10 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
     const inner = scriptVerdict(body, cwd, sinceMs, depth + 1);
     if (inner) return inner;
   }
+  // A substitution runs what it holds: `x=$(bin/ship)`.
+  for (const [, body, ticked] of depth < 4 ? outer.matchAll(/\$\((?!\()([^()]*)\)|`([^`]*)`/gu) : []) {
+    if (scriptVerdict(body ?? ticked, cwd, sinceMs, depth + 1) === "hit") return "hit";
+  }
   const here = { path: cwd ?? null, stack: [] };
   const writes = sameCommandWrites(text, cwd);
   // Follow-up 8f: zsh runs code from a glob qualifier (`*(e:'…':)`, `*(+fn)`) and from the `(e)` expansion flag; bash

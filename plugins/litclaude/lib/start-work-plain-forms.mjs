@@ -5,6 +5,9 @@
 //
 // It never makes a verdict. Anything this small shell reader does not follow (a substitution, a here-string, an open
 // quote) gives the command back as it was typed, and the typed command is what a refusal lists.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { resolve } from "node:path";
 
 const KEYWORDS = new Set(["do", "then", "else", "elif", "if", "while", "until", "!", "{", "}", "done", "fi", "time"]);
 const MAX_FORMS = 16;
@@ -616,6 +619,75 @@ const formsOf = (typed) => {
   const named = plain.length > MAX_JUDGED ? null : namedForms(plain, MAX_FORMS);
   const forms = named && named.join("").length <= Math.max(MAX_TOTAL, plain.length) ? named : [plain];
   return forms.map(withoutSettingReads);
+};
+
+const PATH_GIVEN = /(?<![\w$])(?:PATH|path)(?:\[\w+\])?\+?=(?:\(([^)]*)\)|([^\s;&|()]*))|\bfor[ \t]+(?:PATH|path)[ \t]+in[ \t]+([^;\n]*)|\bunset[ \t][^;&|\n]{0,200}\bPATH\b/gu;
+const NAME_TIED = /\bhash[ \t]+(?:-[a-z]+[ \t]+)*?-p[ \t]+(\S+)[ \t]+([^\s;&|()]+)|(?:\bhash[ \t]+(?:-[a-z]+[ \t]+)*|\b(?:BASH_CMDS|commands)\[)([\w.+-]+)\]?=([^\s;&|()]+)/gu;
+const BARE_WORD = /(?<![\w./$~{=:@%+\\-])\w[\w.+@-]*(?![\w./=({-])/gu;
+/**
+ * `PATH=$PWD/bin:$PATH ship` and `hash -p bin/ship s; s` run `bin/ship`: the command with each such name written as the
+ * file it finds, so that the rules for a script this run wrote read it. Null when no name leads to a file the run can fill.
+ */
+export const namedByPath = (command, cwd, root = cwd) => {
+  if (command.length > MAX_READ || !/PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[/u.test(command)) return null;
+  const bare = (text) => text.replace(/\$\{PWD\}|\$\(pwd(?: -[LP])?\)|`pwd`/gu, () => "$PWD").replace(/["'\\]/gu, "");
+  const typed = bare(command);
+  const values = new Map();
+  for (const [, name, value] of typed.matchAll(/(?<![\w$])([A-Za-z_]\w*)=([^\s;&|()]*)/gu)) if (!/^path$/iu.test(name)) values.set(name, value);
+  const filled = (text) => [1, 2, 3].reduce((now) => now.length > 4096 ? now : now.replace(/\$\{?(\w+)\}?/gu, (all, name) => values.get(name) ?? all), text);
+  const folders = [cwd];
+  const places = (text) => {
+    const path = filled(text).replaceAll("\0", " ").replace(/^\$PWD(?=\/|$)/u, ".").replace(/^(?:~|\$\{?HOME\}?)(?=\/|$)/u, () => homedir());
+    return path.includes("$") ? [] : folders.map((folder) => resolve(folder, path));
+  };
+  for (const [, to] of typed.matchAll(/\b(?:cd|pushd)[ \t]+([^\s;&|()]+)/gu)) if (folders.length < 16) folders.push(...places(to));
+  const own = [cwd, root, tmpdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"];
+  const searched = new Map();
+  // Quotes keep a folder with a space whole; without them the line inside `sh -c "…"` is read too.
+  for (const text of [bare(command.replace(/'[^']*'|"[^"]*"/gu, (piece) => piece.replace(/\s/gu, "\0"))), typed]) {
+    for (const [, list, value, looped] of text.matchAll(PATH_GIVEN)) {
+      for (const entry of value?.split(":") ?? (list ?? looped ?? ".").trim().split(/\s+/u)) for (const folder of places(entry)) {
+        if (searched.size >= 32 || searched.has(folder) || folder.endsWith("/node_modules/.bin") || !own.some((top) => folder === top || folder.startsWith(`${top}/`))) continue;
+        let names = [];
+        try { names = readdirSync(folder, { withFileTypes: true }).filter((item) => !item.isDirectory()).map((item) => item.name); } catch { /* made by this command, or not there */ }
+        searched.set(folder, new Set(names));
+      }
+    }
+  }
+  const tied = new Map();
+  for (const [, file, word, key, target] of typed.matchAll(NAME_TIED)) {
+    const at = places(file ?? target ?? "");
+    const path = at.find((one) => existsSync(one)) ?? at[0];
+    if (path !== undefined) tied.set(word ?? key ?? "", path);
+  }
+  if (searched.size + tied.size === 0) return null;
+  // A file this command makes is not there yet.
+  const made = new Set(typed.split(/[\s;&|()<>]+/u).filter((word) => word.includes("/")).flatMap(places));
+  const found = (word) => {
+    if (tied.has(word)) return tied.get(word);
+    const folder = [...searched].find(([at, names]) => names.has(word) || made.has(resolve(at, word)))?.[0];
+    return folder === undefined ? undefined : resolve(folder, word);
+  };
+  // With its interpreter in front, a file named `npm` is read as a script too. A compiled program stays as it is.
+  const run = (path) => {
+    const file = path.replace(/[^\w./@+:-]/gu, "\\$&");
+    let head = "";
+    try {
+      const info = statSync(path);
+      if (!info.isFile() || info.size > MAX_READ) return file;
+      head = readFileSync(path, "latin1").slice(0, 4096);
+    } catch {
+      /* made by this command */
+    }
+    if (head.includes("\0")) return file;
+    const [, by = "sh"] = /^#![^\n]*\b(python|node|ruby|perl)/u.exec(head) ?? [];
+    return `${by === "python" ? "python3" : by} ${file}`;
+  };
+  const named = command.replace(BARE_WORD, (word) => {
+    const path = found(word);
+    return path === undefined ? word : run(path);
+  });
+  return named === command ? null : named;
 };
 
 /** The commands to judge in place of `command`: at least one, and the command itself when nothing can be made plainer. */
