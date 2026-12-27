@@ -19,7 +19,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lintCondition, parseDoneWhen } from "./goal-pipeline.mjs";
@@ -4942,13 +4942,23 @@ const replayBudget = () => {
   return configured > 0 ? Math.min(configured, REPLAY_BUDGET_MS) : REPLAY_BUDGET_MS;
 };
 const REPLAY_OUTPUT_CHARS = 1200;
-const replayShell = () => (process.platform === "win32" ? { file: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c"] }
-  : { file: existsSync("/bin/bash") ? "/bin/bash" : "/bin/sh", args: ["-c"] });
+// The guard and the user read a parked command as a POSIX one. cmd.exe reads it differently (`'a & b'` starts b), so on
+// Windows only the sh.exe on PATH, or the one Git for Windows ships beside git.exe, runs it; null when there is none.
+export const replayShell = ({ platform = process.platform, path = process.env.PATH ?? "", exists = existsSync } = {}) => {
+  if (platform !== "win32") return exists("/bin/bash") ? "/bin/bash" : "/bin/sh";
+  for (const dir of path.split(";").filter((entry) => win32.isAbsolute(entry))) {
+    const shipped = exists(win32.join(dir, "git.exe")) ? ["..\\bin\\sh.exe", "..\\usr\\bin\\sh.exe"] : [];
+    const found = ["sh.exe", ...shipped].map((name) => win32.join(dir, name)).find((file) => exists(file));
+    if (found) return found;
+  }
+  return null;
+};
 
 // Every check a parked command passed when it was parked runs again before it is replayed: the
 // protected-path check, the readability check, its tier, and its folder (still there, the same
 // folder, and inside this project or a grant). A step that fails one stays parked with the reason.
 const replayHoldReason = (canonicalRoot, work, boundary) => {
+  if (!replayShell()) return "Windows needs the sh of Git for Windows to run it";
   if (leaksSecret(boundary.command)) return "it prints a credential or sends one, so it never runs from this list";
   const named = commandProtectedReason(boundary.command, boundary.cwd);
   if (named) return `names ${named}`;
@@ -5037,8 +5047,7 @@ const replayParkedCommands = (canonicalRoot, sessionId, promptId, tier) => {
       continue;
     }
     const { boundary } = next;
-    const { file, args } = replayShell();
-    const run = spawnSync(file, [...args, boundary.command], { cwd: boundary.cwd, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const run = spawnSync(replayShell(), ["-c", boundary.command], { cwd: boundary.cwd, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     const timedOut = run.error?.code === "ETIMEDOUT";
     const output = `${run.stdout ?? ""}${run.stderr ?? ""}`.replace(/[\p{Cc}\p{Cf}]/gu, (ch) => (ch === "\n" ? ch : " ")).trim();
     const result = {

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { npmInvocation, quoteForCmd } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { runAutomaticUpdate } from "../plugins/litclaude/lib/automatic-update.mjs";
-import { checkStart } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
+import { checkStart, replayShell } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const libRoot = join(root, "plugins", "litclaude", "lib");
@@ -180,5 +180,19 @@ describe("the check that ends a start-work run", () => {
     assert.deepEqual(checkStart("node ok.mjs", "win32"), { command: "node", args: ["ok.mjs"], shell: false });
     assert.deepEqual(checkStart("npm test %PATH%", "win32"), { command: "npm", args: ["test", "%PATH%"], shell: false });
     assert.deepEqual(checkStart("npm test", "linux"), { command: "npm", args: ["test"], shell: false });
+  });
+});
+
+describe("the shell of an approved step", () => {
+  it("on Windows an approved step runs in the sh of Git, never in cmd.exe or the Linux subsystem's bash", () => {
+    const has = (...files) => (file) => files.includes(file);
+    const path = "C:\\Windows\\System32;C:\\Program Files\\Git\\cmd";
+    const windows = (exists, more = {}) => replayShell({ platform: "win32", path, exists, ...more });
+    assert.equal(windows(has("C:\\Program Files\\Git\\cmd\\git.exe", "C:\\Program Files\\Git\\bin\\sh.exe", "C:\\Windows\\System32\\bash.exe")), "C:\\Program Files\\Git\\bin\\sh.exe");
+    assert.equal(windows(has("D:\\msys\\sh.exe"), { path: "D:\\msys" }), "D:\\msys\\sh.exe");
+    // With no such shell nothing runs, and a folder named from the project's own place is not searched.
+    assert.equal(windows(has("C:\\Windows\\System32\\bash.exe", "C:\\Windows\\System32\\cmd.exe")), null);
+    assert.equal(windows(() => true, { path: ".;tools" }), null);
+    assert.equal(replayShell({ platform: "linux", exists: () => false }), "/bin/sh");
   });
 });
