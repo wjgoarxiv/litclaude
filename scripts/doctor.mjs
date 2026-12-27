@@ -41,6 +41,7 @@ for (const file of [
   "plugins/litclaude/lib/litgoal/ledger.mjs",
   "plugins/litclaude/lib/litgoal/cli.mjs",
   "plugins/litclaude/lib/start-work-lifecycle.mjs",
+  "plugins/litclaude/lib/limited-run.mjs",
   "plugins/litclaude/lib/start-work-cli.mjs",
   "plugins/litclaude/commands/start-work.md",
   "plugins/litclaude/commands/lit-handoff.md",

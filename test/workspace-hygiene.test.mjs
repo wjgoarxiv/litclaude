@@ -130,6 +130,7 @@ test("npm pack dry-run includes runtime payload and excludes local state", () =>
     "plugins/litclaude/lib/litgoal/cli.mjs",
     "plugins/litclaude/lib/start-work-cli.mjs",
     "plugins/litclaude/lib/start-work-lifecycle.mjs",
+    "plugins/litclaude/lib/limited-run.mjs",
     "plugins/litclaude/lib/public-source-reader/reader.mjs",
     "plugins/litclaude/lib/public-source-reader/validator.mjs",
     "plugins/litclaude/lib/workflow-check.mjs",

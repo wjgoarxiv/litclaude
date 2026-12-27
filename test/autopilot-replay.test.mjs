@@ -628,6 +628,36 @@ describe("F2 fix round 1", async () => {
     assert.match(left.hold_reason ?? "", /timed out/u);
   }));
 
+  // `slow.mjs` starts a program of its own, which notes that it runs and writes `late.txt` some seconds later.
+  const slowWithChild = (root, lateMs) => {
+    writeFileSync(join(root, "child.mjs"), `import { writeFileSync } from "node:fs";\nwriteFileSync("started.txt", "");\nsetTimeout(() => writeFileSync("late.txt", ""), ${lateMs});\n`);
+    writeFileSync(join(root, "slow.mjs"), "import { spawnSync } from \"node:child_process\";\nspawnSync(process.execPath, [\"child.mjs\"], { stdio: \"inherit\" });\n");
+  };
+  const assertChildEnded = async (root, lateMs) => {
+    const started = statSync(join(root, "started.txt")).mtimeMs;
+    await new Promise((resolve) => { setTimeout(resolve, Math.max(0, started + lateMs + 1000 - Date.now())); });
+    assert.equal(existsSync(join(root, "late.txt")), false, "what the program started ended with it");
+  };
+
+  it("9.319: a Done-when check that runs out of time ends with everything it started", withProject(["- [x] 1. First", "- [x] 2. Second"], async (root) => {
+    assert.equal(init(root).status, 0);
+    slowWithChild(root, 4000);
+    writeFileSync(join(root, "plans", "p.md"), "# P\n\n## TODOs\n\n- [x] 1. First\n- [x] 2. Second\n\n## Done when\n\ncheck: `node slow.mjs`\n");
+    assert.match(reasonOf(stopActive(root, "turn-1", { LITCLAUDE_DONE_CHECK_TIMEOUT_MS: "2000" })), /timed out after 2 s/u);
+    await assertChildEnded(root, 4000);
+  }));
+
+  it("9.319: an approved step that runs out of time ends with everything it started, and stays parked", withProject(undefined, async (root) => {
+    assert.equal(init(root).status, 0);
+    // A script between two other steps: the sh of Git for Windows starts it as nobody's child.
+    writeFileSync(join(root, "late.sh"), "touch started.txt\nsleep 6\ntouch late.txt\n");
+    bash(root, "touch a.txt && sh late.sh && node ok.mjs");
+    promptRaw(root, "lit approve x", "u-1");
+    promptRaw(root, "lit approve x", "u-2", { LITCLAUDE_REPLAY_BUDGET_MS: "4000" });
+    assert.match(parkedCommands(root)[0]?.last_result ?? "", /timed out/u);
+    await assertChildEnded(root, 6000);
+  }));
+
   it("item 8: when the block budget runs out, the stop shows the inbox once instead of going silent", withProject(undefined, (root) => {
     assert.equal(init(root).status, 0);
     bash(root, "touch later.txt && node ok.mjs");

@@ -1,7 +1,7 @@
 // Windows behaviour without a Windows host: the platform and env are injected into the helpers, so
 // these cases run on any OS. What a real cmd.exe and npm.cmd do stays unproven here.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { npmInvocation, quoteForCmd } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { runAutomaticUpdate } from "../plugins/litclaude/lib/automatic-update.mjs";
-import { checkStart, replayShell } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
+import { checkStart, replayShell, runLimited } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const libRoot = join(root, "plugins", "litclaude", "lib");
@@ -195,4 +195,75 @@ describe("the shell of an approved step", () => {
     assert.equal(windows(() => true, { path: ".;tools" }), null);
     assert.equal(replayShell({ platform: "linux", exists: () => false }), "/bin/sh");
   });
+});
+
+describe("a program with a time limit", () => {
+  const inFolder = (body) => async () => {
+    const dir = mkdtempSync(join(tmpdir(), "litclaude-limited-"));
+    const systemRoot = process.env.SystemRoot;
+    if (process.platform !== "win32") {
+      // Stands in for taskkill.exe: ends the program named by /pid and its direct children, and notes how it was called.
+      mkdirSync(join(dir, "System32"));
+      writeFileSync(join(dir, "System32", "taskkill.exe"), `#!/bin/sh\necho "$@" >> '${join(dir, "taskkill.txt")}'\nkill -9 $(pgrep -P "$2") "$2"\n`, { mode: 0o755 });
+      process.env.SystemRoot = dir;
+    }
+    try { await body(dir); } finally {
+      if (process.platform !== "win32") {
+        if (systemRoot === undefined) delete process.env.SystemRoot;
+        else process.env.SystemRoot = systemRoot;
+      }
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  };
+  const node = (dir, source, options) => runLimited(process.execPath, ["-e", source], { cwd: dir, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"], ...options });
+  const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  const child = 'const fs = require("fs"); fs.writeFileSync("started.txt", ""); setTimeout(() => fs.writeFileSync("late.txt", ""), 3500);';
+
+  for (const platform of process.platform === "win32" ? ["win32"] : [process.platform, "win32"]) {
+    it(`${platform}: one that ends in time keeps its exit code and its output`, inFolder((dir) => {
+      const run = node(dir, 'process.stdout.write("out"); process.stderr.write("err"); process.exitCode = 3;', { platform });
+      assert.deepEqual([run.status, run.signal, run.stdout, run.stderr, run.error], [3, null, "out", "err", undefined]);
+    }));
+
+    it(`${platform}: at the limit what it started ends too, and what it printed is kept`, inFolder(async (dir) => {
+      const run = node(dir, `console.log("before"); require("child_process").spawnSync(process.execPath, ["-e", ${JSON.stringify(child)}], { stdio: "inherit" });`, { platform, timeout: 2000 });
+      assert.deepEqual([run.status, run.error?.code, run.stdout], [null, "ETIMEDOUT", "before\n"]);
+      assert.ok(existsSync(join(dir, "started.txt")), "its child had started");
+      if (platform !== process.platform) assert.match(readFileSync(join(dir, "taskkill.txt"), "utf8"), /^\/pid \d+ \/t \/f$/mu);
+      await wait(3500);
+      assert.equal(existsSync(join(dir, "late.txt")), false);
+    }));
+
+    it(`${platform}: a server left behind by one that ended in time goes on`, inFolder(async (dir) => {
+      const server = `require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(child)}], { detached: process.platform === "win32", stdio: "ignore" }).unref();`;
+      const began = Date.now();
+      const run = node(dir, server, { platform, stdio: ["ignore", "ignore", "ignore"] });
+      assert.deepEqual([run.status, run.error], [0, undefined]);
+      assert.ok(Date.now() - began < 3000, "the caller does not wait for it");
+      await wait(5500);
+      assert.ok(existsSync(join(dir, "late.txt")));
+    }));
+
+    it(`${platform}: one that cannot start, or prints more than maxBuffer, says so as spawnSync does`, inFolder((dir) => {
+      const missing = runLimited("no-such-program", [], { cwd: dir, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"], platform });
+      assert.deepEqual([missing.status, missing.error?.message], [null, "spawnSync no-such-program ENOENT"]);
+      const loud = node(dir, 'process.stdout.write("x".repeat(5000)); setTimeout(() => {}, 15000);', { platform, maxBuffer: 1000 });
+      assert.deepEqual([loud.status, loud.error?.code, loud.stdout.startsWith("xxx")], [null, "ENOBUFS", true]);
+    }));
+  }
+
+  it("win32: what hangs from no living parent is asked of Git's sh by the run's mark, three rounds at most", { skip: process.platform === "win32" }, inFolder(async (dir) => {
+    // Each round this stand-in for Git's sh names one of the two orphans, and the first one again after both.
+    const sh = join(dir, "sh.exe");
+    writeFileSync(sh, `#!/bin/sh\ncd '${dir}'\necho "$4" >> asked.txt\nset -- $(cat orphan-*.txt)\n[ $(wc -l < asked.txt) -eq 2 ] && shift\necho "$1"\n`, { mode: 0o755 });
+    const orphan = 'const fs = require("fs"); const n = process.argv[1]; fs.writeFileSync(`orphan-${n}.txt`, `${process.pid}\\n`); fs.writeFileSync(`mark-${n}.txt`, process.env.LITCLAUDE_LIMITED_RUN); setTimeout(() => fs.writeFileSync("late.txt", ""), 6000);';
+    const between = `require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(orphan)}, process.argv[1]], { detached: true, stdio: "ignore" }).unref();`;
+    const run = node(dir, `for (const n of ["1", "2"]) require("child_process").spawnSync(process.execPath, ["-e", ${JSON.stringify(between)}, n]); setTimeout(() => {}, 15000);`, { platform: "win32", sh, timeout: 3000 });
+    assert.deepEqual([run.status, run.error?.code], [null, "ETIMEDOUT"]);
+    const mark = readFileSync(join(dir, "mark-1.txt"), "utf8");
+    assert.equal(readFileSync(join(dir, "mark-2.txt"), "utf8"), mark);
+    assert.equal(readFileSync(join(dir, "asked.txt"), "utf8"), `${mark}\n`.repeat(3));
+    await wait(5000);
+    assert.equal(existsSync(join(dir, "late.txt")), false);
+  }));
 });

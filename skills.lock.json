@@ -861,6 +861,7 @@
     "plugins/litclaude/lib/interface-probe-gate.mjs",
     "plugins/litclaude/lib/invite.mjs",
     "plugins/litclaude/lib/lifecycle-root.mjs",
+    "plugins/litclaude/lib/limited-run.mjs",
     "plugins/litclaude/lib/lit-activation.mjs",
     "plugins/litclaude/lib/lit-mark.mjs",
     "plugins/litclaude/lib/lit-plan-persistence.mjs",

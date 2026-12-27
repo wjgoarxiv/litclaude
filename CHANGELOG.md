@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- When the check that ends a run, or a step you approved with `lit approve` or `lit approve x`, runs into its time limit, everything it started now ends with it. Before, only the first program was stopped: a script could go on working, and still write files or push, after the answer had said "timed out".
+
 ## 1.1.17 - 2026-12-27
 
 - On Windows, a run without questions now also reads a script it wrote when `PATH` leads to it, when it carries a known program's name (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). Before, a push or publish inside such a script went through there. It also refuses there to delete a folder the restore point leaves out through `rm -rf folder/*`.

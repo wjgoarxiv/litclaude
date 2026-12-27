@@ -4249,6 +4249,30 @@ export const checkStart = (check, platform = process.platform) => {
   return npmInvocation(args, { command: `${command}.cmd`, platform });
 };
 
+// How much longer than the limit the caller waits on Windows, where the helper ends the tree itself.
+const LIMIT_GRACE_MS = 10_000;
+/**
+ * spawnSync with a limit that ends the program and everything it started, not the program alone. A program that ended
+ * in time leaves what it started running. Elsewhere than on Windows the program leads its own process group.
+ */
+export const runLimited = (command, args, { platform = process.platform, ...options }) => {
+  if (platform !== "win32") {
+    const run = spawnSync(command, args, { ...options, detached: true, killSignal: "SIGKILL" });
+    if (run.error?.code === "ETIMEDOUT" && run.signal === "SIGKILL") {
+      try { process.kill(-run.pid, "SIGKILL"); } catch { /* nothing was left of the group */ }
+    }
+    return run;
+  }
+  const { cwd, shell = false, sh = replayShell({ platform }), timeout, stdio, ...rest } = options;
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL("./limited-run.mjs", import.meta.url))], {
+    ...rest, timeout: timeout + LIMIT_GRACE_MS, killSignal: "SIGKILL", windowsHide: true,
+    input: JSON.stringify({ command, args, cwd, shell, sh, timeout }), stdio: ["pipe", stdio[1], stdio[2], "pipe"],
+  });
+  const told = run.output?.[3] ? JSON.parse(run.output[3]) : { status: null, signal: run.signal };
+  const code = told.error ?? run.error?.code;
+  return { ...told, stdout: run.stdout, stderr: run.stderr, error: code && Object.assign(new Error(`spawnSync ${command} ${code}`), { code }) };
+};
+
 /** Runs the plan's allowlisted `## Done when` check; `{ ok: true }` when there is none to run. */
 const runDoneCheck = (cwd, planPath) => {
   let planText;
@@ -4258,7 +4282,7 @@ const runDoneCheck = (cwd, planPath) => {
   if (!lintCondition("", done.check).ok) return { ok: false, notRun: true, check: done.check, reason: "is not a check LitClaude runs by itself" };
   const { command, args, shell } = checkStart(done.check);
   const timeout = doneCheckTimeout();
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout, stdio: ["ignore", "ignore", "ignore"], shell });
+  const result = runLimited(command, args, { cwd, encoding: "utf8", timeout, stdio: ["ignore", "ignore", "ignore"], shell });
   if (result.error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") return { ok: false, timedOut: true, check: done.check, reason: `timed out after ${timeout / 1000} s, so the run is not proven done` };
   if (result.error || result.status !== 0) return { ok: false, check: done.check, reason: `exited ${result.status ?? "with an error"}` };
   return { ok: true, check: done.check };
@@ -5047,7 +5071,7 @@ const replayParkedCommands = (canonicalRoot, sessionId, promptId, tier) => {
       continue;
     }
     const { boundary } = next;
-    const run = spawnSync(replayShell(), ["-c", boundary.command], { cwd: boundary.cwd, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const run = runLimited(replayShell(), ["-c", boundary.command], { cwd: boundary.cwd, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     const timedOut = run.error?.code === "ETIMEDOUT";
     const output = `${run.stdout ?? ""}${run.stderr ?? ""}`.replace(/[\p{Cc}\p{Cf}]/gu, (ch) => (ch === "\n" ? ch : " ")).trim();
     const result = {
