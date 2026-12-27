@@ -23,6 +23,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, relative, reso
 import { fileURLToPath } from "node:url";
 
 import { lintCondition, parseDoneWhen } from "./goal-pipeline.mjs";
+import { npmInvocation } from "./npm-invocation.mjs";
 import { canRunParked } from "./parked-step.mjs";
 import { charterHash, charterText, COMMIT_LINE, SCOPE_LINE } from "./plan-scope-roots.mjs";
 import { parsePlanTaskRows, planLinesOutsideFences } from "./plan-task-rows.mjs";
@@ -4241,6 +4242,13 @@ const doneCheckTimeout = () => {
   return configured > 0 ? Math.min(configured, DONE_CHECK_TIMEOUT_MS) : DONE_CHECK_TIMEOUT_MS;
 };
 
+/** How a check starts here: npm and its like are `.cmd` files on Windows, which Node starts only through cmd.exe. */
+export const checkStart = (check, platform = process.platform) => {
+  const [command, ...args] = check.split(/\s+/u);
+  if (platform !== "win32" || !/^(?:npm|pnpm|yarn)$/u.test(command) || !args.every((word) => /^[\w./:=@,+-]+$/u.test(word))) return { command, args, shell: false };
+  return npmInvocation(args, { command: `${command}.cmd`, platform });
+};
+
 /** Runs the plan's allowlisted `## Done when` check; `{ ok: true }` when there is none to run. */
 const runDoneCheck = (cwd, planPath) => {
   let planText;
@@ -4248,9 +4256,9 @@ const runDoneCheck = (cwd, planPath) => {
   const done = parseDoneWhen(planText);
   if (!done.ok) return { ok: true };
   if (!lintCondition("", done.check).ok) return { ok: false, notRun: true, check: done.check, reason: "is not a check LitClaude runs by itself" };
-  const [cmd, ...args] = done.check.split(/\s+/u);
+  const { command, args, shell } = checkStart(done.check);
   const timeout = doneCheckTimeout();
-  const result = spawnSync(cmd, args, { cwd, encoding: "utf8", timeout, stdio: ["ignore", "ignore", "ignore"], shell: false });
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout, stdio: ["ignore", "ignore", "ignore"], shell });
   if (result.error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") return { ok: false, timedOut: true, check: done.check, reason: `timed out after ${timeout / 1000} s, so the run is not proven done` };
   if (result.error || result.status !== 0) return { ok: false, check: done.check, reason: `exited ${result.status ?? "with an error"}` };
   return { ok: true, check: done.check };

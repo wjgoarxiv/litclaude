@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { npmInvocation, quoteForCmd } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { runAutomaticUpdate } from "../plugins/litclaude/lib/automatic-update.mjs";
+import { checkStart } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const libRoot = join(root, "plugins", "litclaude", "lib");
@@ -167,4 +168,17 @@ describe("state writes flush through a writable handle", () => {
       assert.equal(readOnlyFileFsyncs(readFileSync(join(libRoot, file), "utf8")), 0);
     });
   }
+});
+
+describe("the check that ends a start-work run", () => {
+  it("starts npm, pnpm and yarn through cmd.exe on Windows", () => {
+    assert.deepEqual(checkStart("npm run test:unit", "win32"), { command: "npm.cmd", args: ["run", "test:unit"], shell: true });
+    assert.deepEqual(checkStart("pnpm test", "win32"), { command: "pnpm.cmd", args: ["test"], shell: true });
+  });
+
+  it("starts everything else, and a word cmd.exe could read as more, without a shell", () => {
+    assert.deepEqual(checkStart("node ok.mjs", "win32"), { command: "node", args: ["ok.mjs"], shell: false });
+    assert.deepEqual(checkStart("npm test %PATH%", "win32"), { command: "npm", args: ["test", "%PATH%"], shell: false });
+    assert.deepEqual(checkStart("npm test", "linux"), { command: "npm", args: ["test"], shell: false });
+  });
 });
