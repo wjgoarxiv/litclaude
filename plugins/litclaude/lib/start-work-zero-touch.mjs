@@ -11,11 +11,11 @@
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { inflateSync } from "node:zlib";
 
 import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
-import { keepSpaces, withoutFalseMarkers, withSpaces } from "./start-work-plain-forms.mjs";
+import { keepSpaces, stepsElsewhere, withoutFalseMarkers, withSpaces } from "./start-work-plain-forms.mjs";
 import { startedCommands } from "./start-work-started-commands.mjs";
 
 export const AUTONOMY_MODES = Object.freeze(["zero-touch", "ask"]);
@@ -1516,13 +1516,13 @@ const sameCommandWrites = (command, cwd) => {
   const { text, bodies } = splitHeredocs(String(command ?? ""));
   let heredoc = 0;
   let segment = -1;
-  const put = (target, content) => {
+  const put = (target, content, from = null) => {
     if (!target || unresolvedWord(target)) {
       state.unknownAt.push(segment);
       return;
     }
     const path = resolve(cwd, target);
-    if (!writes.has(path)) writes.set(path, { content, at: segment });
+    if (!writes.has(path)) writes.set(path, { content, at: segment, from });
   };
   const existing = (target) => (target ? readScript(resolve(cwd, target)) : null);
   for (const words of shellWords(text)) {
@@ -1558,7 +1558,13 @@ const sameCommandWrites = (command, cwd) => {
       } catch {
         /* a new file name */
       }
-      for (const source of operands.slice(0, -1)) put(isDir ? join(target, baseName(source)) : target, existing(source));
+      const symbolic = program === "ln" && used.some((word) => /^(?:-[A-Za-z]*s[A-Za-z]*|--symbolic)$/u.test(word));
+      for (const source of operands.slice(0, -1)) {
+        const path = isDir ? join(target, baseName(source)) : target;
+        // A symbolic link is read from the folder it lies in. A folder that is copied, moved or linked brings its files along.
+        const from = resolve(cwd, symbolic ? dirname(path) : ".", source);
+        put(path, existing(source), isFolder(from) ? from : null);
+      }
     }
     if (program === "curl" || program === "wget") {
       const args = used.slice(1);
@@ -1587,6 +1593,8 @@ const writtenNow = (writes, path) => {
   const earlier = [...writes.writes].filter(([, { at }]) => at < writes.before);
   const exact = earlier.find(([target]) => target === path);
   if (exact) return { content: exact[1].content };
+  const folder = earlier.findLast(([target, { from }]) => from && path.startsWith(`${target}${sep}`));
+  if (folder) return { content: readScript(join(folder[1].from, path.slice(folder[0].length))) };
   // A write named by another path to the same file name (after a `cd`) cannot be matched safely.
   return earlier.some(([target]) => basename(target) === basename(path)) ? { content: null } : null;
 };
@@ -2064,6 +2072,11 @@ const scriptVerdict = (command, cwd, sinceMs, depth = 0) => {
       continue;
     }
     if (used[0]?.includes("/") && note(considerWord(used[0], "", here, sinceMs, writes))) return "hit";
+  }
+  // The steps above were read as if every `cd` lasts. One in a subshell, a pipe or a chain that failed does not
+  // (`(cd src); own/ship`), so each step is read again in every other folder it may run in.
+  for (const { step, others } of cwd && depth < 4 ? stepsElsewhere(text, cwd, homedir()) : []) {
+    if (others.some((folder) => scriptVerdict(step, folder, sinceMs, depth + 1) === "hit")) return "hit";
   }
   return unresolved ? "unresolved" : null;
 };

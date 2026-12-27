@@ -756,7 +756,7 @@ export const plainForms = (command) => {
 // from another folder than the shell's (`env -C`) it is the whole path. A command that names PWD itself stays as typed.
 export function fromHere(command, cwd) {
   if (!/\$\{?PWD\b/u.test(command) || /(?<![$\w]|\$\{)PWD\b/u.test(command)) return command;
-  const elsewhere = /(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\bchdir\b/u.test(command);
+  const elsewhere = /(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\b(?:chdir|ln)\b/u.test(command);
   if (elsewhere && /\b(?:cd|pushd|popd)\b/u.test(command)) return command;
   const folder = elsewhere ? pathFrom(cwd, ".") : ".";
   const spelled = (text, unsafe) => text.replace(/(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=\/)/gu, (_, lead) => lead + folder.replace(unsafe, "\\$&"));
@@ -769,3 +769,66 @@ export function fromHere(command, cwd) {
     return `"${spelled(inner ?? "$PWD/", /["$`\\]/gu).replace(/^(.*)\/$/su, (all, start) => (inner === undefined ? start : all))}"`;
   });
 }
+
+const MOVERS = new Set(["cd", "pushd", "popd"]);
+const MAX_PLACES = 16;
+const isThere = (path) => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+/**
+ * The steps of a command that may run in another folder than the one the `cd`s before them lead to, each with those
+ * folders. A `cd` in a subshell moves only that; one in a pipe, a block or after `||` may not run; one into a folder that
+ * is not there fails, and so does what follows it up to the end of its `&&` chain. Nothing for a command that is not read.
+ */
+export const stepsElsewhere = (command, cwd, home) => {
+  const segments = /\b(?:cd|pushd|popd)\b/u.test(command) ? readShell(command)?.segments ?? [] : [];
+  const join = (...sets) => new Set(sets.flatMap((set) => [...set]).slice(0, MAX_PLACES));
+  const steps = [];
+  const shells = [];
+  const seen = new Set([cwd]);
+  let here = new Set([cwd]);
+  let stopped = new Set(); // where the shell stands when the `&&` chain so far has failed
+  let leads = cwd;
+  let blocks = 0;
+  let removed = false;
+  for (const { words, before, after, depth } of segments) {
+    const level = Math.max(0, depth);
+    while (shells.length > (before === "(" ? Math.max(0, level - 1) : level)) ({ here, stopped } = shells.pop());
+    while (shells.length < level) {
+      shells.push({ here, stopped });
+      stopped = new Set();
+    }
+    if (before !== "&&" && before !== "|") {
+      here = join(here, stopped);
+      stopped = new Set();
+    }
+    let at = 0;
+    for (; at < words.length; at += 1) {
+      const { text } = words[at];
+      if (["if", "for", "while", "until", "case", "{"].includes(text)) blocks += 1;
+      else if (["fi", "done", "esac", "}"].includes(text)) blocks -= 1;
+      else if (!["then", "do", "else", "elif", "!", "time", "builtin", "command"].includes(text) && !/^\w+\+?=/u.test(text)) break;
+    }
+    const [program, ...args] = words.slice(at).map(({ text }) => text);
+    if (!MOVERS.has(program)) {
+      const others = [...here].filter((folder) => folder !== leads);
+      if (program && others.length) steps.push({ step: command.slice(words[at].start, words.at(-1).end), others });
+      removed ||= /^(?:rm|rmdir|mv|git)$/u.test(program);
+      continue;
+    }
+    const target = args.find((word) => word === "-" || !word.startsWith("-"));
+    const back = program === "popd" || target === "-";
+    const to = (target ?? "~").replace(/^~(?=\/|$)/u, () => home);
+    const moved = back ? join(seen) : new Set([...here].map((folder) => resolve(folder, to)));
+    leads = back || leads === null ? null : resolve(leads, to);
+    if (before === "&&" || removed || ![...moved].every(isThere)) stopped = join(stopped, here);
+    const mayNotRun = blocks > 0 || before === "||" || [before, after].some((operator) => operator === "|" || operator === "&");
+    here = mayNotRun ? join(here, moved) : moved;
+    for (const folder of here) seen.add(folder);
+  }
+  return steps;
+};

@@ -5,6 +5,7 @@
 - On Windows, a run without questions now also reads a script it wrote when `PATH` leads to it, when it carries a known program's name (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). Before, a push or publish inside such a script went through there. It also refuses there to delete a folder the restore point leaves out through `rm -rf folder/*`.
 - In a project whose folder name holds a space, a run without questions no longer refuses harmless commands such as `own/make all` as "outside the project".
 - A run without questions no longer stumbles over a script or program called `constructor`, `toString` or another name that every JavaScript object has. The guard stopped with an error on `own/constructor -x`.
+- A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
 
 ## 1.1.16 - 2026-12-26
 
