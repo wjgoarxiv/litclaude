@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 1.1.17 - 2026-12-27
 
 - On Windows, a run without questions now also reads a script it wrote when `PATH` leads to it, when it carries a known program's name (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). Before, a push or publish inside such a script went through there. It also refuses there to delete a folder the restore point leaves out through `rm -rf folder/*`.
 - In a project whose folder name holds a space, a run without questions no longer refuses harmless commands such as `own/make all` as "outside the project".
