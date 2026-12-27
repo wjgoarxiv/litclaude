@@ -33,7 +33,7 @@ import { MATRIX_COLUMNS, ORCHESTRATION_PARTS, SINGLE_LANE_LINE, checkPlanOrchest
 import { describeScopePath, uncoveredScopePaths } from "../lib/plan-scope-roots.mjs";
 import { parsePlanTaskRows, planLinesOutsideFences } from "../lib/plan-task-rows.mjs";
 import { ensureStateDirIgnored, insideInstallFolder, resolveProjectStateRoot } from "../lib/project-state-root.mjs";
-import { readRegularStable, samePathIdentity } from "../lib/secure-path-read.mjs";
+import { readRegularStable, sameDevice, samePathIdentity } from "../lib/secure-path-read.mjs";
 
 /** Canonical plan section headers, in order. */
 export const PLAN_SECTION_HEADERS = [
@@ -369,7 +369,7 @@ const sameFileContentIdentity = (left, right) => left
   && Number.isFinite(left.dev) && Number.isFinite(right.dev)
   && Number.isFinite(left.ino) && Number.isFinite(right.ino)
   && Number.isFinite(left.birthtimeMs) && Number.isFinite(right.birthtimeMs)
-  && left.dev === right.dev
+  && sameDevice(left.dev, right.dev)
   && left.ino === right.ino
   && left.birthtimeMs === right.birthtimeMs;
 

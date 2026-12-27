@@ -20,6 +20,7 @@ import { acquireOwnerLock, releaseOwnerLock } from "./owner-lock.mjs";
 import {
   directoryIdentity,
   pathIdentity,
+  sameDevice,
   sameDirectoryIdentity,
   samePathIdentity,
 } from "./secure-path-read.mjs";
@@ -186,7 +187,7 @@ const withClaimsLock = (root, operation) => {
 const nodeIdentity = directoryIdentity;
 const sameNode = sameDirectoryIdentity;
 const sameFileNode = samePathIdentity;
-const sameStableFileNode = (left, right) => left?.dev === right?.dev
+const sameStableFileNode = (left, right) => sameDevice(left?.dev, right?.dev)
   && left?.ino === right?.ino
   && left?.birthtimeMs === right?.birthtimeMs;
 

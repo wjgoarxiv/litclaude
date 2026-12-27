@@ -14,6 +14,12 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 export const MAX_BOUNDED_FILE_BYTES = 8 * 1024 * 1024;
 export const MAX_BOUNDED_AGGREGATE_BYTES = 32 * 1024 * 1024;
 
+// On Windows some Node versions give device 0 from `lstat` and the real number from `fstat` for the same file (seen on
+// 22.15), so a 0 there says nothing: the file number decides.
+export const sameDevice = (left, right, platform = process.platform) => left === right
+  || (platform === "win32" && (Number(left) === 0 || Number(right) === 0));
+const sameField = (left, right) => (field) => Number.isFinite(left[field]) && Number.isFinite(right[field])
+  && (field === "dev" ? sameDevice(left.dev, right.dev) : left[field] === right[field]);
 export const pathIdentity = (stat) => ({
   dev: stat?.dev,
   ino: stat?.ino,
@@ -21,16 +27,14 @@ export const pathIdentity = (stat) => ({
   birthtimeMs: stat?.birthtimeMs,
 });
 export const samePathIdentity = (left, right) => Boolean(left && right)
-  && ["dev", "ino", "ctimeMs", "birthtimeMs"].every((field) => Number.isFinite(left[field])
-    && Number.isFinite(right[field]) && left[field] === right[field]);
+  && ["dev", "ino", "ctimeMs", "birthtimeMs"].every(sameField(left, right));
 export const directoryIdentity = (stat) => ({
   dev: stat?.dev,
   ino: stat?.ino,
   birthtimeMs: stat?.birthtimeMs,
 });
 export const sameDirectoryIdentity = (left, right) => Boolean(left && right)
-  && ["dev", "ino", "birthtimeMs"].every((field) => Number.isFinite(left[field])
-    && Number.isFinite(right[field]) && left[field] === right[field]);
+  && ["dev", "ino", "birthtimeMs"].every(sameField(left, right));
 
 const identity = (stat) => ({
   dev: stat.dev,
@@ -38,11 +42,11 @@ const identity = (stat) => ({
   ctimeMs: stat.ctimeMs,
   mtimeMs: stat.mtimeMs,
 });
-const sameIdentity = (left, right) => left?.dev === right?.dev
+const sameIdentity = (left, right) => sameDevice(left?.dev, right?.dev)
   && left?.ino === right?.ino
   && left?.ctimeMs === right?.ctimeMs
   && left?.mtimeMs === right?.mtimeMs;
-const sameNode = (left, right) => left?.dev === right?.dev && left?.ino === right?.ino;
+const sameNode = (left, right) => sameDevice(left?.dev, right?.dev) && left?.ino === right?.ino;
 
 function chainPaths(root, directory) {
   const absoluteRoot = resolve(root);
@@ -90,7 +94,7 @@ function openDirectoryChain(root, directory, expectedAncestors) {
         constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
       );
       const stat = fstatSync(descriptor);
-      if (!stat.isDirectory() || before.dev !== stat.dev || before.ino !== stat.ino) {
+      if (!stat.isDirectory() || !sameNode(before, stat)) {
         closeSync(descriptor);
         throw new Error("ANCESTOR_INVALID");
       }
