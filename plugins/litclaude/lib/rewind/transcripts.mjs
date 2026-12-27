@@ -14,6 +14,7 @@ export const TOTAL_BUDGET_BYTES = 8 * 1024 * 1024;
 const FALLBACK_DIR_LIMIT = 200;
 const FALLBACK_PEEK_BYTES = 4 * 1024;
 const ACTIVE_MS = 15 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const projectSlug = (path) => String(path).replace(/[^A-Za-z0-9]/gu, "-");
 
@@ -176,6 +177,17 @@ const actionTarget = (name, input) => {
 };
 const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
 
+/** The question a turn closed with: the last one in its last 400 characters, without Markdown emphasis. */
+const closingQuestion = (text) => {
+  let after = 0;
+  for (const part of text.replace(/\*\*|__|`/gu, "").split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
+    if (/[?？]\s*$/u.test(part)) return part.replace(/^[\s>#*-]+/u, "");
+    after += part.length;
+    if (after > 400) return null;
+  }
+  return null;
+};
+
 /**
  * One session's record from its transcript lines: what it was asked, what it did, what it said last,
  * and where it stands. `redact` runs over every text field it returns.
@@ -237,7 +249,12 @@ export const sessionRecord = (lines, { redact = (text) => text, now = Date.now()
   };
   const changed = [...new Set(files.reverse())].slice(0, 5).map((path) => redact(relativeFile(path)));
   const asked = [...new Set([prompts[0], prompts.at(-1)].filter(Boolean))].slice(0, 2).map((text) => clip(redact(text), 160));
-  const waiting = lastEntry?.role === "assistant" && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  const asking = lastEntry?.role === "assistant" && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  // A question nobody answered for a day is kept with its age, but no longer holds the session as waiting:
+  // the user has often settled it elsewhere since.
+  const quietDays = last === null ? 0 : Math.floor((now - last) / DAY_MS);
+  const waiting = asking && quietDays < 1;
+  const said = result ? redact(result) : "";
   const status = last === null ? "unknown" : waiting ? "waiting-on-user" : now - last < ACTIVE_MS ? "active" : "ended";
   return {
     sessionId,
@@ -252,8 +269,9 @@ export const sessionRecord = (lines, { redact = (text) => text, now = Date.now()
     asked: asked.length ? asked : ["unknown"],
     done: { tools, files: changed, commits: [] },
     lastAction: lastAction ? { tool: lastAction.tool, ...(lastAction.target ? { target: clip(redact(lastAction.target), 60) } : {}) } : null,
-    result: result ? clip(redact(result), 240) : "unknown",
+    // An asking session's last words are its question, which a long answer holds at its end.
+    result: said ? clip(asking ? closingQuestion(said) ?? said.slice(-240) : said, 240) : "unknown",
     status,
-    ...(waiting ? { waitingReason: "asked the user" } : {}),
+    ...(waiting ? { waitingReason: "asked the user" } : asking && quietDays >= 1 ? { unansweredDays: quietDays } : {}),
   };
 };

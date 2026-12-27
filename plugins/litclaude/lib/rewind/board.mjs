@@ -167,6 +167,9 @@ const remindersOf = (data, doNow) => {
   }
   const lanes = workingLanes(data);
   if (lanes) list.push({ kind: "lanes", count: lanes });
+  for (const session of data.sessions ?? []) {
+    if (!session.self && session.unansweredDays) list.push({ kind: "unanswered", where: placeOf(session.worktree) ?? "?", days: session.unansweredDays, question: lastQuestion(session.result, bare) });
+  }
   const stale = [...(data.stalePlans ?? [])].sort((a, b) => b.days - a.days);
   if (stale.length) list.push({ kind: "stale", name: sentence(planName(stale[0])), days: stale[0].days, more: stale.length - 1 });
   const handoff = (data.handoffs ?? []).find((item) => item.local && item.next)?.next;
@@ -251,6 +254,7 @@ const WORDS = {
     reminder: {
       approve: ({ plan, type, alt }) => `⏳ ${plain(plan)}: start-work가 보류한 단계 → ${code(type)} 또는 ${code(alt)}`,
       paused: ({ where, self, skill, stage }) => `⏳ ${self ? "이 세션" : `${plain(where)} 세션`}의 ${plain(skill)}${stage ? `(${plain(stage)})` : ""}가 멈춰 있음 → ${self ? "레인이 끝나면" : "그 세션에서"} ${code("lit continue")}`,
+      unanswered: ({ where, days, question }) => `🕰️ ${plain(where)}에 ${days}일 전 남은 질문${question ? `: “${plain(question)}”` : ""} → 아직 필요하면 그 세션에서 답하기`,
       answer: ({ where, question }) => `⏳ ${plain(where)} 세션이 묻고 있어요${question ? `: “${plain(question)}”` : ""} → 그 세션으로 가서 답하기`,
       dirty: ({ where, count }) => `💾 커밋 안 된 변경 ${count}개 (${plain(where)}) → 확인하고 커밋하거나 정리하기`,
       unpushed: ({ where, count }) => `⬆️ 푸시 안 된 커밋 ${count}개 (${plain(where)}) → 준비되면 ${code("git push")}`,
@@ -304,6 +308,7 @@ const WORDS = {
     reminder: {
       approve: ({ plan, type, alt }) => `⏳ ${plain(plan)}: start-work parked some steps → ${code(type)} or ${code(alt)}`,
       paused: ({ where, self, skill, stage }) => `⏳ ${plain(skill)}${stage ? ` (${plain(stage)})` : ""} is paused in ${self ? "this session" : `the ${plain(where)} session`} → ${self ? "once the lanes finish," : "there,"} ${code("lit continue")}`,
+      unanswered: ({ where, days, question }) => `🕰️ Left unanswered in ${plain(where)} ${days} day(s) ago${question ? `: “${plain(question)}”` : ""} → answer it there if it still matters`,
       answer: ({ where, question }) => `⏳ The ${plain(where)} session asks${question ? `: “${plain(question)}”` : " you something"} → answer it there`,
       dirty: ({ where, count }) => `💾 ${count} uncommitted ${count === 1 ? "change" : "changes"} (${plain(where)}) → review, then commit or clean up`,
       unpushed: ({ where, count }) => `⬆️ ${count} unpushed ${count === 1 ? "commit" : "commits"} (${plain(where)}) → ${code("git push")} when ready`,

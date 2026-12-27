@@ -12,6 +12,10 @@ with the words below and never invents another.
 | `ended` | Quiet for longer than 15 minutes, or its newest liveness record is `ended` | ended | 끝남 |
 | `unknown` | The transcript held no timestamp | unknown | 모름 |
 
+A question nobody answered for 24 hours no longer makes its session `waiting-on-user`: the session reads as `idle` or `ended`
+and carries `unansweredDays`. The card lists it under `Next waiting`, the board under `Don't forget`, both with its age; it is
+never the thing to do now and never a lane at work.
+
 The session running the brief is always `active`, and a `waiting-on-user` session keeps that status
 whatever its liveness record says.
 

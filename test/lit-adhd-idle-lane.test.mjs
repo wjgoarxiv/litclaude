@@ -9,9 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
 
+import { renderBoard } from "../plugins/litclaude/lib/rewind/board.mjs";
 import { renderBrief } from "../plugins/litclaude/lib/rewind/brief.mjs";
 import { collectRewind } from "../plugins/litclaude/lib/rewind/collect.mjs";
 import { projectSlug } from "../plugins/litclaude/lib/rewind/transcripts.mjs";
+import { renderVerdict } from "../plugins/litclaude/lib/rewind/verdict.mjs";
 
 const NOW = Date.parse("2026-11-01T07:12:00.000Z");
 const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -80,4 +82,24 @@ test("control: a session that asked the user a question stays waiting even when 
   const data = project({ livenessState: "idle", lastText: "어느 쪽으로 할까요?" });
   assert.equal(film(data).status, "waiting-on-user");
   assert.deepEqual(data.next.wait, { lanes: 1 });
+});
+
+const LONG_ANSWER = `Everything is saved. ${"The checks passed and the notes are up to date. ".repeat(12)}\n\n**이제 npm에 배포할까요?** 그래야 사람들이 받을 수 있어요.`;
+
+test("a question at the end of a long answer is the one the card shows", () => {
+  const data = project({ livenessState: "idle", lastText: LONG_ANSWER });
+  assert.equal(film(data).result, "이제 npm에 배포할까요?");
+  assert.match(renderVerdict(data, { lang: "en" }).text, /answer: 이제 npm에 배포할까요\?/u);
+});
+
+test("a question left for days is listed with its age and is never the thing to do now, nor a lane at work", () => {
+  const data = project({ livenessState: "idle", lastText: LONG_ANSWER, lastMinutesAgo: 2 * 24 * 60 + 5 });
+  assert.equal(film(data).unansweredDays, 2);
+  assert.equal(data.next.wait, undefined);
+  const { text, verdict } = renderVerdict(data, { lang: "en" });
+  assert.notEqual(verdict.rule, "answer-session");
+  assert.equal(verdict.waiting, 0);
+  assert.match(text, /left unanswered in \S+ 2 day\(s\) ago: 이제 npm에 배포할까요\?/u);
+  assert.match(renderVerdict(data).text, /2일 전 남은 질문: 이제 npm에 배포할까요/u);
+  assert.match(renderBoard(data, { lang: "ko" }), /2일 전 남은 질문: “이제 npm에 배포할까요/u);
 });

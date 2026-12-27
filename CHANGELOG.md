@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` in a fresh session no longer names a question from days ago as the one thing to do. After a day without an answer the question moves to the "next waiting" line with its age, and its session no longer counts as another one at work. The card also shows the question itself when it stands at the end of a long answer; before, it often said only "answer its question".
+
 ## 1.1.18 - 2026-12-27
 
 - When the check that ends a run, or a step you approved with `lit approve` or `lit approve x`, runs into its time limit, everything it started now ends with it. Before, only the first program was stopped: a script could go on working, and still write files or push, after the answer had said "timed out".
