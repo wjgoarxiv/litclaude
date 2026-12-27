@@ -1136,6 +1136,44 @@ syncBuiltinESMExports();
     }
   });
 
+  for (const everyTime of [false, true]) it(`a ledger that is swapped ${everyTime ? "at every read is refused" : "once during a query is read again"}`, () => {
+    const project = makeProject();
+    const preload = join(project, "ledger-swap-preload.mjs");
+    try {
+      const saved = parseJson(capture(project, decisionEvent({ text: "SwappedLedgerToken stays findable.", evidence: { ref: "test:ledger-swap" } })));
+      assert.equal(accept(project, saved.id).status, 0);
+      writeFileSync(preload, `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const read = fs.readFileSync;
+const claims = ${JSON.stringify(claimsPath(project))};
+let swaps = 0;
+fs.readFileSync = function(target, ...args) {
+  const content = read.call(this, target, ...args);
+  if (typeof target === "number" && fs.fstatSync(target).ino === fs.lstatSync(claims).ino && (${everyTime} || swaps === 0)) {
+    swaps += 1;
+    fs.copyFileSync(claims, claims + ".swap");
+    fs.renameSync(claims + ".swap", claims);
+    fs.writeFileSync(claims + ".swapped", String(swaps));
+  }
+  return content;
+};
+syncBuiltinESMExports();
+`);
+      const result = spawnSync(process.execPath, [binPath, "wikify", "query", "--text", "SwappedLedgerToken", "--root", project], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, LC_ALL: "C.UTF-8", TERM: "xterm-256color", NODE_OPTIONS: `--import=${pathToFileURL(preload).href}` },
+      });
+      assert.equal(readFileSync(`${claimsPath(project)}.swapped`, "utf8"), everyTime ? "2" : "1");
+      if (everyTime) assert.equal(result.status, 65, result.stdout || result.stderr);
+      else assert.match(result.stdout, /SwappedLedgerToken/u, result.stderr);
+      assert.equal(existsSync(join(knowledgeDir(project), ".claims-lock")), false);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it("fails closed when the knowledge parent is replaced after the file check", () => {
     const project = makeProject();
     const replacement = makeProject();

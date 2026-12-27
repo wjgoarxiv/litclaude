@@ -212,6 +212,9 @@ const verifyParentIdentity = (path, expected) => {
   return current;
 };
 
+// Marks a refusal that a save causes when it swaps the file under a reader; a swapped folder or a link never gets it.
+const swapped = (error) => Object.assign(error, { swapped: true });
+
 const assertRegularStateFile = (path, expectedParent) => {
   const expected = expectedParent ?? parentIdentity(path);
   if (!expected) return false;
@@ -222,7 +225,8 @@ const assertRegularStateFile = (path, expectedParent) => {
     throw new WikifyKnowledgeError("knowledge persistence failed", 65);
   }
   if (details.nlink !== 1) {
-    throw new WikifyKnowledgeError("knowledge state file has unsafe link count", 65);
+    const refusal = new WikifyKnowledgeError("knowledge state file has unsafe link count", 65);
+    throw details.nlink === 0 ? swapped(refusal) : refusal;
   }
   if (details.size > MAX_LEDGER_BYTES) throw new WikifyKnowledgeError("knowledge ledger exceeds 4194304 bytes", 65);
   return { parent: expected, file: pathIdentity(details) };
@@ -231,6 +235,7 @@ const assertRegularStateFile = (path, expectedParent) => {
 const validateOpenedStateFile = (descriptor) => {
   const details = fstatSync(descriptor);
   if (!details.isFile()) throw new Error("knowledge state file is not regular");
+  if (details.nlink === 0) throw swapped(new Error("knowledge state file was replaced"));
   if (details.nlink !== 1) throw new Error("knowledge state file has unsafe link count");
   if (details.size > MAX_LEDGER_BYTES) throw new Error("knowledge state file is oversized");
   return details;
@@ -242,7 +247,8 @@ const verifyOpenedStateFile = (descriptor, path, expectedParent, expectedFile) =
   const named = lstatSync(path, { throwIfNoEntry: false });
   if (!named?.isFile() || named.isSymbolicLink() || !sameFileNode(pathIdentity(named), pathIdentity(opened))
     || (expectedFile !== undefined && !sameFileNode(pathIdentity(opened), expectedFile))) {
-    throw new Error("knowledge state path changed");
+    const refusal = new Error("knowledge state path changed");
+    throw named?.isFile() && named.nlink <= 1 ? swapped(refusal) : refusal;
   }
   return opened;
 };
@@ -269,8 +275,9 @@ const readStateFile = (path, failureMessage, snapshot) => {
     const content = decodeStrictUtf8(readFileSync(descriptor));
     verifyOpenedStateFile(descriptor, path, expectedParent, expectedFile);
     return content;
-  } catch {
-    throw new WikifyKnowledgeError(failureMessage, 65);
+  } catch (error) {
+    const refusal = new WikifyKnowledgeError(failureMessage, 65);
+    throw error?.swapped ? swapped(refusal) : refusal;
   } finally {
     if (descriptor !== undefined) closeSync(descriptor);
   }
@@ -613,13 +620,26 @@ const relevanceScore = (queryTokens, record) => {
   return score;
 };
 
+// A read without the lock. Every save swaps the whole file, so a reader can meet a swap in the middle: it then takes its
+// turn and reads once more while nothing can save. A ledger that is refused even then is refused for real.
+const readClaims = (root) => {
+  const path = knowledgeClaimsPath(root);
+  const expectedParent = parentIdentity(path);
+  try {
+    return parseLedger(path, { expectedParent });
+  } catch (error) {
+    if (!error?.swapped) throw error;
+    return withClaimsLock(root, () => parseLedger(path, { expectedParent }));
+  }
+};
+
 export const queryKnowledge = (root, queryText, { budget = NORMAL_QUERY_BUDGET } = {}) => {
   const query = validateBoundedText(queryText, "query text", MAX_TEXT_BYTES);
   if (!Number.isInteger(budget) || budget < MIN_QUERY_BUDGET || budget > HARD_QUERY_BUDGET) {
     throw new WikifyKnowledgeError("budget must be between 256 and 4096 bytes");
   }
   const queryTokens = tokens(query);
-  const records = [...currentRecords(parseLedger(knowledgeClaimsPath(root))).values()]
+  const records = [...currentRecords(readClaims(root)).values()]
     .filter((record) => record.state === "accepted")
     .map((record) => ({ record, score: relevanceScore(queryTokens, record) }))
     .filter(({ score }) => score > 0)

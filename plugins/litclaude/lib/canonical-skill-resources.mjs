@@ -37,7 +37,7 @@ export const canonicalSkillResourceManifest = Object.freeze(
     ["lib/secure-path-read.mjs", "9b3f91765a411a7442e734b2e4a87186a8e7a7e8d3f244534e97f310efa9e66f"],
     ["lib/strict-json.mjs", "d941f327aabce5ffc212770852cfbc7e08dd03471e4e9bc9560eff54f06d489a"],
     ["lib/wikify-knowledge-cli.mjs", "6835f8d6d98a3dd26266409366c23b2da437c0cd41e63537f0f200667655132b"],
-    ["lib/wikify-knowledge.mjs", "a00efdadecee03852025a0b3b777fd7a36eef80dff61827c2fb9a74ab48876fd"],
+    ["lib/wikify-knowledge.mjs", "3c2666f6d2b5207be96c6876a331b6ac09b8d221455fb5116edbaab9e774fcde"],
     ["scripts/scaffold-plan.mjs", "e0ffc521899aa89a9340d54e608cf433a88a9d9d5ea99371ec4faced4c6faeeb"],
     ["skills/autoconference/SKILL.md", "8f9568a4de0679bc3d5248a380f17ad65ec0f27a856d2632a353aa65bcceb27c"],
     ["skills/autoresearch/SKILL.md", "6cfd6834d01bf5ead948df79c9712e905f4bec7c377c215bd81190a3c8c0b0b0"],

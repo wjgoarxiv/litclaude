@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - When the check that ends a run, or a step you approved with `lit approve` or `lit approve x`, runs into its time limit, everything it started now ends with it. Before, only the first program was stopped: a script could go on working, and still write files or push, after the answer had said "timed out".
+- Searching the task wiki no longer fails now and then with "knowledge ledger read failed" when another session saves a note at that same moment. It waits its turn and reads again.
 
 ## 1.1.17 - 2026-12-27
 
