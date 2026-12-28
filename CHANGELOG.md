@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` now sees a question the assistant closed with when it is set in bold or italics (`**Shall I push it?**`). Before, that session did not count as waiting for you.
+
 ## 1.1.19 - 2026-12-28
 
 - `lit now` in a fresh session no longer names a question from days ago as the one thing to do. After a day without an answer the question moves to the "next waiting" line with its age, and its session no longer counts as another one at work. The card also shows the question itself when it stands at the end of a long answer; before, it often said only "answer its question".

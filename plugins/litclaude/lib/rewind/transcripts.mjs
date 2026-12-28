@@ -175,13 +175,13 @@ const actionTarget = (name, input) => {
   if (name === "Skill" && typeof input?.skill === "string") return input.skill;
   return null;
 };
-const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
+const WAITING_TEXT = /[?？][\s*_]*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
 
 /** The question a turn closed with: the last one in its last 400 characters, without Markdown emphasis. */
 const closingQuestion = (text) => {
   let after = 0;
   for (const part of text.replace(/\*\*|__|`/gu, "").split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
-    if (/[?？]\s*$/u.test(part)) return part.replace(/^[\s>#*-]+/u, "");
+    if (/[?？][\s*_]*$/u.test(part)) return part.replace(/^[\s>#*_-]+|[\s*_]+$/gu, "");
     after += part.length;
     if (after > 400) return null;
   }

@@ -92,6 +92,15 @@ test("a question at the end of a long answer is the one the card shows", () => {
   assert.match(renderVerdict(data, { lang: "en" }).text, /answer: 이제 npm에 배포할까요\?/u);
 });
 
+test("a closing question set in bold or italics waits like a plain one, and is shown without the marks", () => {
+  for (const lastText of ["All saved.\n\n**Shall I release it now?**", "All saved.\n\n*Shall I release it now?*", "All saved.\n\n__Shall I release it now?__ "]) {
+    const session = film(project({ livenessState: "idle", lastText }));
+    assert.equal(session.status, "waiting-on-user", lastText);
+    assert.equal(session.result, "Shall I release it now?");
+  }
+  assert.notEqual(film(project({ livenessState: "idle", lastText: "Is it saved? **Yes.**" })).status, "waiting-on-user");
+});
+
 test("a question left for days is listed with its age and is never the thing to do now, nor a lane at work", () => {
   const data = project({ livenessState: "idle", lastText: LONG_ANSWER, lastMinutesAgo: 2 * 24 * 60 + 5 });
   assert.equal(film(data).unansweredDays, 2);

@@ -21,7 +21,7 @@ export const canonicalSkillResourceManifest = Object.freeze(
     ["lib/rewind/gauge.mjs", "ccba6113af6ed7e5716e40f128592a94746b51255659c59109625168cd1d0fa8"],
     ["lib/rewind/next-step.mjs", "8afd6e979ec2a768a2188d29d660f8df0bc442809589c0d1aa949e991798f0b8"],
     ["lib/rewind/redact.mjs", "5bff5f69191f2ec07720f2dde20a850730fed884efb47a43f2604d7295a1615a"],
-    ["lib/rewind/transcripts.mjs", "be5f80176d643e9d6189cb09ea6d72dcf4a05240eab047db5372e44e0fe71c8d"],
+    ["lib/rewind/transcripts.mjs", "528a45f469ae7a92d487d5e66c14a84b3d522c18dea76890f5b76af546b8036f"],
     ["lib/rules/constants.mjs", "782aa6000593578ece54700e14120760710aef521e035fbc0db745b97fca5b9c"],
     ["lib/rules/discovery.mjs", "33552dc76de6163a40a2ec2d806d1024a2eabd7687fd9f77e6e38febaf3a948a"],
     ["lib/rules/engine.mjs", "f64cc496519113c04e5ae1e0feedcd6ef8c3de1f84ff3d28f60419642e44058f"],
