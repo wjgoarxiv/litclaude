@@ -29,7 +29,7 @@ test("the LIT card follows the focused pane and shows nothing without a good fil
     stages: [{ name: "interview", state: "done" }, { name: "plan", state: "done" }, { name: "work 2/5", state: "now" }, { name: "review", state: "todo" }, { name: "done", state: "todo" }],
     helpers: ["executor", "librarian-researcher", "quality-reviewer", "qa-runner"].map((name, index) => ({ id: name, name, state: index === 1 ? "back" : "running", at: now - 30 * index })),
     skills: [{ id: "start-work", now: true }, { id: "lit-plan", now: false }],
-    foot: [{ kind: "ctx", percent: 42, size: "1m" }, { kind: "git", text: "feat/tern-card" }, { kind: "model", text: "O5.6 [high]" }, { kind: "version", text: "v1.1.21" }],
+    foot: [{ kind: "ctx", percent: 42, size: "1m" }, { kind: "git", text: "feat/tern-card" }, { kind: "model", text: "O5.6 [high]" }, { kind: "version", text: "v9.9.9" }],
   });
   writeFileSync(join(dir, "work.json"), work);
   // A headless Tern numbers the panes of its one tab 2, 4, 6, ...

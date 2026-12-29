@@ -27,10 +27,10 @@ const box = (t) => {
   for (const key of Object.keys(env)) if (/^(?:LITCLAUDE_|CLAUDE_|TERN_)/u.test(key) || key === "CI") delete env[key];
   Object.assign(env, {
     PATH: `${join(dir, "bin")}${delimiter}${process.env.PATH}`, HOME: dir, CLAUDE_CONFIG_DIR: join(dir, "claude"), LITCLAUDE_HOME: join(dir, "lit"), XDG_CACHE_HOME: join(dir, "cache"),
-    TERN_CONFIG_DIR: join(dir, "tern"), FAKE_TERN_LOG: log, NO_COLOR: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", LITCLAUDE_NO_AUTO_UPDATE: "1",
+    TERN_CONFIG_DIR: join(dir, "tern"), FAKE_TERN_LOG: log, NO_COLOR: "1",
   });
   for (const name of ["HUD_ACCENT", "OUTPUT_STYLE", "ATTRIBUTION", "AGENT_FILE", "EXTENSIONS", "AUTO_HANDOFF"]) env[`LITCLAUDE_${name}_PROMPT`] = "0";
-  const run = (args, { input = "", ...extra } = {}) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", input, env: { ...env, ...extra }, timeout: 120_000 });
+  const run = (args, { input = "", ...extra } = {}) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", input, env: { ...env, LITCLAUDE_NO_UPDATE_CHECK: "1", LITCLAUDE_NO_AUTO_UPDATE: "1", ...extra }, timeout: 120_000 });
   const plugin = join(dir, "tern", "plugins", "litclaude");
   return {
     dir, plugin, run, env,
