@@ -29,6 +29,8 @@ const env = (extra = {}) => {
   // The hook reads the status line's two colour switches too; a shell that exports either must not change these tests.
   delete base.LITCLAUDE_HUD_COLOR_DEPTH;
   delete base.LITCLAUDE_HUD_NO_COLOR;
+  // Nor may the chat this suite happens to run in.
+  delete base.CLAUDE_CODE_ENTRYPOINT;
   return { ...base, ...extra };
 };
 const colour = () => env();
@@ -199,6 +201,21 @@ describe("activation banner draws a compact sunset mark", () => {
     assert.equal(rows[0], "");
     assert.deepEqual(rows.slice(1, 7), synthwaveRows({ cols: 24, mode: "truecolor" }).slice(0, 6));
     assert.match(strip(rows[7]), /^🔥 LIT IGNITED · lit-loop 🔥$/u);
+  });
+});
+
+describe("a chat that shows no colour gets one plain line", () => {
+  const chat = (extra) => env({ CLAUDE_CODE_ENTRYPOINT: "sdk-ts", ...extra });
+  it("the activation is the label alone and the session start is the version alone", () => {
+    for (const environment of [chat(), chat({ NO_COLOR: "1" }), chat({ LANG: "C", LC_ALL: "C" })]) {
+      assert.equal(activation(environment).systemMessage, label);
+      assert.equal(sessionStart(environment).systemMessage, `🔥 LIT · litclaude v${version}`);
+    }
+  });
+
+  it("the terminal entrypoint keeps the picture", () => {
+    assert.equal(activation(env({ CLAUDE_CODE_ENTRYPOINT: "cli" })).systemMessage, activation(colour()).systemMessage);
+    assert.equal(sessionStart(env({ CLAUDE_CODE_ENTRYPOINT: "cli" })).systemMessage, sessionStart(colour()).systemMessage);
   });
 });
 

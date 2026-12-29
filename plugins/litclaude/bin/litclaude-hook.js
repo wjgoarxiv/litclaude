@@ -3,6 +3,7 @@
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inChatHost } from "../lib/chat-host.mjs";
 import { colorMode, supportsBlocks } from "../lib/lit-mark.mjs";
 import { synthwaveRows } from "../lib/synthwave-mark.mjs";
 import { NEON_END, NEON_START, hudColorDepth, nearestXterm256, normalizeHudColorDepth } from "../lib/hud-accent-palette.mjs";
@@ -203,6 +204,7 @@ const bannerMode = () => {
 
 // Claude Code renders ANSI in activation systemMessage; the model probe remains markdown text.
 const activationMessage = (discipline) => {
+  if (inChatHost()) return ignitionMark(discipline);
   const mode = bannerMode();
   if (mode === "plain") return `\nLIT\n${ignitionMark(discipline)}`;
   const rows = synthwaveRows({ cols: BANNER_COLS, mode }).slice(0, HORIZON_ROW + 1);
@@ -1236,6 +1238,7 @@ const sessionIgnitionMessage = ({ cwd, sessionId }) => {
     const stateRoot = resolveProjectStateRoot(cwd);
     if (!claimSessionIgnition(stateRoot, sessionId)) return undefined;
     const versionLine = `litclaude v${pluginVersion ?? "unknown"}`;
+    if (inChatHost()) return `🔥 LIT · ${versionLine}`;
     const mode = bannerMode();
     if (mode === "plain") return `\nLIT\n${versionLine}`;
     const pad = " ".repeat(Math.max(0, Math.floor((BANNER_COLS - versionLine.length) / 2)));
