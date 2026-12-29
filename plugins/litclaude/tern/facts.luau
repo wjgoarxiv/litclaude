@@ -7,7 +7,7 @@ type Facts = { [string]: any }
 local LOOKS = { work = true, idle = true, turn = true, done = true, paused = true, review = true, rewind = true }
 local MOST = 3 -- helper rows; the others become "+N more"
 local DAY = 24 * 60 * 60
--- An interrupted turn tells no hook, so after this long without any news "thinking" is no longer said.
+-- An interrupted turn tells no hook, so after this long without any news nothing moves and "thinking" is no longer said.
 local QUIET = 30 * 60
 
 local facts = {}
@@ -103,6 +103,7 @@ function facts.of(record: any, now: number, input: () -> Facts): Facts?
 	end
 	return {
 		hud = hud,
+		still = now - at >= QUIET, -- an interrupted turn would move for a day
 		look = record.look,
 		state = state,
 		title = title,

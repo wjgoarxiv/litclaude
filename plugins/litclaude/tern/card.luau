@@ -305,6 +305,7 @@ end
 --- `where` selects the pane.
 local function chat(where: string, m: any, name: string, fresh: { [string]: boolean }): (string, { string })
 	local look = LOOKS[m.look] or LOOKS.work
+	local moves = look.moves and not m.still
 	local top = line():pad(2):chip("🔥 LIT", "night", "url(#lit)", "brand"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead, { bold = true }):gap(1)
 	local rows = body(m, look.lead)
 	table.insert(rows, 1, top)
@@ -349,7 +350,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	end
 	local function themed(theme: string): { string }
 		local palette = INK[theme]
-		local left = draw(rows, theme, look, look.moves)
+		local left = draw(rows, theme, look, moves)
 		table.insert(left, string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M13 10H10A9 9 0 0 0 1 19V%dA9 9 0 0 0 10 %dH13"/>', look.edge[1], high - 19, high - 10))
 		local right = { string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M%d 10H%dA9 9 0 0 1 %d 19V%dA9 9 0 0 1 %d %dH%d"/>', look.edge[3], SPAN - 13, SPAN - 10, SPAN - 1, high - 19, SPAN - 10, high - 10, SPAN - 13) }
 		table.insert(right, string.format('<text x="%.1f" y="14" text-anchor="end" font-weight="700" fill="%s">%s</text>', SPAN - 2.6 * CH, palette[look.lead], plain(state)))
@@ -368,7 +369,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	end
 	let("100% " .. z(20), "0 0")
 	let("100% " .. z(20), "0 " .. z(foot))
-	let(z(14) .. " 100%", "100% 0")
+	let(z(1.6) .. " 100%", "100% 0")
 	for k = 2, #rows - 1 do
 		local free = if (k - 1) * ROW >= foot - 60 then "var(--lit-aside)" else "16px"
 		if k == 3 and m.tool then
@@ -382,7 +383,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	local a, b, c, d = where .. " .sf-dock::before", where .. " .tv-dock::before", where .. " .sf-dock::after", where .. " .tv-dock::after"
 	-- What moves: the badges with their films, the lights on the rails and the comet of the edges.
 	local badges: { glow.Badge }, lights: { glow.Light } = {}, {}
-	if look.moves then
+	if moves then
 		for k, row in rows do
 			for _, one in row.parts do
 				local x, y = one.at * CH, (k - 1) * ROW
@@ -407,7 +408,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 		table.insert(sizes_moving, z(light.wide) .. " 2px")
 		table.insert(spots_moving, "-20px 0")
 	end
-	if look.moves then
+	if moves then
 		table.move(glow.COMETS, 1, 2, #moving + 1, moving)
 		for _ = 1, 2 do
 			table.insert(sizes_moving, z(glow.COMET) .. " 2px")
@@ -454,12 +455,12 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: 0 auto %s;", a, BOX, z(720), z(high), z(14)),
 		string.format("background-size: %s; background-position: %s; %s",
 			listed({ z(wide) .. " " .. z(high), z(SPAN) .. " " .. z(high), "var(--lit-base) " .. z(ROW) }, { string.format("calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px", from + ends), string.format("calc(100%% - var(--lit-base) - %s) 1.5px", z(12)) }, sizes_moving),
-			listed(still_first, still_last, spots_moving), if look.moves then glow.play(name, opens) else ""),
+			listed(still_first, still_last, spots_moving), if moves then glow.play(name, opens) else ""),
 		string.format("mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; }", table.concat(parts, ", "), table.concat(sizes, ", "), table.concat(spots, ", ")),
 		string.format("%s { %s position: absolute; pointer-events: none; top: %dpx; right: max(12px, calc(50%% - 360px)); width: min(720px, calc(100%% - 24px)); height: %dpx; background-position: 100%% 0; mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; %s }",
-			b, BOX, foot - 60, evening.HIGH, table.concat(dusk, ", "), table.concat(dusk_sizes, ", "), table.concat(dusk_spots, ", "), if look.moves then evening.PLAY else ""),
+			b, BOX, foot - 60, evening.HIGH, table.concat(dusk, ", "), table.concat(dusk_sizes, ", "), table.concat(dusk_spots, ", "), if moves then evening.PLAY else ""),
 		string.format("@media (prefers-reduced-motion: reduce) { %s, %s { animation: none; } }", a, b),
-		if look.moves then glow.keyframes(name, still_first, badges, lights, still_last, high, { from = from, ends = ends, base = feet[1].at * CH, foot = foot }, z) else "",
+		if moves then glow.keyframes(name, still_first, badges, lights, still_last, high, { from = from, ends = ends, base = feet[1].at * CH, foot = foot }, z) else "",
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: %s auto 0; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, z(720), z(low), z(6), z(span), z(low)),
 		-- Little width: no evening. Little height: one row for the card and one for the status line.
 		string.format("@container lit (width < 600px) { %s .tv-dock { --lit-aside: 16px; } %s { display: none; } }", where, b),

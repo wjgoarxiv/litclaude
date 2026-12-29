@@ -36,6 +36,8 @@ test("each chat gets its own card and status line, and one without a good file s
     6: record({ look: "idle", state: "idle", note: "type `lit <task>`" }),
     8: record({ title: ["a wrong type"], stages: "none" }),
   };
+  writeFileSync(join(dir, "work.json"), files[4]);
+  writeFileSync(join(dir, "quiet.json"), JSON.stringify({ ...JSON.parse(files[4]), at: now - 31 * 60, turn: null, tool: null }));
   for (const [pane, text] of Object.entries(files)) writeFileSync(join(state, `${pane}.json`), text);
 
   const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
@@ -56,5 +58,9 @@ test("each chat gets its own card and status line, and one without a good file s
   assert.deepEqual(shot("two"), [bare + FULL, bare + IDLE], "each chat shows its own file");
   assert.deepEqual(shot("from-the-shell"), shot("two"), "nothing jumps when the focus goes to the shell");
   assert.deepEqual(others.map((high) => high - bare).sort((a, b) => a - b), [0, IDLE, FULL].sort((a, b) => a - b), "a broken file draws nothing");
+  // What moves differs from one picture to the next; a chat without news for half an hour holds still.
+  const same = (one, two) => readFileSync(join(out, "card", `${one}.png`)).equals(readFileSync(join(out, "card", `${two}.png`)));
+  assert.ok(!same("moves", "moves-on"), "the card moves while Claude works");
+  assert.ok(same("rests", "rests-on"), "and holds still without news");
   assert.ok(Math.max(...shot("low")) - bare <= 20 + 14 + 6 + 20 - 16, "a low chat keeps one row above and one below");
 });
