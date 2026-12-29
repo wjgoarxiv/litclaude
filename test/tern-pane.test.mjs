@@ -66,6 +66,8 @@ describe("the pane file behind the LIT card in Tern", () => {
     w.hook("user-prompt-submit", { prompt: `yes,\n\`the\` first ${"x".repeat(200)}` });
     assert.match(w.read(7).last, /^yes, the first x+$/u);
     assert.equal(w.read(7).last.length, 120);
+    w.hook("user-prompt-submit", { prompt: "use API_TOKEN=abcdef123456 for it" });
+    assert.equal(w.read(7).last, "use [redacted] for it");
     assert.notEqual(w.read(7).state, "YOUR TURN");
     w.hook("session-end");
     assert.deepEqual(readdirSync(w.folder), []);

@@ -5,11 +5,14 @@
 -- its letters. Tern reads a picture with letters on the side, so only facts are in them; the clock that ticks is text.
 
 local evening = require("./evening")
+local glow = require("./glow")
 
 local CH = 7.2 -- px, a cell of the 12 px mono face
 local ROW = 20
 
-type Segment = { text: string, ink: string, at: number, wide: number, fill: string?, gauge: number? }
+-- `live` names a pill that moves while Claude works, or a rail a light walks along.
+type More = { fill: string?, gauge: number?, live: string?, bold: boolean? }
+type Segment = { text: string, ink: string, at: number, wide: number } & More
 
 local INK = {
 	dark = {
@@ -80,9 +83,9 @@ function Line.pad(self: any, to: number)
 	end
 	return self
 end
-function Line.put(self: any, text: string, ink: string, more: { fill: string?, gauge: number? }?)
+function Line.put(self: any, text: string, ink: string, more: More?)
 	local wide = cells(text)
-	table.insert(self.parts, { text = text, ink = ink, at = self.at, wide = wide, fill = more and more.fill, gauge = more and more.gauge })
+	table.insert(self.parts, { text = text, ink = ink, at = self.at, wide = wide, fill = more and more.fill, gauge = more and more.gauge, live = more and more.live, bold = more and more.bold })
 	table.insert(self.text, text)
 	self.at += wide
 	return self
@@ -90,8 +93,8 @@ end
 function Line.gap(self: any, n: number)
 	return self:pad(self.at + n)
 end
-function Line.chip(self: any, text: string, ink: string, fill: string)
-	return self:gap(1):put(text, ink, { fill = fill }):gap(1)
+function Line.chip(self: any, text: string, ink: string, fill: string, live: string?)
+	return self:gap(1):put(text, ink, { fill = fill, live = live, bold = ink == "night" }):gap(1)
 end
 function Line.gauge(self: any, percent: number?, wide: number, fill: string)
 	return self:put(string.rep(" ", wide), "ink", { fill = fill, gauge = percent or 0 })
@@ -114,11 +117,10 @@ local function plain(text: string): string
 	return (string.gsub(string.gsub(text, "[%c]", " "), "[&<>]", ESCAPES))
 end
 
+local URL = { ["%"] = "%25", ["#"] = "%23", ["<"] = "%3C", [">"] = "%3E", ['"'] = "%22" }
 local function picture(wide: number, high: number, body: { string }): string
 	local svg = string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%.1f" height="%d" font-family="Ioskeley Mono Term, SF Mono, Menlo, Consolas, monospace" font-size="12" font-weight="500" xml:space="preserve">%s</svg>', wide, high, table.concat(body))
-	return 'url("data:image/svg+xml,' .. string.gsub(svg, '[%%#<>"]', function(letter)
-		return string.format("%%%02X", string.byte(letter))
-	end) .. '")'
+	return 'url("data:image/svg+xml,' .. string.gsub(svg, '[%%#<>"]', URL) .. '")'
 end
 
 local function gradient(id: string, colours: { string }): string
@@ -130,7 +132,7 @@ local function gradient(id: string, colours: { string }): string
 end
 
 -- The letters of the rows on their pills and gauges.
-local function draw(rows: { any }, theme: string, look: any): { string }
+local function draw(rows: { any }, theme: string, look: any, moving: boolean?): { string }
 	local palette = INK[theme]
 	local letters, shapes = {}, {}
 	local filled = {
@@ -142,7 +144,7 @@ local function draw(rows: { any }, theme: string, look: any): { string }
 		for _, one in row.parts do
 			local x, wide = one.at * CH, one.wide * CH
 			if string.find(one.text, "%S") then
-				table.insert(letters, string.format('<text x="%.1f" y="%d" fill="%s">%s</text>', x, y + 14, palette[one.ink] or one.ink, plain(one.text)))
+				table.insert(letters, string.format('<text x="%.1f" y="%d" fill="%s"%s>%s</text>', x, y + 14, palette[one.ink] or one.ink, if one.bold then ' font-weight="700"' else "", plain(one.text)))
 			end
 			local fill = one.fill
 			if fill then
@@ -150,7 +152,7 @@ local function draw(rows: { any }, theme: string, look: any): { string }
 				if one.gauge then
 					table.insert(shapes, string.format('<clipPath id="g%d-%d"><rect x="%.1f" y="%d" width="%.1f" height="11" rx="5.5"/></clipPath><g clip-path="url(#g%d-%d)"><rect x="%.1f" y="%d" width="%.1f" height="11" fill="%s"/><rect x="%.1f" y="%d" width="%.1f" height="11" fill="%s"/></g>',
 						k, one.at, x, y + 5, wide, k, one.at, x, y + 5, wide, palette.track, x, y + 5, wide * math.clamp(one.gauge, 0, 100) / 100, fill))
-				else
+				elseif not (moving and one.live) then
 					table.insert(shapes, string.format('<rect x="%.1f" y="%d" width="%.1f" height="18" rx="9" fill="%s"/>', x - CH * 0.9, y + 1, wide + CH * 1.8, fill))
 				end
 			end
@@ -172,10 +174,10 @@ local function path(row: any, m: any)
 		local colour = FIRE[(k - 1) % #FIRE + 1]
 		if k > 1 then
 			local before = m.stages[k - 1].state
-			row:gap(1):put("──", if before == "done" then FIRE[(k - 2) % #FIRE + 1] else "rail"):gap(1)
+			row:gap(1):put(if before == "done" then "━━" else "──", if before == "done" then FIRE[(k - 2) % #FIRE + 1] else "rail", { live = if stage.state == "now" then "rail" else nil }):gap(1)
 		end
 		if stage.state == "now" then
-			row:chip(stage.name, "night", "url(#now)")
+			row:chip(stage.name, "night", "url(#now)", "stage")
 		else
 			row:put(stage.name .. (STAGE[stage.state] or ""), if stage.state == "done" then colour else "dim")
 		end
@@ -187,7 +189,7 @@ local function skills(row: any, m: any)
 	if m.skills then
 		row:put("skills", "dim"):gap(1)
 		for k, skill in m.skills do
-			row:gap(if k > 1 then 1 else 0):chip(skill.id, if skill.now then "night" else "chipink", if skill.now then (if m.look == "turn" then "#ffc95a" else "#5fd7ff") else "chip")
+			row:gap(if k > 1 then 1 else 0):chip(skill.id, if skill.now then "night" else "chipink", if skill.now then (if m.look == "turn" then "#ffc95a" else "#5fd7ff") else "chip", if skill.now then "skill" else nil)
 		end
 	elseif m.note then
 		row:words(m.note, "dim", "cyan")
@@ -202,7 +204,7 @@ local function body(m: any, lead: string): { any }
 	if m.total or m.waiting or m.next or (m.note and m.skills) then
 		task:put("└ ", "dim")
 		if m.total then
-			task:put(m.unit or "task", "dim"):gap(1):put(string.format("%d/%d", m.done, m.total), "ink"):gap(1):gauge(100 * m.done / math.max(1, m.total), 6, "url(#task)"):gap(1)
+			task:put(m.unit or "task", "dim"):gap(1):put(string.format("%d/%d", m.done, m.total), "ink", { bold = true }):gap(1):gauge(100 * m.done / math.max(1, m.total), 6, "url(#task)"):gap(1)
 		end
 		if m.waiting then
 			task:words(m.waiting, "ink", lead)
@@ -217,8 +219,8 @@ local function body(m: any, lead: string): { any }
 	end
 	for k, one in m.helpers do
 		local sign = HELPER[one.state] or HELPER.running
-		local row = line():pad(2):put(if k == #m.helpers then "└─ " else "├─ ", "dim"):put(sign[1] .. " ", sign[2]):put(cut(one.name, 24), "ink")
-		row:pad(33):put(one.state, sign[2])
+		local row = line():pad(2):put(if k == #m.helpers then "└─ " else "├─ ", "dim"):put(sign[1] .. " ", sign[2]):put(cut(one.name, 21), "ink")
+		row:pad(29):put("━━━━━", if one.state == "back" then "green" else "rail", { live = if one.state == "running" then "rail" else nil }):gap(1):put(one.state, sign[2])
 		if one.time then
 			row:put(" · " .. one.time, "dim")
 		end
@@ -253,8 +255,6 @@ local function facts(row: any, m: any, most: number)
 	end
 	return row
 end
-
-local SIDE = 186 -- px the evening takes with its margin
 
 -- The status line below the input: the same facts in the same order as on the terminal's.
 local function status(m: any): { any }
@@ -294,21 +294,18 @@ local function z(px: number): string
 	return string.format("calc(%.1fpx / var(--sf-zoom, 1))", px)
 end
 
--- A film is the same for every chat of one look, so it is drawn once and kept.
-local films: { [string]: string } = {}
-local function nightfall(name: string, look: any, theme: string): string
-	local key = name .. theme
-	if not films[key] then
-		films[key] = picture(evening.film(look.sun.sun, look.sun.sea, if theme == "light" then "#d5dae2" else "#30363d", not look.moves))
-	end
-	return films[key]
+--- The evening of a look by day or by night, for the whole window: it is the same in every chat.
+local function night(name: string, theme: string): (string, string)
+	local look = LOOKS[name] or LOOKS.work
+	local film = picture(evening.film(look.sun.sun, look.sun.sea, if theme == "light" then "#d5dae2" else "#30363d", not look.moves))
+	return string.format("html { --lit-night-%s-%s: %s; }\n%s", theme, name, film, evening.KEYFRAMES), film
 end
 
 --- The sheet of one pane, its pictures (Tern should have read them before the sheet comes), and what ticks.
 --- `where` selects the pane.
-local function chat(where: string, m: any): (string, { string })
+local function chat(where: string, m: any, name: string, fresh: { [string]: boolean }): (string, { string })
 	local look = LOOKS[m.look] or LOOKS.work
-	local top = line():pad(2):chip("🔥 LIT", "night", "url(#lit)"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead):gap(1)
+	local top = line():pad(2):chip("🔥 LIT", "night", "url(#lit)", "brand"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead, { bold = true }):gap(1)
 	local rows = body(m, look.lead)
 	table.insert(rows, 1, top)
 	table.insert(rows, line())
@@ -335,11 +332,14 @@ local function chat(where: string, m: any): (string, { string })
 	end
 	span = span * CH + 40
 
-	local pictures = {}
+	-- A picture is named once, as a property of the chat, and used by its name: some rules below use the same ones.
+	local pictures, names, light = {}, { {}, {} }, 1
 	local function own(wide: number, high: number, shapes: { string }): string
 		local url = picture(wide, high, shapes)
+		local name = "--lit-p" .. #pictures
 		table.insert(pictures, url)
-		return url
+		table.insert(names[light], name .. ": " .. url .. ";")
+		return "var(" .. name .. ")"
 	end
 	local short = line():chip("🔥 LIT", "night", "url(#lit)"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead)
 	if m.waiting then
@@ -349,13 +349,13 @@ local function chat(where: string, m: any): (string, { string })
 	end
 	local function themed(theme: string): { string }
 		local palette = INK[theme]
-		local left = draw(rows, theme, look)
+		local left = draw(rows, theme, look, look.moves)
 		table.insert(left, string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M13 10H10A9 9 0 0 0 1 19V%dA9 9 0 0 0 10 %dH13"/>', look.edge[1], high - 19, high - 10))
 		local right = { string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M%d 10H%dA9 9 0 0 1 %d 19V%dA9 9 0 0 1 %d %dH%d"/>', look.edge[3], SPAN - 13, SPAN - 10, SPAN - 1, high - 19, SPAN - 10, high - 10, SPAN - 13) }
-		table.insert(right, string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - 2.6 * CH, palette[look.lead], plain(state)))
+		table.insert(right, string.format('<text x="%.1f" y="14" text-anchor="end" font-weight="700" fill="%s">%s</text>', SPAN - 2.6 * CH, palette[look.lead], plain(state)))
 		return {
-			own(wide, high, left), own(SPAN, high, right), own(span, low, draw(hud, theme, look)), nightfall(m.look, look, theme),
-			own(short.at * CH + 40, ROW, draw({ short }, theme, look)), own(SPAN, ROW, { string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - CH, palette[look.lead], plain(state)) }),
+			own(wide, high, left), own(SPAN, high, right), own(span, low, draw(hud, theme, look)), "",
+			own(short.at * CH + 40, ROW, draw({ short }, theme, look)), own(SPAN, ROW, { string.format('<text x="%.1f" y="14" text-anchor="end" font-weight="700" fill="%s">%s</text>', SPAN - CH, palette[look.lead], plain(state)) }),
 		}
 	end
 
@@ -380,33 +380,95 @@ local function chat(where: string, m: any): (string, { string })
 	local bar = string.format("linear-gradient(90deg, %s, %s 45%%, %s)", look.edge[1], look.edge[2], look.edge[3])
 	local from = top.at * CH
 	local a, b, c, d = where .. " .sf-dock::before", where .. " .tv-dock::before", where .. " .sf-dock::after", where .. " .tv-dock::after"
+	-- What moves: the badges with their films, the lights on the rails and the comet of the edges.
+	local badges: { glow.Badge }, lights: { glow.Light } = {}, {}
+	if look.moves then
+		for k, row in rows do
+			for _, one in row.parts do
+				local x, y = one.at * CH, (k - 1) * ROW
+				if one.live == "rail" then
+					table.insert(lights, { x = x, y = y + 9, wide = CH, cells = math.round(one.wide), late = k * 0.17 })
+				elseif one.live then
+					local fill = if one.live == "brand" then look.pill or PILL elseif one.live == "stage" then look.chip else { "#5fd7ff", "#5fd7ff" }
+					table.insert(badges, { x = x - CH * 0.9, y = y + 1, wide = one.wide * CH + CH * 1.8, fill = fill, breath = if one.live == "brand" then 0.26 elseif one.live == "stage" then 0.22 else 0, sweep = one.live ~= "brand", fresh = fresh[one.text] == true })
+				end
+			end
+		end
+	end
+	local moving, sizes_moving, spots_moving = {}, {}, {}
+	for _, badge in badges do
+		local wide, tall, shapes = glow.film(badge, high)
+		table.insert(moving, own(wide, tall, shapes))
+		table.insert(sizes_moving, z(wide) .. " " .. z(tall))
+		table.insert(spots_moving, z(badge.x) .. " " .. z(badge.y))
+	end
+	for _, light in lights do
+		table.insert(moving, "linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85))")
+		table.insert(sizes_moving, z(light.wide) .. " 2px")
+		table.insert(spots_moving, "-20px 0")
+	end
+	if look.moves then
+		table.move(glow.COMETS, 1, 2, #moving + 1, moving)
+		for _ = 1, 2 do
+			table.insert(sizes_moving, z(glow.COMET) .. " 2px")
+			table.insert(spots_moving, "-200px 0")
+		end
+	end
+	local function listed(first: { string }, last: { string }, middle: { string }): string
+		local all = table.clone(first)
+		table.move(middle, 1, #middle, #all + 1, all)
+		table.move(last, 1, #last, #all + 1, all)
+		return table.concat(all, ", ")
+	end
+	local still_first = { "0 0", "100% 0", "0 " .. z(foot) }
+	local still_last = { z(from) .. " " .. z(9.2), "var(--lit-base) " .. z(foot + 9.2) }
+	local opens = false
+	for _, badge in badges do
+		opens = opens or badge.fresh
+	end
+
 	local function images(theme: string): string
+		light = if theme == "light" then 2 else 1
 		local now, out = themed(theme), {}
 		for k, row in feet do
-			local rule = string.format("%s { background-image: %s, %s, %s, %s, %s; } %s .sf-dock { --lit-base: %s; }", a, now[1], now[2], own(row.at * CH, ROW, draw({ row }, theme, look)), bar, bar, where, z(if #m.foot == 0 then 12 else row.at * CH))
+			local rule = string.format("%s { background-image: %s; } %s .sf-dock { --lit-base: %s; }", a, listed({ now[1], now[2], own(row.at * CH, ROW, draw({ row }, theme, look)) }, { bar, bar }, moving), where, z(if #m.foot == 0 then 12 else row.at * CH))
 			table.insert(out, if k == 1 then rule else string.format("@container lit (width < %.0fpx) { %s }", feet[k - 1].at * CH + 48, rule))
 		end
-		table.insert(out, string.format("%s { background-image: %s; } %s { background-image: %s; }", b, now[4], c, now[3]))
+		table.insert(out, string.format("%s { background-image: var(--lit-night-%s-%s); } %s { background-image: %s; }", b, theme, m.look, c, now[3]))
 		table.insert(out, string.format("@container lit (height < 460px) { %s { background-image: %s, %s; } }", a, now[5], now[6]))
 		return table.concat(out, "\n")
 	end
+
+	-- The evening shows where no words are: every row of it begins behind the words of the card's row.
+	local dusk, dusk_sizes, dusk_spots = {}, {}, {}
+	for k = 1, 3 do
+		local row = #rows - 4 + k
+		local words = if row == 3 and m.tool then 2000 else rows[row].at * CH + 10
+		dusk[k] = string.format("linear-gradient(90deg, transparent min(%.0fpx, calc(100%% - %dpx)), #000 min(%.0fpx, calc(100%% - %dpx)))", words, evening.SIDE - 10, words + 14, evening.SIDE - 20)
+		dusk_sizes[k] = "100% 20px"
+		dusk_spots[k] = string.format("0 %dpx", (k - 1) * 20)
+	end
 	return table.concat({
 		-- Tern leaves 24 px above the input's part; the card stands there, so both of its halves start at the same height.
-		string.format("%s .tn-body { container: lit / size; } %s .tv-dock { --lit-aside: %dpx; } %s .sf-dock { padding-top: 0; }", where, where, SIDE, where),
+		string.format("%s .tn-body { container: lit / size; } %s .tv-dock { --lit-aside: %dpx; } %s .sf-dock { padding-top: 0; }", where, where, evening.SIDE, where),
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: 0 auto %s;", a, BOX, z(720), z(high), z(14)),
-		string.format("background-size: %s %s, %s %s, var(--lit-base) %s, calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px, calc(100%% - var(--lit-base) - %s) 1.5px; background-position: 0 0, 100%% 0, 0 %s, %s %s, var(--lit-base) %s;", z(wide), z(high), z(SPAN), z(high), z(ROW), from + ends, z(12), z(foot), z(from), z(9.2), z(foot + 9.2)),
+		string.format("background-size: %s; background-position: %s; %s",
+			listed({ z(wide) .. " " .. z(high), z(SPAN) .. " " .. z(high), "var(--lit-base) " .. z(ROW) }, { string.format("calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px", from + ends), string.format("calc(100%% - var(--lit-base) - %s) 1.5px", z(12)) }, sizes_moving),
+			listed(still_first, still_last, spots_moving), if look.moves then glow.play(name, opens) else ""),
 		string.format("mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; }", table.concat(parts, ", "), table.concat(sizes, ", "), table.concat(spots, ", ")),
-		string.format("%s { %s position: absolute; pointer-events: none; top: %dpx; right: max(12px, calc(50%% - 360px)); width: %dpx; height: %dpx; %s }", b, BOX, foot - 60, evening.WIDE, evening.HIGH, if look.moves then evening.PLAY else ""),
-		-- The sea keeps clear of the skills beside it.
-		string.format("@container lit (width < %.0fpx) { %s { mask-image: linear-gradient(90deg, transparent 112px, #000 126px); } }", rows[#rows - 1].at * CH + evening.WIDE + 40, b),
-		string.format("@media (prefers-reduced-motion: reduce) { %s { animation: none; } }", b),
+		string.format("%s { %s position: absolute; pointer-events: none; top: %dpx; right: max(12px, calc(50%% - 360px)); width: min(720px, calc(100%% - 24px)); height: %dpx; background-position: 100%% 0; mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; %s }",
+			b, BOX, foot - 60, evening.HIGH, table.concat(dusk, ", "), table.concat(dusk_sizes, ", "), table.concat(dusk_spots, ", "), if look.moves then evening.PLAY else ""),
+		string.format("@media (prefers-reduced-motion: reduce) { %s, %s { animation: none; } }", a, b),
+		if look.moves then glow.keyframes(name, still_first, badges, lights, still_last, high, { from = from, ends = ends, base = feet[1].at * CH, foot = foot }, z) else "",
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: %s auto 0; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, z(720), z(low), z(6), z(span), z(low)),
 		-- Little width: no evening. Little height: one row for the card and one for the status line.
-		string.format("@container lit (width < 560px) { %s .tv-dock { --lit-aside: 16px; } %s { display: none; } }", where, b),
-		string.format("@container lit (height < 460px) { %s { height: %s; background-size: %s %s, %s %s; background-position: 0 0, 100%% 0; mask-image: none; } %s { height: %s; } %s, %s { display: none; } }",
+		string.format("@container lit (width < 600px) { %s .tv-dock { --lit-aside: 16px; } %s { display: none; } }", where, b),
+		string.format("@container lit (height < 460px) { %s { height: %s; background-size: %s %s, %s %s; background-position: 0 0, 100%% 0; mask-image: none; animation: none; } %s { height: %s; } %s, %s { display: none; } }",
 			a, z(ROW), z(short.at * CH + 40), z(ROW), z(SPAN), z(ROW), c, z(ROW), b, d),
 		images("dark"),
 		string.format("@media (prefers-color-scheme: light) { %s }", images("light")),
+		string.format("%s .tv-dock { %s }", where, table.concat(names[1], " ")),
+		string.format("@media (prefers-color-scheme: light) { %s .tv-dock { %s } }", where, table.concat(names[2], " ")),
 	}, "\n"), pictures
 end
 
@@ -425,4 +487,4 @@ local function tick(where: string, m: any, now: number): string
 		at, SPIN[now % #SPIN + 1], string.gsub(name, '[\\"]', "\\%0"), time, ink("dark"), at, ink("light"))
 end
 
-return { chat = chat, tick = tick, keyframes = evening.KEYFRAMES }
+return { chat = chat, tick = tick, night = night }

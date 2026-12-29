@@ -16,6 +16,13 @@ type Input = { at: number, five: number?, week: number?, model: string? }
 
 local files: { [number]: Read } = {}
 local inputs: { [number]: Input } = {}
+local drawn: { [number]: { facts: string, css: string, pictures: { string } } } = {} -- the last card of each chat
+local evenings: { [string]: boolean } = {} -- the evenings Tern has, by theme and look
+local wanted: { [string]: boolean } = {}
+-- The badges each chat works at. The ones that came last open with a flash; every change begins a new round, because a
+-- motion that runs already would go on over it.
+type Work = { names: { [string]: boolean }, fresh: { [string]: boolean }, round: number }
+local badges: { [number]: Work } = {}
 local sheet, clock = "", ""
 local waiting: string? = nil -- a sheet whose pictures Tern reads first
 
@@ -84,12 +91,35 @@ local function input(session: any, pane: number, now: number): Input
 	return fresh
 end
 
+local function at_work(pane: number, model: any): Work
+	local before = badges[pane]
+	local names, fresh, changed = {}, {}, before == nil
+	for _, list in { model.stages or {}, model.skills or {} } do
+		for _, badge in list do
+			if badge.now or badge.state == "now" then
+				local text = badge.name or badge.id
+				local name = string.gsub(text, " %d+/%d+$", "") -- a count that goes on is no new badge
+				names[name] = true
+				if before and not before.names[name] then
+					fresh[text], changed = true, true
+				end
+			end
+		end
+	end
+	if changed then
+		badges[pane] = { names = names, fresh = fresh, round = if before then before.round + 1 else 0 }
+	else
+		before.names = names
+	end
+	return badges[pane]
+end
+
 local function look(cx: any)
 	local session = cx.session
 	local focused = session:focused()
 	local tab = if focused then session:tab_of(focused) else nil
 	local layout = if tab then session:layout(tab) else nil
-	local out, ticks, pictures = {}, {}, {}
+	local out, ticks, pictures, looks = {}, {}, {}, {}
 	local where: { [number]: string } = {}
 	if layout then
 		local now = os.time()
@@ -111,19 +141,31 @@ local function look(cx: any)
 		for _, pane in chats do
 			local model = if seen[where[pane]] == 1 then facts.of(read(pane), now, function() return input(session, pane, now) end) else nil
 			if model then
-				local css, own = card.chat(where[pane], model)
-				table.insert(out, css)
+				local work = at_work(pane, model)
+				local live = model.tool
+				model.tool = live and { name = live.name }
+				local facts_now = where[pane] .. tern.json.encode(model) .. work.round
+				model.tool = live
+				local last = drawn[pane]
+				if last == nil or last.facts ~= facts_now then
+					local css, own = card.chat(where[pane], model, string.format("litclaude-%d-%d", pane, work.round), work.fresh)
+					last = { facts = facts_now, css = css, pictures = own }
+					drawn[pane] = last
+				end
+				table.insert(out, last.css)
+				looks[model.look] = true
 				table.insert(ticks, card.tick(where[pane], model, now))
-				table.move(own, 1, #own, #pictures + 1, pictures)
+				table.move(last.pictures, 1, #last.pictures, #pictures + 1, pictures)
 			end
 		end
 	end
 	for pane in files do
 		if not where[pane] then
-			files[pane], inputs[pane] = nil, nil
+			files[pane], inputs[pane], badges[pane], drawn[pane] = nil, nil, nil, nil
 		end
 	end
 	local css = table.concat(out, "\n")
+	wanted = looks
 	-- New pictures go into a corner nobody sees first; the sheet follows when they are read, or the card would blink.
 	if css ~= sheet and css ~= waiting then
 		waiting = css
@@ -142,12 +184,26 @@ local function look(cx: any)
 	end
 end
 
+-- A film takes a while to draw, and Tern gives a plugin little time at once: one film each second, until all are there.
+local function dusk()
+	for name in wanted do
+		for _, theme in { "dark", "light" } do
+			local key = theme .. "-" .. name
+			if not evenings[key] then
+				evenings[key] = true
+				tern.css("night-" .. key, (card.night(name, theme)))
+				return
+			end
+		end
+	end
+end
+
 local function tick(cx: any)
 	pcall(look, cx)
+	tern.timer(20, dusk)
 	tern.timer(1000, tick)
 end
 
-tern.css("film", card.keyframes)
 for _, name in { "focus", "split_resized" } do
 	tern.on(name, function(_, cx)
 		pcall(look, cx)

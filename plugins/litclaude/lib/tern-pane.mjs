@@ -8,6 +8,7 @@ import { latestUsageTokens } from "./cache-measurement.mjs";
 import { LOOKS } from "./mod/looks.mjs";
 import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
 import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
+import { makeRedactor } from "./rewind/redact.mjs";
 import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
 
 const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop"]);
@@ -170,8 +171,8 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       skills,
       lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
       handoff,
-      // The status line repeats the last request, as on the terminal; the first words of it are enough.
-      last: event === "user-prompt-submit" ? plain(input.prompt?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
+      // The status line repeats the last request, as on the terminal; the first words of it are enough, without its secrets.
+      last: event === "user-prompt-submit" ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
       foot: footOf({ event, input, previous, branch, version, context }),
     };
     return previous && sameFacts(previous, record) && at - previous.at < RESTAMP_SECONDS ? null : record;

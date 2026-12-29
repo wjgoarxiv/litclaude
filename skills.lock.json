@@ -1253,6 +1253,7 @@
     "plugins/litclaude/tern/card.luau",
     "plugins/litclaude/tern/evening.luau",
     "plugins/litclaude/tern/facts.luau",
+    "plugins/litclaude/tern/glow.luau",
     "plugins/litclaude/tern/host.luau",
     "plugins/litclaude/tern/panefile.luau",
     "plugins/litclaude/tern/plugin.toml",
