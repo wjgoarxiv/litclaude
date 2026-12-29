@@ -1,8 +1,14 @@
 /* The mount takes the bar's free width and its whole height. All rules below ask how high it is, so the card has one row
    wherever the bar has no room for more: folded, in a low window, in the dock layout, or without Tern's variable. */
-:scope { container: lit / size; flex: 1 1 720px; min-width: 0; height: 100%; display: flex; align-items: flex-start; overflow: hidden; }
+:scope { flex: 1 1 720px; min-width: 0; height: 100%; display: flex; overflow: hidden; }
 
-.plugin-ui { flex: 1; min-width: 0; margin: auto 0; display: flex; justify-content: center; } /* what is too high is cut, so nothing stands over the chat */
+/* Under its chat: the window half says where that pane's middle is and how wide it is. As wide as the chat's input, but
+   never too narrow to read, and never out of the window. The 18px is the bar's own padding at each end. What is too high is cut, so nothing stands over the chat. */
+.plugin-ui {
+	--w: clamp(560px, calc(var(--litclaude-share, 1) * 100% - 48px), 720px);
+	container: lit / size; flex: none; width: min(var(--w), 100%); height: 100%; display: flex; align-items: flex-start;
+	margin-left: clamp(0px, calc(var(--litclaude-at, 0.5) * 100% + (var(--litclaude-at, 0.5) * 2 - 1) * 18px - var(--w) / 2), calc(100% - var(--w)));
+}
 
 .card {
 	--ink: var(--t1); --dim: light-dark(#5f6672, #7d8590); --rail: light-dark(#c3cad4, #46505c); --track: light-dark(#ddd6ee, #2a2340);
@@ -11,7 +17,7 @@
 	--e1: light-dark(#e0247f, #ff2d95); --e2: light-dark(#8a5cf0, #b48cff); --e3: light-dark(#1c9ccb, #5fd7ff); /* the border */
 	--mark: var(--cyan); --chip: linear-gradient(90deg, #b48cff, #5fd7ff); --chip-ink: #0b0f14; --pill: linear-gradient(90deg, #7dcfff, #7aa2f7, #bb9af7, #f7768e);
 	--s1: #7dcfff; --s2: #7aa2f7; --s3: #c890dc; --water: light-dark(#8d7cc4, #8f7fd0);
-	position: relative; box-sizing: border-box; width: min(720px, 100%); color: var(--ink); font: 500 12px/20px var(--mono); white-space: nowrap; pointer-events: auto;
+	position: relative; box-sizing: border-box; width: 100%; margin: auto 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: nowrap; pointer-events: auto;
 }
 .card[data-look='idle'] {
 	--e1: light-dark(#d9a3bf, #82305a); --e2: light-dark(#b9a9dc, #67578c); --e3: light-dark(#9cc4d4, #3f7286); --mark: var(--dim);
@@ -60,7 +66,8 @@
 .star { fill: none; stroke: var(--violet); stroke-width: 1.2px; stroke-linecap: round; }
 .star.far { stroke: var(--dim); } .sea { fill: none; stroke: var(--water); stroke-width: 1.4px; stroke-linecap: round; }
 .card[data-look='idle'] .star { stroke: var(--dim); }
-.waves { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right; color: var(--water); }
+.waves { flex: 1 1 0; min-width: 0; height: 20px; display: flex; justify-content: flex-end; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 70%); }
+.waves svg { flex: none; }
 
 .stage { flex: none; font-weight: 600; }
 .stage:is([data-state='todo'], [data-state='rest']) { color: var(--dim); font-weight: 500; }
@@ -122,7 +129,13 @@
 	.top:has(.wait) .title { order: 1; flex-shrink: 4; color: var(--dim); font-weight: 500; }
 	.top:has(.wait) .line { order: 2; } .top:has(.wait) .state { order: 3; }
 }
-/* Little width: first the evening goes, then the rails and what only decorates. */
-@container lit (width < 620px) { .scene, .waves { display: none; } .row:nth-last-child(-n + 3) { padding-right: 0; } }
+/* Little width: first the gauge and the stars before the sun go, then the evening, then the rails. */
+@container lit (width < 640px) {
+	.step .gauge, .step .unit, .step .lead { display: none; }
+	.scene { width: 146px; overflow: hidden; } .scene svg { margin-left: -24px; }
+	.row:nth-last-child(-n + 3) { padding-right: 154px; }
+	.row.helper .name { flex: 0 0 138px; } .row.helper .rail { flex-basis: 14px; }
+}
+@container lit (width < 520px) { .scene, .waves { display: none; } .row:nth-last-child(-n + 3) { padding-right: 0; } }
 @container lit (width < 460px) { .path .rail, .step .gauge, .top .dot { display: none; } .edge, .row { gap: 6px; } }
 @container lit (width < 340px) { .row .gauge, .row .rail, .more, .spin { display: none; } }

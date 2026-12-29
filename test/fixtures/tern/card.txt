@@ -51,3 +51,9 @@ expect "arrived"
 wait 1200
 expect-node ".card[data-look='work']"
 expect-node "html.tn-widgets"
+
+# From a shell beside the chat the card stays, under the chat's pane and not in the middle of the window.
+split right
+wait 1200
+expect-node ".card[data-look='work']"
+shot shell-beside

@@ -382,7 +382,7 @@ npx @litfamily/litclaude@latest config band auto   # motion subtle, glyphs basic
 ## Tern 터미널에서
 
 [Tern](https://docs.stencil.so/tern/)은 `claude`를 자기 채팅창으로 엽니다. 그 안에서는 Claude Code의 화면이 그려지지 않아서 LIT 카드도 상태 줄도 보이지
-않습니다. 대신 LitClaude가 Tern 창 맨 아래에 카드를 띄울 수 있습니다. 단계, 계획의 진행(`2/5`)과 다음 할 일, 지금 도는 도구, helper, 스킬, 컨텍스트, Git 브랜치,
+않습니다. 대신 LitClaude가 그 채팅 바로 아래에 카드를 띄울 수 있습니다. 옆의 셸로 옮겨 가도 카드는 남습니다. 단계, 계획의 진행(`2/5`)과 다음 할 일, 지금 도는 도구, helper, 스킬, 컨텍스트, Git 브랜치,
 모델이 나옵니다. Claude가 나를 기다리면 카드가 호박색이 되고 `YOUR TURN`과 무엇을 기다리는지를 알려 줍니다. 카드는 지금 보고 있는 채팅을 따라가고, 채팅이 끝나면
 사라집니다. Tern이 채팅을 위로 올려 자리를 내주므로 아무것도 가리지 않습니다.
 

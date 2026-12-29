@@ -16,7 +16,12 @@ local SCENE = [[<svg viewBox="0 0 170 60" width="170" height="60">
 <path class="star far" d="M22 28H23.5M4 33H5.5M166 20H167.5M160 36H161.5M28 6H29.5"/>
 <path class="sea" d="M0 51H5M8 51Q10 48 12 51T16 51M150 51Q152 48 154 51T158 51M161 51H165M168 51H169"/>
 </svg>]]
-local SEA = string.rep(".       .-~.     ---~~~~-.    .      -----.    ", 3)
+-- The same sea, out to the words on its left, where it fades. One stretch is 96 px long.
+local SEA = '<svg viewBox="0 0 672 20" width="672" height="20">'
+for k = 0, 6 do
+	SEA ..= string.format('<path class="sea" transform="translate(%d 0)" d="M0 11H5M14 11q3.5 -4 7 0t7 0t7 0M43 11H57M66 11q2.5 -3 5 0t5 0M85 11H88"/>', k * 96)
+end
+SEA ..= "</svg>"
 
 local function piece(parent, key, class, text)
 	return kit.el(parent, key, "span", { class = class, text = text })
@@ -48,16 +53,27 @@ local function path(row, stages)
 		if k > 1 then
 			kit.el(row, "rail" .. k, "i", { class = "rail k" .. k - 1, ["data-state"] = stages[k - 1].state or "rest" })
 		end
-		local sign = if stage.state == "done" then " ✓" elseif stage.state == "todo" then " ·" else ""
+		local sign = if stage.state == "done" then " ✓" else ""
 		kit.el(row, "stage" .. k, "span", { class = "stage k" .. k, ["data-state"] = stage.state or "rest", text = stage.name .. sign })
+	end
+end
+
+local function skills(row, m)
+	if m.skills then
+		piece(row, "name", "dim", "skills")
+		for k, skill in m.skills do
+			piece(row, k, if skill.now then "chip now" else "chip", skill.id)
+		end
+	elseif m.note then
+		words(row, "note", "dim", m.note)
 	end
 end
 
 local function step(row, m)
 	local text = m.waiting or m.note
-	if m.total or m.waiting or (m.note and m.skills) or m.next then piece(row, "lead", "dim", "└") end
+	if m.total or m.waiting or (m.note and m.skills) or m.next then piece(row, "lead", "dim lead", "└") end
 	if m.total then
-		piece(row, "task", "dim", m.unit or "task")
+		piece(row, "task", "dim unit", m.unit or "task")
 		piece(row, "count", "count", string.format("%d/%d", m.done, m.total))
 		gauge(row, "gauge", 100 * m.done / math.max(1, m.total), "task")
 	end
@@ -122,7 +138,13 @@ local function render(ui, m)
 		local body = kit.el(card, "body", "div", { class = "body" })
 		kit.el(body, "scene", "div", { class = "scene", svg = SCENE, ["aria-hidden"] = "true" })
 		path(kit.el(body, "path", "div", { class = "row path" }), m.stages or REST)
-		step(kit.el(body, "step", "div", { class = "row step" }), m)
+		-- With no task to tell of, the last line moves up and leaves the sea its own row.
+		local quiet = not (m.total or m.waiting or m.next or m.tool or (m.note and m.skills))
+		if quiet then
+			skills(kit.el(body, "still", "div", { class = "row" }), m)
+		else
+			step(kit.el(body, "step", "div", { class = "row step" }), m)
+		end
 		for k, one in m.helpers do
 			local row = kit.el(body, "helper" .. k, "div", { class = "row helper", ["data-state"] = one.state })
 			piece(row, "tree", "dim", if k == #m.helpers then "└─" else "├─")
@@ -133,16 +155,9 @@ local function render(ui, m)
 			if one.time then piece(row, "time", "dim", "· " .. one.time) end
 			if k == #m.helpers and m.more > 0 then piece(row, "more", "dim more", string.format("+%d more", m.more)) end
 		end
-		local skills = kit.el(body, "skills", "div", { class = "row skills" })
-		if m.skills then
-			piece(skills, "name", "dim", "skills")
-			for k, skill in m.skills do
-				piece(skills, k, if skill.now then "chip now" else "chip", skill.id)
-			end
-		elseif m.note then
-			words(skills, "note", "dim", m.note)
-		end
-		kit.el(skills, "sea", "span", { class = "waves", text = SEA, ["aria-hidden"] = "true" })
+		local shore = kit.el(body, "skills", "div", { class = "row skills" })
+		if not quiet then skills(shore, m) end
+		kit.el(shore, "sea", "span", { class = "waves", svg = SEA, ["aria-hidden"] = "true" })
 
 		local low = kit.el(card, "low", "div", { class = "edge low" })
 		foot(low, m)

@@ -433,7 +433,7 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 ## In the Tern terminal
 
 [Tern](https://docs.stencil.so/tern/) opens `claude` in a chat of its own. Claude Code's screen is not drawn there, so
-neither the LIT card nor the status line shows. LitClaude can put the card at the foot of the Tern window instead: the
+neither the LIT card nor the status line shows. LitClaude can put the card right under the chat instead, where it stays while you work in a shell beside it: the
 stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers, skills, context, Git branch and
 model. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for. It follows the chat you
 are in, and goes when that chat ends. Tern moves the chat up to make room, so the card covers nothing.
