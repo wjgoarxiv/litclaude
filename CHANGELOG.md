@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.21 - 2026-12-29
 
 - The automatic handoff now stays with the project you started the session in, also after a `cd` into another repository or a worktree. Before, its notes went to whatever folder the shell was in: the same handoff could be asked for twice, the file was not found again after a compaction, and the request could lead Claude to write into another project's `HANDOFF.md`. While the shell is elsewhere, the request now names your project as the place for the file, `lit-handoff auto` changes your project's switch, and the automatic compaction finds the file too. Thanks to the two people who reported and narrowed this down (issue 9).
 

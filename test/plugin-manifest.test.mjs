@@ -59,12 +59,12 @@ const assertLlmCommandContract = (text, label) => {
 };
 
 describe("Claude plugin manifest", () => {
-  it("aligns package and plugin manifests to the v1.1.20 release", () => {
+  it("aligns package and plugin manifests to the v1.1.21 release", () => {
     const manifest = readJson(pluginManifestPath);
     const packageJson = readJson(packagePath);
 
-    assert.equal(packageJson.version, "1.1.20");
-    assert.equal(manifest.version, "1.1.20");
+    assert.equal(packageJson.version, "1.1.21");
+    assert.equal(manifest.version, "1.1.21");
     assert.equal(manifest.version, packageJson.version);
     assert.doesNotMatch(packageJson.description, /source-origin|port/i);
     assert.doesNotMatch(manifest.description, /source-origin|port/i);
