@@ -1,147 +1,144 @@
 --!strict
--- Reads a chat pane's file once a second and keeps the LIT card in the widget bar, under that pane, while there is something
--- to show. A tab without a LIT chat has no card and no room kept for one. Nothing here may fail loudly: a file that cannot be
--- read is no file.
+-- Gives every Claude chat of the tab in front its LIT card and its status line. The chats' hooks keep one small file per
+-- pane (panefile.luau); this reads them once a second and hands Tern one style sheet. Nothing here may fail loudly: a file
+-- that cannot be read is no file, and a chat without one looks as Tern draws it.
 
 local panefile = require("./panefile")
 local facts = require("./facts")
+local card = require("./card")
 
-local ROW = 20 -- px; the same number stands in card.css
-local AIR = 6 -- px above and below the card, beside what the bar itself leaves
 local MAX_BYTES = 64 * 1024
+local READ_MS = 150
+local INPUT_SECONDS = 5 -- how often the numbers in the chat's own input are looked up
 
--- The bar has 26 px of its own; `--tn-wg-lift` is Tern's own variable for more. Were it renamed, the bar would stay one
--- row high, and so would the card. A low window keeps one row, and so does the dock layout, whose bar is the title bar.
-local ROOM = [[
-html.tn-widgets { --litclaude-at: %.4f; --litclaude-share: %.4f; }
-html.tn-widgets:not(.lay-dock) { --litclaude-room: %dpx; --tn-wg-lift: calc(var(--litclaude-room) * var(--tn-zoom, 1)); }
-@media (max-height: 519px) { html.tn-widgets:not(.lay-dock) { --litclaude-room: 0px; } }
-html.tn-widgets #widgetbar:has(.plugin-mount[data-plugin='litclaude']):not(.editing) {
-	align-items: stretch; padding-bottom: 0;
-	.wg-row { height: 100%%; }
-}
-]]
+type Read = { raw: string?, record: any }
+type Input = { at: number, five: number?, week: number?, model: string? }
 
-local folded = false
-pcall(function()
-	folded = tern.kv.get("folded") == true
-end)
+local files: { [number]: Read } = {}
+local inputs: { [number]: Input } = {}
+local sheet, clock = "", ""
+local waiting: string? = nil -- a sheet whose pictures Tern reads first
 
-local shown: { [string]: any }? = nil
-local sheet = ""
-local kept: number? = nil -- the pane the card is of
-local at, share = 0.5, 1 -- where that pane stands: its middle and its width, of the whole
-local raw: string? = nil
-local record: any = nil
-
-local function room(rows: number)
-	local css = if rows < 0 then "" else string.format(ROOM, at, share, if rows == 0 then 0 else (rows - 1) * ROW + AIR)
-	if css ~= sheet then
-		sheet = css
-		tern.css("room", css)
-	end
-end
-
--- The left edge and the width of a pane in the split tree, as parts of the whole.
-local function place(tree: any, pane: number, left: number, width: number): (number?, number?)
+-- Tern puts no pane id on the page, but it marks which edges of the window a pane touches. Two chats that touch the same
+-- ones cannot be told apart, so neither gets a card: better none than the card of another chat.
+local EDGES = { "edge-l", "edge-t", "edge-r", "foot" }
+local function places(tree: any, edges: { boolean }, out: { [number]: string }, zoomed: boolean)
 	if tree.pane then
-		if tree.pane == pane then
-			return left, width
+		local where = ".tn-pane.agent:not(.off)"
+		for k, name in EDGES do
+			where ..= if zoomed or edges[k] then "." .. name else ":not(." .. name .. ")"
 		end
-		return nil, nil
+		out[tree.pane] = where
+		return
 	end
-	local first = if tree.split == "right" then width * tree.ratio else width
-	local x, w = place(tree[1], pane, left, first)
-	if x then
-		return x, w
-	end
-	if tree.split == "right" then
-		return place(tree[2], pane, left + first, width - first)
-	end
-	return place(tree[2], pane, left, width)
+	local across = tree.split == "right"
+	places(tree[1], { edges[1], edges[2], edges[3] and not across, edges[4] and across }, out, zoomed)
+	places(tree[2], { edges[1] and not across, edges[2] and across, edges[3], edges[4] }, out, zoomed)
 end
 
-local function read(pane: number?): string?
+local function read(pane: number): any
 	local ok, text = pcall(function()
 		return tern.fs.read(panefile(pane), MAX_BYTES)
 	end)
-	return if ok then text else nil
+	local raw: string? = if ok then text else nil
+	local known = files[pane]
+	if known == nil or known.raw ~= raw then
+		local good, decoded = pcall(tern.json.decode, raw or "null")
+		known = { raw = raw, record = if good then decoded else nil }
+		files[pane] = known
+	end
+	return known.record
 end
 
--- The focused pane's file. From a shell or a file beside the chat the card stays, or the whole window would jump at every
--- change of focus; another chat has its own card, or none.
-local function chosen(session: any): (number?, string?)
-	local pane = session:focused()
-	local text = if pane then read(pane) else nil
-	if text or pane == nil or kept == nil or kept == pane then
-		return pane, text
+local function words(node: any, out: { string })
+	local p = node.p or {}
+	if type(p.text) == "string" then
+		table.insert(out, p.text)
 	end
-	local info = session:pane(pane)
-	if (info and info.kind == "agent") or session:tab_of(kept) ~= session:tab_of(pane) then
-		return pane, nil
+	for _, span in if type(p.spans) == "table" then p.spans else {} do
+		if type(span) == "table" and type(span.t) == "string" then
+			table.insert(out, span.t)
+		end
 	end
-	return kept, read(kept)
-end
-
--- Without a card its room goes too, or the user's own widgets would keep an empty strip.
-local function hide()
-	if shown then
-		shown = nil
-		tern.ui.unmount("card")
-		room(-1)
-		tern.chrome.refresh()
+	for _, child in node.c or {} do
+		words(child, out)
 	end
 end
 
-local event
-
-local function show(model: { [string]: any }?)
-	if model == nil then
-		hide()
-		return
+-- Hooks are not told how much of the 5-hour and weekly limits is used; the chat's own input shows it.
+local function input(session: any, pane: number, now: number): Input
+	local known = inputs[pane]
+	if known and now - known.at < INPUT_SECONDS then
+		return known
 	end
-	model.folded = folded
-	room(if folded then 0 else 5 + #model.helpers)
-	if shown then
-		tern.ui.update("card", model)
-	else
-		tern.ui.mount("card", { ui = "card", slot = "statusbar.widget", model = model, event = event, closed = hide })
-		-- Tern opens and closes its bar on a redraw only.
-		tern.chrome.refresh()
-	end
-	shown = model
-end
-
-function event(ev: { ev: string })
-	if ev.ev == "fold" and shown then
-		folded = not folded
-		pcall(tern.kv.set, "folded", folded)
-		show(table.clone(shown))
-	end
+	local fresh: Input = { at = 0 } -- a chat that has no input yet is asked again at the next look
+	pcall(function()
+		local list = {}
+		words(session:surface(pane, { root = "dock" }).main, list) -- a node asked for by its id comes back as `main`
+		local text = table.concat(list, " ")
+		fresh.five = tonumber(string.match(text, "5h%s+(%d+)%%"))
+		fresh.week = tonumber(string.match(text, "7d%s+(%d+)%%") or string.match(text, "1w%s+(%d+)%%"))
+		fresh.at = now
+	end)
+	inputs[pane] = fresh
+	return fresh
 end
 
 local function look(cx: any)
-	local pane, current = chosen(cx.session)
-	kept = if current then pane else nil
-	local tab = if kept then cx.session:tab_of(kept) else nil
-	local tree = if tab then cx.session:layout(tab) else nil
-	local left, width = nil, nil
-	if tree and not tree.zoomed then
-		left, width = place(tree.root, kept :: number, 0, 1)
+	local session = cx.session
+	local focused = session:focused()
+	local tab = if focused then session:tab_of(focused) else nil
+	local layout = if tab then session:layout(tab) else nil
+	local out, ticks, pictures = {}, {}, {}
+	local where: { [number]: string } = {}
+	if layout then
+		local now = os.time()
+		local all = { true, true, true, true }
+		if layout.zoomed then
+			places({ pane = focused }, all, where, true)
+		else
+			places(layout.root, all, where, false)
+		end
+		local chats, seen = {}, {}
+		for pane, selector in where do
+			local info = session:pane(pane)
+			if info and info.kind == "agent" then
+				seen[selector] = (seen[selector] or 0) + 1
+				table.insert(chats, pane)
+			end
+		end
+		table.sort(chats)
+		for _, pane in chats do
+			local model = if seen[where[pane]] == 1 then facts.of(read(pane), now, function() return input(session, pane, now) end) else nil
+			if model then
+				local css, own = card.chat(where[pane], model)
+				table.insert(out, css)
+				table.insert(ticks, card.tick(where[pane], model, now))
+				table.move(own, 1, #own, #pictures + 1, pictures)
+			end
+		end
 	end
-	width = width or 1
-	local middle = (left or 0) + width / 2
-	local changed = current ~= raw or middle ~= at or width ~= share
-	at, share = middle, width
-	if current ~= raw then
-		raw = current
-		local good, decoded = pcall(tern.json.decode, current or "null")
-		record = if good then decoded else nil
+	for pane in files do
+		if not where[pane] then
+			files[pane], inputs[pane] = nil, nil
+		end
 	end
-	-- An unchanged file needs a new look only for its clocks and its age.
-	local now = os.time()
-	if changed or shown and (shown.clocks or facts.old(record, now)) then
-		show(facts.of(record, now))
+	local css = table.concat(out, "\n")
+	-- New pictures go into a corner nobody sees first; the sheet follows when they are read, or the card would blink.
+	if css ~= sheet and css ~= waiting then
+		waiting = css
+		tern.css("next", if #pictures == 0 then "" else string.format('.tn-stage::after { content: ""; position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; background-image: %s; }', table.concat(pictures, ", ")))
+		tern.timer(READ_MS, function()
+			if waiting == css then
+				sheet, waiting = css, nil
+				tern.css("chats", css)
+			end
+		end)
+	end
+	local live = table.concat(ticks, "\n")
+	if live ~= clock then
+		clock = live
+		tern.css("clock", live)
 	end
 end
 
@@ -150,8 +147,8 @@ local function tick(cx: any)
 	tern.timer(1000, tick)
 end
 
-for _, event_name in { "focus", "split_resized" } do
-	tern.on(event_name, function(_, cx)
+for _, name in { "focus", "split_resized" } do
+	tern.on(name, function(_, cx)
 		pcall(look, cx)
 	end)
 end

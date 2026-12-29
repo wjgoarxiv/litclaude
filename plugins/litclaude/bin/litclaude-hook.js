@@ -2231,7 +2231,7 @@ switch (eventName) {
   }
 }
 
-// The LIT card in Tern (lib/tern-pane.mjs).
+// The LIT card and the status line in a Tern chat (lib/tern-pane.mjs).
 if (inChatHost() && process.env.TERN_PANE && !turnStands) {
   try {
     if (eventName === "subagent-start" || eventName === "subagent-stop") {
@@ -2239,7 +2239,7 @@ if (inChatHost() && process.env.TERN_PANE && !turnStands) {
       noteHelper(eventName, input);
     } else if (!inSubagent) {
       const { updateTernPane } = await import("../lib/tern-pane.mjs");
-      await updateTernPane({ event: eventName, input, version: pluginVersion });
+      await updateTernPane({ event: eventName, input, stateRoot: handoffPlaceOf(input).stateRoot, version: pluginVersion });
     }
   } catch {
     // The file only feeds the card.

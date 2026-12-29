@@ -1,6 +1,6 @@
 // The small file behind the LIT card in Tern, one per pane: `<litHome>/tern/<pane>.json`. The hooks of a Claude chat
-// write it and the Tern plugin in ../tern draws it. It holds names, counts and times; never a prompt, an answer or a
-// full path. Hooks of one chat can run at the same moment, so every change is made under a lock.
+// write it and the Tern plugin in ../tern draws it. It holds names, counts, times and
+// the first words of the last request; never an answer or a full path, and only its owner can read it. Hooks of one chat can run at the same moment, so every change is made under a lock.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

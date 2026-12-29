@@ -1,8 +1,9 @@
-// What the LIT card in Tern says after a hook of its chat: the terminal card's own snapshot and model, put into the facts
+// What the LIT card and the status line in a Tern chat say after a hook of its chat: the terminal card's own snapshot and model, put into the facts
 // ../tern/card.luau draws. The live tool and the helpers come from tern-pane-file.mjs, which needs no snapshot.
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import { resolveAutoHandoff } from "./auto-handoff.mjs";
 import { latestUsageTokens } from "./cache-measurement.mjs";
 import { LOOKS } from "./mod/looks.mjs";
 import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
@@ -102,10 +103,19 @@ const footOf = ({ event, input, previous, branch, version, context }) => {
   ].filter(Boolean);
 };
 
+const handoffOf = (env, stateRoot) => {
+  try {
+    const setting = resolveAutoHandoff({ env, stateRoot });
+    return setting.enabled ? setting.percent : null;
+  } catch {
+    return null;
+  }
+};
+
 const sameFacts = (a, b) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
 
 /** Brings the pane's file up to date after a hook of its chat. Throws when it cannot; the hook ignores that. */
-export const updateTernPane = async ({ event, input, version = null, env = process.env, now = Date.now() }) => {
+export const updateTernPane = async ({ event, input, stateRoot, version = null, env = process.env, now = Date.now() }) => {
   const path = ternPanePath(env);
   const session = input.session_id;
   if (path === null || typeof session !== "string" || !session) return;
@@ -122,6 +132,7 @@ export const updateTernPane = async ({ event, input, version = null, env = proce
   const waiting = waitOf({ event, input, work });
   const context = event === "stop" ? contextOf(input) : null;
   const at = seconds(now);
+  const handoff = handoffOf(env, stateRoot);
 
   changeRecord(path, session, (previous) => {
     const helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
@@ -158,6 +169,9 @@ export const updateTernPane = async ({ event, input, version = null, env = proce
       helpers,
       skills,
       lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
+      handoff,
+      // The status line repeats the last request, as on the terminal; the first words of it are enough.
+      last: event === "user-prompt-submit" ? plain(input.prompt?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
       foot: footOf({ event, input, previous, branch, version, context }),
     };
     return previous && sameFacts(previous, record) && at - previous.at < RESTAMP_SECONDS ? null : record;

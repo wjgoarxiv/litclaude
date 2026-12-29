@@ -433,13 +433,17 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 ## In the Tern terminal
 
 [Tern](https://docs.stencil.so/tern/) opens `claude` in a chat of its own. Claude Code's screen is not drawn there, so
-neither the LIT card nor the status line shows. LitClaude can put the card right under the chat instead, where it stays while you work in a shell beside it: the
-stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers, skills, context, Git branch and
-model. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for. It follows the chat you
-are in, and goes when that chat ends. Tern moves the chat up to make room, so the card covers nothing.
+neither the LIT card nor the status line shows by itself. LitClaude can put both inside the chat, as they stand in a terminal:
 
-Click `🔥 LIT` to fold the card to one row, and again to open it; Tern remembers it. A window lower than 520 px shows the
-one row too.
+- The card stands above the input: the stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers,
+  skills, context, Git branch and model. When Claude waits for you, it turns amber and says `YOUR TURN` and what it waits for.
+- The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits, the branch, and
+  under it your last request.
+
+Every chat has its own, also side by side, and both move with the input, so they cover nothing. A chat less than 460 px high
+keeps one row of each. A number nobody told LitClaude reads `--%`: the limits come from the chat's own input, and context and
+model appear after the first answer. In a crowded split, two chats that touch the same edges of the window (the
+middle ones of four in a column) cannot be told apart, so neither of them shows a card.
 
 ```bash
 npx @litfamily/litclaude@latest tern install   # shows what it would do, then asks y/N; --yes does it
@@ -451,8 +455,9 @@ An install or update asks about it once when Tern is on your computer, and remem
 it runs with your rights, and LitClaude never adds it without your yes. A Tern plugin of yours with the same name, one
 you linked, or a copy you changed stays as it is. `uninstall` takes the card out too.
 
-The card knows only the chats on this computer; a chat on another machine, over ssh, shows none. It also cannot know the
-5-hour and weekly limits, and context and model appear after the first answer. In a Tern chat the
+It knows only the chats on this computer; a chat on another machine, over ssh, shows none. The hooks keep one small file per
+chat in `~/.litclaude/tern/`, which only you can read: names, counts, times and the first 120 characters of your last request.
+It goes when the chat ends. In a Tern chat the
 [automatic handoff](#automatic-handoff) works as in a terminal, but nothing compacts by itself: type `/compact` when
 Claude says the handoff is saved.
 

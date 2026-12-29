@@ -53,7 +53,8 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual(w.read(7).stages.slice(0, 2), [{ name: "interview", state: "done" }, { name: "plan", state: "now" }]);
     assert.ok(w.read(7).turn > 0, "the turn has a clock");
     const raw = readFileSync(w.file(7), "utf8");
-    assert.ok(!raw.includes("merger") && !raw.includes(w.project), "neither the prompt nor a path is kept");
+    assert.equal(w.read(7).last, "lit plan the secret merger");
+    assert.ok(!raw.includes(w.project), "no path is kept");
     w.hook("stop", { last_assistant_message: "The plan is in my answer." });
     assert.equal(w.read(7).state, "PLAN", "a stop the plan gate sends back is not the end of the turn");
     mkdirSync(join(w.project, "plans"));
@@ -61,10 +62,23 @@ describe("the pane file behind the LIT card in Tern", () => {
     w.hook("stop", { last_assistant_message: "Two ways are open.\n\nShall I take the first?" });
     assert.deepEqual([w.read(7).look, w.read(7).state, w.read(7).turn], ["turn", "YOUR TURN", null]);
     assert.equal(w.read(7).waiting, "answer its question");
-    w.hook("user-prompt-submit", { prompt: "yes, the first" });
+    assert.equal(w.read(7).last, "lit plan the secret merger", "the status line keeps the last request");
+    w.hook("user-prompt-submit", { prompt: `yes,\n\`the\` first ${"x".repeat(200)}` });
+    assert.match(w.read(7).last, /^yes, the first x+$/u);
+    assert.equal(w.read(7).last.length, 120);
     assert.notEqual(w.read(7).state, "YOUR TURN");
     w.hook("session-end");
     assert.deepEqual(readdirSync(w.folder), []);
+  });
+
+  it("tells the percent of the automatic handoff while it is on", (t) => {
+    const w = world(t);
+    start(w);
+    assert.equal(w.read(7).handoff, null);
+    mkdirSync(join(w.dir, "home", ".litclaude"), { recursive: true });
+    writeFileSync(join(w.dir, "home", ".litclaude", "config.json"), JSON.stringify({ autoHandoff: 35 }));
+    w.hook("user-prompt-submit", { prompt: "hello" });
+    assert.equal(w.read(7).handoff, 35);
   });
 
   it("names the running plan with its count", (t) => {

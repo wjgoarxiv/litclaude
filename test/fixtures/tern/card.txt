@@ -1,59 +1,22 @@
-# Five panes; test/tern-plugin.test.mjs writes a pane file for the first four.
-size 1100 700
+# A shell, a chat with a file and one with another; test/tern-plugin.test.mjs reads in the pictures how high the part of
+# each chat's input stands, since what the plugin draws is no element of the page.
+size 1700 1500
 ready
-wait 1200
-expect-node ".card[data-look='work'] .helper"
-expect-node "html.tn-widgets"
-shot work
-
-# A click on the mark leaves one row, another one brings the card back.
-click ".mark"
-wait 400
-expect-node ".card.folded"
-shot folded
-click ".mark"
-wait 400
-
-# The second chat waits for the user.
-split right
-wait 1200
-expect-node ".card[data-look='turn'] .brief.wait"
-shot your-turn
-
-# A file from yesterday, a broken one and none at all: no card and no room kept for one.
-split right
-wait 1200
-expect-node "html:not(.tn-widgets)"
-split right
-wait 1200
-expect-node "html:not(.tn-widgets)"
-split right
-wait 1200
-expect-node "html:not(.tn-widgets)"
-shot empty
-
-# The card follows the focus, and goes when the pane's command ends.
+agent-command "FAKE_CHAT"
+block agent
+wait 2500
+shot one
+block agent
+wait 2500
+shot two
 focus left
-focus left
-focus left
-focus left
-wait 1200
-expect-node ".card[data-look='work']"
-run "true"
-wait 1200
-expect-node "html:not(.tn-widgets)"
-shot ended
-
-# A file that arrives later, with no focus change and no other redraw, opens the bar by itself. It also puts back what
-# the step above took: Tern plays this once per appearance.
-run "(sleep 1; cp work.json state/2.json; echo arr''ived) &"
-expect "arrived"
-wait 1200
-expect-node ".card[data-look='work']"
-expect-node "html.tn-widgets"
-
-# From a shell beside the chat the card stays, under the chat's pane and not in the middle of the window.
-split right
-wait 1200
-expect-node ".card[data-look='work']"
-shot shell-beside
+wait 1500
+shot from-the-shell
+# Nothing to show: a chat without a file, and files that are old or broken.
+focus right
+block agent
+wait 2500
+shot others
+size 1700 700
+wait 1500
+shot low

@@ -100,7 +100,7 @@ describe("litclaude-ai tern", { skip }, () => {
       },
       edited: (b) => {
         assert.equal(b.tern(["install", "--yes"]).status, 0);
-        appendFileSync(join(b.plugin, "card.css"), ".lit { gap: 2px; }\n");
+        appendFileSync(join(b.plugin, "card.luau"), "-- mine\n");
         return b.plugin;
       },
     };

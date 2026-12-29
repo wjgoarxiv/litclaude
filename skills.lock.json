@@ -1250,7 +1250,6 @@
     "plugins/litclaude/skills/ultra-brainstorm/scripts/estimate.mjs",
     "plugins/litclaude/skills/visual-qa/SKILL.md",
     "plugins/litclaude/skills/wikify/SKILL.md",
-    "plugins/litclaude/tern/card.css",
     "plugins/litclaude/tern/card.luau",
     "plugins/litclaude/tern/facts.luau",
     "plugins/litclaude/tern/host.luau",

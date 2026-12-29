@@ -1,173 +1,416 @@
 --!strict
--- The card's elements. `tern.kit.view` sends only what changed since the last model, so a tick of the clock is one text.
--- A fact the model does not have is not drawn.
+-- Draws the LIT card above a chat's input and the status line below it, as a style sheet for that chat's pane. Tern gives a
+-- plugin no place of its own inside a chat, but generated content stands in its flow: it moves with the input, covers
+-- nothing, and is gone with the sheet. The card is made of pictures, because generated content has one colour for all of
+-- its letters. Tern reads a picture with letters on the side, so only facts are in them; the clock that ticks is text.
 
-local kit = tern.kit
-local view = kit.view()
+local CH = 7.2 -- px, a cell of the 12 px mono face
+local ROW = 20
 
-local HELPER = { running = "●", waiting = "○", back = "✓", failed = "✗", blocked = "!" }
-local REST = { { name = "○ PLAN" }, { name = "○ WORK" }, { name = "○ REVIEW" } }
--- Half a sun in three stripes, stars beside it and the sea at its foot. The colours are in card.css.
-local SCENE = [[<svg viewBox="0 0 170 60" width="170" height="60">
-<path class="s1" d="M39 23A62 52 0 0 1 131 23Z"/>
-<path class="s2" d="M36 26H134A62 52 0 0 1 143.6 41H26.4A62 52 0 0 1 36 26Z"/>
-<path class="s3" d="M25.3 44H144.7A62 52 0 0 1 147 58H23A62 52 0 0 1 25.3 44Z"/>
-<path class="star" d="M12 8V16M8 12H16M156 6V14M152.5 8L159.5 12M159.5 8L152.5 12M150 27V31M148 29H152"/>
-<path class="star far" d="M22 28H23.5M4 33H5.5M166 20H167.5M160 36H161.5M28 6H29.5"/>
-<path class="sea" d="M0 51H5M8 51Q10 48 12 51T16 51M150 51Q152 48 154 51T158 51M161 51H165M168 51H169"/>
-</svg>]]
--- The same sea, out to the words on its left, where it fades. One stretch is 96 px long.
-local SEA = '<svg viewBox="0 0 672 20" width="672" height="20">'
-for k = 0, 6 do
-	SEA ..= string.format('<path class="sea" transform="translate(%d 0)" d="M0 11H5M14 11q3.5 -4 7 0t7 0t7 0M43 11H57M66 11q2.5 -3 5 0t5 0M85 11H88"/>', k * 96)
-end
-SEA ..= "</svg>"
+type Segment = { text: string, ink: string, at: number, wide: number, fill: string?, gauge: number? }
 
-local function piece(parent, key, class, text)
-	return kit.el(parent, key, "span", { class = class, text = text })
-end
--- A bundle may not set `style`, so a drawing covers the part that is not full; the colours below it are in card.css.
-local function gauge(parent, key, percent, class)
-	local full = math.clamp(math.round(percent), 0, 100)
-	kit.el(parent, key, "span", {
-		class = "gauge " .. class,
-		svg = string.format('<svg viewBox="0 0 100 10" preserveAspectRatio="none"><path class="empty" d="M%d 0H101V10H%dZ"/></svg>', full, full),
-	})
-end
---- Words with `commands` between backticks: those are bright.
-local function words(parent, key, class, text)
-	local line = kit.el(parent, key, "span", { class = "words " .. class })
-	local k = 0
-	for plain, bright in string.gmatch(text .. "``", "([^`]*)`([^`]*)`") do
-		k += 1
-		if plain ~= "" then piece(line, "p" .. k, "", plain) end
-		if bright ~= "" then piece(line, "b" .. k, "cmd", bright) end
+local INK = {
+	dark = {
+		ink = "#e8ecf4", dim = "#7d8590", rail = "#46505c", track = "#2a2340", chip = "#2b2f38", chipink = "#c3cad4", night = "#0b0f14",
+		flame = "#ff6337", rose = "#ff4c66", pink = "#ff2d95", plum = "#d85cd0", violet = "#b48cff", cyan = "#5fd7ff", green = "#6bdb8f", amber = "#ffaf3c", red = "#ff5f5f",
+	},
+	light = {
+		ink = "#1f2430", dim = "#5f6672", rail = "#c3cad4", track = "#ddd6ee", chip = "#e4e6ea", chipink = "#40474f", night = "#0b0f14",
+		flame = "#bd3f0b", rose = "#c02a42", pink = "#c0186b", plum = "#93309e", violet = "#6a3fd1", cyan = "#006f99", green = "#17783f", amber = "#9a5b00", red = "#c42f2f",
+	},
+}
+local FIRE = { "flame", "rose", "pink", "plum", "violet", "cyan" }
+
+-- By look: the border from left to right, the leading ink, the pill of the stage at work, the LIT pill, the sun and the sea.
+local COLD = { "#7dcfff", "#7aa2f7", "#c890dc", "#8f7fd0" }
+local GOLD = { "#ffc95a", "#ffaf3c", "#e08a1e", "#9a6420" }
+local LOOKS = {
+	work = { edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
+	idle = { edge = { "#82305a", "#67578c", "#3f7286" }, lead = "dim", chip = { "#b48cff", "#5fd7ff" }, sun = { "#466f82", "#46587f", "#6b5276", "#554d78" } },
+	turn = { edge = { "#ffaf3c", "#ffd080", "#ffaf3c" }, lead = "amber", chip = { "#ff9a3c", "#ffc95a" }, pill = { "#ffc95a", "#ffaf3c" }, sun = GOLD },
+	paused = { edge = { "#ffaf3c", "#ffd080", "#ffaf3c" }, lead = "amber", chip = { "#8a7350", "#a58a5e" }, sun = GOLD },
+	done = { edge = { "#5fd7ff", "#6bdb8f", "#5fd7ff" }, lead = "green", chip = { "#5fd7ff", "#6bdb8f" }, sun = { "#d6f5aa", "#96e696", "#6bdb8f", "#3f8f8a" } },
+	review = { edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
+	rewind = { edge = { "#ff2d95", "#ffd23c", "#9b6bff" }, lead = "violet", chip = { "#ff2d95", "#5fd7ff" }, sun = COLD },
+}
+local PILL = { "#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e" }
+local HELPER = { running = { "●", "green" }, waiting = { "○", "dim" }, back = { "✓", "green" }, failed = { "✗", "red" }, blocked = { "!", "amber" } }
+local SPIN = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
+
+-- How many cells a text takes: Hangul and Han come from a narrower face than two cells, an emoji from a wider one than one.
+local function cells(text: string): number
+	local wide = 0
+	for _, code in utf8.codes(text) do
+		wide += if code >= 0x1F000 then 1.667 elseif code >= 0x1100 and (code <= 0x11FF or code >= 0x2E80 and code <= 0xD7A3 or code >= 0xF900 and code <= 0xFAFF or code >= 0xFF00 and code <= 0xFF60) then 1.445 else 1
 	end
-end
-local function heat(percent)
-	return if percent >= 90 then "bad" elseif percent >= 70 then "warn" else ""
+	return wide
 end
 
-local function path(row, stages)
-	for k, stage in stages do
-		if k > 1 then
-			kit.el(row, "rail" .. k, "i", { class = "rail k" .. k - 1, ["data-state"] = stages[k - 1].state or "rest" })
+local function cut(text: string, most: number): string
+	if cells(text) <= most then
+		return text
+	end
+	local out, wide = {}, 1
+	for _, code in utf8.codes(text) do
+		local letter = utf8.char(code)
+		wide += cells(letter)
+		if wide > most then
+			break
 		end
-		local sign = if stage.state == "done" then " ✓" else ""
-		kit.el(row, "stage" .. k, "span", { class = "stage k" .. k, ["data-state"] = stage.state or "rest", text = stage.name .. sign })
+		table.insert(out, letter)
 	end
+	return table.concat(out) .. "…"
 end
 
-local function skills(row, m)
+-- One line of letters. Every part starts on a whole cell, so colours and pills meet their letters.
+local Line = {}
+Line.__index = Line
+local function line()
+	return setmetatable({ parts = {} :: { Segment }, text = {} :: { string }, at = 0 }, Line)
+end
+function Line.pad(self: any, to: number)
+	-- A blank is one cell, so what follows a wide text stands less than a cell off; its colour is laid where it stands.
+	while self.at + 0.5 < to do
+		table.insert(self.text, " ")
+		self.at += 1
+	end
+	return self
+end
+function Line.put(self: any, text: string, ink: string, more: { fill: string?, gauge: number? }?)
+	local wide = cells(text)
+	table.insert(self.parts, { text = text, ink = ink, at = self.at, wide = wide, fill = more and more.fill, gauge = more and more.gauge })
+	table.insert(self.text, text)
+	self.at += wide
+	return self
+end
+function Line.gap(self: any, n: number)
+	return self:pad(self.at + n)
+end
+function Line.chip(self: any, text: string, ink: string, fill: string)
+	return self:gap(1):put(text, ink, { fill = fill }):gap(1)
+end
+function Line.gauge(self: any, percent: number?, wide: number, fill: string)
+	return self:put(string.rep(" ", wide), "ink", { fill = fill, gauge = percent or 0 })
+end
+-- Words with `commands` between backticks: those lead.
+function Line.words(self: any, text: string, ink: string, bright: string)
+	for plain, command in string.gmatch(text .. "``", "([^`]*)`([^`]*)`") do
+		if plain ~= "" then
+			self:put(plain, ink)
+		end
+		if command ~= "" then
+			self:put(command, bright)
+		end
+	end
+	return self
+end
+
+local ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
+local function plain(text: string): string
+	return (string.gsub(string.gsub(text, "[%c]", " "), "[&<>]", ESCAPES))
+end
+
+local function picture(wide: number, high: number, body: { string }): string
+	local svg = string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%.1f" height="%d" font-family="Ioskeley Mono Term, SF Mono, Menlo, Consolas, monospace" font-size="12" font-weight="500" xml:space="preserve">%s</svg>', wide, high, table.concat(body))
+	return 'url("data:image/svg+xml,' .. string.gsub(svg, '[%%#<>"]', function(letter)
+		return string.format("%%%02X", string.byte(letter))
+	end) .. '")'
+end
+
+local function gradient(id: string, colours: { string }): string
+	local stops = {}
+	for k, colour in colours do
+		stops[k] = string.format('<stop offset="%.2f" stop-color="%s"/>', (k - 1) / math.max(1, #colours - 1), colour)
+	end
+	return string.format('<linearGradient id="%s">%s</linearGradient>', id, table.concat(stops))
+end
+
+-- The letters of the rows on their pills and gauges.
+local function draw(rows: { any }, theme: string, look: any): { string }
+	local palette = INK[theme]
+	local letters, shapes = {}, {}
+	local filled = {
+		gradient("lit", look.pill or PILL), gradient("now", look.chip), gradient("task", { "#ff2d95", "#b48cff", "#5fd7ff" }), gradient("ctx", { "#8f6bff", "#b48cff" }),
+	}
+	table.insert(shapes, "<defs>" .. table.concat(filled) .. "</defs>")
+	for k, row in rows do
+		local y = (k - 1) * ROW
+		for _, one in row.parts do
+			local x, wide = one.at * CH, one.wide * CH
+			if string.find(one.text, "%S") then
+				table.insert(letters, string.format('<text x="%.1f" y="%d" fill="%s">%s</text>', x, y + 14, palette[one.ink] or one.ink, plain(one.text)))
+			end
+			local fill = one.fill
+			if fill then
+				fill = palette[fill] or fill
+				if one.gauge then
+					table.insert(shapes, string.format('<clipPath id="g%d-%d"><rect x="%.1f" y="%d" width="%.1f" height="11" rx="5.5"/></clipPath><g clip-path="url(#g%d-%d)"><rect x="%.1f" y="%d" width="%.1f" height="11" fill="%s"/><rect x="%.1f" y="%d" width="%.1f" height="11" fill="%s"/></g>',
+						k, one.at, x, y + 5, wide, k, one.at, x, y + 5, wide, palette.track, x, y + 5, wide * math.clamp(one.gauge, 0, 100) / 100, fill))
+				else
+					table.insert(shapes, string.format('<rect x="%.1f" y="%d" width="%.1f" height="18" rx="9" fill="%s"/>', x - CH * 0.9, y + 1, wide + CH * 1.8, fill))
+				end
+			end
+		end
+	end
+	return table.move(letters, 1, #letters, #shapes + 1, shapes)
+end
+
+local function heat(percent: number, calm: string): string
+	return if percent >= 90 then "red" elseif percent >= 70 then "amber" else calm
+end
+
+local STAGE = { done = " ✓" }
+local function path(row: any, m: any)
+	if not m.stages then
+		return row:put("○ PLAN", "dim"):gap(1):put("──", "rail"):gap(1):put("○ WORK", "dim"):gap(1):put("──", "rail"):gap(1):put("○ REVIEW", "dim")
+	end
+	for k, stage in m.stages do
+		local colour = FIRE[(k - 1) % #FIRE + 1]
+		if k > 1 then
+			local before = m.stages[k - 1].state
+			row:gap(1):put("──", if before == "done" then FIRE[(k - 2) % #FIRE + 1] else "rail"):gap(1)
+		end
+		if stage.state == "now" then
+			row:chip(stage.name, "night", "url(#now)")
+		else
+			row:put(stage.name .. (STAGE[stage.state] or ""), if stage.state == "done" then colour else "dim")
+		end
+	end
+	return row
+end
+
+local function skills(row: any, m: any)
 	if m.skills then
-		piece(row, "name", "dim", "skills")
+		row:put("skills", "dim"):gap(1)
 		for k, skill in m.skills do
-			piece(row, k, if skill.now then "chip now" else "chip", skill.id)
+			row:gap(if k > 1 then 1 else 0):chip(skill.id, if skill.now then "night" else "chipink", if skill.now then (if m.look == "turn" then "#ffc95a" else "#5fd7ff") else "chip")
 		end
 	elseif m.note then
-		words(row, "note", "dim", m.note)
+		row:words(m.note, "dim", "cyan")
 	end
+	return row
 end
 
-local function step(row, m)
-	local text = m.waiting or m.note
-	if m.total or m.waiting or (m.note and m.skills) or m.next then piece(row, "lead", "dim lead", "└") end
-	if m.total then
-		piece(row, "task", "dim unit", m.unit or "task")
-		piece(row, "count", "count", string.format("%d/%d", m.done, m.total))
-		gauge(row, "gauge", 100 * m.done / math.max(1, m.total), "task")
-	end
-	if m.waiting then
-		words(row, "waiting", "", m.waiting)
-	else
-		if m.note and m.skills then words(row, "note", "dim", m.note) end
-		if m.next then
-			piece(row, "next", "dim next", "next ▸")
-			piece(row, "what", "words what", m.next)
+-- The rows of the card's left side, between its two edges.
+local function body(m: any, lead: string): { any }
+	local rows = { path(line():pad(2), m) }
+	local task = line():pad(2)
+	if m.total or m.waiting or m.next or (m.note and m.skills) then
+		task:put("└ ", "dim")
+		if m.total then
+			task:put(m.unit or "task", "dim"):gap(1):put(string.format("%d/%d", m.done, m.total), "ink"):gap(1):gauge(100 * m.done / math.max(1, m.total), 6, "url(#task)"):gap(1)
 		end
+		if m.waiting then
+			task:words(m.waiting, "ink", lead)
+		elseif m.next then
+			task:put("▸ ", "dim"):put(m.next, "ink")
+		elseif m.note then
+			task:words(m.note, "dim", lead)
+		end
+		table.insert(rows, task)
+	elseif m.tool then
+		table.insert(rows, task)
 	end
-	kit.el(row, "grow", "i", { class = "grow" })
-	if m.tool then
-		kit.el(row, "spin", "i", { class = "spin" })
-		piece(row, "tool", "tool", m.tool.name)
-		piece(row, "time", "dim", "· " .. m.tool.time)
+	for k, one in m.helpers do
+		local sign = HELPER[one.state] or HELPER.running
+		local row = line():pad(2):put(if k == #m.helpers then "└─ " else "├─ ", "dim"):put(sign[1] .. " ", sign[2]):put(cut(one.name, 24), "ink")
+		row:pad(33):put(one.state, sign[2])
+		if one.time then
+			row:put(" · " .. one.time, "dim")
+		end
+		if k == #m.helpers and m.more > 0 then
+			row:gap(2):put(string.format("+%d more", m.more), "dim")
+		end
+		table.insert(rows, row)
 	end
+	table.insert(rows, skills(line():pad(2), m))
+	if #rows == 2 then
+		table.insert(rows, line()) -- the sun needs three rows
+	end
+	return rows
 end
 
-local function foot(low, m)
-	-- Its pieces wrap: one that has no room falls into a second line, which is cut away whole.
-	local list = kit.el(low, "facts", "span", { class = "facts" })
-	for k, one in m.foot or {} do
-		local fact = kit.el(list, k, "span", { class = "fact " .. one.kind })
-		if k > 1 then piece(fact, "dot", "dot", "·") end
+local function facts(row: any, m: any, most: number)
+	for k = 1, most do
+		local one = m.foot[k]
+		if k > 1 then
+			row:put(" · ", "dim")
+		end
 		if one.kind == "ctx" then
-			piece(fact, "name", "dim", "ctx")
-			piece(fact, "value", "value " .. heat(one.percent), string.format("%d%%", one.percent))
-			gauge(fact, "gauge", one.percent, heat(one.percent))
-			if one.size then piece(fact, "size", "dim", one.size) end
+			row:put("ctx ", "dim"):put(string.format("%d%%", one.percent), heat(one.percent, "cyan")):gap(1):gauge(one.percent, 6, if one.percent >= 70 then heat(one.percent, "cyan") else "url(#ctx)")
+			if one.size then
+				row:gap(1):put(one.size, "dim")
+			end
+		elseif one.kind == "git" then
+			row:put("git ", "dim"):put(cut(one.text, 28), "cyan")
 		else
-			if one.kind == "git" then piece(fact, "name", "dim", "git") end
-			piece(fact, "value", "value", one.text)
+			row:put(one.text, if one.kind == "version" then "dim" else "ink")
 		end
 	end
+	return row
 end
 
-local function render(ui, m)
-	view.render(ui, "", nil, function(root)
-		local card = kit.el(root, "card", "div", { class = if m.folded then "card folded" else "card", ["data-look"] = m.look })
-		kit.el(card, "sky", "i", { class = "sky" })
-		kit.el(card, "left", "i", { class = "side left" })
-		kit.el(card, "right", "i", { class = "side right" })
+local EVENING = [[<g transform="translate(%d %d)"><path fill="%s" d="M39 23A62 52 0 0 1 131 23Z"/><path fill="%s" d="M36 26H134A62 52 0 0 1 143.6 41H26.4A62 52 0 0 1 36 26Z"/><path fill="%s" d="M25.3 44H144.7A62 52 0 0 1 147 58H23A62 52 0 0 1 25.3 44Z"/><path fill="none" stroke="%s" stroke-width="1.2" stroke-linecap="round" d="M12 8V16M8 12H16M156 6V14M152.5 8L159.5 12M159.5 8L152.5 12M150 27V31M148 29H152"/><path fill="none" stroke="%s" stroke-width="1.4" stroke-linecap="round" d="M0 51H5M8 51Q10 48 12 51T16 51M150 51Q152 48 154 51T158 51M161 51H165M168 51H169"/></g>]]
 
-		local top = kit.el(card, "top", "div", { class = "edge top" })
-		kit.el(top, "mark", "button", {
-			class = "mark", text = "🔥 LIT", ["aria-expanded"] = if m.folded then "false" else "true", title = if m.folded then "Unfold" else "Fold",
-			on = { click = function(inner) inner.send("card", "fold", "") end },
-		})
-		piece(top, "dot", "dot", "·")
-		piece(top, "title", "title", m.title)
-		-- In one row: what waits, or how far it is.
-		if m.waiting then words(top, "brief", "brief wait", m.waiting) elseif m.total then piece(top, "brief", "brief count", string.format("%d/%d", m.done, m.total)) end
-		local line = kit.el(top, "line", "i", { class = "line" })
-		for k, lane in m.lanes or {} do
-			kit.el(line, k, "i", { class = "lane k" .. k, ["data-state"] = lane })
-		end
-		kit.el(line, "comet", "i", { class = "comet" })
-		piece(top, "state", "state", m.state .. (if m.look == "rewind" or string.sub(m.state, -2) == "||" then "" elseif m.look == "idle" then " ○" elseif m.look == "done" then " ✓" else " ●"))
+local SIDE = 186 -- px the evening takes with its margin
 
-		local body = kit.el(card, "body", "div", { class = "body" })
-		kit.el(body, "scene", "div", { class = "scene", svg = SCENE, ["aria-hidden"] = "true" })
-		path(kit.el(body, "path", "div", { class = "row path" }), m.stages or REST)
-		-- With no task to tell of, the last line moves up and leaves the sea its own row.
-		local quiet = not (m.total or m.waiting or m.next or m.tool or (m.note and m.skills))
-		if quiet then
-			skills(kit.el(body, "still", "div", { class = "row" }), m)
-		else
-			step(kit.el(body, "step", "div", { class = "row step" }), m)
-		end
-		for k, one in m.helpers do
-			local row = kit.el(body, "helper" .. k, "div", { class = "row helper", ["data-state"] = one.state })
-			piece(row, "tree", "dim", if k == #m.helpers then "└─" else "├─")
-			piece(row, "sign", "sign", HELPER[one.state] or "●")
-			piece(row, "name", "name", one.name)
-			kit.el(row, "rail", "i", { class = "rail" })
-			piece(row, "state", "sign", one.state)
-			if one.time then piece(row, "time", "dim", "· " .. one.time) end
-			if k == #m.helpers and m.more > 0 then piece(row, "more", "dim more", string.format("+%d more", m.more)) end
-		end
-		local shore = kit.el(body, "skills", "div", { class = "row skills" })
-		if not quiet then skills(shore, m) end
-		kit.el(shore, "sea", "span", { class = "waves", svg = SEA, ["aria-hidden"] = "true" })
-
-		local low = kit.el(card, "low", "div", { class = "edge low" })
-		foot(low, m)
-		kit.el(low, "line", "i", { class = "line" })
-	end)
+-- The status line below the input: the same facts in the same order as on the terminal's.
+local function status(m: any): { any }
+	local hud = m.hud
+	local rows = { line():chip("🔥LIT" .. (if hud.version then " " .. hud.version else ""), "night", "url(#lit)") }
+	local turn = 0
+	local function part()
+		turn += 1
+		return rows[1]:put(" │ ", FIRE[(turn - 1) % #FIRE + 1])
+	end
+	if hud.model then
+		part():put(hud.model, "violet")
+	end
+	local percent = hud.percent
+	part():put("ctx ", "violet"):gauge(percent, 4, if percent and percent >= 70 then heat(percent, "violet") else "url(#ctx)"):gap(1)
+		:put((if percent then string.format("%d%%", percent) else "--%") .. (if hud.size then "/" .. hud.size else ""), if percent then heat(percent, "violet") else "violet")
+	if hud.handoff then
+		part():put(string.format("handoff@%d%%", hud.handoff), "violet")
+	end
+	for _, one in { { "5h", hud.five }, { "1w", hud.week } } do
+		local used = one[2] :: number?
+		part():put(one[1] .. " ", "violet"):gauge(used, 4, if used and used >= 70 then heat(used, "green") else "green"):gap(1):put(if used then string.format("%d%%", used) else "--%", if used then heat(used, "green") else "violet")
+	end
+	if hud.git then
+		part():put("git ", "dim"):put(cut(hud.git, 28), "cyan")
+	end
+	if hud.last then
+		table.insert(rows, line():put("  └─ ", "dim"):put(hud.last, "dim"))
+	end
+	return rows
 end
 
--- An error here would put Tern's own text and two buttons in the bar, and the window half would not hear of it.
-local function draw(ui, m)
-	pcall(render, ui, m)
+local BOX = "content: \"\"; display: block; box-sizing: border-box; background-repeat: no-repeat;"
+local SPAN = 380 -- px, the right picture
+
+local function z(px: number): string
+	return string.format("calc(%.1fpx / var(--sf-zoom, 1))", px)
 end
 
-return { mount = draw, update = draw, event = function(ui, ev) view.event(ui, ev) end }
+--- The sheet of one pane, its pictures (Tern should have read them before the sheet comes), and what ticks.
+--- `where` selects the pane.
+local function chat(where: string, m: any): (string, { string })
+	local look = LOOKS[m.look] or LOOKS.work
+	local top = line():pad(2):chip("🔥 LIT", "night", "url(#lit)"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead):gap(1)
+	local rows = body(m, look.lead)
+	table.insert(rows, 1, top)
+	table.insert(rows, line())
+	local high = #rows * ROW
+	local foot = high - ROW
+	local wide = 0
+	for _, row in rows do
+		wide = math.max(wide, row.at)
+	end
+	wide = wide * CH + 40
+	-- The facts in the lower edge, all of them first. In a narrow chat the last ones go, each as a whole.
+	local feet = {}
+	for most = #m.foot, math.min(1, #m.foot), -1 do
+		table.insert(feet, facts(line():pad(2), m, most):gap(1))
+	end
+
+	local state = m.state .. (if string.sub(m.state, -2) == "||" then "" elseif m.look == "idle" then " ○" elseif m.look == "done" then " ✓" else " ●")
+	local ends = (cells(state) + 3.4) * CH
+	local hud = status(m)
+	local low = #hud * ROW
+	local span = 0
+	for _, row in hud do
+		span = math.max(span, row.at)
+	end
+	span = span * CH + 40
+
+	local pictures = {}
+	local function own(wide: number, high: number, shapes: { string }): string
+		local url = picture(wide, high, shapes)
+		table.insert(pictures, url)
+		return url
+	end
+	local short = line():chip("🔥 LIT", "night", "url(#lit)"):gap(1):put("· ", "dim"):put(cut(m.title, 40), look.lead)
+	if m.waiting then
+		short:put(" · ", "dim"):words(m.waiting, "ink", look.lead)
+	elseif m.total then
+		short:put(string.format(" %d/%d", m.done, m.total), "ink")
+	end
+	local function themed(theme: string): { string }
+		local palette = INK[theme]
+		local left = draw(rows, theme, look)
+		table.insert(left, string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M13 10H10A9 9 0 0 0 1 19V%dA9 9 0 0 0 10 %dH13"/>', look.edge[1], high - 19, high - 10))
+		local right = { string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M%d 10H%dA9 9 0 0 1 %d 19V%dA9 9 0 0 1 %d %dH%d"/>', look.edge[3], SPAN - 13, SPAN - 10, SPAN - 1, high - 19, SPAN - 10, high - 10, SPAN - 13) }
+		table.insert(right, string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - 2.6 * CH, palette[look.lead], plain(state)))
+		local scene = table.clone(right)
+		local sun = look.sun
+		table.insert(scene, string.format('<g opacity="%s">', if theme == "light" and m.look == "idle" then "0.5" else "1") .. string.format(EVENING, SPAN - 182, foot - 60, sun[1], sun[2], sun[3], palette.violet, sun[4]) .. "</g>")
+		return {
+			own(wide, high, left), own(SPAN, high, scene), own(span, low, draw(hud, theme, look)), own(SPAN, high, right),
+			own(short.at * CH + 40, ROW, draw({ short }, theme, look)), own(SPAN, ROW, { string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - CH, palette[look.lead], plain(state)) }),
+		}
+	end
+
+	-- Where the words of a row end: before the state, the live tool or the evening. The edges are never cut.
+	local parts, sizes, spots = {}, {}, {}
+	local function let(size: string, spot: string, fade: boolean?)
+		table.insert(parts, if fade then "linear-gradient(90deg, #000 calc(100% - 24px), transparent)" else "linear-gradient(#000, #000)")
+		table.insert(sizes, size)
+		table.insert(spots, spot)
+	end
+	let("100% " .. z(20), "0 0")
+	let("100% " .. z(20), "0 " .. z(foot))
+	for k = 2, #rows - 1 do
+		local free = if (k - 1) * ROW >= foot - 60 then "var(--lit-aside)" else "16px"
+		if k == 3 and m.tool then
+			free = string.format("(var(--lit-aside) + %.1fpx)", (cells(m.tool.name) + 12) * CH)
+		end
+		let(string.format("calc(100%% - %s / var(--sf-zoom, 1)) %s", free, z(20)), "0 " .. z((k - 1) * ROW), true)
+	end
+
+	local bar = string.format("linear-gradient(90deg, %s, %s 45%%, %s)", look.edge[1], look.edge[2], look.edge[3])
+	local from = top.at * CH
+	local a, b, c, d = where .. " .sf-dock::before", where .. " .tv-dock::before", where .. " .sf-dock::after", where .. " .tv-dock::after"
+	local function images(theme: string): string
+		local now, out = themed(theme), {}
+		for k, row in feet do
+			local rule = string.format("%s { background-image: %s, %s, %s, %s; } %s .sf-dock { --lit-base: %s; }", a, now[1], own(row.at * CH, ROW, draw({ row }, theme, look)), bar, bar, where, z(if #m.foot == 0 then 12 else row.at * CH))
+			table.insert(out, if k == 1 then rule else string.format("@container lit (width < %.0fpx) { %s }", feet[k - 1].at * CH + 48, rule))
+		end
+		table.insert(out, string.format("%s { background-image: %s; } %s { background-image: %s; }", b, now[2], c, now[3]))
+		table.insert(out, string.format("@container lit (width < 560px) { %s { background-image: %s; } }", b, now[4]))
+		table.insert(out, string.format("@container lit (height < 460px) { %s { background-image: %s; } %s { background-image: %s; } }", a, now[5], b, now[6]))
+		return table.concat(out, "\n")
+	end
+	return table.concat({
+		-- Tern leaves 24 px above the input's part; the card stands there, so both of its halves start at the same height.
+		string.format("%s .tn-body { container: lit / size; } %s .tv-dock { --lit-aside: %dpx; } %s .sf-dock { padding-top: 0; }", where, where, SIDE, where),
+		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: 0 auto %s;", a, BOX, z(720), z(high), z(14)),
+		string.format("background-size: %s %s, var(--lit-base) %s, calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px, calc(100%% - var(--lit-base) - %s) 1.5px; background-position: 0 0, 0 %s, %s %s, var(--lit-base) %s;", z(wide), z(high), z(ROW), from + ends, z(12), z(foot), z(from), z(9.2), z(foot + 9.2)),
+		string.format("mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; }", table.concat(parts, ", "), table.concat(sizes, ", "), table.concat(spots, ", ")),
+		string.format("%s { %s position: absolute; z-index: 1; pointer-events: none; top: 0; right: max(12px, calc(50%% - 360px)); width: %dpx; height: %dpx; }", b, BOX, SPAN, high),
+		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: %s auto 0; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, z(720), z(low), z(6), z(span), z(low)),
+		-- Little width: no evening. Little height: one row for the card and one for the status line.
+		string.format("@container lit (width < 560px) { %s .tv-dock { --lit-aside: 16px; } }", where),
+		string.format("@container lit (height < 460px) { %s { height: %s; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - %.1fpx), transparent calc(100%% - %.1fpx)); mask-size: 100%% 100%%; mask-position: 0 0; } %s { height: %dpx; } %s { height: %s; } %s { display: none; } }",
+			a, z(ROW), z(short.at * CH + 40), z(ROW), ends + 20, ends, b, ROW, c, z(ROW), d),
+		images("dark"),
+		string.format("@media (prefers-color-scheme: light) { %s }", images("light")),
+	}, "\n"), pictures
+end
+
+--- The live tool with its clock, beside the task. One line of text, coloured along its length.
+local function tick(where: string, m: any, now: number): string
+	if not m.tool then
+		return ""
+	end
+	local name, time = plain(m.tool.name), m.tool.time
+	local function ink(theme: string): string
+		local p = INK[theme]
+		return string.format("linear-gradient(90deg, %s 0 2ch, %s 2ch %.2fch, %s %.2fch)", p.cyan, p.ink, 2 + cells(name), p.dim, 2 + cells(name))
+	end
+	local at = where .. " .tv-dock::after"
+	return string.format('%s { content: "%s %s · %s"; position: absolute; z-index: 1; pointer-events: none; top: 40px; right: calc(max(12px, calc(50%% - 360px)) + var(--lit-aside)); white-space: pre; font: 500 12px/20px var(--mono); color: transparent; background: %s; background-clip: text; } @media (prefers-color-scheme: light) { %s { background: %s; background-clip: text; } }',
+		at, SPIN[now % #SPIN + 1], string.gsub(name, '[\\"]', "\\%0"), time, ink("dark"), at, ink("light"))
+end
+
+return { chat = chat, tick = tick }

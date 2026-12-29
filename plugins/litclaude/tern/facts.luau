@@ -1,6 +1,6 @@
 --!strict
--- Turns a pane file (lib/tern-pane.mjs writes it) into what card.luau draws. Every field is checked here, because a wrong
--- type inside the card would leave an empty strip. Nil means there is nothing to show.
+-- Turns a pane file (lib/tern-pane.mjs writes it) into what card.luau draws. Every field is checked here, because the
+-- file is data from outside. Nil means there is nothing to show.
 
 type Facts = { [string]: any }
 
@@ -54,21 +54,17 @@ local function tool(record: Facts, now: number): Facts?
 	return if now - at < QUIET then { name = "thinking", time = clock(turn, now) } else nil
 end
 
-function facts.old(record: any, now: number): boolean
-	return now - record.at >= DAY
-end
-
-function facts.of(record: any, now: number): Facts?
+function facts.of(record: any, now: number, input: () -> Facts): Facts?
 	if type(record) ~= "table" or record.version ~= 1 then
 		return nil
 	end
 	local at, state, title = num(record.at), str(record.state), str(record.title)
-	if at == nil or state == nil or title == nil or not LOOKS[record.look] or facts.old(record, now) then
+	if at == nil or state == nil or title == nil or not LOOKS[record.look] or now - at >= DAY then
 		return nil
 	end
 	local helpers = each(record.helpers, function(one)
 		local name, state, since = str(one.name), str(one.state), num(one.at)
-		return name and state and { name = name, state = state, time = if state == "running" and since then clock(since, now) else nil }
+		return name and state and { name = name, state = state, time = if state == "running" and since and now - since >= 60 then string.format("%dm", (now - since) // 60) else nil }
 	end)
 	-- Who still works comes first, since only a few rows show.
 	local order = {}
@@ -90,13 +86,23 @@ function facts.of(record: any, now: number): Facts?
 		table.insert(lanes, str(lane) or "todo")
 	end
 	local done, total, live = num(record.done), num(record.total), tool(record, now)
-	local rows = table.move(order, 1, math.min(#helpers, MOST), 1, {})
-	local clocks = live ~= nil
-	for _, row in rows do
-		clocks = clocks or row.time ~= nil
+	local foot = each(record.foot, function(one)
+		if one.kind == "ctx" then
+			return num(one.percent) and { kind = "ctx", percent = num(one.percent), size = str(one.size) }
+		end
+		return str(one.kind) and str(one.text) and { kind = one.kind, text = one.text }
+	end)
+	local limits = input()
+	local hud: Facts = { five = limits.five, week = limits.week, handoff = num(record.handoff), last = str(record.last) }
+	for _, one in foot do
+		if one.kind == "ctx" then
+			hud.percent, hud.size = one.percent, one.size
+		else
+			hud[one.kind] = one.text
+		end
 	end
 	return {
-		clocks = clocks,
+		hud = hud,
 		look = record.look,
 		state = state,
 		title = title,
@@ -108,16 +114,11 @@ function facts.of(record: any, now: number): Facts?
 		waiting = str(record.waiting),
 		note = str(record.note),
 		tool = live,
-		helpers = rows,
+		helpers = table.move(order, 1, math.min(#helpers, MOST), 1, {}),
 		more = math.max(0, #helpers - MOST),
 		skills = if #skills > 0 then skills else nil,
 		lanes = lanes,
-		foot = each(record.foot, function(one)
-			if one.kind == "ctx" then
-				return num(one.percent) and { kind = "ctx", percent = num(one.percent), size = str(one.size) }
-			end
-			return str(one.kind) and str(one.text) and { kind = one.kind, text = one.text }
-		end),
+		foot = foot,
 	}
 end
 

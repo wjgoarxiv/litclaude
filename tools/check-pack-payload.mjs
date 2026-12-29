@@ -71,8 +71,8 @@ export const MOD_PAYLOAD_PATHS = Object.freeze([
   'plugins/litclaude/lib/parked-step.mjs',
 ]);
 
-// The Tern plugin behind the LIT card: Tern refuses the whole plugin when one of its files is missing.
-export const TERN_PAYLOAD_PATHS = Object.freeze(['plugin.toml', 'host.luau', 'window.luau', 'panefile.luau', 'facts.luau', 'card.luau', 'card.css']
+// The Tern plugin behind the LIT card and status line: Tern refuses the whole plugin when one of its files is missing.
+export const TERN_PAYLOAD_PATHS = Object.freeze(['plugin.toml', 'host.luau', 'window.luau', 'panefile.luau', 'facts.luau', 'card.luau']
   .map((name) => `plugins/litclaude/tern/${name}`));
 
 // Forbidden path segments (regex patterns tested against each file path).
