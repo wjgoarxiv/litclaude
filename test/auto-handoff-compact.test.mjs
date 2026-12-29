@@ -300,8 +300,7 @@ describe("shared handoff rules", () => {
 });
 
 // A mods host cut down to what the compaction touches: a map for the files, a session whose compact answers as told.
-const makeHost = async ({ files = {}, compact, submit, env = {}, working = false, boulder = null, agents = [] } = {}) => {
-  const cwd = "/proj";
+const makeHost = async ({ files = {}, compact, submit, env = {}, working = false, boulder = null, agents = [], cwd = "/proj" } = {}) => {
   const hooks = [];
   register((event, matcher, hook) => {
     hooks.push(typeof matcher === "function" ? { event, matcher: {}, hook: matcher } : { event, matcher, hook });
@@ -574,5 +573,65 @@ describe("the mod's compaction", () => {
     };
     await host.idle();
     assert.equal(host.calls.length, 0, "no record, no call");
+  });
+});
+
+// The hooks keep the start folder of a session that works outside its project (lib/handoff-root.mjs writes it).
+describe("the mod's compaction after the shell left the project", () => {
+  const START = "/home/u/.litclaude/session-start/s-compact.json";
+  const OTHER = `# B\n\nAuto-handoff id: 00000000\n`;
+  const outside = (start = "/proj") => ({ ...READY, "/other/.git": "gitdir", "/other/HANDOFF.md": OTHER, [START]: JSON.stringify({ start }) });
+  const run = (files, more = {}) => makeHost({ files, cwd: "/other", env: { HOME: "/home/u" }, compact: async () => ({ messages: [] }), ...more });
+
+  it("compacts once, from the project's file, and writes nothing into the other folder", async () => {
+    const host = await run(outside());
+    await host.idle();
+    assert.equal(host.calls.length, 1);
+    assert.match(host.calls[0].args.instructions, /\/proj\/\.handoff\/HANDOFF\.md/u);
+    assert.equal(host.record().state, "compacted");
+    assert.deepEqual(host.writes.filter((path) => path.startsWith("/other/")), []);
+    assert.equal(host.store.get("/other/HANDOFF.md"), OTHER);
+    await host.idle();
+    assert.equal(host.calls.length, 1);
+  });
+
+  it("finds a file kept beside a start folder below the project root, as the hook does", async () => {
+    const files = { ...outside("/proj/app"), "/proj/app/HANDOFF.md": `Auto-handoff id: ${NONCE}\n` };
+    delete files["/proj/.handoff/HANDOFF.md"];
+    const host = await run(files);
+    await host.idle();
+    assert.match(host.calls[0]?.args.instructions ?? "", /\/proj\/app\/HANDOFF\.md/u);
+  });
+
+  it("does not compact on the other folder's newer file, or on this crossing's id there", async () => {
+    for (const text of [OTHER, `Auto-handoff id: ${NONCE}\n`]) {
+      const files = { ...outside(), "/other/HANDOFF.md": text };
+      delete files["/proj/.handoff/HANDOFF.md"];
+      const host = await run(files);
+      await host.idle();
+      assert.equal(host.calls.length, 0);
+      assert.equal(host.record(), null);
+    }
+  });
+
+  it("without a note, or with a damaged one, stays with the folder the session is in", async () => {
+    for (const note of [undefined, "{", JSON.stringify({ start: "proj" }), JSON.stringify({ start: 7 })]) {
+      const files = outside();
+      if (note === undefined) delete files[START];
+      else files[START] = note;
+      const host = await run(files);
+      await host.idle();
+      assert.equal(host.calls.length, 0);
+    }
+  });
+
+  it("keeps everything else on the card with the folder the session is in", async () => {
+    const { readLitSnapshot } = await import("../plugins/litclaude/lib/mod/state.mjs");
+    const files = outside();
+    const io = { stat: async (path) => (path in files ? { kind: "file", isLink: false, size: files[path].length, mtimeMs: FIRED } : null), read: async (path) => files[path], list: async () => [] };
+    const snapshot = await readLitSnapshot(io, { cwd: "/other", sessionId: SID, env: { HOME: "/home/u" } });
+    assert.equal(snapshot.stateRoot, "/other");
+    assert.deepEqual([snapshot.handoffRoot, snapshot.handoffCwd], ["/proj", "/proj"]);
+    assert.equal(snapshot.handoff.pending, true);
   });
 });

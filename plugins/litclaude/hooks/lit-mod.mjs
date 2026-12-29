@@ -311,9 +311,8 @@ async function compactTick($, live) {
   if (live.compactBusy) return;
   live.compactBusy = true;
   try {
-    const [cwd, sessionId] = await Promise.all([$.session.cwd(), $.session.id()]);
-    const id = safeId(sessionId);
-    const stateRoot = live.snapshot?.stateRoot;
+    const id = safeId(await $.session.id());
+    const { handoffRoot: stateRoot, handoffCwd: cwd } = live.snapshot ?? {};
     if (!id || !stateRoot) return;
     const io = stateIo($);
     const [settingsJson, session, installDefault] = await Promise.all([

@@ -13,7 +13,7 @@
 // from the working directory and across a linked Git worktree to its main checkout.
 
 import { canRunParked } from "../parked-step.mjs";
-import { COMPACT_FLAG, USER_DEFAULT_KEY, parseUserDefault, pickAutoHandoff, resolveCompactSwitch } from "./compact.mjs";
+import { COMPACT_FLAG, SESSION_START_DIR, USER_DEFAULT_KEY, parseUserDefault, pickAutoHandoff, resolveCompactSwitch } from "./compact.mjs";
 import { parsePlanTaskRows } from "../plan-task-rows.mjs";
 import { xdgDataHome } from "./round.mjs";
 import { parseStageRecord } from "./workflow.mjs";
@@ -517,11 +517,23 @@ const readWorkflowSources = async (io, stateRoot, sessionId) => {
   };
 };
 
+// Where the automatic handoff of this session lives: the hooks note the start folder of a session that works outside its
+// project (lib/handoff-root.mjs), and that folder decides then. Without a note it is the folder the session is in.
+const readHandoffPlace = async (io, { cwd, stateRoot, handoffId, env }) => {
+  const home = handoffId ? inviteRoot(env) : null;
+  const start = home ? (await readGuardedJson(io, home, `${SESSION_START_DIR}/${handoffId}.json`, 4096))?.start : null;
+  if (typeof start !== "string" || !isAbsolute(start)) return { handoffRoot: stateRoot, handoffCwd: cwd };
+  const handoffRoot = await resolveStateRoot(io, start);
+  return handoffRoot === stateRoot ? { handoffRoot, handoffCwd: cwd } : { handoffRoot, handoffCwd: start };
+};
+
 export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
   const stateRoot = await resolveStateRoot(io, cwd);
   const lifecycleRoot = await resolveLifecycleRoot(io, cwd, stateRoot, sessionId);
   const state = (relative, cap = STATE_CAPS.small) => readGuardedJson(io, stateRoot, joinPath(".litclaude", relative), cap);
   const handoffId = handoffSessionId(sessionId);
+  const { handoffRoot, handoffCwd } = await readHandoffPlace(io, { cwd, stateRoot, handoffId, env });
+  const handoffState = (name) => readGuardedJson(io, handoffRoot, `.litclaude/auto-handoff/${name}.json`, STATE_CAPS.small);
   const [ignition, hudContext, boulder, goals, autoloop, litPlan, probe, handoffSettings, handoffSession, installDefault] = await Promise.all([
     readGuardedJson(io, ignitionRoot(env), ignitionFileName(sessionId), STATE_CAPS.small),
     readGuardedJson(io, ignitionRoot(env), `context-${ignitionFileName(sessionId)}`, STATE_CAPS.small),
@@ -530,14 +542,16 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
     state("litgoal/autoloop.json"),
     state("lit-plan/turn.json"),
     state("interface-probe/turn.json"),
-    state("auto-handoff/settings.json"),
-    handoffId ? state(`auto-handoff/session-${handoffId}.json`) : null,
+    handoffState("settings"),
+    handoffId ? handoffState(`session-${handoffId}`) : null,
     readInstallDefault(io, env),
   ]);
   const { work, completed, ended } = parseBoulder(boulder, sessionId);
   const workflow = await readWorkflowSources(io, stateRoot, sessionId);
   return {
     stateRoot,
+    handoffRoot,
+    handoffCwd,
     lifecycleRoot,
     ignition: parseIgnition(ignition, sessionId),
     hudContext: parseHudContext(hudContext, sessionId),
