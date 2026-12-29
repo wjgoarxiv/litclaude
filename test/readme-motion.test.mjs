@@ -12,8 +12,8 @@ const npmCdn = `https://cdn.jsdelivr.net/npm/@litfamily/litclaude@${version}`;
 const coverSrc = `${npmCdn}/docs/assets/cover-motion.webp`;
 const staticCoverSrc = `${npmCdn}/docs/assets/cover-motion-still.webp`;
 const coverAlts = {
-  install: "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.",
-  설치: "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.",
+  install: "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.",
+  설치: "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.",
 };
 // Pictures that only the GitHub reference pages show. package.json "files" does not name them, so they never reach the tarball.
 const githubOnlyPictures = {
@@ -184,9 +184,9 @@ test("README assets retain the approved outlined mark, motion bytes, and used ic
   for (const path of retiredArt) assert.equal(existsSync(new URL(path, root)), false, `${path} is retired and must stay deleted`);
   const motionCover = readFileSync(new URL("docs/assets/cover-motion.webp", root));
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
-  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "27d18db650aa78526d37b2be78a808d06d1d1e437012ab7cc175fe6358126e04");
+  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "1bfc4087c034bbf2a254f6810f377eb01aee2c3936288c5d760a2a50b2fff45a");
   const motionStill = readFileSync(new URL("docs/assets/cover-motion-still.webp", root));
-  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "4d2c685e8b85aa2af1331d8f8dcc0f81338d61b6bbf834a0cc6b20c41befbc22");
+  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "ee9ac76c186f436a4311ff31e8af574875e7982987376d8fb439baed12aec121");
   assert.equal(motionStill.subarray(0, 4).toString(), "RIFF");
   assert.equal(motionStill.subarray(8, 12).toString(), "WEBP");
   assert.deepEqual(readdirSync(assetRoot).sort(), [...Object.keys(assets), "badge-version.svg", ...Object.keys(githubOnlyPictures)].sort());

@@ -252,7 +252,7 @@ test("README documents local Claude plugin usage and safety boundaries", async (
   const landing = await text("README.md");
   const readme = await userDocs("en");
 
-  assertCoverPresentation(landing, "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.");
+  assertCoverPresentation(landing, "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.");
   assert.match(landing, /<h1 align="center">LitClaude<\/h1>/u);
   assert.match(landing, /src="https:\/\/img\.shields\.io\/npm\/v\/@litfamily\/litclaude[^"]*" alt="npm version"/u);
   for (const page of ["docs/guide.md", "docs/skills.md", "docs/development.md"]) {
@@ -445,7 +445,7 @@ test("Korean README mirrors install, usage, and release-boundary guidance", asyn
   const candidateVersion = JSON.parse(await text("package.json")).version;
   const candidatePattern = escapeRegExp(candidateVersion);
 
-  assertCoverPresentation(landingKo, "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.");
+  assertCoverPresentation(landingKo, "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.");
   assert.match(landingKo, /<h1 align="center">LitClaude<\/h1>/u);
   assert.match(landingKo, /src="https:\/\/img\.shields\.io\/npm\/v\/@litfamily\/litclaude[^"]*" alt="npm 버전"/u);
   for (const page of ["docs/guide_ko-KR.md", "docs/skills_ko-KR.md", "docs/development_ko-KR.md"]) {
@@ -914,8 +914,8 @@ test("README cover is the motion cover, and the retired static covers stay delet
   for (const path of ["docs/assets/cover.svg", "docs/assets/cover.webp"]) {
     await assert.rejects(lstat(new URL(path, root)), { code: "ENOENT" }, `${path} is a retired static cover`);
   }
-  const englishAlt = "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.";
-  const koreanAlt = "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.";
+  const englishAlt = "LitFamily motion cover: a terminal in a sunset look. LitClaude's round-cornered LIT card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITCLAUDE, and a Claude Code prompt types a request at the bottom.";
+  const koreanAlt = "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitClaude의 모서리가 둥근 LIT 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITCLAUDE가 켜지고, 아래에서는 Claude Code 프롬프트에 요청이 입력됩니다.";
   for (const [name, alt, base] of [
     ["README.md", englishAlt, githubAssetBase],
     ["README_ko-KR.md", koreanAlt, githubAssetBase],
