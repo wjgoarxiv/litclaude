@@ -281,7 +281,7 @@ const directive = ({ percent, limit, nonce, compact = false, activeRun = false, 
  * Called from the Stop hook after every other gate allowed the stop. Blocks at most once per
  * crossing of the chosen percent in a session. Usage has to drop below the percent before the
  * next crossing counts. `activeRun` is true while a start-work run or lit-loop goal of this session is active.
- * `project` names the session's project folder while the shell is outside it.
+ * `project` is the root of the session's project while the shell is outside it.
  */
 export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionId, transcriptPath, activeRun = false, project = null, now = Date.now } = {}) => {
   const allow = { action: "allow" };
@@ -431,7 +431,8 @@ export const savePreCompactHandoff = ({ env = process.env, stateRoot, cwd, sessi
     const keep = plan
       ? `the plan ${plan.path.slice(0, PRECOMPACT_INSTRUCTION_CHARS)}, its ${plan.done} of ${plan.total} rows done, and ${row ? `the current row "${row}"` : plan.open ? "that every open row waits on the user" : "that every row is ticked"}`
       : "the user's goal and any open decision";
-    return { path: join(stateRoot, ".litclaude", "auto-handoff", name), instruction: `LitClaude saved a handoff at .litclaude/auto-handoff/${name}. In the summary keep ${keep}. Do not redo rows that are already ticked.` };
+    const path = join(stateRoot, ".litclaude", "auto-handoff", name);
+    return { path, instruction: `LitClaude saved a handoff at ${path}. In the summary keep ${keep}. Do not redo rows that are already ticked.` };
   } catch {
     return null;
   }

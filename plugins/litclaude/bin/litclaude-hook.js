@@ -2020,6 +2020,12 @@ switch (eventName) {
   case "stop": {
     markLivenessQuietly(input, "idle");
     try {
+      // On every stop, whatever answers it below: the card compacts right after the stop that follows a handoff request.
+      handoffPlaceOf(input);
+    } catch {
+      // Advisory, like the handoff itself.
+    }
+    try {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       noteGoalQuestion(cwd, input.session_id, input.last_assistant_message, [process.env.CLAUDE_PROJECT_DIR, resolveProjectStateRoot(cwd)]);
     } catch {
@@ -2072,9 +2078,9 @@ switch (eventName) {
     try {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       if (activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id)?.status === "active") {
-        const { stateRoot, cwd: project, outside } = handoffPlaceOf(input);
+        const { stateRoot, outside } = handoffPlaceOf(input);
         if (yieldAfterAutoHandoff({ stateRoot, sessionId: input.session_id })) break;
-        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, activeRun: true, project: outside ? project : null });
+        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, activeRun: true, project: outside ? stateRoot : null });
         if (handoff.action === "block") {
           console.log(JSON.stringify({ decision: "block", reason: handoff.reason }));
           break;
@@ -2190,7 +2196,7 @@ switch (eventName) {
         const place = handoffPlaceOf(input);
         const handoff = evaluateAutoHandoffStop({
           stateRoot: place.stateRoot,
-          project: place.outside ? place.cwd : null,
+          project: place.outside ? place.stateRoot : null,
           sessionId: input.session_id,
           transcriptPath: input.transcript_path,
           activeRun,

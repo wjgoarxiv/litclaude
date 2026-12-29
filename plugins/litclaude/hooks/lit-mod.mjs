@@ -681,6 +681,7 @@ export const register = (on, options) => {
       LITCLAUDE_AUTO_HANDOFF_COMPACT: await $.env.get("LITCLAUDE_AUTO_HANDOFF_COMPACT"),
       LITCLAUDE_HOME: await $.env.get("LITCLAUDE_HOME"),
       HOME: await $.env.get("HOME"),
+      USERPROFILE: await $.env.get("USERPROFILE"),
     };
     live.iconFont = await detectIconFont(stateIo($), {
       HOME: await $.env.get("HOME"),

@@ -568,12 +568,14 @@ export const readLitSnapshot = async (io, { cwd, sessionId, env = {} }) => {
   };
 };
 
-// Where `lit invite` keeps its record (lib/invite.mjs inviteHome): LITCLAUDE_HOME, else ~/.litclaude.
+// Where `lit invite` keeps its record (lib/invite.mjs inviteHome): LITCLAUDE_HOME, else ~/.litclaude. Windows names the
+// home folder in USERPROFILE.
 export const inviteRoot = (env) => {
   // Untrimmed, like lib/invite.mjs and resolveHome, so the card reads the file the CLI wrote.
   const home = env?.LITCLAUDE_HOME;
   if (home) return normalizePath(home);
-  return env?.HOME?.trim() ? joinPath(env.HOME.trim(), ".litclaude") : null;
+  const user = env?.HOME?.trim() || env?.USERPROFILE?.trim();
+  return user ? joinPath(user, ".litclaude") : null;
 };
 // lib/invite.mjs's id rule; the band cannot import that module, which writes.
 const INVITE_ID = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u;

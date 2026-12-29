@@ -595,6 +595,12 @@ describe("the mod's compaction after the shell left the project", () => {
     assert.equal(host.calls.length, 1);
   });
 
+  it("finds the note on Windows, where only USERPROFILE names the home", async () => {
+    const host = await run(outside(), { env: { USERPROFILE: "/home/u" } });
+    await host.idle();
+    assert.equal(host.calls.length, 1);
+  });
+
   it("finds a file kept beside a start folder below the project root, as the hook does", async () => {
     const files = { ...outside("/proj/app"), "/proj/app/HANDOFF.md": `Auto-handoff id: ${NONCE}\n` };
     delete files["/proj/.handoff/HANDOFF.md"];

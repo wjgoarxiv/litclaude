@@ -134,6 +134,29 @@ describe("the automatic handoff after the shell left the project", () => {
     assert.equal(stop(plain, plain.a).includes(plain.a), false);
   });
 
+  it("names the project root when the session started in a folder below it", (t) => {
+    const w = world(t);
+    const app = join(w.a, "app");
+    mkdirSync(app);
+    turnOn(w.a);
+    atPercent(w.a, 55);
+    assert.ok(stop(w, w.outside, { CLAUDE_PROJECT_DIR: app }).includes(`project is ${w.a}: `));
+  });
+
+  it("keeps the note for the card right on the stop that follows its own request", (t) => {
+    const w = world(t);
+    const note = join(w.home, ".litclaude", "session-start", `${SID}.json`);
+    turnOn(w.a);
+    atPercent(w.a, 55);
+    assert.ok(stop(w, w.a));
+    assert.equal(existsSync(note), false);
+    // Claude moved while it wrote the file: this stop asks nothing, and the card compacts right after it.
+    assert.equal(hook(w, "stop", w.b, { hook_event_name: "Stop", stop_hook_active: true }), "");
+    assert.deepEqual(JSON.parse(readFileSync(note, "utf8")), { start: w.a });
+    hook(w, "stop", w.a, { hook_event_name: "Stop", stop_hook_active: true });
+    assert.equal(existsSync(note), false);
+  });
+
   it("reloads the project's handoff after a compaction that happens outside", (t) => {
     const w = world(t);
     turnOn(w.a);
@@ -207,8 +230,10 @@ describe("the automatic handoff after the shell left the project", () => {
       mkdirSync(join(folder, "plans"));
       writeFileSync(join(folder, "plans", "p.md"), row(title));
     }
-    hook(w, "pre-compact", w.b, { hook_event_name: "PreCompact", trigger: "auto", custom_instructions: "" });
-    const note = readFileSync(join(records(w.a), `precompact-${SID}.md`), "utf8");
+    const told = hook(w, "pre-compact", w.b, { hook_event_name: "PreCompact", trigger: "auto", custom_instructions: "" });
+    const file = join(records(w.a), `precompact-${SID}.md`);
+    assert.ok(told.includes(file), "the summary names the file by its whole path");
+    const note = readFileSync(file, "utf8");
     assert.match(note, /Row of A/u);
     assert.doesNotMatch(note, /Row of B/u);
     assert.ok(note.includes(`Project: ${w.a}`));
