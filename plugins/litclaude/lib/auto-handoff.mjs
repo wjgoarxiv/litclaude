@@ -31,6 +31,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { latestUsageTokens } from "./cache-measurement.mjs";
+import { inChatHost } from "./chat-host.mjs";
 import { markLitHome, readLitConfigKey, writeLitConfigKey } from "./mark.mjs";
 import { COMPACT_CONTINUE_NOTE, COMPACT_FLAG, COMPACT_REMINDER, COMPACT_RESUME_NOTE, COMPACT_SELF_NOTE, MAX_HANDOFF_BYTES, USER_DEFAULT_KEY, hasMarker, parseUserDefault, pickAutoHandoff, resolveCompactSwitch, safeId } from "./mod/compact.mjs";
 import { ensureStateDirIgnored, insideInstallFolder } from "./project-state-root.mjs";
@@ -152,7 +153,10 @@ export const resolveAutoHandoff = ({ env = process.env, stateRoot } = {}) => {
   const enabled = requested && percent !== null;
   const switchState = resolveCompactSwitch({ fileValue: file.compact, envValue: env[COMPACT_FLAG] });
   if (enabled) warnings.push(...switchState.warnings);
-  return { enabled, percent, requested, compact: enabled && switchState.on, warnings, source: picked.source, userDefault: user };
+  // The LIT card starts the compaction, and an app's chat has no card.
+  const chat = inChatHost(env);
+  if (enabled && switchState.on && chat) warnings.push("Nothing compacts by itself in this chat, so type /compact after the handoff.");
+  return { enabled, percent, requested, compact: enabled && switchState.on && !chat, warnings, source: picked.source, userDefault: user };
 };
 
 const defaultText = (user) => (user.state === "on" ? `${user.percent}%` : "off");
@@ -248,8 +252,10 @@ const readContext = (stateRoot, id) => {
   return parsed?.session_id === id ? parsed : null;
 };
 
-const currentPercent = ({ env, stateRoot, id, transcriptPath }) => {
-  const context = readContext(stateRoot, id);
+// An app's chat draws no status line, so a percent kept for this session is an old one from a terminal: there the size in
+// the Stop input decides.
+const currentPercent = ({ env, stateRoot, id, transcriptPath, contextWindow }) => {
+  const context = inChatHost(env) ? { window: contextWindow } : readContext(stateRoot, id);
   if (Number.isFinite(context?.percent)) return context.percent;
   const windowSize = Number(env[AUTO_HANDOFF_WINDOW]) > 0 ? Number(env[AUTO_HANDOFF_WINDOW]) : context?.window;
   if (!Number.isFinite(windowSize) || windowSize <= 0) return null;
@@ -281,15 +287,16 @@ const directive = ({ percent, limit, nonce, compact = false, activeRun = false, 
  * Called from the Stop hook after every other gate allowed the stop. Blocks at most once per
  * crossing of the chosen percent in a session. Usage has to drop below the percent before the
  * next crossing counts. `activeRun` is true while a start-work run or lit-loop goal of this session is active.
- * `project` is the root of the session's project while the shell is outside it.
+ * `project` is the root of the session's project while the shell is outside it. `contextWindow` is the size the Stop
+ * input names.
  */
-export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionId, transcriptPath, activeRun = false, project = null, now = Date.now } = {}) => {
+export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionId, transcriptPath, contextWindow, activeRun = false, project = null, now = Date.now } = {}) => {
   const allow = { action: "allow" };
   const id = safeSessionId(sessionId);
   if (id === null) return allow;
   const settings = resolveAutoHandoff({ env, stateRoot });
   if (!settings.enabled) return allow;
-  const percent = currentPercent({ env, stateRoot, id, transcriptPath });
+  const percent = currentPercent({ env, stateRoot, id, transcriptPath, contextWindow });
   if (percent === null) return allow;
   const session = readSession(stateRoot, id);
   if (percent < settings.percent) {

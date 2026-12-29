@@ -2083,7 +2083,7 @@ switch (eventName) {
       if (activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id)?.status === "active") {
         const { stateRoot, outside } = handoffPlaceOf(input);
         if (yieldAfterAutoHandoff({ stateRoot, sessionId: input.session_id })) break;
-        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, activeRun: true, project: outside ? stateRoot : null });
+        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, contextWindow: input.context_window?.context_window_size, activeRun: true, project: outside ? stateRoot : null });
         if (handoff.action === "block") {
           console.log(JSON.stringify({ decision: "block", reason: handoff.reason }));
           break;
@@ -2202,6 +2202,7 @@ switch (eventName) {
           project: place.outside ? place.stateRoot : null,
           sessionId: input.session_id,
           transcriptPath: input.transcript_path,
+          contextWindow: input.context_window?.context_window_size,
           activeRun,
         });
         if (handoff.action === "block") {

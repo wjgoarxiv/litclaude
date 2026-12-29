@@ -21,7 +21,7 @@ const scrubbedEnv = (extra = {}) => {
   const env = { ...process.env, LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", NO_COLOR: "1" };
   for (const name of Object.keys(env)) {
     if (name.startsWith("LITCLAUDE_AUTO_HANDOFF")) delete env[name];
-    if (name === "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" || name === "CLAUDE_CODE_AUTO_COMPACT_WINDOW") delete env[name];
+    if (name === "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" || name === "CLAUDE_CODE_AUTO_COMPACT_WINDOW" || name === "CLAUDE_CODE_ENTRYPOINT") delete env[name];
   }
   return { ...env, ...extra };
 };
@@ -593,5 +593,62 @@ describe("automatic handoff: documentation", () => {
     }
     const privacy = read("docs/privacy.md");
     assert.match(privacy, /\.litclaude\/auto-handoff\//u);
+  });
+});
+
+// Tern's chat runs Claude Code through its SDK: no status line leaves a percent there, but the Stop input names the size.
+describe("automatic handoff: a chat without a status line", () => {
+  const CHAT = { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" };
+  const transcript = (dir, tokens) => {
+    const path = join(dir, "transcript.jsonl");
+    writeFileSync(path, `${JSON.stringify({ type: "assistant", message: { usage: { input_tokens: tokens, output_tokens: 10 } } })}\n`);
+    return path;
+  };
+  const chatStop = (dir, tokens, { size = 200000, env = CHAT } = {}) => stop(dir, {
+    transcript_path: transcript(dir, tokens),
+    ...(size === undefined ? {} : { context_window: { context_window_size: size } }),
+  }, env);
+
+  it("asks once above the chosen percent, from the size in the Stop input and the last usage", (t) => {
+    const dir = project(t);
+    setOn(dir, 40);
+    assert.equal(chatStop(dir, 70000), null, "35% is below");
+    const asked = chatStop(dir, 90000);
+    assert.match(asked?.reason ?? "", /context is at 45%, which reached the 40%/u);
+    assert.equal(chatStop(dir, 92000), null, "one ask per crossing");
+  });
+
+  it("stays quiet when the size is missing or makes no sense", (t) => {
+    const dir = project(t);
+    setOn(dir, 40);
+    for (const size of [null, 0, -1, "200000", {}]) assert.equal(chatStop(dir, 190000, { size }), null, String(size));
+    assert.equal(stop(dir, { transcript_path: transcript(dir, 190000) }, CHAT), null);
+  });
+
+  it("does not trust a percent the terminal left behind", (t) => {
+    const dir = project(t);
+    setOn(dir, 40);
+    writeContext(dir, 95, { window: 200000 });
+    assert.equal(chatStop(dir, 20000), null);
+    assert.equal(chatStop(dir, 20000, { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } }).decision, "block", "a terminal still reads its status line");
+  });
+
+  it("a terminal without a status line reading does not start asking", (t) => {
+    const dir = project(t);
+    setOn(dir, 40);
+    assert.equal(chatStop(dir, 190000, { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } }), null);
+    assert.equal(chatStop(dir, 190000, { env: {} }), null);
+  });
+
+  it("asks for /compact by hand although automatic compaction is on, since nothing compacts by itself there", (t) => {
+    const dir = project(t);
+    route(dir, "lit-handoff auto on 40 compact");
+    const { reason } = chatStop(dir, 90000);
+    assert.match(reason, /Handoff saved\. Run \/compact now\./u);
+    assert.doesNotMatch(reason, /by itself/u);
+    const status = routeLine(route(dir, "lit-handoff auto status", CHAT));
+    assert.match(status, /on at 40%/u);
+    assert.doesNotMatch(status, /starts by itself/u);
+    assert.match(status, /type \/compact/u);
   });
 });

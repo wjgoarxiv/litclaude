@@ -3,6 +3,7 @@
 ## Unreleased
 
 - In a Tern chat, `lit` no longer prints a block of broken `▀` characters. The chat shows no colour, so one plain line stands there now. Terminals look as before.
+- The automatic handoff now works in a Tern chat too. Before, it was never asked for there, so a long chat could be compacted with no handoff. Nothing compacts by itself in such a chat, so Claude asks you to type `/compact`.
 
 ## 1.1.21 - 2026-12-29
 
