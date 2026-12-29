@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The automatic handoff now stays with the project you started the session in, also after a `cd` into another repository or a worktree. Before, its notes went to whatever folder the shell was in: the same handoff could be asked for twice, the file was not found again after a compaction, and the request could lead Claude to write into another project's `HANDOFF.md`. While the shell is elsewhere, the request now names your project as the place for the file, `lit-handoff auto` changes your project's switch, and the automatic compaction finds the file too. Thanks to the two people who reported and narrowed this down (issue 9).
+
 ## 1.1.20 - 2026-12-28
 
 - `lit now` now sees a question the assistant closed with when it is set in bold or italics (`**Shall I push it?**`). Before, that session did not count as waiting for you.
