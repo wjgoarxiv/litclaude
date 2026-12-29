@@ -13,6 +13,7 @@ Everything the [README](../README.md) keeps short is here in full. For a tour wi
 - [Extensions](#extensions)
 - [More screens](#more-screens)
 - [The LIT card](#the-lit-card)
+- [In the Tern terminal](#in-the-tern-terminal)
 - [In the Claude app, Cowork and Duet](#in-the-claude-app-cowork-and-duet)
 - [Invite a friend](#invite-a-friend)
 - [Skills and helpers, on their own](#skills-and-helpers-on-their-own)
@@ -428,6 +429,32 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 ```
 
 [Everything the card can show](./hooks.md#the-lit-band-claude-code-mod).
+
+## In the Tern terminal
+
+[Tern](https://docs.stencil.so/tern/) opens `claude` in a chat of its own. Claude Code's screen is not drawn there, so
+neither the LIT card nor the status line shows. LitClaude can put the card at the foot of the Tern window instead: the
+stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers, skills, context, Git branch and
+model. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for. It follows the chat you
+are in, and goes when that chat ends. Tern moves the chat up to make room, so the card covers nothing.
+
+Click `🔥 LIT` to fold the card to one row, and again to open it; Tern remembers it. A window lower than 520 px shows the
+one row too.
+
+```bash
+npx @litfamily/litclaude@latest tern install   # shows what it would do, then asks y/N; --yes does it
+npx @litfamily/litclaude@latest tern status
+npx @litfamily/litclaude@latest tern remove    # takes the card out again
+```
+
+An install or update asks about it once when Tern is on your computer, and remembers a No. The card is a Tern plugin, so
+it runs with your rights, and LitClaude never adds it without your yes. A Tern plugin of yours with the same name, one
+you linked, or a copy you changed stays as it is. `uninstall` takes the card out too.
+
+The card knows only the chats on this computer; a chat on another machine, over ssh, shows none. It also cannot know the
+5-hour and weekly limits, and context and model appear after the first answer. In a Tern chat the
+[automatic handoff](#automatic-handoff) works as in a terminal, but nothing compacts by itself: type `/compact` when
+Claude says the handoff is saved.
 
 ## In the Claude app, Cowork and Duet
 
@@ -879,6 +906,7 @@ answers to `litclaude-ai` as well.
 | `path`, `run -- <claude arguments>` | Prints the installed plugin folder; starts Claude Code after the install |
 | `doctor`, `update`, `uninstall` | Check, refresh or remove the install |
 | `extensions list` | Shows which LitFamily extension plugins are installed |
+| `tern install`, `tern remove`, `tern status` | Adds the LIT card to the Tern terminal, takes it out, or says whether it is there ([In the Tern terminal](#in-the-tern-terminal)) |
 
 `config` knows these settings, and `config` alone prints the current values:
 

@@ -1,0 +1,194 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const hookPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-hook.js", import.meta.url));
+
+const guardPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-guard.js", import.meta.url));
+
+const world = (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "litclaude-tern-pane-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const project = join(dir, "project");
+  mkdirSync(join(project, ".git"), { recursive: true });
+  const folder = join(dir, "home", ".litclaude", "tern");
+  const env = { ...process.env, HOME: join(dir, "home"), TMPDIR: join(dir, "tmp"), LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", CLAUDE_CODE_ENTRYPOINT: "sdk-ts", TERN_PANE: "7" };
+  mkdirSync(env.TMPDIR);
+  for (const name of ["LITCLAUDE_HOME", "LITCLAUDE_HUD_STATE_ROOT", "LITCLAUDE_ACTIVATION_STATE_ROOT", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"]) delete env[name];
+  const hook = (event, input = {}, extra = {}) => {
+    const result = spawnSync(process.execPath, [hookPath, event], { cwd: project, encoding: "utf8", input: JSON.stringify({ cwd: project, session_id: "a", ...input }), env: { ...env, ...extra } });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const guard = (input) => {
+    const result = spawnSync(process.execPath, [guardPath, "pre-tool-use"], { cwd: project, encoding: "utf8", input: JSON.stringify({ cwd: project, session_id: "a", ...input }), env });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  const later = (event, input) => new Promise((done, fail) => {
+    const child = spawn(process.execPath, [hookPath, event], { cwd: project, env, stdio: ["pipe", "ignore", "inherit"] });
+    child.on("error", fail).on("close", done);
+    child.stdin.end(JSON.stringify({ cwd: project, session_id: "a", ...input }));
+  });
+  const file = (pane) => join(folder, `${pane}.json`);
+  return { dir, project, folder, hook, guard, later, file, read: (pane) => JSON.parse(readFileSync(file(pane), "utf8")) };
+};
+
+const start = (w, extra) => w.hook("session-start", { source: "startup" }, extra);
+
+describe("the pane file behind the LIT card in Tern", () => {
+  it("follows a session from its start to its end", (t) => {
+    const w = world(t);
+    start(w);
+    const fresh = w.read(7);
+    assert.deepEqual([fresh.version, fresh.session, fresh.look, fresh.title, fresh.turn, fresh.tool], [1, "a", "idle", "ready", null, null]);
+    assert.match(fresh.note, /`lit <task>`/u);
+    if (process.platform !== "win32") assert.equal(statSync(w.file(7)).mode & 0o777, 0o600);
+    w.hook("user-prompt-submit", { prompt: "lit plan the secret merger" });
+    assert.deepEqual([w.read(7).look, w.read(7).state], ["work", "PLAN"]);
+    assert.deepEqual(w.read(7).skills, [{ id: "lit-plan", now: true }]);
+    assert.deepEqual(w.read(7).stages.slice(0, 2), [{ name: "interview", state: "done" }, { name: "plan", state: "now" }]);
+    assert.ok(w.read(7).turn > 0, "the turn has a clock");
+    const raw = readFileSync(w.file(7), "utf8");
+    assert.ok(!raw.includes("merger") && !raw.includes(w.project), "neither the prompt nor a path is kept");
+    w.hook("stop", { last_assistant_message: "The plan is in my answer." });
+    assert.equal(w.read(7).state, "PLAN", "a stop the plan gate sends back is not the end of the turn");
+    mkdirSync(join(w.project, "plans"));
+    writeFileSync(join(w.project, "plans", "merger.md"), "- [ ] 1. a\n");
+    w.hook("stop", { last_assistant_message: "Two ways are open.\n\nShall I take the first?" });
+    assert.deepEqual([w.read(7).look, w.read(7).state, w.read(7).turn], ["turn", "YOUR TURN", null]);
+    assert.equal(w.read(7).waiting, "answer its question");
+    w.hook("user-prompt-submit", { prompt: "yes, the first" });
+    assert.notEqual(w.read(7).state, "YOUR TURN");
+    w.hook("session-end");
+    assert.deepEqual(readdirSync(w.folder), []);
+  });
+
+  it("names the running plan with its count", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 5, checked: 2, unchecked: 3, next_task: "3. bar" } } },
+    }));
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    const { state, title, done, total, next } = w.read(7);
+    assert.deepEqual({ state, title, done, total, next }, { state: "WORK", title: "tern-hud", done: 2, total: 5, next: "3. bar" });
+  });
+
+  it("shows the tool while it runs, and a skill the session loads", (t) => {
+    const w = world(t);
+    w.guard({ tool_name: "Bash", tool_input: { command: "true" } });
+    assert.equal(existsSync(w.folder), false, "a tool alone starts no file");
+    w.hook("user-prompt-submit", { prompt: "lit fix the bug" });
+    const { turn } = w.read(7);
+    w.guard({ tool_name: "Bash", tool_input: { command: "echo secret-word" } });
+    assert.equal(w.read(7).tool.name, "Bash");
+    assert.equal(w.read(7).turn, turn);
+    assert.ok(!readFileSync(w.file(7), "utf8").includes("secret-word"));
+    w.guard({ tool_name: "Read", tool_input: { file_path: "/etc/hosts" }, agent_id: "helper" });
+    assert.equal(w.read(7).tool.name, "Bash", "a helper's tool is not the main one");
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.equal(w.read(7).tool, null);
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude:debugging" } });
+    assert.ok(w.read(7).tool.until > 0, "no hook hears a skill load end, so it shows for a moment only");
+    assert.deepEqual(w.read(7).skills[0], { id: "debugging", now: true });
+  });
+
+  it("lists helpers that start at the same moment, and marks the one that came back", async (t) => {
+    const w = world(t);
+    w.hook("user-prompt-submit", { prompt: "lit fix the bug" });
+    const ids = ["h1", "h2", "h3", "h4", "h5"];
+    await Promise.all(ids.map((id) => w.later("subagent-start", { agent_id: id, agent_type: "litclaude:qa-runner" })));
+    assert.deepEqual(w.read(7).helpers.map(({ id }) => id).sort(), ids);
+    w.hook("subagent-stop", { agent_id: "h2", agent_type: "litclaude:qa-runner" });
+    assert.deepEqual(w.read(7).helpers.filter(({ state }) => state === "back").map(({ id, name }) => [id, name]), [["h2", "qa-runner"]]);
+    w.hook("user-prompt-submit", { prompt: "go on" });
+    assert.deepEqual(w.read(7).helpers.map(({ id }) => id).sort(), ["h1", "h3", "h4", "h5"], "who came back leaves with the next prompt");
+    assert.deepEqual(readdirSync(w.folder), ["7.json"], "no lock or half-written file stays");
+  });
+
+  it("keeps what the last stop said about context and model", (t) => {
+    const w = world(t);
+    start(w);
+    const transcript = join(w.dir, "t.jsonl");
+    writeFileSync(transcript, `${JSON.stringify({ type: "assistant", message: { usage: { input_tokens: 90000 } } })}\n`);
+    writeFileSync(join(w.project, ".git", "HEAD"), "ref: refs/heads/feat/card\n");
+    w.hook("stop", { transcript_path: transcript, model: "claude-opus-5-6", effort: { level: "medium" }, context_window: { context_window_size: 1000000 }, last_assistant_message: "Done." });
+    const foot = () => w.read(7).foot.filter(({ kind }) => kind !== "version");
+    const facts = [{ kind: "ctx", percent: 9, size: "1m" }, { kind: "git", text: "feat/card" }, { kind: "model", text: "O5.6 [medium]" }];
+    assert.deepEqual(foot(), facts);
+    w.hook("user-prompt-submit", { prompt: "go on" });
+    assert.deepEqual(foot(), facts);
+    w.hook("session-start", { source: "compact" });
+    assert.deepEqual(foot(), facts.slice(1), "after a compaction the old percent is wrong");
+  });
+
+  it("a prompt answered without a turn starts no clock", (t) => {
+    const w = world(t);
+    start(w);
+    w.hook("user-prompt-submit", { prompt: "lit invite" });
+    assert.equal(w.read(7).turn, null);
+  });
+
+  it("keeps two panes of one folder apart, and a closing session leaves the other's file", (t) => {
+    const w = world(t);
+    w.hook("user-prompt-submit", { prompt: "lit plan the update" });
+    w.hook("user-prompt-submit", { prompt: "litresearch the market", session_id: "b" }, { TERN_PANE: "8" });
+    assert.deepEqual([w.read(7).session, w.read(7).title], ["a", "lit-plan"]);
+    assert.deepEqual([w.read(8).session, w.read(8).title], ["b", "litresearch"]);
+    w.hook("session-end", {}, { TERN_PANE: "8" });
+    assert.ok(existsSync(w.file(8)), "pane 8 belongs to session b");
+  });
+
+  it("writes only on a change", (t) => {
+    const w = world(t);
+    start(w);
+    const before = readFileSync(w.file(7), "utf8");
+    w.hook("session-start", { source: "resume" });
+    assert.equal(readFileSync(w.file(7), "utf8"), before);
+  });
+
+  it("writes nothing in a terminal, without a pane, for a pane id that is no number, or for a helper", (t) => {
+    const w = world(t);
+    start(w, { CLAUDE_CODE_ENTRYPOINT: "cli" });
+    for (const pane of ["", "../x", "7/../../x", "-1", "1e3"]) start(w, { TERN_PANE: pane });
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {}, agent_id: "helper" });
+    assert.equal(existsSync(w.folder), false);
+    assert.equal(existsSync(join(w.dir, "home", ".litclaude", "x.json")), false);
+  });
+
+  it("follows no link, and a file that cannot be written leaves the hook's answer as it is", { skip: process.platform === "win32" }, (t) => {
+    const answer = (prepare) => {
+      const w = world(t);
+      mkdirSync(join(w.dir, "home", ".litclaude"), { recursive: true });
+      prepare(w);
+      return w.hook("user-prompt-submit", { prompt: "lit plan the update" });
+    };
+    const plain = answer(() => {});
+    let elsewhere;
+    assert.equal(answer((w) => {
+      elsewhere = join(w.dir, "elsewhere");
+      mkdirSync(elsewhere);
+      symlinkSync(elsewhere, w.folder);
+    }), plain);
+    assert.deepEqual(readdirSync(elsewhere), []);
+    assert.equal(answer((w) => {
+      mkdirSync(w.folder);
+      chmodSync(w.folder, 0o500);
+    }), plain);
+  });
+
+  it("a session start clears files left for more than a day", (t) => {
+    const w = world(t);
+    mkdirSync(w.folder, { recursive: true });
+    const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    for (const name of ["3.json", "4.json", "notes.txt"]) writeFileSync(join(w.folder, name), "{}");
+    for (const name of ["3.json", "notes.txt"]) utimesSync(join(w.folder, name), old, old);
+    start(w);
+    assert.deepEqual(readdirSync(w.folder).sort(), ["4.json", "7.json", "notes.txt"]);
+  });
+});

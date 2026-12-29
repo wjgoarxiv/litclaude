@@ -71,6 +71,10 @@ export const MOD_PAYLOAD_PATHS = Object.freeze([
   'plugins/litclaude/lib/parked-step.mjs',
 ]);
 
+// The Tern plugin behind the LIT card: Tern refuses the whole plugin when one of its files is missing.
+export const TERN_PAYLOAD_PATHS = Object.freeze(['plugin.toml', 'host.luau', 'window.luau', 'panefile.luau', 'facts.luau', 'card.luau', 'card.css']
+  .map((name) => `plugins/litclaude/tern/${name}`));
+
 // Forbidden path segments (regex patterns tested against each file path).
 //
 // These were SINGULAR-ONLY and let real leaks through while printing "none forbidden":
@@ -330,9 +334,9 @@ if (unpinnedSkillPaths.length > 0) {
   }
   process.exit(1);
 }
-const missingModPaths = MOD_PAYLOAD_PATHS.filter((path) => !packedPaths.has(path));
+const missingModPaths = [...MOD_PAYLOAD_PATHS, ...TERN_PAYLOAD_PATHS].filter((path) => !packedPaths.has(path));
 if (missingModPaths.length > 0) {
-  for (const path of missingModPaths) process.stderr.write(`[check-pack-payload] FAIL: mod payload path missing: ${path}\n`);
+  for (const path of missingModPaths) process.stderr.write(`[check-pack-payload] FAIL: mod or Tern payload path missing: ${path}\n`);
   process.exit(1);
 }
 const missingCanonicalPaths = [...requiredCanonicalPaths].filter((path) => !packedPaths.has(path));

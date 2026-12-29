@@ -1,0 +1,165 @@
+// What the LIT card in Tern says after a hook of its chat: the terminal card's own snapshot and model, put into the facts
+// ../tern/card.luau draws. The live tool and the helpers come from tern-pane-file.mjs, which needs no snapshot.
+import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { basename, join } from "node:path";
+
+import { latestUsageTokens } from "./cache-measurement.mjs";
+import { LOOKS } from "./mod/looks.mjs";
+import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
+import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
+import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
+
+const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop"]);
+const WORKING = new Set(["user-prompt-submit", "post-tool-use", "post-tool-use-failure"]);
+// The card drops a file after a day, so an unchanged one is stamped again well before that.
+const RESTAMP_SECONDS = 60 * 60;
+// A helper whose end was never heard leaves with the next prompt after this long.
+const HELPER_SECONDS = 2 * 60 * 60;
+
+const io = {
+  stat: async (path) => {
+    const link = lstatSync(path, { throwIfNoEntry: false });
+    if (!link) return null;
+    const realPath = realpathSync(path);
+    const target = link.isSymbolicLink() ? lstatSync(realPath) : link;
+    return { kind: target.isFile() ? "file" : target.isDirectory() ? "dir" : "other", size: target.size, mtimeMs: link.mtimeMs, isLink: link.isSymbolicLink(), realPath };
+  },
+  read: async (path) => readFileSync(path, "utf8"),
+  list: async (path) => readdirSync(path, { withFileTypes: true }).map((entry) => ({
+    name: entry.name,
+    kind: entry.isFile() ? "file" : entry.isDirectory() ? "dir" : "other",
+    isLink: entry.isSymbolicLink(),
+    mtimeMs: lstatSync(join(path, entry.name)).mtimeMs,
+  })),
+};
+
+// As on the terminal card: the last answer's question or BLOCKED line, else a start-work step nobody has answered yet.
+const waitOf = ({ event, input, work }) => {
+  if (WORKING.has(event)) return null;
+  const reason = event === "stop" ? waitingReason(input.last_assistant_message) : null;
+  if (reason === "question") return { reason, text: "answer its question" };
+  if (reason === "blocked") return { reason, text: "it is blocked · its last answer says why" };
+  if (!work?.awaiting) return null;
+  return { reason: "boundary", text: work.runnable > 0 ? `\`lit approve\` runs ${work.runnable} ${work.runnable === 1 ? "step" : "steps"} · \`lit deny\` drops ${work.runnable === 1 ? "it" : "them"}` : "start-work needs an answer · `lit now` shows it" };
+};
+
+const lookOf = ({ model, paused, isWorking }) => {
+  if (model.waiting) return "turn";
+  if (paused) return "paused";
+  if (model.workflow?.current === -1 && !isWorking) return "done";
+  if (["review", "rewind"].includes(model.look) && isWorking) return model.look;
+  return model.idle ? "idle" : "work";
+};
+
+const stateOf = (look, { workflow }) => {
+  if (look === "idle") return "idle";
+  if (look === "paused") return "PAUSED";
+  if (look === "review") return `${LOOKS.review.label} ${workflow.verdicts.filter(({ state }) => state === "pass" || state === "fail").length}/${workflow.verdicts.length}`;
+  if (look !== "work") return LOOKS[look].label;
+  const stage = workflow?.current >= 0 ? workflow.stages[workflow.current].id.toUpperCase() : "WORK";
+  return workflow?.paused ? `${stage} ||` : stage;
+};
+
+const VERDICT = { pass: "✓", fail: "✗", running: "●", pending: "·" };
+
+// The quiet words of the terminal card's rows: a warning first, then what the stage knows.
+const noteOf = (look, { ctxWarning, warnings, workflow, autoloop, skills }) => {
+  const parts = [
+    ...(ctxWarning ? [`context ${ctxWarning.percent}% · handoff at ${ctxWarning.threshold}%`] : []),
+    ...warnings.map(({ subject, text }) => `${subject}: ${plain(text)}`),
+    ...(workflow?.verdicts?.length && look !== "done" ? [workflow.verdicts.map(({ name, state }) => `${name} ${VERDICT[state]}`).join("  ")] : []),
+    ...(workflow?.items ?? []).filter((item) => item !== "complete").map((item) => plain(item)),
+    ...(autoloop ? [`loop ${autoloop.n}/${autoloop.max} · ${formatDuration(autoloop.leftMs)} left`] : []),
+  ];
+  if (parts.length) return parts.join(" · ");
+  if (look === "done") return skills.some(({ id }) => id === "review-work") ? "all done" : "all done · `lit review` looks it over";
+  return look === "idle" && skills.length === 0 ? "no skill yet · type `lit <task>` to start one" : null;
+};
+
+const windowLabel = (size) => (size >= 1_000_000 ? `${Math.round(size / 100_000) / 10}m` : `${Math.round(size / 1000)}k`);
+// `claude-opus-5-6` reads O5.6, as on the status line; a name without such a number stays as it is.
+const modelLabel = (id, effort) => {
+  const known = /(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/u.exec(id);
+  const name = known ? `${known[1][0].toUpperCase()}${known[2]}${known[3] ? `.${known[3]}` : ""}` : plain(id.replace(/^claude-/u, ""), 16);
+  return typeof effort === "string" && /^[a-z]{1,8}$/u.test(effort) ? `${name} [${effort}]` : name;
+};
+
+const contextOf = (input) => {
+  const size = input.context_window?.context_window_size;
+  const tokens = Number.isFinite(size) && size > 0 ? latestUsageTokens(input.transcript_path) : 0;
+  return tokens > 0 ? { kind: "ctx", percent: Math.min(100, Math.floor((tokens * 100) / size)), size: windowLabel(size) } : null;
+};
+
+// Only a stop names the model and the size of the context, so the others keep what the last one said.
+const footOf = ({ event, input, previous, branch, version, context }) => {
+  const kept = (kind) => previous?.foot.find((fact) => fact.kind === kind) ?? null;
+  const compacted = event === "session-start" && input.source !== "resume";
+  return [
+    context ?? (compacted ? null : kept("ctx")),
+    branch ? { kind: "git", text: plain(branch, 60) } : null,
+    typeof input.model === "string" && input.model ? { kind: "model", text: modelLabel(input.model, input.effort?.level) } : kept("model"),
+    version ? { kind: "version", text: `v${version}` } : null,
+  ].filter(Boolean);
+};
+
+const sameFacts = (a, b) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
+
+/** Brings the pane's file up to date after a hook of its chat. Throws when it cannot; the hook ignores that. */
+export const updateTernPane = async ({ event, input, version = null, env = process.env, now = Date.now() }) => {
+  const path = ternPanePath(env);
+  const session = input.session_id;
+  if (path === null || typeof session !== "string" || !session) return;
+  if (event === "session-end") removeRecord(path, session);
+  if (!EVENTS.has(event)) return;
+  makeFolder(path);
+  if (event === "session-start") clearStale(path, now);
+
+  const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
+  const [snapshot, branch] = await Promise.all([readLitSnapshot(io, { cwd, sessionId: session, env }), readGitBranch(io, cwd)]);
+  const isWorking = WORKING.has(event);
+  const { work, ignition } = snapshot;
+  const { stack } = snapshot.workflow;
+  const waiting = waitOf({ event, input, work });
+  const context = event === "stop" ? contextOf(input) : null;
+  const at = seconds(now);
+
+  changeRecord(path, session, (previous) => {
+    const helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
+    let skills = previous?.skills ?? (stack?.frames ?? []).filter(({ skill }) => skill).map(({ skill }) => ({ id: skill, now: false })).reverse();
+    if (event === "user-prompt-submit") skills = skills.map(({ id }) => ({ id, now: false }));
+    if (event === "user-prompt-submit" && ignition) skills = withSkills(skills, [...new Set([ignition.base ?? ignition.discipline, ignition.discipline])]);
+    const model = buildBandModel({
+      snapshot, now, isWorking, waiting, usage: context ? { context: { percent: context.percent } } : null,
+      agents: helpers.filter(({ state }) => state === "running").map(({ id, name }) => ({ id, name, status: "running" })),
+      skills: skills.map(({ id }) => ({ id, at: previous?.at ? previous.at * 1000 : now, state: "recent" })),
+    });
+    const { workflow } = model;
+    const look = lookOf({ model, isWorking, paused: work?.lastEvent === "work.paused_by_user" });
+    if (look === "idle") skills = skills.map(({ id }) => ({ id, now: false }));
+    const count = workflow?.count ?? workflow?.paused?.count ?? model.progress;
+    const planRef = stack?.frames[stack.owner].planRef;
+    const turn = event === "user-prompt-submit" ? at : previous?.turn ?? at;
+    const record = {
+      version: 1,
+      session,
+      at,
+      look,
+      state: stateOf(look, model),
+      title: plain(work?.planName ? basename(work.planName) : planRef ? basename(planRef, ".md") : model.title) ?? "ready",
+      stages: workflow?.stages.map(({ label, state }) => ({ name: plain(label, 24), state })) ?? null,
+      done: count?.done ?? null,
+      total: count?.total ?? null,
+      unit: plain(count?.unit, 12),
+      next: plain(workflow?.next ?? model.next, 160),
+      waiting: look === "paused" ? "`lit resume` goes on" : waiting?.text ?? null,
+      note: noteOf(look, { ...model, skills }),
+      turn: isWorking ? turn : null,
+      tool: null,
+      helpers,
+      skills,
+      lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
+      foot: footOf({ event, input, previous, branch, version, context }),
+    };
+    return previous && sameFacts(previous, record) && at - previous.at < RESTAMP_SECONDS ? null : record;
+  });
+};

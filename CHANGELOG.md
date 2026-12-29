@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The LIT card now shows in the Tern terminal too. Tern opens `claude` in a chat of its own, where neither the card nor the status line could show. The card stands at the foot of the window with the stages, the plan's count and next task, the running tool, helpers, skills, context, Git branch and model, and turns amber when Claude waits for you. A click on `🔥 LIT` folds it to one row. `litclaude-ai tern install` adds it after a y/N, `litclaude-ai tern remove` takes it out, and an install or update asks once when Tern is on your computer. It shows the chats on this computer only.
 - In a Tern chat, `lit` no longer prints a block of broken `▀` characters. The chat shows no colour, so one plain line stands there now. Terminals look as before.
 - The automatic handoff now works in a Tern chat too. Before, it was never asked for there, so a long chat could be compacted with no handoff. Nothing compacts by itself in such a chat, so Claude asks you to type `/compact`.
 
@@ -1021,6 +1022,7 @@ This release lets a plan run finish with nobody at the keyboard, hands Claude th
 ## 1.0.36 - 2026-10-22
 
 - Repeating `lit` during active work now continues the current workflow. The new `lit-brainstorm` skill helps shape an idea before implementation, while litgoal and review-work give clearer guidance for setting goals and reviewing completed work. Start-work receives the full request.
+- The LIT card now shows status-change toasts, keeps running review lanes visible, and gives the active border a little more light.
 - Motion covers can now loop seamlessly with any machine as the hero. Checks inspect the decoded file and catch cover defects; motion audio setup picks a supported Python interpreter. The painted-light recipe keeps its own five-panel base.
 - Windows process launches now handle npm and Claude, browser and language-server helpers safely, preserve failure exit codes, and find `ffmpeg.exe`. Office tools select a supported Python, and cover contract errors stop promptly.
 - The README artwork and LIT mark now show all seven LitFamily products. The humanizer regression cases also cover seven more mutation-checked pledge examples.
@@ -1122,6 +1124,7 @@ This release lets a plan run finish with nobody at the keyboard, hands Claude th
 
 ## 1.0.26 - 2026-10-13
 
+- The LIT card now shows where you are in the LIT workflow. A map row lights the current stage of the running family (interview, plan, work, review, loop, research), and a detail line under it says what that stage is doing: the interview round and ambiguity, whether the plan awaits approval, how many tasks are checked and which comes next, each review lane's verdict. On the right of that line the live step names the tool the main loop is running and for how long, or `thinking` between tool calls, and never shows its arguments.
 - The map moves on its own. LitClaude's hooks advance it as lit-plan saves the plan, start-work's tasks are checked, review lanes report their verdicts and a lit-loop criterion goes from RED to GREEN to VERIFY, so the model does not have to report each step. For what the hooks cannot see, such as a loop step or a crucible verdict, the new `litclaude-ai workflow-stage` command records the stage.
 - In the Claude desktop app the card is drawn as one picture. The app sets text in a proportional font, which pulled the terminal card apart there, so the desktop and editor surfaces now get the same rows as a single drawing, moving under the same `motion` setting. The terminal keeps the card it had.
 - A new `notify` option raises a notification through your own notification channel when LIT work completes or a LIT turn longer than three minutes ends. It is `off` unless you turn it on with `/config` or `litclaude-ai config notify finish`.

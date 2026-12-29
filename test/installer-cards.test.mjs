@@ -28,7 +28,7 @@ const session = (steps, { env = {}, size = [80, 40], prepare = () => {}, source 
     Object.assign(childEnv, {
       HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), LITCLAUDE_HOME: join(home, ".litclaude"),
       LC_ALL: "C.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor",
-      LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", NO_UPDATE_NOTIFIER: "1", LITCLAUDE_HUD_GLYPHS: "basic",
+      LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", LITCLAUDE_TERN_APP: "/nonexistent/tern", NO_UPDATE_NOTIFIER: "1", LITCLAUDE_HUD_GLYPHS: "basic",
     }, env);
     prepare(home);
     const result = spawnSync("python3", [join(root, "test/helpers/installer-keys.py"), process.execPath, join(source(home), "bin/litclaude-ai.js"), "install"], {

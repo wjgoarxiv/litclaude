@@ -13,6 +13,7 @@
 - [확장](#확장)
 - [더 많은 화면](#더-많은-화면)
 - [LIT 카드](#lit-카드)
+- [Tern 터미널에서](#tern-터미널에서)
 - [Claude 앱, Cowork, Duet에서](#claude-앱-cowork-duet에서)
 - [친구 초대](#친구-초대)
 - [알아서 쓰는 스킬과 helper](#알아서-쓰는-스킬과-helper)
@@ -378,6 +379,27 @@ npx @litfamily/litclaude@latest config band auto   # motion subtle, glyphs basic
 
 [카드가 보여 주는 모든 것](./hooks.md#the-lit-band-claude-code-mod)
 
+## Tern 터미널에서
+
+[Tern](https://docs.stencil.so/tern/)은 `claude`를 자기 채팅창으로 엽니다. 그 안에서는 Claude Code의 화면이 그려지지 않아서 LIT 카드도 상태 줄도 보이지
+않습니다. 대신 LitClaude가 Tern 창 맨 아래에 카드를 띄울 수 있습니다. 단계, 계획의 진행(`2/5`)과 다음 할 일, 지금 도는 도구, helper, 스킬, 컨텍스트, Git 브랜치,
+모델이 나옵니다. Claude가 나를 기다리면 카드가 호박색이 되고 `YOUR TURN`과 무엇을 기다리는지를 알려 줍니다. 카드는 지금 보고 있는 채팅을 따라가고, 채팅이 끝나면
+사라집니다. Tern이 채팅을 위로 올려 자리를 내주므로 아무것도 가리지 않습니다.
+
+`🔥 LIT`를 누르면 한 줄로 접히고, 다시 누르면 펴집니다. Tern이 그 선택을 기억합니다. 높이가 520 px보다 낮은 창에서도 한 줄만 보입니다.
+
+```bash
+npx @litfamily/litclaude@latest tern install   # 할 일을 보여 주고 y/N을 묻습니다. --yes는 바로 합니다
+npx @litfamily/litclaude@latest tern status
+npx @litfamily/litclaude@latest tern remove    # 카드를 다시 뺍니다
+```
+
+이 컴퓨터에 Tern이 있으면 설치나 업데이트 끝에 한 번 묻고, 아니오를 기억합니다. LIT 카드는 Tern 플러그인이라 내 권한으로 실행되므로, LitClaude는 내가
+예라고 답하기 전에는 넣지 않습니다. 같은 이름의 다른 플러그인, 직접 링크한 것, 내가 고친 사본은 그대로 둡니다. `uninstall`은 이 카드도 뺍니다.
+
+카드는 이 컴퓨터의 채팅만 압니다. ssh 너머 다른 컴퓨터의 채팅에는 나오지 않습니다. 5시간·주간 한도는 알 수 없고, 컨텍스트와 모델은 첫 답이 끝난 뒤에 나옵니다. Tern 채팅에서도 [자동 핸드오프](#자동-핸드오프)는 터미널에서처럼
+동작하지만 저절로 압축되지는 않습니다. Claude가 핸드오프를 저장했다고 하면 `/compact`를 입력하세요.
+
 ## Claude 앱, Cowork, Duet에서
 
 전체 플러그인은 Claude 데스크톱 앱의 Code 탭에서도 같은 설정으로 돌아갑니다(설정을 터미널에서 바꾸는 방법은 위의 카드 절에 있습니다). Claude 앱의 채팅, Cowork, Duet은 사정이 다릅니다.
@@ -739,6 +761,7 @@ LitClaude를 움직이는 말은 두 종류입니다. 첫째는 Claude Code 프�
 | `path`, `run -- <claude 인자>` | 설치된 플러그인 폴더를 출력합니다. 설치 뒤 Claude Code를 실행합니다 |
 | `doctor`, `update`, `uninstall` | 설치를 점검하고, 새로 고치고, 제거합니다 |
 | `extensions list` | 설치된 LitFamily 확장 플러그인을 보여 줍니다 |
+| `tern install`, `tern remove`, `tern status` | Tern 터미널에 LIT 카드를 넣거나, 빼거나, 있는지 알려 줍니다 ([Tern 터미널에서](#tern-터미널에서)) |
 
 `config`가 아는 설정은 아래와 같고, `config`만 입력하면 지금 값이 나옵니다.
 

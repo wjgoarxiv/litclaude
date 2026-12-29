@@ -94,12 +94,13 @@ import {
 } from "./icon-font.mjs";
 import { AGENT_COMMAND, AGENT_POINTER, agentGuide, asksForAgentGuide, questionTitle } from "./agent-guide.mjs";
 import { roundEndsLine } from "./round-ends.mjs";
+import { TERN_ADDS, runTernCli, ternCardStep, uninstallTernCard } from "./tern-card.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const version = packageJson.version;
 
-const usage = `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|prune|path|run|update|uninstall|extensions|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
+const usage = `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|prune|path|run|update|uninstall|extensions|tern|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
        litclaude-ai --version
 
 Are you an agent? Run: ${AGENT_COMMAND}
@@ -170,6 +171,10 @@ Commands:
                 at a skill of your own with an extension's name and prints the line
                 that moves it aside. --from <path> uses a local wjgoarxiv-skills
                 clone. \`litclaude-ai extensions --help\` shows every option.
+  tern <install|remove|status>
+                Add, take out or look for the LIT card in the Tern terminal, with
+                the state of the focused Claude chat. install and remove ask y/N
+                in a terminal and do it with --yes; a plugin of yours stays as it is.
 
 Public read options:
   --json        Emit a machine-readable JSON result.
@@ -1222,6 +1227,15 @@ const offerExtensionPack = async ({ offer, assumeYes, tag }) => {
     : `EXTENSIONS_FAILED: the skill pack was not installed, or only in part; the error is above. Try again: ${PACK_LATER}`);
 };
 
+// The LIT card for the Tern terminal, asked once like the skill pack (bin/tern-card.mjs).
+const finishTernCard = async (step, tag) => {
+  const yes = step.ask && (installUi
+    ? await installUi.confirm({ tag, title: "LIT card in Tern", note: `${TERN_ADDS} No, or Enter, skips it.`, initial: false, foldYes: "add", foldNo: "later" })
+    : await askYesNo(`Add the LIT card to Tern now? ${TERN_ADDS} [y/N] `));
+  const line = step.finish(yes);
+  if (line) say(line);
+};
+
 // The automatic handoff dial. The value is kept for every project in LitClaude's own config.json; the card or the plain
 // question starts at the value in force, so an Enter changes nothing. A run with no person, --yes and --dry-run never ask.
 const AUTO_HANDOFF_NOTE = "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?";
@@ -2059,6 +2073,9 @@ const SUMMARY_NOTES = [
   [/^EXTENSIONS: (?=installed)/u, "Skill pack", "done"],
   [/^EXTENSIONS: /u, "Skill pack", "note"],
   [/^EXTENSIONS_LOG: /u, "Skill pack", "warn"],
+  [/^TERN_CARD_FAILED: /u, "LIT card in Tern", "warn"],
+  [/^TERN_CARD: (?=in Tern)/u, "LIT card in Tern", "done"],
+  [/^TERN_CARD: /u, "LIT card in Tern", "note"],
 ];
 
 // The closing card: what is installed, the settings it runs with, what to do next. Every fact the plain
@@ -2191,6 +2208,7 @@ const install = async ({ dryRun, rest }) => {
   }
   const progress = createInstallProgress();
   const packOffer = extensionPackOffer(home);
+  const ternCard = ternCardStep({ env: process.env, litHome: litClaudeHome, assumeYes });
   // Which questions this run will ask, so each card can say `LIT 2/5`.
   const asks = [
     ["accent", !process.env.LITCLAUDE_HUD_ACCENT],
@@ -2199,6 +2217,7 @@ const install = async ({ dryRun, rest }) => {
     ["attribution", storedAttributionMode(litClaudeHome) === undefined],
     ["agentFile", agentFile && readAgentFileMode({ litHome: litClaudeHome }) !== "off" && agentFileState({ path: agentFilePath(home), version }) === "absent"],
     ["extensions", Boolean(packOffer && !packOffer.declined && shouldPromptExtensions())],
+    ["tern", ternCard.ask],
   ].filter(([, asked]) => asked).map(([name]) => name);
   const tag = (name) => `LIT ${asks.indexOf(name) + 1}/${asks.length}`;
   if (installUi) writeInstallOpening();
@@ -2315,6 +2334,7 @@ const install = async ({ dryRun, rest }) => {
       say(setSpinner(home));
       await installAgentFile({ assumeYes, agentFile, tag: tag("agentFile") });
       await offerExtensionPack({ offer: packOffer, assumeYes, tag: tag("extensions") });
+      await finishTernCard(ternCard, tag("tern"));
     } finally {
       // The install itself is done by now, so it is reported even when a late question was stopped.
       if (wantsIconFont) forgetNerdFont();
@@ -2347,6 +2367,7 @@ const install = async ({ dryRun, rest }) => {
   const sameName = sameNameSkills({ claudeHome: home, cwd: process.cwd() });
   process.stdout.write(`\n${extensionsNoticeLines({ leftovers, sameName }).join("\n")}\n\n`);
   await offerExtensionPack({ offer: packOffer, assumeYes });
+  await finishTernCard(ternCard);
   process.stdout.write("RESTART: quit Claude Code if it is open, then start it again so the plugin loads.\n");
   process.stdout.write("Launch with: claude\n");
   process.stdout.write(`${await roundEnds(fontProblem)}\n`);
@@ -2573,6 +2594,7 @@ const uninstall = ({ dryRun }) => {
     for (const path of fonts.removed) process.stdout.write(`Would remove icon font file: ${path}\n`);
     for (const { path, reason } of fonts.kept) process.stdout.write(`Would keep icon font file: ${path} (${reason})\n`);
     if (fonts.removed.length > 0) process.stdout.write(`${ICON_FONT_GONE}\n`);
+    for (const line of uninstallTernCard({ env: process.env, litHome: home, dryRun })) process.stdout.write(`${line}\n`);
     process.stdout.write(`Would remove the LitFamily block from ${agentFilePath()} (your own text stays)\n`);
     return;
   }
@@ -2581,6 +2603,7 @@ const uninstall = ({ dryRun }) => {
   for (const path of fonts.removed) process.stdout.write(`ICON_FONT_REMOVED: ${path}\n`);
   for (const { path, reason } of fonts.kept) process.stdout.write(`ICON_FONT_KEPT: ${path} (${reason})\n`);
   if (fonts.removed.length > 0) process.stdout.write(`${ICON_FONT_GONE}\n`);
+  for (const line of uninstallTernCard({ env: process.env, litHome: home })) process.stdout.write(`${line}\n`);
   rmSync(currentRoot(home), { recursive: true, force: true });
   rmSync(versionRoot(home), { recursive: true, force: true });
   removeEmptyDirectory(join(home, "litclaude-ai"));
@@ -2775,6 +2798,9 @@ const main = async () => {
       break;
     case "extensions":
       exitAfterFlush(await runExtensionsCli(parsed.dryRun ? [...parsed.rest, "--dry-run"] : parsed.rest, extensionsContext()));
+      break;
+    case "tern":
+      exitAfterFlush(await runTernCli(parsed.dryRun ? [...parsed.rest, "--dry-run"] : parsed.rest, { env: process.env, litHome: litHome() }));
       break;
     default:
       printUsage();

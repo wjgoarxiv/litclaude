@@ -13,3 +13,13 @@ try {
   process.exit(1);
 }
 await runPreToolUse(process.argv[2] ?? "", input);
+
+// The live tool of the LIT card in Tern (lib/tern-pane-file.mjs), after the answer.
+if (process.env.TERN_PANE) {
+  try {
+    const { noteTool } = await import("../lib/tern-pane-file.mjs");
+    noteTool(input);
+  } catch {
+    // The file only feeds the card.
+  }
+}

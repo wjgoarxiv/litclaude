@@ -1294,6 +1294,13 @@ const input = readInput();
 // root session's either way, and `agent_type` is also set for a session started with --agent.
 const inSubagent = typeof input.agent_id === "string" && input.agent_id !== "";
 
+// True when this hook ends nothing and starts nothing: a stop that was sent back, a prompt answered without a turn.
+let turnStands = false;
+const answerStop = (output) => {
+  turnStands = output.decision === "block";
+  console.log(JSON.stringify(output));
+};
+
 switch (eventName) {
   case "session-start": {
     const cwd = typeof input.cwd === "string" ? input.cwd : "unknown workspace";
@@ -1418,6 +1425,7 @@ switch (eventName) {
       } catch {
         taken = { silent: true };
       }
+      turnStands = taken.silent === true;
       console.log(JSON.stringify(taken.silent
         ? { continue: false, suppressOutput: true }
         : {
@@ -1455,6 +1463,7 @@ switch (eventName) {
       } catch {
         reason = inviteMessage({ status: "failed" });
       }
+      turnStands = true;
       console.log(JSON.stringify({ decision: "block", reason: `\n${reason}` }));
       break;
     }
@@ -2042,11 +2051,11 @@ switch (eventName) {
       const stateRoot = resolveProjectStateRoot(cwd);
       const gate = evaluateLitPlanStop({ cwd: stateRoot, sessionId: input.session_id, lastMessage: input.last_assistant_message });
       if (gate.action === "block") {
-        console.log(JSON.stringify({ decision: "block", reason: gate.reason }));
+        answerStop({ decision: "block", reason: gate.reason });
         break;
       }
       if (gate.action === "warn") {
-        console.log(JSON.stringify({ systemMessage: gate.systemMessage }));
+        answerStop({ systemMessage: gate.systemMessage });
         break;
       }
       // The saved plan becomes this session's next step, so a one-word `go` starts it.
@@ -2066,11 +2075,11 @@ switch (eventName) {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       const gate = evaluateInterfaceProbeStop({ cwd: resolveProjectStateRoot(cwd), sessionId: input.session_id, lastMessage: input.last_assistant_message });
       if (gate.action === "block") {
-        console.log(JSON.stringify({ decision: "block", reason: gate.reason }));
+        answerStop({ decision: "block", reason: gate.reason });
         break;
       }
       if (gate.action === "warn") {
-        console.log(JSON.stringify({ systemMessage: gate.systemMessage }));
+        answerStop({ systemMessage: gate.systemMessage });
         break;
       }
     } catch {
@@ -2085,7 +2094,7 @@ switch (eventName) {
         if (yieldAfterAutoHandoff({ stateRoot, sessionId: input.session_id })) break;
         const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, contextWindow: input.context_window?.context_window_size, activeRun: true, project: outside ? stateRoot : null });
         if (handoff.action === "block") {
-          console.log(JSON.stringify({ decision: "block", reason: handoff.reason }));
+          answerStop({ decision: "block", reason: handoff.reason });
           break;
         }
       }
@@ -2098,7 +2107,7 @@ switch (eventName) {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       const lifecycle = handleStartWorkStop(lifecycleRootFor(cwd, input.session_id), input);
       if (lifecycle.handled) {
-        if (lifecycle.output) console.log(JSON.stringify(lifecycle.output));
+        if (lifecycle.output) answerStop(lifecycle.output);
         break;
       }
     } catch {
@@ -2109,7 +2118,7 @@ switch (eventName) {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       const nudge = evaluateVerifyNudge({ cwd, input, mode: readVerifyNudgeMode() });
       if (nudge.action === "block") {
-        console.log(JSON.stringify({ decision: "block", reason: nudge.reason }));
+        answerStop({ decision: "block", reason: nudge.reason });
         break;
       }
     } catch {
@@ -2122,11 +2131,11 @@ switch (eventName) {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       const gate = evaluateReceiptGate({ cwd, input, mode: readReceiptGateMode(), detectCheck });
       if (gate.action === "block") {
-        console.log(JSON.stringify({ decision: "block", reason: gate.reason }));
+        answerStop({ decision: "block", reason: gate.reason });
         break;
       }
       if (gate.action === "stop") {
-        console.log(JSON.stringify({ continue: false, stopReason: gate.stopReason }));
+        answerStop({ continue: false, stopReason: gate.stopReason });
         break;
       }
       if (gate.action === "warn") receiptNotice = gate.systemMessage;
@@ -2151,13 +2160,13 @@ switch (eventName) {
         // Durably bound the loop BEFORE blocking; if we cannot persist the counter,
         // fail safe and allow the stop instead of risking an unbounded loop.
         writeAutoloopState(stateRoot, { blockCount: decision.nextCount, firstBlockAt: decision.firstBlockAt });
-        console.log(JSON.stringify({ decision: "block", reason: decision.reason }));
+        answerStop({ decision: "block", reason: decision.reason });
       } else if (decision.action === "cap") {
-        console.log(JSON.stringify({ continue: false, stopReason: decision.stopReason }));
+        answerStop({ continue: false, stopReason: decision.stopReason });
         recordRunEnd({ stateRoot, source: "litgoal", id: state?.createdAt ?? "goal", outcome: "waiting" });
       } else if (decision.action === "handoff") {
         handAutoloopToUser(stateRoot, decision.stopReason);
-        console.log(JSON.stringify({ continue: false, stopReason: decision.stopReason }));
+        answerStop({ continue: false, stopReason: decision.stopReason });
         recordRunEnd({ stateRoot, source: "litgoal", id: state?.createdAt ?? "goal", outcome: "waiting" });
       } else if (
         decision.why !== "kill-switch"
@@ -2182,7 +2191,7 @@ switch (eventName) {
           if (gate.action === "block") {
             skillPlanBlocked = true;
             // The stop after this block skips the gates above, so a pending receipt warning goes out with it.
-            console.log(JSON.stringify({ decision: "block", reason: gate.reason, ...(receiptNotice ? { systemMessage: receiptNotice } : {}) }));
+            answerStop({ decision: "block", reason: gate.reason, ...(receiptNotice ? { systemMessage: receiptNotice } : {}) });
           }
         }
       } catch {
@@ -2207,17 +2216,32 @@ switch (eventName) {
         });
         if (handoff.action === "block") {
           handedOff = true;
-          console.log(JSON.stringify({ decision: "block", reason: handoff.reason }));
+          answerStop({ decision: "block", reason: handoff.reason });
         }
       } catch {
         // Opt-in and advisory: an unreadable state folder allows the stop.
       }
-      if (receiptNotice && !handedOff) console.log(JSON.stringify({ systemMessage: receiptNotice }));
+      if (receiptNotice && !handedOff) answerStop({ systemMessage: receiptNotice });
     }
     break;
   }
   default: {
     console.error(`unknown hook event: ${eventName || "(missing)"}`);
     process.exit(64);
+  }
+}
+
+// The LIT card in Tern (lib/tern-pane.mjs).
+if (inChatHost() && process.env.TERN_PANE && !turnStands) {
+  try {
+    if (eventName === "subagent-start" || eventName === "subagent-stop") {
+      const { noteHelper } = await import("../lib/tern-pane-file.mjs");
+      noteHelper(eventName, input);
+    } else if (!inSubagent) {
+      const { updateTernPane } = await import("../lib/tern-pane.mjs");
+      await updateTernPane({ event: eventName, input, version: pluginVersion });
+    }
+  } catch {
+    // The file only feeds the card.
   }
 }

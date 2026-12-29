@@ -1,0 +1,12 @@
+schema = 1
+id = "litclaude"
+name = "LitClaude"
+version = "1"
+description = "The LIT card at the foot of the window: where the work in the focused Claude chat stands."
+icon = "sparkle"
+host = "host.luau"
+window = "window.luau"
+
+[ui.card]
+entry = "card.luau"
+styles = ["card.css"]
