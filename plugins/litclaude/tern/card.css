@@ -42,7 +42,7 @@
 .right { right: 0; border-left: none; border-radius: 0 9px 9px 0; border-color: var(--e3); }
 .edge { position: relative; display: flex; align-items: center; gap: 8px; height: 20px; padding: 0 17px 0 16px; }
 .line { position: relative; flex: 1 1 0; min-width: 14px; height: 1.5px; margin-right: -5px; overflow: hidden; background: linear-gradient(90deg, var(--e1), var(--e2) 45%, var(--e3)); }
-.top .line { margin-right: 0; }
+.top .line { margin-right: 0; } .low { gap: 0; }
 .card[data-look='rewind'] .line { background: linear-gradient(90deg, #ff2d95, #ff6337, #ffd23c, #6bdb8f, #5fd7ff, #9b6bff); }
 .lane { position: absolute; top: 0; bottom: 0; width: 19.4%; background: var(--lane); }
 .lane.k1 { left: 0; --lane: var(--cyan); } .lane.k2 { left: 20.2%; --lane: var(--violet); } .lane.k3 { left: 40.4%; --lane: light-dark(#c0417a, #ff6fae); }
@@ -97,8 +97,12 @@
 .chip.now { background: #5fd7ff; color: #0b0f14; font-weight: 700; }
 .card[data-look='turn'] .chip.now { background: #ffc95a; }
 
-.facts { flex: 0 1 auto; min-width: 0; height: 20px; overflow: hidden; display: flex; flex-wrap: wrap; gap: 0 7px; }
+.facts { flex: 0 1 auto; min-width: 0; height: 20px; overflow: hidden; display: flex; flex-wrap: wrap; }
 .fact { display: inline-flex; align-items: center; gap: 6px; height: 20px; }
+/* Where a fact had no room, the last one before it draws the edge on: each takes nearly all the room the ones before it
+   would grow by. */
+.fact::after { content: ''; flex: 1; height: 1.5px; margin-left: 1px; background: var(--e1); }
+.fact:nth-child(1) { flex-grow: 1; } .fact:nth-child(2) { flex-grow: 1e4; } .fact:nth-child(3) { flex-grow: 1e8; } .fact:nth-child(4) { flex-grow: 1e12; } .fact:nth-child(5) { flex-grow: 1e16; }
 .value { font-weight: 600; } .ctx .value, .git .value { color: var(--cyan); }
 .version .value { color: var(--dim); font-weight: 500; }
 .value.warn { color: var(--amber); } .value.bad { color: var(--red); }
