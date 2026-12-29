@@ -10,6 +10,8 @@ export const COMPACT_RESUME_NOTE = "Handoff saved. Compaction starts by itself o
 // The closing line while a run or goal is active and the switch is off: nothing here compacts, so the run carries on.
 export const COMPACT_CONTINUE_NOTE = "Handoff saved; carrying on with the run. /compact works by hand, and the handoff is reloaded after any compaction.";
 export const MAX_HANDOFF_BYTES = 256 * 1024;
+// Under the LitClaude home: the start folder of each session that works outside its project (lib/handoff-root.mjs).
+export const SESSION_START_DIR = "session-start";
 // A crossing older than this is stale: the session has moved on, so nothing compacts for it.
 export const COMPACT_WINDOW_MS = 6 * 60 * 60 * 1000;
 

@@ -14,7 +14,8 @@
 // `autoHandoff` in `<litHome>/config.json`, a percent from 1 to 99 or "off". The environment wins over a choice typed in
 // the project, and that wins over the saved default; a typed `lit-handoff auto off` is a choice, so it holds against it.
 //
-// State lives in the project's `.litclaude/auto-handoff/` folder: `settings.json` (the user's
+// State lives in the `.litclaude/auto-handoff/` folder of the project the session started in, wherever its shell
+// went since (handoff-root.mjs): `settings.json` (the user's
 // choice), `context-<session>.json` (the percent the status line last saw) and `session-<session>.json`
 // (whether this session's crossing was spent, and the id the handoff must carry); the mod adds
 // `compact-<session>.json` (what became of the compaction for that crossing). No percent is built in;
@@ -267,9 +268,10 @@ const closing = ({ compact, activeRun }) => {
   return [`4. When the file is written, write exactly one plain line for the user: ${COMPACT_CONTINUE_NOTE}`, "Then continue the current row of the active run."];
 };
 
-const directive = ({ percent, limit, nonce, compact = false, activeRun = false }) => [
+const directive = ({ percent, limit, nonce, compact = false, activeRun = false, project = null }) => [
   `LitClaude automatic handoff: context is at ${percent}%, which reached the ${limit}% the user chose. Write the handoff now, before you ${activeRun ? "go on" : "stop"}.`,
   `1. Do not call the Skill tool for this, because the lit-handoff skill only starts from a user command. Read ${handoffSkillPath} completely and follow its destination and verification rules, then create or update the handoff file it resolves.`,
+  ...(project ? [`The shell is in another folder now. This session's project is ${project}: resolve the destination there, and leave every handoff file outside it alone.`] : []),
   "2. Nobody reviews this file before it is written, so keep secrets out of it. Replace credentials, tokens, cookies, private URLs and secret-bearing command output with a short redacted note, and cite only safe paths.",
   `3. Put this exact line near the top of the handoff file: Auto-handoff id: ${nonce}`,
   ...closing({ compact, activeRun }),
@@ -279,8 +281,9 @@ const directive = ({ percent, limit, nonce, compact = false, activeRun = false }
  * Called from the Stop hook after every other gate allowed the stop. Blocks at most once per
  * crossing of the chosen percent in a session. Usage has to drop below the percent before the
  * next crossing counts. `activeRun` is true while a start-work run or lit-loop goal of this session is active.
+ * `project` names the session's project folder while the shell is outside it.
  */
-export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionId, transcriptPath, activeRun = false, now = Date.now } = {}) => {
+export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionId, transcriptPath, activeRun = false, project = null, now = Date.now } = {}) => {
   const allow = { action: "allow" };
   const id = safeSessionId(sessionId);
   if (id === null) return allow;
@@ -300,7 +303,7 @@ export const evaluateAutoHandoffStop = ({ env = process.env, stateRoot, sessionI
   const spent = { ...session, armed: false, pending: true, nonce, firedAt: now(), firedAtPercent: percent, yieldStop, yielded: false };
   // Spend the crossing before blocking: a state folder that cannot be written never loops.
   if (!writeJson(stateRoot, `session-${id}.json`, spent)) return allow;
-  return { action: "block", reason: directive({ percent, limit: settings.percent, nonce, compact: settings.compact, activeRun: activeRun === true }) };
+  return { action: "block", reason: directive({ percent, limit: settings.percent, nonce, compact: settings.compact, activeRun: activeRun === true, project }) };
 };
 
 /**

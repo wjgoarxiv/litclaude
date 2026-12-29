@@ -21,6 +21,7 @@ import { evaluateDeliverableHedgeGuard, formatDeliverableHedgeContext } from "..
 import { dynamicRulesBlock, staticRulesBlock } from "../lib/rules/engine.mjs";
 import { claimInjectedKeys, claimSessionIgnition, resetAfterCompaction } from "../lib/rules/session-state.mjs";
 import { resolveProjectStateRoot } from "../lib/project-state-root.mjs";
+import { handoffPlace, noteSessionStart } from "../lib/handoff-root.mjs";
 import { lifecycleRootFor, sessionOwnsRun } from "../lib/lifecycle-root.mjs";
 import { isGoPrompt, takeNextStep, writeNextStep } from "../lib/rewind/next-step.mjs";
 import { markLiveness } from "../lib/session-liveness.mjs";
@@ -1257,11 +1258,19 @@ const adhdSuggestionOrNull = ({ cwd, sessionId }) => {
   }
 };
 
+// The automatic handoff stays with the project the session started in, wherever the shell went (lib/handoff-root.mjs).
+const handoffPlaceOf = (hookInput) => {
+  const cwd = typeof hookInput.cwd === "string" ? hookInput.cwd : process.cwd();
+  const place = handoffPlace({ cwd, startDir: process.env.CLAUDE_PROJECT_DIR });
+  noteSessionStart({ sessionId: hookInput.session_id, place });
+  return place;
+};
+
 // Automatic handoff is opt-in and advisory, so a failure here leaves the hook's own contract alone.
 const autoHandoffReloadOrEmpty = (hookInput) => {
   try {
-    const cwd = typeof hookInput.cwd === "string" ? hookInput.cwd : process.cwd();
-    return autoHandoffReloadContext({ stateRoot: resolveProjectStateRoot(cwd), cwd, sessionId: hookInput.session_id });
+    const { stateRoot, cwd } = handoffPlaceOf(hookInput);
+    return autoHandoffReloadContext({ stateRoot, cwd, sessionId: hookInput.session_id });
   } catch {
     return "";
   }
@@ -1270,8 +1279,8 @@ const autoHandoffReloadOrEmpty = (hookInput) => {
 // The save before a compaction is on by default and advisory too: any failure just leaves it out.
 const precompactReloadOrEmpty = (hookInput) => {
   try {
-    const cwd = typeof hookInput.cwd === "string" ? hookInput.cwd : process.cwd();
-    return precompactReloadContext({ stateRoot: resolveProjectStateRoot(cwd), cwd, sessionId: hookInput.session_id });
+    const { stateRoot, cwd } = handoffPlaceOf(hookInput);
+    return precompactReloadContext({ stateRoot, cwd, sessionId: hookInput.session_id });
   } catch {
     return "";
   }
@@ -1290,6 +1299,12 @@ switch (eventName) {
     if (compactSource && inSubagent) {
       writeContext(`LitClaude rules loaded for ${inertFilesystemData(cwd)}.\n\n${llmContractContext}`);
       break;
+    }
+    // A session resumed from another folder starts there, so an older note of its start folder goes.
+    try {
+      if (!inSubagent) handoffPlaceOf(input);
+    } catch {
+      // Advisory, like the handoff itself.
     }
     // The earlier activation left the conversation with the compacted or cleared context.
     if (compactSource || input.source === "clear") clearActivation(input.session_id);
@@ -1717,8 +1732,7 @@ switch (eventName) {
     } else if (autoHandoffRoute) {
       let line;
       try {
-        const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
-        line = applyAutoHandoffRoute({ route: autoHandoffRoute, env: process.env, stateRoot: resolveProjectStateRoot(cwd) });
+        line = applyAutoHandoffRoute({ route: autoHandoffRoute, env: process.env, stateRoot: handoffPlaceOf(input).stateRoot });
       } catch {
         line = "Automatic handoff could not read or write its settings; nothing changed.";
       }
@@ -1904,12 +1918,13 @@ switch (eventName) {
     try {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       const active = activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id);
+      const place = handoffPlaceOf(input);
       const saved = savePreCompactHandoff({
-        stateRoot: resolveProjectStateRoot(cwd),
-        cwd,
+        stateRoot: place.stateRoot,
+        cwd: place.cwd,
         sessionId: input.session_id,
         trigger: input.trigger,
-        snapshot: collectCompactSnapshot({ cwd, activePlanPath: active?.plan ?? null }),
+        snapshot: collectCompactSnapshot({ cwd: place.cwd, activePlanPath: active?.plan ?? null }),
       });
       if (saved) process.stdout.write(`${saved.instruction}\n`);
     } catch {
@@ -1986,6 +2001,7 @@ switch (eventName) {
   }
   case "session-end": {
     markLivenessQuietly(input, "ended");
+    noteSessionStart({ sessionId: input.session_id, place: null });
     try {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       // Claude Code gives a closing session little time, so this never waits out another session's lock.
@@ -2056,9 +2072,9 @@ switch (eventName) {
     try {
       const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
       if (activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id)?.status === "active") {
-        const stateRoot = resolveProjectStateRoot(cwd);
+        const { stateRoot, cwd: project, outside } = handoffPlaceOf(input);
         if (yieldAfterAutoHandoff({ stateRoot, sessionId: input.session_id })) break;
-        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, activeRun: true });
+        const handoff = evaluateAutoHandoffStop({ stateRoot, sessionId: input.session_id, transcriptPath: input.transcript_path, activeRun: true, project: outside ? project : null });
         if (handoff.action === "block") {
           console.log(JSON.stringify({ decision: "block", reason: handoff.reason }));
           break;
@@ -2171,8 +2187,10 @@ switch (eventName) {
         const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
         // A run or goal still going changes the directive: it never says to stop the work.
         const activeRun = goalActive || activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id)?.status === "active";
+        const place = handoffPlaceOf(input);
         const handoff = evaluateAutoHandoffStop({
-          stateRoot: resolveProjectStateRoot(cwd),
+          stateRoot: place.stateRoot,
+          project: place.outside ? place.cwd : null,
           sessionId: input.session_id,
           transcriptPath: input.transcript_path,
           activeRun,

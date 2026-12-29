@@ -851,6 +851,7 @@
     "plugins/litclaude/lib/extensions-notice.mjs",
     "plugins/litclaude/lib/goal-files.mjs",
     "plugins/litclaude/lib/goal-pipeline.mjs",
+    "plugins/litclaude/lib/handoff-root.mjs",
     "plugins/litclaude/lib/hud-accent-palette.mjs",
     "plugins/litclaude/lib/hud-git.mjs",
     "plugins/litclaude/lib/hud-ignition.mjs",

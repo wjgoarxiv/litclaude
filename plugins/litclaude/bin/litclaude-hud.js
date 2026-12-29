@@ -17,7 +17,7 @@ import { lerpColor } from "../lib/mod/motion.mjs";
 import { glyphSettingHere, roundCapsHere } from "../lib/round-caps.mjs";
 import { ignitionStatePath } from "../lib/hud-ignition.mjs";
 import { hudGitStatus } from "../lib/hud-git.mjs";
-import { resolveProjectStateRoot } from "../lib/project-state-root.mjs";
+import { handoffPlace, readSessionStart } from "../lib/handoff-root.mjs";
 import { recordContextUsage, resolveAutoHandoff } from "../lib/auto-handoff.mjs";
 
 const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -302,7 +302,8 @@ const autoHandoffSegment = (status, contextPercent, window) => {
   try {
     const cwd = typeof status.cwd === "string" && status.cwd ? status.cwd : null;
     if (!cwd) return null;
-    const stateRoot = resolveProjectStateRoot(cwd);
+    // The hooks' own note comes first, so both keep their records in the same folder.
+    const { stateRoot } = handoffPlace({ cwd, startDir: readSessionStart(status.session_id) ?? status.workspace?.project_dir });
     const setting = resolveAutoHandoff({ env: process.env, stateRoot });
     if (setting.enabled) {
       recordContextUsage({
