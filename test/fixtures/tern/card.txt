@@ -32,5 +32,6 @@ block agent
 wait 2500
 shot others
 size 1700 700
-wait 1500
+# The sheet for phones is looked at every 5 s.
+wait 6000
 shot low

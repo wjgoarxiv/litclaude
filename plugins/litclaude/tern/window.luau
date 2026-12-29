@@ -10,9 +10,10 @@ local card = require("./card")
 local MAX_BYTES = 64 * 1024
 local READ_MS = 150
 local INPUT_SECONDS = 5 -- how often the numbers in the chat's own input are looked up
+local TOLD_SECONDS = 60
 
 type Read = { raw: string?, record: any }
-type Input = { at: number, five: number?, week: number?, model: string? }
+type Input = { at: number, five: number?, week: number?, five_ends: number?, week_ends: number?, model: string? }
 
 local files: { [number]: Read } = {}
 local inputs: { [number]: Input } = {}
@@ -24,6 +25,7 @@ local wanted: { [string]: boolean } = {}
 type Work = { names: { [string]: boolean }, fresh: { [string]: boolean }, round: number }
 local badges: { [number]: Work } = {}
 local sheet, clock = "", ""
+local told = { at = 0, text = "" }
 local waiting: string? = nil -- a sheet whose pictures Tern reads first
 
 -- Tern puts no pane id on the page, but it marks which edges of the window a pane touches. Two chats that touch the same
@@ -45,20 +47,21 @@ end
 
 local function read(pane: number): any
 	local ok, text = pcall(function()
-		return tern.fs.read(panefile(pane), MAX_BYTES)
+		return tern.fs.read(panefile.of(pane), MAX_BYTES)
 	end)
 	local raw: string? = if ok then text else nil
 	local known = files[pane]
 	if known == nil or known.raw ~= raw then
 		local good, decoded = pcall(tern.json.decode, raw or "null")
-		known = { raw = raw, record = if good then decoded else nil }
+		known = { raw = raw, record = if good and type(decoded) == "table" then decoded else nil }
 		files[pane] = known
 	end
 	return known.record
 end
 
-local function words(node: any, out: { string })
-	local p = node.p or {}
+-- The words of a node and all below it; `tips` gets the help text that goes with some of them.
+local function words(node: any, out: { string }, tips: { [string]: string })
+	local p, first = node.p or {}, #out + 1
 	if type(p.text) == "string" then
 		table.insert(out, p.text)
 	end
@@ -68,7 +71,10 @@ local function words(node: any, out: { string })
 		end
 	end
 	for _, child in node.c or {} do
-		words(child, out)
+		words(child, out, tips)
+	end
+	if type(p.title) == "string" then
+		tips[table.concat(out, " ", first)] = p.title
 	end
 end
 
@@ -80,15 +86,62 @@ local function input(session: any, pane: number, now: number): Input
 	end
 	local fresh: Input = { at = 0 } -- a chat that has no input yet is asked again at the next look
 	pcall(function()
-		local list = {}
-		words(session:surface(pane, { root = "dock" }).main, list) -- a node asked for by its id comes back as `main`
+		local list, tips = {}, {}
+		words(session:surface(pane, { root = "dock" }).main, list, tips) -- a node asked for by its id comes back as `main`
 		local text = table.concat(list, " ")
 		fresh.five = tonumber(string.match(text, "5h%s+(%d+)%%"))
 		fresh.week = tonumber(string.match(text, "7d%s+(%d+)%%") or string.match(text, "1w%s+(%d+)%%"))
+		for said, tip in tips do
+			if string.match(said, "^5h%s") then
+				fresh.five_ends = facts.ends(tip, now)
+			elseif string.match(said, "^7d%s") or string.match(said, "^1w%s") then
+				fresh.week_ends = facts.ends(tip, now)
+			end
+		end
 		fresh.at = now
 	end)
 	inputs[pane] = fresh
 	return fresh
+end
+
+-- Tern greets with the program's name, and until the first prompt nothing else stands in the chat.
+local function empty(session: any, pane: number): boolean
+	local ok, found = pcall(function()
+		local entries = session:surface(pane, { root = "main", nodes = 40 }).main.c
+		for _, entry in entries do
+			if entry.p.role ~= "omp.welcome" and entry.p.role ~= "omp.custom" then
+				return false
+			end
+		end
+		local list = {}
+		words(entries[1], list, {})
+		return list[1] == "Claude Code"
+	end)
+	return ok and found
+end
+
+-- The cards for phones are drawn by the other half, which sees neither a chat's input nor which chats are still empty.
+local function tell(cx: any, now: number)
+	local limits: Input = { at = 0 }
+	for _, one in inputs do
+		if one.five or one.week then
+			limits = one
+		end
+	end
+	local new = {}
+	for _, info in cx.session:panes() do
+		if info.kind == "agent" and empty(cx.session, info.pane) then
+			table.insert(new, info.pane)
+		end
+	end
+	local news = { five = limits.five, week = limits.week, five_ends = limits.five_ends, week_ends = limits.week_ends, new = new }
+	local text = tern.json.encode(news)
+	if text ~= told.text or now - told.at >= TOLD_SECONDS then
+		told = { at = now, text = text }
+		pcall(function()
+			cx.hosts:send("local", news)
+		end)
+	end
 end
 
 local function at_work(pane: number, model: any): Work
@@ -139,7 +192,14 @@ local function look(cx: any)
 		end
 		table.sort(chats)
 		for _, pane in chats do
-			local model = if seen[where[pane]] == 1 then facts.of(read(pane), now, function() return input(session, pane, now) end) else nil
+			local record = read(pane)
+			local new = (record == nil or type(record.last) ~= "string") and empty(session, pane)
+			if new and not record then
+				record = facts.blank(now, panefile.version)
+			end
+			local model = if seen[where[pane]] == 1 then facts.of(record, now, function()
+				return input(session, pane, now)
+			end, new) else nil
 			if model then
 				local work = at_work(pane, model)
 				local live = model.tool
@@ -201,6 +261,9 @@ end
 local function tick(cx: any)
 	pcall(look, cx)
 	tern.timer(20, dusk)
+	tern.timer(40, function(later)
+		pcall(tell, later, os.time())
+	end)
 	tern.timer(1000, tick)
 end
 

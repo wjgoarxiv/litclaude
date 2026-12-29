@@ -1,10 +1,10 @@
 // `litclaude-ai tern <install|remove|status>`: the LIT card for Claude chats in the Tern terminal, a small Tern plugin
-// (plugins/litclaude/tern). Tern's own `tern plugin` commands put it in and take it out; a plugin runs with the user's
+// (plugins/litclaude/tern), and a tiny second one that hands the cards to a phone (plugins/litclaude/tern-phone). Tern's own `tern plugin` commands put it in and take it out; a plugin runs with the user's
 // rights, so it only goes in on a yes. What LitClaude put there is recorded by its hash in `<litHome>/tern-card.json`:
 // a plugin of the same name without that record, a linked one or a changed copy belongs to the user and is left alone.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,15 +12,18 @@ import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { askYesNo } from "./extensions.mjs";
 
 const ID = "litclaude";
+const PHONE = "litclaude-phone";
 const CLI = "litclaude-ai tern";
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const APP = "/Applications/Tern.app/Contents/MacOS/tern";
-const SOURCE = fileURLToPath(new URL("../plugins/litclaude/tern", import.meta.url));
+const SOURCES = { [ID]: fileURLToPath(new URL("../plugins/litclaude/tern", import.meta.url)), [PHONE]: fileURLToPath(new URL("../plugins/litclaude/tern-phone", import.meta.url)) };
 
 export const TERN_LATER = `${CLI} install`;
-export const TERN_ADDS = "The LIT card at the foot of Tern shows where the LIT work in the focused Claude chat stands. It is a Tern plugin, so it runs with your rights; it reads small state files on this computer only.";
+export const TERN_ADDS = "The LIT card at the foot of Tern shows where the LIT work in the focused Claude chat stands. It is a Tern plugin, so it runs with your rights; it reads small state files on this computer. A second small plugin shows the cards on a phone that looks on.";
 
 const recordPath = (litHome) => join(litHome, "tern-card.json");
 const paneFolder = (litHome) => join(litHome, "tern");
+const phoneSheet = (litHome) => join(paneFolder(litHome), "phone.css");
 
 const readText = (path) => {
   try {
@@ -74,10 +77,10 @@ export const folderHash = (folder) => {
   return createHash("sha256").update(JSON.stringify(rows)).digest("hex");
 };
 
-const hasOurId = (folder) => new RegExp(`^\\s*id\\s*=\\s*["']${ID}["']`, "mu").test(readText(join(folder, "plugin.toml")));
+const hasId = (id, folder) => new RegExp(`^\\s*id\\s*=\\s*["']${id}["']`, "mu").test(readText(join(folder, "plugin.toml")));
 
 // Tern goes by the id in plugin.toml, whatever the folder or the link file is called.
-const placeOf = (plugins) => {
+const placeOf = (plugins, id) => {
   let names;
   try {
     names = readdirSync(plugins);
@@ -88,10 +91,18 @@ const placeOf = (plugins) => {
     const path = join(plugins, name);
     if (name.endsWith(".path")) {
       const target = readText(path).trim();
-      if (name === `${ID}.path` || hasOurId(target)) return { path: target, linked: true };
-    } else if (name === ID || hasOurId(path)) return { path, linked: lstatSync(path).isSymbolicLink() };
+      if (name === `${id}.path` || hasId(id, target)) return { path: target, linked: true };
+    } else if (name === id || hasId(id, path)) return { path, linked: lstatSync(path).isSymbolicLink() };
   }
   return null;
+};
+
+const stateOf = (plugins, id, record) => {
+  const place = placeOf(plugins, id);
+  if (!place) return { state: "absent" };
+  if (place.linked) return { state: "linked", path: place.path };
+  if (record?.path !== place.path) return { state: "foreign", path: place.path };
+  return { state: folderHash(place.path) === record.sha256 ? "ours" : "edited", path: place.path };
 };
 
 /** `state` is no-tern, absent, ours, or one that is left alone: linked, foreign, edited. */
@@ -99,12 +110,7 @@ const inspect = ({ env, litHome }) => {
   const record = readRecord(litHome);
   const tern = findTern(env);
   if (!tern) return { state: "no-tern", record, tern };
-  const place = placeOf(tern.plugins);
-  if (!place) return { state: "absent", record, tern };
-  const at = { record, tern, path: place.path };
-  if (place.linked) return { ...at, state: "linked" };
-  if (record.path !== place.path) return { ...at, state: "foreign" };
-  return { ...at, state: folderHash(place.path) === record.sha256 ? "ours" : "edited" };
+  return { record, tern, ...stateOf(tern.plugins, ID, record), phone: stateOf(tern.plugins, PHONE, record.phone) };
 };
 
 const LEFT_ALONE = {
@@ -114,31 +120,75 @@ const LEFT_ALONE = {
 };
 const leftAlone = ({ state, path }) => `${path} ${LEFT_ALONE[state]}, so it stays as it is.`;
 
-const withStaged = (litHome, work) => {
+const withStaged = (id, config, work) => {
   const staged = mkdtempSync(join(tmpdir(), "litclaude-tern-"));
   try {
-    cpSync(SOURCE, staged, { recursive: true });
-    writeFileSync(join(staged, "config.json"), `${JSON.stringify({ folder: paneFolder(litHome) })}\n`);
+    cpSync(SOURCES[id], staged, { recursive: true });
+    if (config) writeFileSync(join(staged, "config.json"), `${JSON.stringify(config)}\n`);
     return work(staged, folderHash(staged));
   } finally {
     rmSync(staged, { recursive: true, force: true });
   }
 };
 
-// "installed", "current", or an error text. The record is written only after Tern has the same files.
-const add = ({ env, litHome }, { tern, state, record }) => withStaged(litHome, (staged, sha256) => {
-  if (state === "ours" && record.sha256 === sha256) return "current";
-  const result = runTern(tern.command, ["plugin", "install", staged, ...(state === "ours" ? ["--force"] : [])], env);
-  if (!result.ok) return result.why || "tern plugin install failed";
-  const path = join(tern.plugins, ID);
-  if (folderHash(path) !== sha256) return `Tern did not keep the plugin's files as they were at ${path}`;
-  writeRecord(litHome, { path, sha256 });
-  return "installed";
-});
+const putIn = ({ env }, tern, id, staged, isThere) => {
+  const result = runTern(tern.command, ["plugin", "install", staged, ...(isThere ? ["--force"] : [])], env);
+  return result.ok ? null : result.why || "tern plugin install failed";
+};
 
-const take = ({ env }, { tern }) => {
-  const result = runTern(tern.command, ["plugin", "remove", ID], env);
-  return result.ok ? null : result.why || "tern plugin remove failed";
+// The sheet lies outside Tern's folder, because Tern starts every plugin again when a file in there changes. So the
+// plugin's own sheet becomes a link to it. Returns the record, or null where that is not possible: then a phone shows no card.
+const addPhone = (context, { tern, phone, record }) => {
+  if (LEFT_ALONE[phone.state]) return null;
+  return withStaged(PHONE, null, (staged, source) => {
+    if (phone.state === "ours" && record.phone.source === source) return record.phone;
+    if (putIn(context, tern, PHONE, staged, phone.state === "ours")) return null;
+    const path = join(tern.plugins, PHONE);
+    const [sheet, own] = [phoneSheet(context.litHome), join(path, "phone.css")];
+    try {
+      mkdirSync(paneFolder(context.litHome), { recursive: true, mode: 0o700 });
+      cpSync(own, sheet);
+      rmSync(own);
+      symlinkSync(sheet, own);
+    } catch {
+      runTern(tern.command, ["plugin", "remove", PHONE], context.env);
+      return null;
+    }
+    return { path, sha256: folderHash(path), source };
+  });
+};
+
+// "installed", "current", or an error text. The record is written only after Tern has the same files.
+const add = (context, found) => {
+  const { litHome } = context;
+  const { tern, state, record } = found;
+  const phone = addPhone(context, found);
+  const config = { folder: paneFolder(litHome), version: `v${version}`, ...(phone ? { phone: phoneSheet(litHome), tern: tern.command } : {}) };
+  return withStaged(ID, config, (staged, sha256) => {
+    const path = join(tern.plugins, ID);
+    const save = () => writeRecord(litHome, { path, sha256, ...(phone ? { phone } : {}) });
+    if (state === "ours" && record.sha256 === sha256) {
+      if (phone?.sha256 === record.phone?.sha256) return "current";
+      save();
+      return "installed";
+    }
+    const why = putIn(context, tern, ID, staged, state === "ours");
+    if (why) {
+      if (phone && state !== "ours") runTern(tern.command, ["plugin", "remove", PHONE], context.env);
+      return why;
+    }
+    if (folderHash(path) !== sha256) return `Tern did not keep the plugin's files as they were at ${path}`;
+    save();
+    return "installed";
+  });
+};
+
+const take = ({ env }, { tern, phone }) => {
+  for (const id of phone.state === "ours" ? [PHONE, ID] : [ID]) {
+    const result = runTern(tern.command, ["plugin", "remove", id], env);
+    if (!result.ok) return result.why || "tern plugin remove failed";
+  }
+  return null;
 };
 
 const mayAsk = (env, stdin, stdout) => {

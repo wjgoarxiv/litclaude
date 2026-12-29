@@ -1,0 +1,8 @@
+schema = 1
+id = "litclaude-phone"
+name = "LitClaude on a phone"
+version = "1"
+description = "Hands the LIT cards of this computer's Claude chats to a phone that looks on."
+icon = "sparkle"
+host = "host.luau"
+styles = ["phone.css"]

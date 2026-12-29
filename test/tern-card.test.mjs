@@ -2,7 +2,7 @@
 // LITCLAUDE_TERN_PROMPT=1 stands in for a terminal, as the installer's other *_PROMPT switches do.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, it } from "node:test";
@@ -11,6 +11,7 @@ import { folderHash } from "../bin/tern-card.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const CLI = join(root, "bin", "litclaude-ai.js");
+const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const FAKE = join(root, "test", "helpers", "fake-tern.mjs");
 const APP = "/Applications/Tern.app/Contents/MacOS/tern";
 const skip = process.platform === "win32" ? "the stand-in tern is a shell script" : false;
@@ -32,8 +33,9 @@ const box = (t) => {
   for (const name of ["HUD_ACCENT", "OUTPUT_STYLE", "ATTRIBUTION", "AGENT_FILE", "EXTENSIONS", "AUTO_HANDOFF"]) env[`LITCLAUDE_${name}_PROMPT`] = "0";
   const run = (args, { input = "", ...extra } = {}) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", input, env: { ...env, LITCLAUDE_NO_UPDATE_CHECK: "1", LITCLAUDE_NO_AUTO_UPDATE: "1", ...extra }, timeout: 120_000 });
   const plugin = join(dir, "tern", "plugins", "litclaude");
+  const phone = join(dir, "tern", "plugins", "litclaude-phone");
   return {
-    dir, plugin, run, env,
+    dir, plugin, phone, sheet: join(dir, "lit", "tern", "phone.css"), run, env,
     tern: (args, options) => run(["tern", ...args], options),
     changes: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter((line) => line !== "plugin dir --json") : []),
   };
@@ -52,8 +54,8 @@ describe("litclaude-ai tern", { skip }, () => {
     assert.deepEqual(b.changes(), []);
     const yes = b.tern(["install"], { ...ASK, input: "y\n" });
     assert.equal(yes.status, 0, yes.stderr);
-    assert.deepEqual(b.changes(), ["plugin install <dir>"]);
-    assert.deepEqual(ours(b), { folder: join(b.dir, "lit", "tern") });
+    assert.deepEqual(b.changes(), ["plugin install <dir>", "plugin install <dir>"]);
+    assert.deepEqual(ours(b), { folder: join(b.dir, "lit", "tern"), version: `v${version}`, phone: b.sheet, tern: "tern" });
     assert.match(b.tern(["status"]).stdout, /The LIT card is in Tern/u);
   });
 
@@ -68,9 +70,9 @@ describe("litclaude-ai tern", { skip }, () => {
     assert.equal(b.tern(["install", "--yes"]).status, 0);
     assert.ok(existsSync(b.plugin));
     assert.equal(b.tern(["install", "--yes"]).status, 0);
-    assert.equal(b.changes().length, 1, "the same version is not installed twice");
+    assert.equal(b.changes().length, 2, "the same version is not installed twice");
     assert.equal(b.tern(["remove", "--yes"]).status, 0);
-    assert.deepEqual(b.changes(), ["plugin install <dir>", "plugin remove litclaude"]);
+    assert.deepEqual(b.changes(), ["plugin install <dir>", "plugin install <dir>", "plugin remove litclaude-phone", "plugin remove litclaude"]);
     assert.match(b.tern(["status"]).stdout, /not in Tern/u);
   });
 
@@ -129,6 +131,25 @@ describe("litclaude-ai tern", { skip }, () => {
     assert.equal(b.tern(["remove", "--yes"]).status, 0, "still known as ours");
   });
 
+  it("the phone's plugin reads its sheet through a link, so a new card starts no other plugin again; one of the user's stays", (t) => {
+    const b = box(t);
+    assert.equal(b.tern(["install", "--yes"]).status, 0);
+    assert.equal(readlinkSync(join(b.phone, "phone.css")), b.sheet);
+    writeFileSync(b.sheet, ".card {}");
+    assert.match(b.tern(["install", "--yes"]).stdout, /up to date/u, "a card that was drawn is no change");
+    rmSync(b.phone, { recursive: true });
+    assert.equal(b.tern(["install", "--yes"]).status, 0);
+    assert.ok(lstatSync(join(b.phone, "phone.css")).isSymbolicLink(), "a lost one comes back");
+
+    const other = box(t);
+    mkdirSync(other.phone, { recursive: true });
+    writeFileSync(join(other.phone, "plugin.toml"), 'schema = 1\nid = "litclaude-phone"\n');
+    assert.equal(other.tern(["install", "--yes"]).status, 0);
+    assert.deepEqual(ours(other), { folder: join(other.dir, "lit", "tern"), version: `v${version}` }, "then the cards are not drawn for phones");
+    assert.equal(other.tern(["remove", "--yes"]).status, 0);
+    assert.ok(existsSync(other.phone) && !existsSync(other.plugin));
+  });
+
   it("refuses an unknown word", (t) => {
     const b = box(t);
     assert.equal(b.tern(["instal"]).status, 64);
@@ -160,15 +181,17 @@ describe("the LIT card with the product's own install, update and uninstall", { 
     assert.deepEqual(ours(b), { folder: "/old" }, "a copy the user changed stays as it is");
     assert.ok(changed.stdout.includes(b.plugin), "and the update says where");
     writeFileSync(record, JSON.stringify({ path: b.plugin, sha256: folderHash(b.plugin) }));
+    rmSync(b.phone, { recursive: true });
     const update = b.run(["update", "--yes"]);
     assert.equal(update.status, 0, update.stderr);
-    assert.deepEqual(ours(b), { folder: join(b.dir, "lit", "tern") });
+    assert.equal(ours(b).folder, join(b.dir, "lit", "tern"));
     assert.equal(b.changes().at(-1), "plugin install <dir> --force");
+    assert.ok(existsSync(b.phone), "with the piece for phones an older one had not");
     assert.match(b.run(["--dry-run", "uninstall"]).stdout, /Would remove the LIT card/u);
     assert.ok(existsSync(b.plugin));
     const gone = b.run(["uninstall"]);
     assert.equal(gone.status, 0, gone.stderr);
-    assert.ok(!existsSync(b.plugin));
+    assert.ok(!existsSync(b.plugin) && !existsSync(b.phone));
     assert.ok(!existsSync(record));
     assert.ok(!existsSync(join(b.dir, "lit", "tern")));
   });
@@ -184,7 +207,8 @@ it("the real tern takes the card in and out of a folder of its own", { skip: ski
   const added = b.tern(["install", "--yes"], real);
   assert.equal(added.status, 0, added.stderr);
   assert.ok(readdirSync(b.plugin).includes("plugin.toml"));
+  assert.equal(readlinkSync(join(b.phone, "phone.css")), b.sheet);
   const removed = b.tern(["remove", "--yes"], real);
   assert.equal(removed.status, 0, removed.stderr);
-  assert.ok(!existsSync(b.plugin));
+  assert.ok(!existsSync(b.plugin) && !existsSync(b.phone));
 });

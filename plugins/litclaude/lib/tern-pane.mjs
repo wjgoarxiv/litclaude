@@ -15,6 +15,8 @@ const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", 
 const WORKING = new Set(["user-prompt-submit", "post-tool-use", "post-tool-use-failure"]);
 // The card drops a file after a day, so an unchanged one is stamped again well before that.
 const RESTAMP_SECONDS = 60 * 60;
+// Claude Code tells the end of a background task as a prompt, which nobody typed.
+const HOST_NEWS = /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION)/u;
 // A helper whose end was never heard leaves with the next prompt after this long.
 const HELPER_SECONDS = 2 * 60 * 60;
 
@@ -172,8 +174,10 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
       handoff,
       // The status line repeats the last request, as on the terminal; the first words of it are enough, without its secrets.
-      last: event === "user-prompt-submit" ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
+      last: event === "user-prompt-submit" && !HOST_NEWS.test(input.prompt) ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
       foot: footOf({ event, input, previous, branch, version, context }),
+      // The workflow a prompt just started: the LIT picture shows it for a moment.
+      lit: event === "user-prompt-submit" ? (ignition ? { name: plain(ignition.discipline, 40), at } : null) : previous?.lit ?? null,
     };
     return previous && sameFacts(previous, record) && at - previous.at < RESTAMP_SECONDS ? null : record;
   });

@@ -1,0 +1,28 @@
+# A new chat of Claude Code without a file, in windows of three sizes, and one of another program. Then a `lit` prompt in the first one.
+size 1100 900
+ready
+agent-command "FAKE_CHAT Claude Code"
+block agent
+# Long enough for the sheet for phones too, which is looked at every 5 s.
+wait 6000
+shot new
+size 700 900
+wait 1500
+shot new-narrow
+size 1100 540
+wait 1500
+shot new-low
+size 1100 900
+focus left
+run "sh began.sh 0"
+wait 2200
+shot began
+run "sh began.sh 10"
+wait 2200
+shot after
+run "rm fresh/4.json"
+focus right
+agent-command "FAKE_CHAT Codex"
+block agent
+wait 2500
+shot other

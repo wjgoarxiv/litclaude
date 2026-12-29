@@ -1,0 +1,20 @@
+# A phone runs no plugin of the computer its chats run on; all it gets of them is their style files. So this Tern has only the small
+# phone plugin, with the sheet the first run wrote. First a chat, the same over the phone's keyboard, another chat, and one without a good file.
+remote loopback me@devbox
+phone on
+size 402 874
+ready
+agent-command "FAKE_CHAT"
+block agent
+wait 2500
+shot phone
+size 402 480
+wait 1000
+shot typing
+size 402 874
+block agent
+wait 2500
+shot second
+block agent
+wait 2500
+shot other

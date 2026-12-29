@@ -2,15 +2,27 @@
 // installed. LITCLAUDE_TERN_SHOTS keeps the pictures in a folder of your choice.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { synthwaveRows } from "../plugins/litclaude/lib/synthwave-mark.mjs";
+import { PIXEL_ROWS } from "../plugins/litclaude/lib/synthwave-rows.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const APP = "/Applications/Tern.app/Contents/MacOS/tern";
 const tern = existsSync(APP) ? APP : "tern";
 const missing = process.platform === "win32" || spawnSync(tern, ["--version"]).status !== 0;
+
+test("the picture in Tern has the pixels and the colours of the terminal's small one", () => {
+  const source = readFileSync(join(root, "plugins", "litclaude", "tern", "mark.luau"), "utf8");
+  assert.deepEqual([...source.matchAll(/^\t"(.{24})",$/gmu)].map(([, row]) => row), [...PIXEL_ROWS["B-S"]]);
+  const drawn = synthwaveRows({ cols: 24, mode: "truecolor" }).join("");
+  const colours = [...source.slice(source.indexOf("local COLOURS"), source.indexOf("local GLOW")).matchAll(/(?:\["(.)"\]|\b([a-z])) = "(#[0-9a-f]{6})"/gu)];
+  assert.deepEqual(new Set(colours.map(([, sign, letter]) => sign ?? letter)), new Set(PIXEL_ROWS["B-S"].join("")));
+  for (const [, , , hex] of colours) assert.ok(drawn.includes([1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(";")), hex);
+});
 
 test("each chat gets its own card and status line, and one without a good file stays as Tern draws it", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
   // A Unix socket path has to stay short, which the macOS temp folder is not.
@@ -19,8 +31,12 @@ test("each chat gets its own card and status line, and one without a good file s
   const [state, scenes] = ["state", "scenes"].map((name) => join(dir, name));
   for (const folder of [state, scenes, join(dir, "config")]) mkdirSync(folder);
   cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
-  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: state }));
-  writeFileSync(join(scenes, "card.txt"), readFileSync(join(root, "test", "fixtures", "tern", "card.txt"), "utf8").replace("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
+  // Stands in for the tern command the plugin asks who looks on: a phone does. It keeps the last sheet with a new chat in it.
+  writeFileSync(join(dir, "who"), `#!/bin/sh\necho "$@" >> '${join(dir, "asked")}'\ngrep -q 'claude code' '${join(dir, "new.css")}' 2>/dev/null && cp '${join(dir, "new.css")}' '${join(dir, "kept.css")}'\necho '{"clients":[{"kind":"window","identity":{"hops":[{"method":"local"}]}},{"kind":"remote","identity":{"hops":[{"method":"local"}]}}]}'\n`);
+  chmodSync(join(dir, "who"), 0o755);
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: state, phone: join(dir, "phone.css"), tern: join(dir, "who") }));
+  const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
+  scene("card", scenes);
 
   const now = Math.floor(Date.now() / 1000);
   const record = (facts) => JSON.stringify({ version: 1, session: "s", at: now, look: "work", state: "WORK", title: "ready", helpers: [], skills: [], foot: [], handoff: 40, ...facts });
@@ -29,7 +45,7 @@ test("each chat gets its own card and status line, and one without a good file s
     2: record({ title: "a shell shows no card" }),
     4: record({
       title: "signup-page", done: 2, total: 5, unit: "task", next: "3. 오류를 <또렷하게> & \"크게\" 보여 주기", turn: now - 65, tool: { name: "Bash", at: now - 12 }, last: "lit start work",
-      stages: [{ name: "plan", state: "done" }, { name: "work 2/5", state: "now" }, { name: "done", state: "todo" }], skills: [{ id: "start-work", now: true }],
+      stages: [{ name: "interview", state: "done" }, { name: "plan", state: "done" }, { name: "work 2/5", state: "now" }, { name: "review", state: "todo" }, { name: "done", state: "todo" }], skills: [{ id: "start-work", now: true }],
       helpers: ["executor", "librarian-researcher", "quality-reviewer", "qa-runner"].map((name, index) => ({ id: name, name, state: index === 1 ? "back" : "running", at: now - 30 * index })),
       foot: [{ kind: "ctx", percent: 42, size: "1m" }, { kind: "git", text: "feat/tern-card" }, { kind: "model", text: "O5.6 [high]" }, { kind: "version", text: "v9.9.9" }],
     }),
@@ -43,17 +59,20 @@ test("each chat gets its own card and status line, and one without a good file s
   const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
   for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
   const out = process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots");
-  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), scenes, "--out", out], { encoding: "utf8", env, cwd: dir });
-  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const show = (plugin, from) => {
+    const run = spawnSync(tern, ["plugin", "test", join(dir, plugin), from, "--out", out], { encoding: "utf8", env, cwd: dir });
+    assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  };
+  show("plugin", scenes);
 
   // From top to bottom, how much higher than the bare input each chat's part is.
-  const shot = (name) => {
-    const docks = JSON.parse(readFileSync(join(out, "card", `${name}.layout.json`), "utf8")).elements.filter(({ path, visible }) => visible && /\.sf-dock[^>]*$/u.test(path));
+  const shot = (name, from = "card") => {
+    const docks = JSON.parse(readFileSync(join(out, from, `${name}.layout.json`), "utf8")).elements.filter(({ path, visible }) => visible && /\.sf-dock[^>]*$/u.test(path));
     return docks.sort((a, b) => a.rect[0] - b.rect[0] || a.rect[1] - b.rect[1]).map(({ rect }) => Math.round(rect[3]));
   };
   const others = shot("others");
   const bare = Math.min(...others);
-  const [FULL, IDLE] = [8 * 20 + 14 + 6 + 2 * 20 - 16, 5 * 20 + 14 + 6 + 20 - 16]; // rows, the gaps and the lines below, less the room Tern left
+  const [FULL, IDLE] = [8 * 20 + 14 + 6 + 3 * 20 - 16, 5 * 20 + 14 + 6 + 20 - 16]; // rows, the gaps and the lines below, less the room Tern left
   assert.deepEqual(shot("one"), [bare + FULL]);
   assert.deepEqual(shot("two"), [bare + FULL, bare + IDLE], "each chat shows its own file");
   assert.deepEqual(shot("from-the-shell"), shot("two"), "nothing jumps when the focus goes to the shell");
@@ -63,4 +82,46 @@ test("each chat gets its own card and status line, and one without a good file s
   assert.ok(!same("moves", "moves-on"), "the card moves while Claude works");
   assert.ok(same("rests", "rests-on"), "and holds still without news");
   assert.ok(Math.max(...shot("low")) - bare <= 20 + 14 + 6 + 20 - 16, "a low chat keeps one row above and one below");
+
+  // A chat nobody has typed in: the card with the LIT picture above it, without any file. A lit prompt shows the picture once more.
+  const fresh = join(dir, "fresh");
+  mkdirSync(fresh);
+  cpSync(join(dir, "plugin"), join(dir, "plugin-new"), { recursive: true });
+  writeFileSync(join(dir, "plugin-new", "config.json"), JSON.stringify({ folder: fresh, version: "v9.9.9", phone: join(dir, "new.css"), tern: join(dir, "who") }));
+  writeFileSync(join(dir, "began.json"), record({ session: "s", last: "lit fix it", lit: { name: "lit-loop", at: 0 } }).replaceAll(/"at":\d+/gu, '"at":NOW'));
+  writeFileSync(join(dir, "began.sh"), "sed s/NOW/$(($(date +%s) - $1))/g began.json > fresh/4.json\n");
+  const scenes3 = join(dir, "scenes3");
+  mkdirSync(scenes3);
+  scene("new", scenes3);
+  show("plugin-new", scenes3);
+  const over = (name) => shot(name, "new").at(-1) - bare;
+  const [START, BEGAN] = [14 * 8 + 15 + 21 + 8, 12 * 8 + 15 + 5 + 8]; // rows of pixels, the words under them and the gap to the card
+  assert.deepEqual(["new", "new-narrow", "new-low"].map(over), [IDLE + START, IDLE + 20 + START, IDLE], "a low window has no place for the picture");
+  assert.deepEqual([over("began"), over("after")], [IDLE + 40 + BEGAN, IDLE + 40], "it stays for a moment");
+  assert.equal(over("other"), -24, "the empty chat of another program is left alone; Tern has no room above its input");
+  assert.match(readFileSync(join(dir, "kept.css"), "utf8"), /LIT · claude code[^]*litclaude v9\.9\.9/u, "a phone gets it too");
+
+  // The phone: only the style file of the small plugin gets there.
+  const [asked, sheet] = ["asked", "phone.css"].map((name) => readFileSync(join(dir, name), "utf8"));
+  assert.ok(asked.split("plugin reload litclaude-phone\n").length > 2, "each change goes out at once, and only the small plugin starts again");
+  assert.ok(sheet.includes("2h10m") && sheet.includes("3d6h"), "the time until each limit starts again comes from the chat's input");
+  assert.ok(sheet.length < 60 * 1024, `a sheet goes over the phone's line, so it stays small: ${sheet.length}`);
+  cpSync(join(root, "plugins", "litclaude", "tern-phone"), join(dir, "phone"), { recursive: true });
+  cpSync(join(dir, "phone.css"), join(dir, "phone", "phone.css"));
+  const scenes2 = join(dir, "scenes2");
+  mkdirSync(scenes2);
+  scene("phone", scenes2);
+  show("phone", scenes2);
+  // The new chat on a phone.
+  cpSync(join(dir, "kept.css"), join(dir, "phone", "phone.css"));
+  const scenes4 = join(dir, "scenes4");
+  mkdirSync(scenes4);
+  scene("phone-new", scenes4);
+  show("phone", scenes4);
+  assert.ok(shot("new", "phone-new")[0] - shot("other", "phone")[0] > START + 5 * 20 + 14, "with the picture above its card");
+  // Rows of the card, the gaps, rows of the status line; a phone adds 8 px where the wide window takes some away.
+  const above = (name) => shot(name, "phone")[0] - shot("other", "phone")[0];
+  assert.equal(above("phone"), 9 * 20 + 14 + 6 + 4 * 20 + 8, "the chat in front has its card, with the stages in two lines and the status line in three");
+  assert.equal(above("second"), 5 * 20 + 14 + 6 + 2 * 20 + 8, "the next chat has its own");
+  assert.equal(above("typing"), 20 + 14 + 6 + 20 + 8, "over the keyboard one row of each is left");
 });

@@ -49,6 +49,7 @@ describe("the pane file behind the LIT card in Tern", () => {
     if (process.platform !== "win32") assert.equal(statSync(w.file(7)).mode & 0o777, 0o600);
     w.hook("user-prompt-submit", { prompt: "lit plan the secret merger" });
     assert.deepEqual([w.read(7).look, w.read(7).state], ["work", "PLAN"]);
+    assert.deepEqual(w.read(7).lit, { name: "lit-plan", at: w.read(7).at }, "the workflow the prompt started");
     assert.deepEqual(w.read(7).skills, [{ id: "lit-plan", now: true }]);
     assert.deepEqual(w.read(7).stages.slice(0, 2), [{ name: "interview", state: "done" }, { name: "plan", state: "now" }]);
     assert.ok(w.read(7).turn > 0, "the turn has a clock");
@@ -65,9 +66,12 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.equal(w.read(7).last, "lit plan the secret merger", "the status line keeps the last request");
     w.hook("user-prompt-submit", { prompt: `yes,\n\`the\` first ${"x".repeat(200)}` });
     assert.match(w.read(7).last, /^yes, the first x+$/u);
+    assert.equal(w.read(7).lit, null, "a plain prompt starts none");
     assert.equal(w.read(7).last.length, 120);
     w.hook("user-prompt-submit", { prompt: "use API_TOKEN=abcdef123456 for it" });
     assert.equal(w.read(7).last, "use [redacted] for it");
+    w.hook("user-prompt-submit", { prompt: "<task-notification>\n<task-id>b1</task-id>\n</task-notification>" });
+    assert.equal(w.read(7).last, "use [redacted] for it", "the news of a background task is no request");
     assert.notEqual(w.read(7).state, "YOUR TURN");
     w.hook("session-end");
     assert.deepEqual(readdirSync(w.folder), []);

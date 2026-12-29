@@ -439,10 +439,12 @@ neither the LIT card nor the status line shows by itself. LitClaude can put both
   skills, context, Git branch and model. While Claude works it moves as in a terminal: the badge of the stage breathes, a light sweeps
   over it and over the skill in use, a comet runs along the edges, stars twinkle and the sea rolls. At rest, or when your system or
   Tern reduces motion, it holds still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
-- The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits, the branch, and
+- The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits with the time until each starts again (`↻ 2h5m`), the branch, and
   under it your last request.
+- A chat nobody has typed in shows the big LIT picture above the card, with the name and version of LitClaude under it. After a prompt that starts
+  a `lit` workflow the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
 
-Every chat has its own, also side by side, and both move with the input, so they cover nothing. A chat less than 460 px high
+Every chat has its own, also side by side, and both move with the input, so they cover nothing. A status line too long for one row goes on in the next one, and on a phone the stages do too. A chat less than 460 px high
 keeps one row of each. A number nobody told LitClaude reads `--%`: the limits come from the chat's own input, and context and
 model appear after the first answer. In a crowded split, two chats that touch the same edges of the window (the
 middle ones of four in a column) cannot be told apart, so neither of them shows a card.
@@ -457,8 +459,13 @@ An install or update asks about it once when Tern is on your computer, and remem
 it runs with your rights, and LitClaude never adds it without your yes. A Tern plugin of yours with the same name, one
 you linked, or a copy you changed stays as it is. `uninstall` takes the card out too.
 
-It knows only the chats on this computer; a chat on another machine, over ssh, shows none. The hooks keep one small file per
-chat in `~/.litclaude/tern/`, which only you can read: names, counts, times and the first 120 characters of your last request.
+Use Tern on your phone with this computer and the card and the status line are there too, with nothing to install on the phone. A phone runs no
+plugins of your computer, but it does take their style files, so `tern install` adds a second small plugin, `litclaude-phone`, that carries the
+cards. They follow within about ten seconds and hold still: no moving light, no running tool. The status line takes two lines, over the keyboard
+one row of each is left, and about eight chats, the latest ones, have a card. A Tern window on another computer shows none, and neither
+does a chat you reach with plain ssh. The hooks keep one small file per
+chat in `~/.litclaude/tern/`, which only you can read: names, counts, times and the first 120 characters of your last request. While a phone or
+another computer is connected to this Tern, the cards go to it over Tern's own connection.
 It goes when the chat ends. In a Tern chat the
 [automatic handoff](#automatic-handoff) works as in a terminal, but nothing compacts by itself: type `/compact` when
 Claude says the handoff is saved.
