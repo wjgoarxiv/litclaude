@@ -4,6 +4,8 @@
 -- nothing, and is gone with the sheet. The card is made of pictures, because generated content has one colour for all of
 -- its letters. Tern reads a picture with letters on the side, so only facts are in them; the clock that ticks is text.
 
+local evening = require("./evening")
+
 local CH = 7.2 -- px, a cell of the 12 px mono face
 local ROW = 20
 
@@ -21,17 +23,19 @@ local INK = {
 }
 local FIRE = { "flame", "rose", "pink", "plum", "violet", "cyan" }
 
--- By look: the border from left to right, the leading ink, the pill of the stage at work, the LIT pill, the sun and the sea.
-local COLD = { "#7dcfff", "#7aa2f7", "#c890dc", "#8f7fd0" }
-local GOLD = { "#ffc95a", "#ffaf3c", "#e08a1e", "#9a6420" }
+-- By look: the border from left to right, the leading ink, the pill of the stage at work, the LIT pill, the evening.
+local COLD = { sun = { "#7dcfff", "#7aa2f7", "#c890dc" }, sea = { "#f7768e", "#bb9af7", "#7aa2f7", "#7dcfff", "#3d59a1" } }
+local GOLD = { sun = { "#ffc95a", "#ffaf3c", "#e08a1e" }, sea = { "#ffd98a", "#ffaf3c", "#e08a1e", "#9a6420", "#5a4020" } }
+local NIGHT = { sun = { "#466f82", "#46587f", "#6b5276" }, sea = { "#6b5276", "#5d5c86", "#46587f", "#466f82", "#30405e" } }
+local MINT = { sun = { "#d6f5aa", "#96e696", "#6bdb8f" }, sea = { "#d6f5aa", "#6bdb8f", "#5fd7ff", "#7aa2f7", "#3d59a1" } }
 local LOOKS = {
-	work = { edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
-	idle = { edge = { "#82305a", "#67578c", "#3f7286" }, lead = "dim", chip = { "#b48cff", "#5fd7ff" }, sun = { "#466f82", "#46587f", "#6b5276", "#554d78" } },
+	work = { moves = true, edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
+	idle = { edge = { "#82305a", "#67578c", "#3f7286" }, lead = "dim", chip = { "#b48cff", "#5fd7ff" }, sun = NIGHT },
 	turn = { edge = { "#ffaf3c", "#ffd080", "#ffaf3c" }, lead = "amber", chip = { "#ff9a3c", "#ffc95a" }, pill = { "#ffc95a", "#ffaf3c" }, sun = GOLD },
 	paused = { edge = { "#ffaf3c", "#ffd080", "#ffaf3c" }, lead = "amber", chip = { "#8a7350", "#a58a5e" }, sun = GOLD },
-	done = { edge = { "#5fd7ff", "#6bdb8f", "#5fd7ff" }, lead = "green", chip = { "#5fd7ff", "#6bdb8f" }, sun = { "#d6f5aa", "#96e696", "#6bdb8f", "#3f8f8a" } },
-	review = { edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
-	rewind = { edge = { "#ff2d95", "#ffd23c", "#9b6bff" }, lead = "violet", chip = { "#ff2d95", "#5fd7ff" }, sun = COLD },
+	done = { edge = { "#5fd7ff", "#6bdb8f", "#5fd7ff" }, lead = "green", chip = { "#5fd7ff", "#6bdb8f" }, sun = MINT },
+	review = { moves = true, edge = { "#ff2d95", "#b48cff", "#5fd7ff" }, lead = "cyan", chip = { "#b48cff", "#5fd7ff" }, sun = COLD },
+	rewind = { moves = true, edge = { "#ff2d95", "#ffd23c", "#9b6bff" }, lead = "violet", chip = { "#ff2d95", "#5fd7ff" }, sun = COLD },
 }
 local PILL = { "#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e" }
 local HELPER = { running = { "●", "green" }, waiting = { "○", "dim" }, back = { "✓", "green" }, failed = { "✗", "red" }, blocked = { "!", "amber" } }
@@ -250,8 +254,6 @@ local function facts(row: any, m: any, most: number)
 	return row
 end
 
-local EVENING = [[<g transform="translate(%d %d)"><path fill="%s" d="M39 23A62 52 0 0 1 131 23Z"/><path fill="%s" d="M36 26H134A62 52 0 0 1 143.6 41H26.4A62 52 0 0 1 36 26Z"/><path fill="%s" d="M25.3 44H144.7A62 52 0 0 1 147 58H23A62 52 0 0 1 25.3 44Z"/><path fill="none" stroke="%s" stroke-width="1.2" stroke-linecap="round" d="M12 8V16M8 12H16M156 6V14M152.5 8L159.5 12M159.5 8L152.5 12M150 27V31M148 29H152"/><path fill="none" stroke="%s" stroke-width="1.4" stroke-linecap="round" d="M0 51H5M8 51Q10 48 12 51T16 51M150 51Q152 48 154 51T158 51M161 51H165M168 51H169"/></g>]]
-
 local SIDE = 186 -- px the evening takes with its margin
 
 -- The status line below the input: the same facts in the same order as on the terminal's.
@@ -290,6 +292,16 @@ local SPAN = 380 -- px, the right picture
 
 local function z(px: number): string
 	return string.format("calc(%.1fpx / var(--sf-zoom, 1))", px)
+end
+
+-- A film is the same for every chat of one look, so it is drawn once and kept.
+local films: { [string]: string } = {}
+local function nightfall(name: string, look: any, theme: string): string
+	local key = name .. theme
+	if not films[key] then
+		films[key] = picture(evening.film(look.sun.sun, look.sun.sea, if theme == "light" then "#d5dae2" else "#30363d", not look.moves))
+	end
+	return films[key]
 end
 
 --- The sheet of one pane, its pictures (Tern should have read them before the sheet comes), and what ticks.
@@ -341,11 +353,8 @@ local function chat(where: string, m: any): (string, { string })
 		table.insert(left, string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M13 10H10A9 9 0 0 0 1 19V%dA9 9 0 0 0 10 %dH13"/>', look.edge[1], high - 19, high - 10))
 		local right = { string.format('<path fill="none" stroke="%s" stroke-width="1.5" d="M%d 10H%dA9 9 0 0 1 %d 19V%dA9 9 0 0 1 %d %dH%d"/>', look.edge[3], SPAN - 13, SPAN - 10, SPAN - 1, high - 19, SPAN - 10, high - 10, SPAN - 13) }
 		table.insert(right, string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - 2.6 * CH, palette[look.lead], plain(state)))
-		local scene = table.clone(right)
-		local sun = look.sun
-		table.insert(scene, string.format('<g opacity="%s">', if theme == "light" and m.look == "idle" then "0.5" else "1") .. string.format(EVENING, SPAN - 182, foot - 60, sun[1], sun[2], sun[3], palette.violet, sun[4]) .. "</g>")
 		return {
-			own(wide, high, left), own(SPAN, high, scene), own(span, low, draw(hud, theme, look)), own(SPAN, high, right),
+			own(wide, high, left), own(SPAN, high, right), own(span, low, draw(hud, theme, look)), nightfall(m.look, look, theme),
 			own(short.at * CH + 40, ROW, draw({ short }, theme, look)), own(SPAN, ROW, { string.format('<text x="%.1f" y="14" text-anchor="end" fill="%s">%s</text>', SPAN - CH, palette[look.lead], plain(state)) }),
 		}
 	end
@@ -359,6 +368,7 @@ local function chat(where: string, m: any): (string, { string })
 	end
 	let("100% " .. z(20), "0 0")
 	let("100% " .. z(20), "0 " .. z(foot))
+	let(z(14) .. " 100%", "100% 0")
 	for k = 2, #rows - 1 do
 		local free = if (k - 1) * ROW >= foot - 60 then "var(--lit-aside)" else "16px"
 		if k == 3 and m.tool then
@@ -373,26 +383,28 @@ local function chat(where: string, m: any): (string, { string })
 	local function images(theme: string): string
 		local now, out = themed(theme), {}
 		for k, row in feet do
-			local rule = string.format("%s { background-image: %s, %s, %s, %s; } %s .sf-dock { --lit-base: %s; }", a, now[1], own(row.at * CH, ROW, draw({ row }, theme, look)), bar, bar, where, z(if #m.foot == 0 then 12 else row.at * CH))
+			local rule = string.format("%s { background-image: %s, %s, %s, %s, %s; } %s .sf-dock { --lit-base: %s; }", a, now[1], now[2], own(row.at * CH, ROW, draw({ row }, theme, look)), bar, bar, where, z(if #m.foot == 0 then 12 else row.at * CH))
 			table.insert(out, if k == 1 then rule else string.format("@container lit (width < %.0fpx) { %s }", feet[k - 1].at * CH + 48, rule))
 		end
-		table.insert(out, string.format("%s { background-image: %s; } %s { background-image: %s; }", b, now[2], c, now[3]))
-		table.insert(out, string.format("@container lit (width < 560px) { %s { background-image: %s; } }", b, now[4]))
-		table.insert(out, string.format("@container lit (height < 460px) { %s { background-image: %s; } %s { background-image: %s; } }", a, now[5], b, now[6]))
+		table.insert(out, string.format("%s { background-image: %s; } %s { background-image: %s; }", b, now[4], c, now[3]))
+		table.insert(out, string.format("@container lit (height < 460px) { %s { background-image: %s, %s; } }", a, now[5], now[6]))
 		return table.concat(out, "\n")
 	end
 	return table.concat({
 		-- Tern leaves 24 px above the input's part; the card stands there, so both of its halves start at the same height.
 		string.format("%s .tn-body { container: lit / size; } %s .tv-dock { --lit-aside: %dpx; } %s .sf-dock { padding-top: 0; }", where, where, SIDE, where),
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: 0 auto %s;", a, BOX, z(720), z(high), z(14)),
-		string.format("background-size: %s %s, var(--lit-base) %s, calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px, calc(100%% - var(--lit-base) - %s) 1.5px; background-position: 0 0, 0 %s, %s %s, var(--lit-base) %s;", z(wide), z(high), z(ROW), from + ends, z(12), z(foot), z(from), z(9.2), z(foot + 9.2)),
+		string.format("background-size: %s %s, %s %s, var(--lit-base) %s, calc(100%% - %.1fpx / var(--sf-zoom, 1)) 1.5px, calc(100%% - var(--lit-base) - %s) 1.5px; background-position: 0 0, 100%% 0, 0 %s, %s %s, var(--lit-base) %s;", z(wide), z(high), z(SPAN), z(high), z(ROW), from + ends, z(12), z(foot), z(from), z(9.2), z(foot + 9.2)),
 		string.format("mask-image: %s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; }", table.concat(parts, ", "), table.concat(sizes, ", "), table.concat(spots, ", ")),
-		string.format("%s { %s position: absolute; z-index: 1; pointer-events: none; top: 0; right: max(12px, calc(50%% - 360px)); width: %dpx; height: %dpx; }", b, BOX, SPAN, high),
+		string.format("%s { %s position: absolute; pointer-events: none; top: %dpx; right: max(12px, calc(50%% - 360px)); width: %dpx; height: %dpx; %s }", b, BOX, foot - 60, evening.WIDE, evening.HIGH, if look.moves then evening.PLAY else ""),
+		-- The sea keeps clear of the skills beside it.
+		string.format("@container lit (width < %.0fpx) { %s { mask-image: linear-gradient(90deg, transparent 112px, #000 126px); } }", rows[#rows - 1].at * CH + evening.WIDE + 40, b),
+		string.format("@media (prefers-reduced-motion: reduce) { %s { animation: none; } }", b),
 		string.format("%s { %s width: calc(100%% - 24px); max-width: %s; height: %s; margin: %s auto 0; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, z(720), z(low), z(6), z(span), z(low)),
 		-- Little width: no evening. Little height: one row for the card and one for the status line.
-		string.format("@container lit (width < 560px) { %s .tv-dock { --lit-aside: 16px; } }", where),
-		string.format("@container lit (height < 460px) { %s { height: %s; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - %.1fpx), transparent calc(100%% - %.1fpx)); mask-size: 100%% 100%%; mask-position: 0 0; } %s { height: %dpx; } %s { height: %s; } %s { display: none; } }",
-			a, z(ROW), z(short.at * CH + 40), z(ROW), ends + 20, ends, b, ROW, c, z(ROW), d),
+		string.format("@container lit (width < 560px) { %s .tv-dock { --lit-aside: 16px; } %s { display: none; } }", where, b),
+		string.format("@container lit (height < 460px) { %s { height: %s; background-size: %s %s, %s %s; background-position: 0 0, 100%% 0; mask-image: none; } %s { height: %s; } %s, %s { display: none; } }",
+			a, z(ROW), z(short.at * CH + 40), z(ROW), z(SPAN), z(ROW), c, z(ROW), b, d),
 		images("dark"),
 		string.format("@media (prefers-color-scheme: light) { %s }", images("light")),
 	}, "\n"), pictures
@@ -413,4 +425,4 @@ local function tick(where: string, m: any, now: number): string
 		at, SPIN[now % #SPIN + 1], string.gsub(name, '[\\"]', "\\%0"), time, ink("dark"), at, ink("light"))
 end
 
-return { chat = chat, tick = tick }
+return { chat = chat, tick = tick, keyframes = evening.KEYFRAMES }

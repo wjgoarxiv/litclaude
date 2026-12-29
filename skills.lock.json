@@ -1251,6 +1251,7 @@
     "plugins/litclaude/skills/visual-qa/SKILL.md",
     "plugins/litclaude/skills/wikify/SKILL.md",
     "plugins/litclaude/tern/card.luau",
+    "plugins/litclaude/tern/evening.luau",
     "plugins/litclaude/tern/facts.luau",
     "plugins/litclaude/tern/host.luau",
     "plugins/litclaude/tern/panefile.luau",

@@ -147,6 +147,7 @@ local function tick(cx: any)
 	tern.timer(1000, tick)
 end
 
+tern.css("film", card.keyframes)
 for _, name in { "focus", "split_resized" } do
 	tern.on(name, function(_, cx)
 		pcall(look, cx)

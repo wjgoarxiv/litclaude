@@ -436,7 +436,8 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 neither the LIT card nor the status line shows by itself. LitClaude can put both inside the chat, as they stand in a terminal:
 
 - The card stands above the input: the stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers,
-  skills, context, Git branch and model. When Claude waits for you, it turns amber and says `YOUR TURN` and what it waits for.
+  skills, context, Git branch and model. While Claude works the sunset glows and the sea moves, as in a terminal; at rest, or when
+  your system or Tern reduces motion, they hold still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
 - The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits, the branch, and
   under it your last request.
 
