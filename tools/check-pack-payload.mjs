@@ -72,7 +72,7 @@ export const MOD_PAYLOAD_PATHS = Object.freeze([
 ]);
 
 // The Tern plugins behind the LIT card and status line: Tern refuses a whole plugin when one of its files is missing.
-export const TERN_PAYLOAD_PATHS = Object.freeze(['plugin.toml', 'host.luau', 'window.luau', 'panefile.luau', 'facts.luau', 'card.luau', 'evening.luau', 'glow.luau', 'mark.luau']
+export const TERN_PAYLOAD_PATHS = Object.freeze(['plugin.toml', 'host.luau', 'window.luau', 'panefile.luau', 'facts.luau', 'card.luau', 'evening.luau', 'fit.luau', 'glow.luau', 'mark.luau']
   .map((name) => `plugins/litclaude/tern/${name}`).concat(['plugin.toml', 'host.luau', 'phone.css'].map((name) => `plugins/litclaude/tern-phone/${name}`)));
 
 // Forbidden path segments (regex patterns tested against each file path).

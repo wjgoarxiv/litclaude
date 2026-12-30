@@ -79,6 +79,8 @@ test("each chat gets its own card and status line, and one without a good file s
   assert.deepEqual(shot("two"), [bare + FULL, bare + IDLE], "each chat shows its own file");
   assert.deepEqual(shot("from-the-shell"), shot("two"), "nothing jumps when the focus goes to the shell");
   assert.deepEqual(others.map((high) => high - bare).sort((a, b) => a - b), [0, IDLE, FULL].sort((a, b) => a - b), "a broken file draws nothing");
+  const large = shot("large");
+  assert.ok(others.every((high, chat) => Math.abs(large[chat] - high * 15 / 13) <= 2), `a larger font enlarges the card as much as the input: ${others} becomes ${large}`);
   // What moves differs from one picture to the next; a chat without news for half an hour holds still.
   const same = (one, two) => readFileSync(join(out, "card", `${one}.png`)).equals(readFileSync(join(out, "card", `${two}.png`)));
   assert.ok(!same("moves", "moves-on"), "the card moves while Claude works");

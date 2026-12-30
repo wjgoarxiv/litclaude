@@ -6,6 +6,7 @@
 local panefile = require("./panefile")
 local facts = require("./facts")
 local card = require("./card")
+local fit = require("./fit")
 
 local MAX_BYTES = 64 * 1024
 local READ_MS = 150
@@ -176,6 +177,7 @@ local function look(cx: any)
 	local out, ticks, pictures, looks = {}, {}, {}, {}
 	local where: { [number]: string } = {}
 	if layout then
+		local size = fit.read(cx.settings)
 		local now = os.time()
 		local all = { true, true, true, true }
 		if layout.zoomed then
@@ -202,6 +204,7 @@ local function look(cx: any)
 				return input(session, pane, now)
 			end, new) else nil
 			if model then
+				model.fit = size
 				local work = at_work(pane, model)
 				local live = model.tool
 				model.tool = live and { name = live.name }

@@ -47,3 +47,9 @@ shot others
 size 1700 700
 wait 1500
 shot low
+# Tern enlarges the input with the font, and what stands around it goes along.
+size 1700 1500
+font 15
+wait 1500
+shot large
+font 13

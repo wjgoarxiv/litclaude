@@ -60,7 +60,7 @@ glow.COMETS = {
 
 --- The keyframes that move all of it at once: a style has one position list, so every layer is in every step.
 --- `before` and `after` are the places of the layers that stand still.
-function glow.keyframes(name: string, before: { string }, badges: { Badge }, lights: { Light }, after: { string }, high: number, edge: { from: number, ends: number, base: number, foot: number }, z: (number) -> string): string
+function glow.keyframes(name: string, before: { string }, badges: { Badge }, lights: { Light }, after: { string }, high: number, edge: { from: number, ends: number, foot: number }, z: (number) -> string): string
 	local function step(k: number, opening: number?): string
 		local list = table.clone(before)
 		for _, badge in badges do
@@ -78,7 +78,7 @@ function glow.keyframes(name: string, before: { string }, badges: { Badge }, lig
 			table.insert(list, "-200px 0")
 		else
 			table.insert(list, "-200px 0")
-			table.insert(list, string.format("calc(%s + (100%% - %s) * %.4f) %s", z(edge.base), z(edge.base + 14), 2 - u, z(edge.foot + 8.8)))
+			table.insert(list, string.format("calc(var(--lit-base) + max(0px, 100%% - var(--lit-base) - %s) * %.4f) %s", z(14), 2 - u, z(edge.foot + 8.8)))
 		end
 		table.move(after, 1, #after, #list + 1, list)
 		return table.concat(list, ", ")
