@@ -8,6 +8,7 @@ import { latestUsageTokens } from "./cache-measurement.mjs";
 import { LOOKS } from "./mod/looks.mjs";
 import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
 import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
+import { isHostNews } from "./route-match.mjs";
 import { makeRedactor } from "./rewind/redact.mjs";
 import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
 
@@ -15,8 +16,6 @@ const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", 
 const WORKING = new Set(["user-prompt-submit", "post-tool-use", "post-tool-use-failure"]);
 // The card drops a file after a day, so an unchanged one is stamped again well before that.
 const RESTAMP_SECONDS = 60 * 60;
-// Claude Code tells the end of a background task as a prompt, which nobody typed.
-const HOST_NEWS = /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION)/u;
 // A helper whose end was never heard leaves with the next prompt after this long.
 const HELPER_SECONDS = 2 * 60 * 60;
 
@@ -130,6 +129,8 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
   const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
   const [snapshot, branch] = await Promise.all([readLitSnapshot(io, { cwd, sessionId: session, env }), readGitBranch(io, cwd)]);
   const isWorking = WORKING.has(event);
+  // The end of a background task arrives as a prompt too; the card keeps the run it shows then.
+  const news = event === "user-prompt-submit" && typeof input.prompt === "string" && isHostNews(input.prompt);
   const { work, ignition } = snapshot;
   const { stack } = snapshot.workflow;
   const waiting = waitOf({ event, input, work });
@@ -140,7 +141,7 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
   changeRecord(path, session, (previous) => {
     const helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
     let skills = previous?.skills ?? (stack?.frames ?? []).filter(({ skill }) => skill).map(({ skill }) => ({ id: skill, now: false })).reverse();
-    if (event === "user-prompt-submit") skills = skills.map(({ id }) => ({ id, now: false }));
+    if (event === "user-prompt-submit" && !news) skills = skills.map(({ id }) => ({ id, now: false }));
     if (event === "user-prompt-submit" && ignition) skills = withSkills(skills, [...new Set([ignition.base ?? ignition.discipline, ignition.discipline])]);
     const model = buildBandModel({
       snapshot, now, isWorking, waiting, usage: context ? { context: { percent: context.percent } } : null,
@@ -174,10 +175,10 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
       handoff,
       // The status line repeats the last request, as on the terminal; the first words of it are enough, without its secrets.
-      last: event === "user-prompt-submit" && !HOST_NEWS.test(input.prompt) ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
+      last: event === "user-prompt-submit" && !news ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
       foot: footOf({ event, input, previous, branch, version, context }),
       // The workflow a prompt just started: the LIT picture shows it for a moment.
-      lit: event === "user-prompt-submit" ? (ignition ? { name: plain(ignition.discipline, 40), at } : null) : previous?.lit ?? null,
+      lit: event === "user-prompt-submit" && !news ? (ignition ? { name: plain(ignition.discipline, 40), at } : null) : previous?.lit ?? null,
     };
     return previous && sameFacts(previous, record) && at - previous.at < RESTAMP_SECONDS ? null : record;
   });

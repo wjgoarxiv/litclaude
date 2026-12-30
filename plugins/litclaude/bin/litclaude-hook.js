@@ -87,7 +87,7 @@ import { GOAL_NEVER, GOAL_OPT_IN, GOAL_STATUS, conditionHash, consentAnswer, con
 import { armGoal, dropGoalFile, findGoalFile, goalAskedSinceClose, markGoalAsked, noteGoalQuestion, readGoalFile, requestGoalClear, writeGoalFile } from "../lib/goal-files.mjs";
 import { archiveStaleSessions } from "../lib/session-state.mjs";
 import { detectCheck, proposeLoopGoal } from "../scripts/goal-propose.mjs";
-import { bareLitPattern, containsSlashCommandMention, findWorkflowTrigger, hasLitTrigger, hasReviewModifier, isExactBareHandoff, isReviewPlanPhrase, litPlanCompanions, normalizedTriggerText, rawTriggerText, restartLitPattern, resumeLitPattern, suggestedSkills, triggerByToken, withoutCode, withoutHostNotifications, withoutTeammateMessages } from "../lib/route-match.mjs";
+import { bareLitPattern, containsSlashCommandMention, findWorkflowTrigger, hasLitTrigger, hasReviewModifier, isExactBareHandoff, isHostNews, isReviewPlanPhrase, litPlanCompanions, normalizedTriggerText, rawTriggerText, restartLitPattern, resumeLitPattern, suggestedSkills, triggerByToken, withoutCode, withoutHostNotifications, withoutTeammateMessages } from "../lib/route-match.mjs";
 import { recordCheckRun, recordCodeEdit } from "../lib/receipts.mjs";
 import { evaluateReceiptGate, evaluateVerifyNudge, readReceiptGateMode, readVerifyNudgeMode } from "../lib/receipt-gate.mjs";
 
@@ -1652,8 +1652,9 @@ switch (eventName) {
     const effectiveDiscipline = trigger?.baseOf ? "lit-loop" : reentry?.discipline ?? trigger?.discipline;
     // The HUD status line reads this record back, so the visible ignition mark tracks the
     // discipline actually selected for this turn instead of anything the model chooses to draw.
+    // News from the host goes on with the work at hand, so the record of the last typed prompt stays.
     try {
-      writeIgnitionState({
+      if (!isHostNews(prompt)) writeIgnitionState({
         sessionId: input.session_id,
         plan: planIds,
         base: baseSkill,
@@ -1818,7 +1819,7 @@ switch (eventName) {
       // Otherwise the suggestion tier offers every skill whose rule fired, plus "none"; when none fired, a
       // compact catalog line names the main skills so the choice is still the model's. A prompt that is
       // nothing but host notifications or relayed teammate blocks is not the user's request: it gets the bare line.
-      if (containsSlashCommandMention(rawTriggerText(prompt)) || isDiagnosticLiteralPrompt(prompt) || (prompt.trim() !== "" && withoutHostNotifications(prompt).trim() === "")) {
+      if (containsSlashCommandMention(rawTriggerText(prompt)) || isDiagnosticLiteralPrompt(prompt) || isHostNews(prompt)) {
         // Nothing to add to such a prompt: a fixed "checked" line only costs bytes on every turn, so only a late rule file speaks.
         const stragglers = withPromptRules("").trim();
         if (stragglers) writeContext(stragglers);

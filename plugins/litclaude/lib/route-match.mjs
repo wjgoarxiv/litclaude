@@ -162,6 +162,8 @@ const withoutHostNotifications = (text) => HOST_NOTIFICATION_OPENING.test(text) 
   .replace(/<task-notification>[\s\S]*?<\/task-notification>/gu, " ")
   .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/gu, " ")
   .replace(/<cross-session-message(?:\s[^>]*)?>[\s\S]*?<\/cross-session-message>/gu, " "));
+/** The host told this prompt (the end of a background task, another agent's message); the user typed none of it. */
+const isHostNews = (text) => text.trim() !== "" && withoutHostNotifications(text).trim() === "";
 // A line that reports a `lit` prompt instead of typing one is not a request (9.192, observed 2026-12-18: test
 // results such as `lit brainstorm names for a cafe -> [Image #7]` routed the whole message to lit-brainstorm).
 // Such a line starts with `lit` after a quote mark (`>`), after a list marker, or carries a result arrow. The
@@ -995,6 +997,7 @@ export {
   hasLitTrigger,
   hasReviewModifier,
   isExactBareHandoff,
+  isHostNews,
   isReviewPlanPhrase,
   litPlanCompanions,
   naturalLitCompanions,

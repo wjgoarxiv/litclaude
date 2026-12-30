@@ -77,6 +77,27 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual(readdirSync(w.folder), []);
   });
 
+  it("keeps the run it shows when the news of a background task starts a turn", (t) => {
+    const w = world(t);
+    const news = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>";
+    start(w);
+    w.hook("user-prompt-submit", { prompt: news });
+    assert.deepEqual([w.read(7).look, w.read(7).title], ["idle", "ready"], "news alone starts no run");
+    w.hook("user-prompt-submit", { prompt: "lit fix the bug" });
+    const before = w.read(7);
+    assert.equal(before.look, "work");
+    w.hook("stop", { last_assistant_message: "The tests run in the background." });
+    const elsewhere = join(w.dir, "elsewhere");
+    mkdirSync(join(elsewhere, ".git"), { recursive: true });
+    for (const cwd of [w.project, elsewhere]) {
+      w.hook("user-prompt-submit", { cwd, prompt: news });
+      const { look, state, title, lit, skills } = w.read(7);
+      assert.deepEqual({ look, state, title, lit, skills }, { look: before.look, state: before.state, title: before.title, lit: before.lit, skills: before.skills }, cwd);
+    }
+    w.hook("user-prompt-submit", { prompt: `${news}\nthanks, what is the time?` });
+    assert.equal(w.read(7).look, "idle", "the user's own words beside the news are a new request");
+  });
+
   it("tells the percent of the automatic handoff while it is on", (t) => {
     const w = world(t);
     start(w);

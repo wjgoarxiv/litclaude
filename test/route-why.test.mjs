@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -155,6 +155,7 @@ const hookRoute = (prompt, index) => {
   const input = { hook_event_name: "UserPromptSubmit", session_id: `route-why-${index}`, prompt_id: `prompt-${index}`, cwd: project, prompt };
   const result = spawnSync(process.execPath, [hookPath, "user-prompt-submit"], { cwd: project, env, encoding: "utf8", input: JSON.stringify(input) });
   assert.equal(result.status, 0, result.stderr);
+  if (!existsSync(state)) return null; // News from the host selects no route and leaves the record as it was.
   const record = readdirSync(state).find((name) => name.endsWith(".json") && !name.includes(".activation"));
   const shown = JSON.parse(readFileSync(join(state, record), "utf8")).discipline;
   return shown === "lit-now" ? "lit-adhd" : shown; // The status words show one name, lit-now, for the lit-adhd skill.
