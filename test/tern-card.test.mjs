@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { folderHash } from "../bin/tern-card.mjs";
+import { folderHash, runTernCli, ternOnDisk, ternPlaces } from "../bin/tern-card.mjs";
+import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const CLI = join(root, "bin", "litclaude-ai.js");
@@ -133,7 +134,7 @@ describe("litclaude-ai tern", { skip }, () => {
 
   it("the phone's plugin reads its sheet through a link, so a new card starts no other plugin again; one of the user's stays", (t) => {
     const b = box(t);
-    assert.equal(b.tern(["install", "--yes"]).status, 0);
+    assert.doesNotMatch(b.tern(["install", "--yes"]).stdout, /on this computer only/u);
     assert.equal(readlinkSync(join(b.phone, "phone.css")), b.sheet);
     writeFileSync(b.sheet, ".card {}");
     assert.match(b.tern(["install", "--yes"]).stdout, /up to date/u, "a card that was drawn is no change");
@@ -144,7 +145,7 @@ describe("litclaude-ai tern", { skip }, () => {
     const other = box(t);
     mkdirSync(other.phone, { recursive: true });
     writeFileSync(join(other.phone, "plugin.toml"), 'schema = 1\nid = "litclaude-phone"\n');
-    assert.equal(other.tern(["install", "--yes"]).status, 0);
+    assert.match(other.tern(["install", "--yes"]).stdout, /on this computer only/u, "and that is said");
     assert.deepEqual(ours(other), { folder: join(other.dir, "lit", "tern"), version: `v${version}` }, "then the cards are not drawn for phones");
     assert.equal(other.tern(["remove", "--yes"]).status, 0);
     assert.ok(existsSync(other.phone) && !existsSync(other.plugin));
@@ -194,6 +195,92 @@ describe("the LIT card with the product's own install, update and uninstall", { 
     assert.ok(!existsSync(b.plugin) && !existsSync(b.phone));
     assert.ok(!existsSync(record));
     assert.ok(!existsSync(join(b.dir, "lit", "tern")));
+  });
+});
+
+describe("where Tern is looked for", () => {
+  it("knows where Tern installs itself on every system", () => {
+    const at = (platform, home, env = {}) => ternPlaces({ platform, home, env });
+    assert.deepEqual(at("win32", "C:\\Users\\me", { LOCALAPPDATA: "D:\\Local" }), ["D:\\Local\\Programs\\Tern\\tern.exe"]);
+    assert.deepEqual(at("win32", "C:\\Users\\me"), ["C:\\Users\\me\\AppData\\Local\\Programs\\Tern\\tern.exe"]);
+    assert.deepEqual(at("freebsd", "/home/me"), []);
+    if (skip) return;
+    assert.deepEqual(at("darwin", "/Users/me"), [APP, `/Users/me${APP}`]);
+    assert.deepEqual(at("linux", "/home/me"), ["/home/me/.local/bin/tern", "/home/me/.local/share/tern/build/tern"]);
+  });
+
+  it("a Windows PATH leads to tern.exe or to the console launcher tern.com", () => {
+    const folder = "C:\\Users\\me\\AppData\\Local\\Programs\\Tern";
+    for (const files of [["tern.exe"], ["tern.com"], ["tern.com", "tern.exe"]]) {
+      const exists = (path) => files.some((name) => path.toLowerCase() === `${folder}\\${name}`.toLowerCase());
+      const { command, args } = shellFreeCommand("tern", ["plugin", "dir", "--json"], { platform: "win32", env: { Path: `C:\\Windows;${folder}` }, exists });
+      assert.equal(command.toLowerCase(), `${folder}\\${files[0]}`.toLowerCase());
+      assert.deepEqual(args, ["plugin", "dir", "--json"]);
+    }
+  });
+
+  it("the file check goes by the names of the system", (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "litclaude-tern-disk-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const there = (platform, env = { PATH: dir }) => ternOnDisk({ platform, home: join(dir, "home"), env });
+    assert.equal(there("win32"), false);
+    writeFileSync(join(dir, "tern.exe"), "");
+    assert.equal(there("win32"), true);
+    if (skip) return;
+    assert.equal(there("linux"), false, "a Tern for Windows on the PATH of WSL is not the Linux one");
+    writeFileSync(join(dir, "tern"), "");
+    assert.equal(there("linux"), true);
+    assert.equal(there("linux", { PATH: dir, LITCLAUDE_TERN_APP: join(dir, "gone") }), false);
+  });
+
+  it("uses a Tern that is not on PATH, and names the places when there is none", { skip }, async (t) => {
+    const b = box(t);
+    const env = { ...b.env, PATH: "/usr/bin:/bin" };
+    const status = async () => {
+      let out = "";
+      const code = await runTernCli(["status"], { env, litHome: join(b.dir, "lit"), platform: "linux", home: b.dir, stdout: { write: (text) => (out += text) } });
+      return [code, out];
+    };
+    const place = join(b.dir, ".local", "share", "tern", "build", "tern");
+    const [code, none] = await status();
+    assert.equal(code, 0);
+    assert.match(none, /^Tern was not found\./u);
+    assert.ok(none.includes("tern on PATH") && none.includes(place) && !none.includes("/Applications"), none);
+    mkdirSync(join(place, ".."), { recursive: true });
+    symlinkSync(join(b.dir, "bin", "tern"), place);
+    assert.match((await status())[1], /not in Tern\. Add it with/u);
+  });
+});
+
+describe("a computer without Tern", { skip }, () => {
+  const NONE = { LITCLAUDE_TERN_APP: "/nonexistent/tern" };
+
+  it("the general help names tern only where a file check finds one, and starts no program for it", (t) => {
+    const b = box(t);
+    const helps = (extra) => [b.run(["--help"], extra).stdout, b.run([], extra).stderr];
+    for (const help of helps({})) {
+      assert.match(help, /\|extensions\|tern\|agent-file\|/u);
+      assert.match(help, /^  tern <install\|remove\|status>$/mu);
+    }
+    for (const help of helps(NONE)) {
+      assert.match(help, /\|extensions\|agent-file\|/u);
+      assert.match(help, /shows every option\.\n\nPublic read options:/u);
+      assert.doesNotMatch(help, /\btern\b/iu);
+    }
+    assert.ok(!existsSync(join(b.dir, "tern.log")), "tern was not started");
+    assert.match(b.tern(["--help"], NONE).stdout, /^Usage: litclaude-ai tern <install\|remove\|status>/mu);
+    const install = b.tern(["install", "--yes"], NONE);
+    assert.equal(install.status, 1);
+    assert.match(install.stdout, /^Tern was not found\. .*\/nonexistent\/tern/mu);
+  });
+
+  it("install, update and doctor say nothing about it, and a Tern that comes later is offered", { timeout: 240_000 }, (t) => {
+    const b = box(t);
+    for (const args of [["install"], ["update"], ["doctor"]]) {
+      const { stdout, stderr } = b.run(args, { ...ASK, ...NONE, input: "y\n" });
+      assert.doesNotMatch(`${stdout}${stderr}`.replaceAll(b.dir, ""), /\btern\b/iu, args[0]);
+    }
+    assert.match(b.run(["update"], { ...ASK, input: "n\n" }).stdout, /LIT card.*\[y\/N\]/u);
   });
 });
 

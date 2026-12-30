@@ -157,6 +157,21 @@ puts your files back.
 
 [More screens: the goal question, the six-line card, a ported skill and its proof](./docs/reference.md#more-screens)
 
+### If you use the Tern terminal
+
+[Tern](https://docs.stencil.so/tern/) is a terminal that opens `claude` in a chat window of its own. Claude Code's screen is
+not drawn there, so LitClaude brings the LIT card and the status line into that chat, above and below the input. When Tern is on
+your computer (macOS, Linux or Windows), the installer asks once whether to add them. You can also do it yourself, and take them
+out again at any time:
+
+```bash
+npx @litfamily/litclaude@latest tern install
+npx @litfamily/litclaude@latest tern remove
+```
+
+In a WSL window of Tern for Windows, `claude` runs as it does in any terminal. The usual card and status line show there, and
+there is nothing to add. [What the card in Tern shows](./docs/reference.md#in-the-tern-terminal)
+
 ## Let it run while you are away
 
 Write a plan with `lit plan <task>` and answer `yes`. LitClaude first saves a copy of your project files, then Claude works

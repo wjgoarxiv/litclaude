@@ -150,6 +150,20 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 
 [더 많은 화면: 목표 질문, 여섯 줄 카드, 옮겨 온 스킬과 그 증거](./docs/reference_ko-KR.md#더-많은-화면)
 
+### Tern 터미널을 쓴다면
+
+[Tern](https://docs.stencil.so/tern/)은 `claude`를 자체 채팅창으로 여는 터미널입니다. 그 창에는 Claude Code 화면이 나오지 않기 때문에, LitClaude가
+채팅 입력칸 위에 LIT 카드를, 아래에 상태 줄을 넣어 줍니다. 컴퓨터에 Tern이 있으면(macOS, Linux, Windows) 설치할 때 넣을지 한 번 묻습니다.
+나중에 직접 넣거나 뺄 수도 있습니다.
+
+```bash
+npx @litfamily/litclaude@latest tern install   # 넣기
+npx @litfamily/litclaude@latest tern remove    # 빼기
+```
+
+Windows용 Tern에서 WSL 창을 열어 `claude`를 실행하면 일반 터미널과 똑같이 동작합니다. 카드와 상태 줄도 평소처럼 나오니 따로 넣을 것이
+없습니다. [Tern에서 카드가 보여 주는 것](./docs/reference_ko-KR.md#tern-터미널에서)
+
 ## 자리를 비워도 이어집니다
 
 `lit plan <할 일>`로 계획을 쓰고 `yes`라고 답하세요. LitClaude가 프로젝트 파일의 사본을 먼저 저장하고, Claude는 아무것도 묻지 않고

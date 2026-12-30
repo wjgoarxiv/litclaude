@@ -4,9 +4,9 @@
 // a plugin of the same name without that record, a linked one or a changed copy belongs to the user and is left alone.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 import { askYesNo } from "./extensions.mjs";
@@ -15,11 +15,13 @@ const ID = "litclaude";
 const PHONE = "litclaude-phone";
 const CLI = "litclaude-ai tern";
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const APP = "/Applications/Tern.app/Contents/MacOS/tern";
 const SOURCES = { [ID]: fileURLToPath(new URL("../plugins/litclaude/tern", import.meta.url)), [PHONE]: fileURLToPath(new URL("../plugins/litclaude/tern-phone", import.meta.url)) };
 
 export const TERN_LATER = `${CLI} install`;
 export const TERN_ADDS = "The LIT card at the foot of Tern shows where the LIT work in the focused Claude chat stands. It is a Tern plugin, so it runs with your rights; it reads small state files on this computer. A second small plugin shows the cards on a phone that looks on.";
+
+// The question speaks of a phone, so a card that went in without that part says so.
+const phoneNote = (litHome) => (readRecord(litHome).phone ? "" : " Its part for a phone could not be added, so it shows on this computer only (Windows needs Developer Mode for that part).");
 
 const recordPath = (litHome) => join(litHome, "tern-card.json");
 const paneFolder = (litHome) => join(litHome, "tern");
@@ -52,10 +54,28 @@ const runTern = (command, args, env) => {
   return { ok: result.status === 0, stdout: result.stdout ?? "", why: result.error?.message ?? `${result.stderr}${result.stdout}`.trim() };
 };
 
-// Another program can be called tern too, so it counts only when it names its plugins folder. LITCLAUDE_TERN_APP names
-// the one to use when Tern is somewhere else.
-const findTern = (env) => {
-  for (const command of env.LITCLAUDE_TERN_APP ? [env.LITCLAUDE_TERN_APP] : ["tern", APP]) {
+/** Where Tern installs itself. */
+export const ternPlaces = ({ env, platform = process.platform, home = homedir() }) => ({
+  darwin: ["/Applications", join(home, "Applications")].map((apps) => join(apps, "Tern.app/Contents/MacOS/tern")),
+  linux: [join(home, ".local/bin/tern"), join(home, ".local/share/tern/build/tern")],
+  win32: [win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), "Programs", "Tern", "tern.exe")],
+})[platform] ?? [];
+
+// LITCLAUDE_TERN_APP names the one to use when Tern is somewhere else.
+const candidates = (context) => (context.env.LITCLAUDE_TERN_APP ? [context.env.LITCLAUDE_TERN_APP] : ["tern", ...ternPlaces(context)]);
+
+/** Whether a file of that name is there. It starts no program, so the general help can ask. */
+export const ternOnDisk = (context) => {
+  const windows = (context.platform ?? process.platform) === "win32";
+  const folders = (context.env.PATH ?? context.env.Path ?? "").split(windows ? ";" : ":").filter(Boolean);
+  const onPath = () => folders.some((folder) => (windows ? ["tern.exe", "tern.com"] : ["tern"]).some((name) => existsSync(join(folder, name))));
+  return candidates(context).some((command) => (command === "tern" ? onPath() : existsSync(command)));
+};
+
+// Another program can be called tern too, so it counts only when it names its plugins folder.
+const findTern = (context) => {
+  const { env } = context;
+  for (const command of candidates(context)) {
     try {
       const { dir } = JSON.parse(runTern(command, ["plugin", "dir", "--json"], env).stdout);
       if (typeof dir === "string" && isAbsolute(dir)) return { command, plugins: dir };
@@ -106,9 +126,9 @@ const stateOf = (plugins, id, record) => {
 };
 
 /** `state` is no-tern, absent, ours, or one that is left alone: linked, foreign, edited. */
-const inspect = ({ env, litHome }) => {
-  const record = readRecord(litHome);
-  const tern = findTern(env);
+const inspect = (context) => {
+  const record = readRecord(context.litHome);
+  const tern = findTern(context);
   if (!tern) return { state: "no-tern", record, tern };
   return { record, tern, ...stateOf(tern.plugins, ID, record), phone: stateOf(tern.plugins, PHONE, record.phone) };
 };
@@ -204,7 +224,7 @@ const usage = `Usage: ${CLI} <install|remove|status> [--yes]
 install and remove say what they would do and ask y/N in a terminal; --yes does it.
 `;
 
-export const runTernCli = async (args, { env = process.env, litHome, stdin = process.stdin, stdout = process.stdout, stderr = process.stderr }) => {
+export const runTernCli = async (args, { env = process.env, litHome, platform, home, stdin = process.stdin, stdout = process.stdout, stderr = process.stderr }) => {
   const write = (line) => stdout.write(`${line}\n`);
   const warn = (line) => stderr.write(`${line}\n`);
   const [verb, ...rest] = args;
@@ -218,11 +238,11 @@ export const runTernCli = async (args, { env = process.env, litHome, stdin = pro
     stderr.write(usage);
     return 64;
   }
-  const context = { env, litHome };
+  const context = { env, litHome, platform, home };
   const found = inspect(context);
   const { state } = found;
   if (state === "no-tern") {
-    write("Tern was not found: no tern on PATH and no Tern app in /Applications.");
+    write(`Tern was not found. Looked for: ${candidates(context).map((command) => (command === "tern" ? "tern on PATH" : command)).join(", ")}.`);
     return verb === "status" ? 0 : 1;
   }
   if (verb === "status") {
@@ -256,7 +276,7 @@ export const runTernCli = async (args, { env = process.env, litHome, stdin = pro
     return 1;
   }
   if (!install) writeRecord(litHome, { answer: "no" });
-  write(!install ? "The LIT card is out of Tern." : error === "current" ? "The LIT card in Tern is up to date." : `The LIT card is in Tern. It shows in a Claude chat at that chat's next prompt. Take it out with: ${CLI} remove`);
+  write(!install ? "The LIT card is out of Tern." : error === "current" ? "The LIT card in Tern is up to date." : `The LIT card is in Tern. It shows in a Claude chat at that chat's next prompt. Take it out with: ${CLI} remove.${phoneNote(litHome)}`);
   return 0;
 };
 
@@ -280,7 +300,7 @@ export const ternCardStep = ({ env, litHome, assumeYes, stdin = process.stdin, s
     if (state === "no-tern") return null;
     const result = add(context, found);
     if (result === "current") return null;
-    return result === "installed" ? "TERN_CARD: in Tern; it shows in a Claude chat at that chat's next prompt" : `TERN_CARD_FAILED: ${result}. Try again: ${TERN_LATER}`;
+    return result === "installed" ? `TERN_CARD: in Tern; it shows in a Claude chat at that chat's next prompt.${phoneNote(litHome)}` : `TERN_CARD_FAILED: ${result}. Try again: ${TERN_LATER}`;
   };
   return { ask, finish };
 };

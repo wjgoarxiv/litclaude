@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The LIT card no longer falls back to `READY` when a background task ends. Claude Code reports that end as a prompt of its own, and LitClaude took it for a new request without `lit`. The card now goes on with the run it was showing, in a terminal and in Tern, also after a `cd` into another folder.
+- The installer now finds the Tern terminal on Linux and Windows too, and in `~/Applications` on a Mac, also when `tern` is not on your PATH, and asks once whether to add the LIT card there. Without Tern, `litclaude-ai --help` no longer lists the `tern` commands; they still work when you type them.
 
 ## 1.1.22 - 2026-12-30
 

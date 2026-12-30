@@ -94,13 +94,14 @@ import {
 } from "./icon-font.mjs";
 import { AGENT_COMMAND, AGENT_POINTER, agentGuide, asksForAgentGuide, questionTitle } from "./agent-guide.mjs";
 import { roundEndsLine } from "./round-ends.mjs";
-import { TERN_ADDS, runTernCli, ternCardStep, uninstallTernCard } from "./tern-card.mjs";
+import { TERN_ADDS, runTernCli, ternCardStep, ternOnDisk, uninstallTernCard } from "./tern-card.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const version = packageJson.version;
 
-const usage = `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|prune|path|run|update|uninstall|extensions|tern|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
+// The Tern lines show only where a Tern is.
+const usage = (tern = ternOnDisk({ env: process.env })) => `Usage: litclaude-ai [--dry-run] <install|doctor|config|invite|prune|path|run|update|uninstall|extensions${tern ? "|tern" : ""}|agent-file|litgoal|wikify|workflow-check|workflow-stage|rewind|sessions|start-work|start-work-next|public-read|why> [...args]
        litclaude-ai --version
 
 Are you an agent? Run: ${AGENT_COMMAND}
@@ -170,11 +171,11 @@ Commands:
                 with --yes. install stops
                 at a skill of your own with an extension's name and prints the line
                 that moves it aside. --from <path> uses a local wjgoarxiv-skills
-                clone. \`litclaude-ai extensions --help\` shows every option.
+                clone. \`litclaude-ai extensions --help\` shows every option.${tern ? `
   tern <install|remove|status>
                 Add, take out or look for the LIT card in the Tern terminal, with
                 the state of the focused Claude chat. install and remove ask y/N
-                in a terminal and do it with --yes; a plugin of yours stays as it is.
+                in a terminal and do it with --yes; a plugin of yours stays as it is.` : ""}
 
 Public read options:
   --json        Emit a machine-readable JSON result.
@@ -422,7 +423,7 @@ const permissionProfile = (mode) => {
 };
 
 const printUsage = () => {
-  process.stderr.write(usage);
+  process.stderr.write(usage());
 };
 
 const fail = (message, status = 1) => {
@@ -2688,7 +2689,7 @@ const main = async () => {
 
   if (["--help", "-h", "help"].includes(command)) {
     printCommandBanner(parsed);
-    process.stdout.write(`${usage}\n`);
+    process.stdout.write(`${usage()}\n`);
     return;
   }
 
