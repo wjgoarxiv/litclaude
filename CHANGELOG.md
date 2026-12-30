@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.24 - 2026-12-30
+
+- In the Tern terminal the LIT card and the status line are now as wide as the chat's input and grow with your font size. Before, they kept one size, so at a larger font they looked small and narrow beside the input. They follow all three chat styles and the chat width you chose in Tern.
+- In a narrow Tern pane the status line goes on in one more row, so `handoff@40%` and the branch are no longer cut off, and the light on the card's lower edge no longer runs over the words.
+
 ## 1.1.23 - 2026-12-30
 
 - The LIT card no longer falls back to `READY` when a background task ends. Claude Code reports that end as a prompt of its own, and LitClaude took it for a new request without `lit`. The card now goes on with the run it was showing, in a terminal and in Tern, also after a `cd` into another folder.
