@@ -1,11 +1,13 @@
 # A shell, a chat with a file and one with another; test/tern-plugin.test.mjs reads in the pictures how high the part of
 # each chat's input stands, since what the plugin draws is no element of the page.
+# `wait` is Tern's own time, which runs ahead of a program on a busy computer; `plugins expect` waits for the chat itself.
 size 1700 1500
 ready
 # Tern plays this once for each appearance, so what a step below takes is put back.
 run "cp work.json state/4.json"
 agent-command "FAKE_CHAT"
 block agent
+plugins expect "Ask"
 wait 2500
 shot one
 wait 1500
@@ -13,11 +15,21 @@ shot moves
 wait 1300
 shot moves-on
 block agent
+plugins expect "Ask"
 wait 2500
 shot two
 focus left
 wait 1500
 shot from-the-shell
+# The sheet for phones: the plugin looks every 5 s and asks a program each time, whose answer takes real time.
+wait 5500
+run "sh settle.sh phone.css 2h10m" done
+wait 5500
+run "sh settle.sh phone.css 2h10m" done
+wait 5500
+run "sh settle.sh phone.css 2h10m" done
+wait 5500
+run "sh settle.sh phone.css 2h10m" done
 # Without news for half an hour nothing moves.
 run "cp quiet.json state/4.json"
 focus right
@@ -29,9 +41,9 @@ focus left
 # Nothing to show: a chat without a file, and files that are old or broken.
 focus right
 block agent
+plugins expect "Ask"
 wait 2500
 shot others
 size 1700 700
-# The sheet for phones is looked at every 5 s.
-wait 6000
+wait 1500
 shot low

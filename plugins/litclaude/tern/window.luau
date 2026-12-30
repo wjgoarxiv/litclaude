@@ -10,7 +10,7 @@ local card = require("./card")
 local MAX_BYTES = 64 * 1024
 local READ_MS = 150
 local INPUT_SECONDS = 5 -- how often the numbers in the chat's own input are looked up
-local TOLD_SECONDS = 60
+local TOLD_LOOKS = 5 -- then the other half hears the same again; one that started anew knows nothing
 
 type Read = { raw: string?, record: any }
 type Input = { at: number, five: number?, week: number?, five_ends: number?, week_ends: number?, model: string? }
@@ -25,7 +25,7 @@ local wanted: { [string]: boolean } = {}
 type Work = { names: { [string]: boolean }, fresh: { [string]: boolean }, round: number }
 local badges: { [number]: Work } = {}
 local sheet, clock = "", ""
-local told = { at = 0, text = "" }
+local told = { looks = 0, text = "" }
 local waiting: string? = nil -- a sheet whose pictures Tern reads first
 
 -- Tern puts no pane id on the page, but it marks which edges of the window a pane touches. Two chats that touch the same
@@ -121,7 +121,7 @@ local function empty(session: any, pane: number): boolean
 end
 
 -- The cards for phones are drawn by the other half, which sees neither a chat's input nor which chats are still empty.
-local function tell(cx: any, now: number)
+local function tell(cx: any)
 	local limits: Input = { at = 0 }
 	for _, one in inputs do
 		if one.five or one.week then
@@ -136,8 +136,9 @@ local function tell(cx: any, now: number)
 	end
 	local news = { five = limits.five, week = limits.week, five_ends = limits.five_ends, week_ends = limits.week_ends, new = new }
 	local text = tern.json.encode(news)
-	if text ~= told.text or now - told.at >= TOLD_SECONDS then
-		told = { at = now, text = text }
+	told.looks += 1
+	if text ~= told.text or told.looks >= TOLD_LOOKS then
+		told = { looks = 0, text = text }
 		pcall(function()
 			cx.hosts:send("local", news)
 		end)
@@ -262,7 +263,7 @@ local function tick(cx: any)
 	pcall(look, cx)
 	tern.timer(20, dusk)
 	tern.timer(40, function(later)
-		pcall(tell, later, os.time())
+		pcall(tell, later)
 	end)
 	tern.timer(1000, tick)
 end

@@ -1,11 +1,22 @@
 # A new chat of Claude Code without a file, in windows of three sizes, and one of another program. Then a `lit` prompt in the first one.
+# `wait` is Tern's own time, which runs ahead of a program on a busy computer; `plugins expect` waits for the chat itself.
 size 1100 900
 ready
 agent-command "FAKE_CHAT Claude Code"
 block agent
-# Long enough for the sheet for phones too, which is looked at every 5 s.
-wait 6000
+plugins expect "Ask"
+wait 2500
 shot new
+focus left
+# The sheet for phones: the plugin looks every 5 s and asks a program each time, whose answer takes real time.
+wait 5500
+run "sh settle.sh kept.css 2h10m" done
+wait 5500
+run "sh settle.sh kept.css 2h10m" done
+wait 5500
+run "sh settle.sh kept.css 2h10m" done
+wait 5500
+run "sh settle.sh kept.css 2h10m" done
 size 700 900
 wait 1500
 shot new-narrow
@@ -13,7 +24,6 @@ size 1100 540
 wait 1500
 shot new-low
 size 1100 900
-focus left
 run "sh began.sh 0"
 wait 2200
 shot began
@@ -24,5 +34,6 @@ run "rm fresh/4.json"
 focus right
 agent-command "FAKE_CHAT Codex"
 block agent
+plugins expect "Ask"
 wait 2500
 shot other

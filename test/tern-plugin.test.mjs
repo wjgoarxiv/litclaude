@@ -34,6 +34,8 @@ test("each chat gets its own card and status line, and one without a good file s
   // Stands in for the tern command the plugin asks who looks on: a phone does. It keeps the last sheet with a new chat in it.
   writeFileSync(join(dir, "who"), `#!/bin/sh\necho "$@" >> '${join(dir, "asked")}'\ngrep -q 'claude code' '${join(dir, "new.css")}' 2>/dev/null && cp '${join(dir, "new.css")}' '${join(dir, "kept.css")}'\necho '{"clients":[{"kind":"window","identity":{"hops":[{"method":"local"}]}},{"kind":"remote","identity":{"hops":[{"method":"local"}]}}]}'\n`);
   chmodSync(join(dir, "who"), 0o755);
+  // Gives such a program up to a second of real time, or less when the sheet has what the scene waits for.
+  writeFileSync(join(dir, "settle.sh"), "for k in 1 2 3 4 5 6 7 8 9 10; do grep -q \"$2\" \"$1\" 2>/dev/null && exit; sleep 0.1; done\n");
   writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: state, phone: join(dir, "phone.css"), tern: join(dir, "who") }));
   const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
   scene("card", scenes);
