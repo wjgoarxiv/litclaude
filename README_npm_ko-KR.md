@@ -48,8 +48,8 @@ npx @litfamily/litclaude@latest install
 ```
 
 처음 실행하면 npx가 패키지를 설치할지 묻는데, `y`로 답하면 됩니다. 설치 프로그램은 플러그인을
-등록하고 LitClaude 상태 줄을 붙인 뒤, 짧은 질문을 최대 여섯 개까지 카드로 묻습니다(상태 줄 색상, 출력
-스타일, 자동 인계 비율, Co-Authored-By 줄, `CLAUDE.md` 구역, 스킬 팩). Enter는 표시된 기본값을 고르고, 스킬 팩의 기본값은 아니요입니다. 아이콘 글꼴이 하나도 없으면 둥근 게이지 끝용 작은 글꼴을 묻지 않고 함께 넣습니다. 새로
+등록하고 LitClaude 상태 줄을 붙인 뒤, 짧은 질문을 최대 일곱 개까지 카드로 묻습니다(상태 줄 색상, 출력
+스타일, 자동 인계 비율, Co-Authored-By 줄, `CLAUDE.md` 구역, 스킬 팩, 그리고 Tern 앱이 있으면 Tern에 LIT 카드를 넣을지). Enter는 표시된 기본값을 고르고, 스킬 팩과 Tern의 기본값은 아니요입니다. 아이콘 글꼴이 하나도 없으면 둥근 게이지 끝용 작은 글꼴을 묻지 않고 함께 넣습니다. 새로
 설치하면 권한 규칙을 더하지 않는 `safe` 권한 모드로 시작하고 나머지 Claude 설정은 그대로 둡니다.
 Claude가 일하는 동안 Claude Code 진행 표시에는 `🔥 KINDLING…` 같은 불 단어가 나오고, `config spinner off`로 원래 단어로 돌아갑니다. 설치가 끝나면 플러그인이 로드되도록
 Claude Code를 다시 시작하세요.
@@ -85,13 +85,14 @@ Claude Code를 다시 시작하세요.
 | `lit now` (`lit adhd`도 같음) | 지금 상황과 내가 할 일. 새 세션에서는 최근 세션들을 모은 여섯 줄 카드가 나오고, `go`라고 하면 그 일을 이어 감 |
 | `lit now 자세히` | 최근 세션들을 모은 전체 보드. 어느 세션에서나 됨 |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | 수식이 살아 있는 Excel 통합 문서(`sheets` 확장) |
-| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | 긴 작업이 모아 둔 받은편지함에 대한 답 |
+| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | 물어보도록 설정했을 때, 작업이 따로 빼 둔 단계에 대한 답 |
 | `lit pause`, `lit resume` | 긴 작업을 그 자리에 멈춰 두었다가 다시 이어 가기 |
 
-승인한 계획은 마지막 행까지 진행하고, `## Done when` 확인이 통과하면 스스로 닫힙니다. 내 승인이 필요한 단계는
-세워 두고 작업은 계속되며, 끝에 받은편지함 하나가 기다리는 것을 모아 보여 줍니다. Claude가 할 수 없던 행에는
-`IMPOSSIBLE: <이유>`가 붙습니다. 계획에 `Run charter: commit on <branch> in <repo>` 줄이 있으면 그 브랜치에서
-커밋할 수 있고, 승인 질문에 `yes goal`이라고 답하면 Claude Code의 `/goal`이 함께하되 언제나 스스로 끝납니다. `lit` 없이 요청해도
+승인한 계획은 마지막 행까지 진행하고, `## Done when` 확인이 통과하면 스스로 닫힙니다. 도중에 아무것도 묻지 않습니다.
+LitClaude가 먼저 파일의 사본을 저장해 두고, 푸시나 배포 같은 위험한 단계는 건너뜁니다. 끝에 나오는 보고서가 건너뛴 단계와
+사본으로 되돌리는 명령을 알려 줍니다. Claude가 할 수 없던 행에는 `IMPOSSIBLE: <이유>`가 붙습니다. `config autonomy ask`로 바꾸거나
+사본을 만들 수 없는 곳에서는 그런 단계가 받은편지함 하나에 모여 내 답을 기다립니다. 커밋은 계획에
+`Run charter: commit on <branch> in <repo>` 줄이 있을 때 그 브랜치에서만 합니다. 승인 질문에 `yes goal`이라고 답하면 Claude Code의 `/goal`이 함께하되 언제나 스스로 끝납니다. `lit` 없이 요청해도
 Claude가 맞는 스킬을 후보로 받아 불러올지 정합니다.
 
 Claude 데스크톱 앱과 모바일 앱(Claude Code 2.1.325 이상)에서는 LitClaude가 앱에 Ignition 룩도 입힙니다. LitFamily 색과

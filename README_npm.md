@@ -53,9 +53,9 @@ npx @litfamily/litclaude@latest install
 ```
 
 On the first run npx asks whether to install the package; answer `y`. The installer registers
-the plugin, adds the LitClaude status line and asks up to six short questions on cards (its colour,
-an output style, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
-takes the marked default, and the skill pack's default is No. It also adds the small icon font for round gauge ends, with no question, when no icon font is here.
+the plugin, adds the LitClaude status line and asks up to seven short questions on cards (its colour,
+an output style, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block, the skill pack and, where the Tern
+app is found, the LIT card in Tern); Enter takes the marked default, which is No for the skill pack and for Tern. It also adds the small icon font for round gauge ends, with no question, when no icon font is here.
 A new install uses the `safe` permission mode, which adds no permission rules, and leaves your
 other Claude settings as they are. While Claude works, Claude Code's spinner
 shows fire words such as `🔥 KINDLING…`; `config spinner off` brings its own words back. Start Claude Code again
@@ -93,13 +93,15 @@ Then open the file and try the three actions yourself. That is how you find out 
 | `lit now` (`lit adhd` is the same) | Where things stand and what you do now; in a new session, a six-line card of your recent sessions, then `go` takes the step |
 | `lit now detail` | The full board of your recent sessions, from any session |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | An Excel workbook with live formulas (the `sheets` extension) |
-| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | Answers to a long run's inbox of parked steps |
+| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | Answers to the steps a run set aside for you, when you told it to ask |
 | `lit pause`, `lit resume` | A long run held where it is, then let go on |
 
-A plan you approve runs to its last row and closes itself when its `## Done when` check passes. A step
-that needs your yes is parked and the run goes on; at the end one inbox lists what waits, and rows Claude
-could not do carry `IMPOSSIBLE: <reason>`. A `Run charter: commit on <branch> in <repo>` line in the plan
-lets the run commit on that branch, and `yes goal` at the approval question adds Claude Code's `/goal`,
+A plan you approve runs to its last row and closes itself when its `## Done when` check passes. It asks you
+nothing on the way. LitClaude first saves a copy of your files; the run skips a push, a publish and other risky
+steps, and the report at the end lists them and shows the command that brings the copy back. Rows Claude could
+not do carry `IMPOSSIBLE: <reason>`. With `config autonomy ask`, or where no copy can be made, such steps wait
+for your answer in one inbox. A run commits only when the plan has a line
+`Run charter: commit on <branch> in <repo>`, and only on that branch; `yes goal` at the approval question adds Claude Code's `/goal`,
 which always ends by itself. Without `lit`, Claude is offered the skills that fit a request and decides whether to load them.
 
 In the Claude desktop and mobile apps (Claude Code 2.1.325 or later), LitClaude also dresses the app in the
