@@ -9,6 +9,8 @@ export type Fit = {
 	right: string, -- the margin at its right in there; `auto` puts it in the middle
 	most: number, -- px the card gets at most, before the zoom
 	beside: number, -- px of a pane that the card leaves free, before the zoom
+	inset: string?, -- how much further right than `wide` the card begins
+	face: string?, -- the fonts the user chose for the terminal, as a list for a picture; nil for Tern's own
 }
 
 -- On a phone nothing tells the font size, so there the card keeps its own size.
@@ -21,7 +23,7 @@ local function of(look: any, width: any, font: any): Fit
 	local zoom = (tonumber(font) or 13) / 13
 	if look == "Console" then
 		-- Its input begins right of its column: by three of the terminal's letters, less 12 px. Both end at the same place.
-		return { zoom = zoom, wide = "min(1040px, 100%)", inner = "calc(min(1040px, 100%) - var(--cn-gut, 12px) + 12px)", right = "max(0px, (100% - 1040px) / 2)", most = 1028, beside = PADDING + 12 }
+		return { zoom = zoom, wide = "min(1040px, 100%)", inner = "calc(min(1040px, 100%) - var(--cn-gut, 12px) + 12px)", right = "max(0px, (100% - 1040px) / 2)", most = 1028, beside = PADDING + 12, inset = "3ch - 12px" }
 	elseif look == "Spine" then
 		local most = ({ 824, 1144, 9999 })[step]
 		return { zoom = zoom, wide = string.format("min(%dpx, 100%% - 2 * max(16px, min(40px, 4%%)) - 16px)", most), inner = "calc(100% - 2 * var(--sp-side) - 16px)", right = "auto", most = most, beside = PADDING + 96 }
@@ -31,12 +33,29 @@ local function of(look: any, width: any, font: any): Fit
 	return { zoom = zoom, wide = wide, inner = wide, right = "auto", most = most, beside = PADDING + (if step == 3 then 160 else 32) }
 end
 
+-- The font setting is one name or a list of them, and may hold anything. A picture takes a quoted name without an escape,
+-- so a name with a backslash or with both kinds of quotes is left out.
+local function face(value: any): string?
+	local names = {}
+	for name in string.gmatch(if type(value) == "string" then value else "", "[^,]+") do
+		name = string.match(name, "^%s*(.-)%s*$") :: string
+		name = string.match(name, '^"(.*)"$') or string.match(name, "^'(.*)'$") or name
+		local quote = if string.find(name, "'") then '"' else "'"
+		if name ~= "" and #name <= 100 and #names < 8 and utf8.len(name) and not string.find(name, "[%c\\]") and not string.find(name, quote, 1, true) then
+			table.insert(names, if name == "monospace" then name else quote .. name .. quote)
+		end
+	end
+	return if #names > 0 then table.concat(names, ", ") else nil
+end
+
 local function read(settings: any): Fit
 	local function get(key: string): any
 		local ok, value = pcall(settings.get, settings, key)
 		return if ok then value else nil
 	end
-	return of(get("surface_chat"), get("chat_width"), get("ui_font_size") or get("font_size"))
+	local fit = of(get("surface_chat"), get("chat_width"), get("ui_font_size") or get("font_size"))
+	fit.face = face(get("font_family"))
+	return fit
 end
 
-return { of = of, read = read, PHONE = PHONE }
+return { of = of, read = read, face = face, PHONE = PHONE }

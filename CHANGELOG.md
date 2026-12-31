@@ -6,6 +6,7 @@
 - The LIT card in Tern now also tells whose turn it is. While Claude works it says how long that kind of work usually takes on your computer, or about how long the rest of the plan will take, once it has seen it five times. After the turn it names what still runs in the background, or says `nothing runs · nothing for you`.
 - On Windows, an update that runs by itself now brings the LIT card in the Tern terminal up to date too. Before, it left the old card there without a word, and an old card is narrower than the chat's input at a larger font size.
 - In the Tern terminal's Console chat style, the LIT card, the LIT picture and the status line now begin exactly where the input begins. Before, they stood 11 px too far left at the normal font size, and more at a larger one.
+- The LIT card and the status line in Tern now look like the ones in a terminal, and use the font you chose for your terminal: the same rows, badges, gauges, sun and sea, the tool at work with its clock at the right end, and the 5-hour and weekly limits in the card's lower edge. The list below the side tabs uses your font too.
 
 ## 1.1.24 - 2026-12-30
 

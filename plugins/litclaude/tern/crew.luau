@@ -8,8 +8,10 @@ local kit = tern.kit
 local view = kit.view()
 
 local function draw(ui: any, model: any)
+	-- Tern gives the terminal's font to its terminals only, so the model brings it (fit.luau has quoted the names).
+	local font = if model.font then model.font .. ", var(--mono)" else nil
 	view.render(ui, "", nil, function(root)
-		local head = kit.el(root, "head", "button", { class = "head", on = { click = function(ui)
+		local head = kit.el(root, "head", "button", { class = "head", ["--lit-font"] = font, on = { click = function(ui)
 			ui.send("head", "fold", "")
 		end }, ["aria-expanded"] = if model.folded then "false" else "true" })
 		kit.el(head, "lit", "span", { class = "lit", text = "LIT" })
@@ -19,7 +21,7 @@ local function draw(ui: any, model: any)
 		if model.folded then
 			return
 		end
-		local list = kit.el(root, "list", "div", { class = "list" })
+		local list = kit.el(root, "list", "div", { class = "list", ["--lit-font"] = font })
 		for _, chat in model.chats do
 			local box = kit.el(list, "c" .. chat.pane, "div", { class = "chat " .. chat.mood .. (if chat.here then " here" else "") })
 			local row = kit.el(box, "go", "button", { class = "row", on = { click = function(ui)

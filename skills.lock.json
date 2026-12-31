@@ -1261,6 +1261,7 @@
     "plugins/litclaude/tern/facts.luau",
     "plugins/litclaude/tern/fit.luau",
     "plugins/litclaude/tern/glow.luau",
+    "plugins/litclaude/tern/grid.luau",
     "plugins/litclaude/tern/host.luau",
     "plugins/litclaude/tern/mark.luau",
     "plugins/litclaude/tern/panefile.luau",

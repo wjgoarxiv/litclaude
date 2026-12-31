@@ -433,10 +433,12 @@ npx @litfamily/litclaude@latest config band auto   # or motion subtle, glyphs ba
 ## In the Tern terminal
 
 [Tern](https://docs.stencil.so/tern/) opens `claude` in a chat of its own. Claude Code's screen is not drawn there, so
-neither the LIT card nor the status line shows by itself. LitClaude can put both inside the chat, as they stand in a terminal:
+neither the LIT card nor the status line shows by itself. LitClaude can put both inside the chat. They look as in a
+terminal: the same rows, badges and gauges, in the font you chose for the terminal in Tern (`font_family`):
 
 - The card stands above the input: the stages, the plan with its count (`2/5`) and next task, the tool that runs now, helpers,
-  skills, context, Git branch and model. While Claude works it moves as in a terminal: the badge of the stage breathes, a light sweeps
+  skills, context, the 5-hour and weekly limits, Git branch, model and version. Where the chat is too narrow, words end with `…` before the evening, and the lower
+  edge leaves out the version first, then the model and the limits. While Claude works it moves as in a terminal: the badge of the stage breathes, a light sweeps
   over it and over the skill in use, a comet runs along the edges, stars twinkle and the sea rolls. At rest, or when your system or
   Tern reduces motion, it holds still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
 - The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits with the time until each starts again (`↻ 2h5m`), the branch, and
@@ -476,8 +478,8 @@ terminal show there and nothing has to be added. A Linux Tern that runs inside W
 
 Use Tern on your phone with this computer and the card and the status line are there too, with nothing to install on the phone. A phone runs no
 plugins of your computer, but it does take their style files, so `tern install` adds a second small plugin, `litclaude-phone`, that carries the
-cards. They follow within about ten seconds and hold still: no moving light, no running tool. The status line takes two lines, over the keyboard
-one row of each is left, and about eight chats, the latest ones, have a card. On a Windows computer this needs the right to make symbolic links
+cards. They follow within about ten seconds and hold still: no moving light, no running tool. Nothing tells the plugin the phone's font, so they use Tern's own. The status line takes as many lines as it needs, over the keyboard
+one row of each is left, and about seven chats, the latest ones, have a card. On a Windows computer this needs the right to make symbolic links
 (Developer Mode gives it); without it the phone shows no card, and the computer still does. A Tern window on another computer shows none, and neither
 does a chat you reach with plain ssh. The hooks keep one small file per
 chat in `~/.litclaude/tern/`, which only you can read: names, counts, times, the short names of tasks and the first 120 characters of your last request. One more file there, `times.json`, keeps how many seconds each kind of work took. While a phone or

@@ -1,55 +1,55 @@
 --!strict
 -- What moves on the card itself while Claude works, as on the terminal's: the LIT mark and the badge of the stage at work
--- breathe, a light sweeps over that badge and over the skill in use, a new badge opens with a flash, a comet runs along the
--- upper edge and back along the lower one, and a light walks along the rail to the stage at work and those of the helpers.
--- A badge is a film as evening.luau's is: its frames stand a card's height apart, so only one of them is ever in the card.
+-- breathe, a light sweeps over that badge and over the skill in use, a new badge begins with a flash, a comet runs along the
+-- upper edge and back along the lower one, and a light walks along the rail that leaves the stage at work and those of the helpers.
+-- A badge is a film as evening.luau's is: its frames stand more than a card's height apart, so only one of them is ever in the card.
+
+local grid = require("./grid")
 
 local glow = {}
 
 local BEATS, OPENING = 24, 12 -- frames of a round, and of a badge that opens
 local STEPS, SECONDS = 96, 4.8 -- two rounds: the comet needs one for each edge
-glow.COMET = 84 -- px, twelve cells
+glow.COMET = 12 * grid.CH
 
-export type Badge = { x: number, y: number, wide: number, fill: { string }, breath: number, sweep: boolean, fresh: boolean }
+export type Badge = { x: number, y: number, paint: grid.Paint, breath: number, sweep: boolean, fresh: boolean }
 export type Light = { x: number, y: number, wide: number, cells: number, late: number }
 
-local function stops(colours: { string }): string
-	local out = {}
-	for k, colour in colours do
-		out[k] = string.format('<stop offset="%.2f" stop-color="%s"/>', (k - 1) / math.max(1, #colours - 1), colour)
-	end
-	return table.concat(out)
-end
-
---- The film of one badge in a card `high` px high. Returns its size and its shapes.
+--- The film of one badge, with a frame every `high` px. Returns its size and its shapes.
 function glow.film(badge: Badge, high: number): (number, number, { string })
-	local wide = badge.wide
-	local out = { string.format('<defs><linearGradient id="f">%s</linearGradient><linearGradient id="b"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>', stops(badge.fill)) }
+	local CH, n = grid.CH, #badge.paint.cells
+	local out = { "<defs><g id='b'>" }
+	grid.pill(out, 0, 0, badge.paint)
+	table.insert(out, string.format("</g><path id='w' fill='#fff' d='M7.8 0a7.8 8.25 0 0 0 0 16.5h%.5ga7.8 8.25 0 0 0 0 -16.5z'/>", (n - 2) * CH))
+	-- The light covers three cells, the middle one most; on an end of the badge it has its shape.
+	table.insert(out, string.format("<clipPath id='c'><use href='#w'/></clipPath></defs>"))
 	local frames = if badge.fresh then BEATS + OPENING else BEATS
 	for k = 0, frames - 1 do
 		local y = k * high
+		table.insert(out, string.format("<use href='#b' y='%.6g'/>", y))
+		local lift = 0
 		if k < BEATS then
-			local lift = badge.breath * (0.5 - 0.5 * math.cos(2 * math.pi * k / BEATS))
-			table.insert(out, string.format('<rect y="%d" width="%.1f" height="18" rx="9" fill="url(#f)"/>', y, wide))
-			if lift > 0.01 then
-				table.insert(out, string.format('<rect y="%d" width="%.1f" height="18" rx="9" fill="#fff" fill-opacity="%.2f"/>', y, wide, lift))
-			end
-			if badge.sweep then
-				local beam = math.max(16, wide * 0.36)
-				local x = -beam + (wide + beam) * ((k / BEATS) * 1.3)
-				if x < wide then
-					table.insert(out, string.format('<clipPath id="c%d"><rect y="%d" width="%.1f" height="18" rx="9"/></clipPath><rect clip-path="url(#c%d)" x="%.1f" y="%d" width="%.1f" height="18" fill="url(#b)"/>', k, y, wide, k, x, y, beam))
+			lift = badge.breath * (0.5 - 0.5 * math.cos(2 * math.pi * k / BEATS))
+			local at = math.floor((n + 2) * k / BEATS * 1.3) - 1
+			if badge.sweep and at <= n then
+				local beam = {}
+				for near = -1, 1 do
+					if at + near >= 0 and at + near < n then
+						table.insert(beam, string.format("<path fill='#fff' fill-opacity='%g' d='M%.5g 0h7.8v16.5h-7.8z'/>", if near == 0 then 0.6 else 0.25, (at + near) * CH))
+					end
 				end
+				table.insert(out, string.format("<g transform='translate(0 %.6g)'><g clip-path='url(#c)'>%s</g></g>", y, table.concat(beam)))
 			end
 		else
-			-- It opens past its size, comes back, and cools down from white.
-			local t = (k - BEATS + 1) / OPENING
-			local size = math.min(1, 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2)
-			local now = math.max(18, wide * size)
-			table.insert(out, string.format('<rect y="%d" width="%.1f" height="18" rx="9" fill="url(#f)"/><rect y="%d" width="%.1f" height="18" rx="9" fill="#fff" fill-opacity="%.2f"/>', y, now, y, now, 0.8 * (1 - t)))
+			-- A new badge flashes white and cools down, like a spring.
+			local t = (k - BEATS) / OPENING
+			lift = 0.7 * math.exp(-3.8 * t) * math.max(0, math.cos(4.8 * math.pi * t))
+		end
+		if lift > 0.01 then
+			table.insert(out, string.format("<use href='#w' y='%.6g' fill-opacity='%.2f'/>", y, lift))
 		end
 	end
-	return wide, frames * high, out
+	return n * CH, frames * high, out
 end
 
 --- The two comets, one for each edge, as pictures of the sheet: head first, with a tail that cools down.
@@ -74,11 +74,11 @@ function glow.keyframes(name: string, before: { string }, badges: { Badge }, lig
 		-- The comet keeps to the line: from behind the title to before the state, and back from the corner to the facts.
 		local u = k / (STEPS / 2)
 		if u < 1 then
-			table.insert(list, string.format("calc(%s + (100%% - %s) * %.4f) %s", z(edge.from), z(edge.from + edge.ends), u, z(8.8)))
+			table.insert(list, string.format("calc(%s + (100%% - %s) * %.4f) %s", z(edge.from), z(edge.from + edge.ends), u, z(8)))
 			table.insert(list, "-200px 0")
 		else
 			table.insert(list, "-200px 0")
-			table.insert(list, string.format("calc(var(--lit-base) + max(0px, 100%% - var(--lit-base) - %s) * %.4f) %s", z(14), 2 - u, z(edge.foot + 8.8)))
+			table.insert(list, string.format("calc(var(--lit-base) + max(0px, 100%% - var(--lit-base) - %s) * %.4f) %s", z(12), 2 - u, z(edge.foot + 8)))
 		end
 		table.move(after, 1, #after, #list + 1, list)
 		return table.concat(list, ", ")

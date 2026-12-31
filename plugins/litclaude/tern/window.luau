@@ -12,6 +12,7 @@ local roster = require("./roster")
 
 local MAX_BYTES = 64 * 1024
 local READ_MS = 150
+local DRAW_SECONDS = 0.02 -- a look draws one new card and more only within this time; Tern stops a plugin for a while after 0.05
 local INPUT_SECONDS = 5 -- how often the numbers in the chat's own input are looked up
 local LIST_SECONDS = 15 -- how often Tern is asked for every chat's state, in case a change was missed
 local TOLD_LOOKS = 5 -- then the other half hears the same again; one that started anew knows nothing
@@ -21,9 +22,10 @@ type Input = { at: number, five: number?, week: number?, five_ends: number?, wee
 
 local files: { [number]: Read } = {}
 local inputs: { [number]: Input } = {}
-local drawn: { [number]: { facts: string, css: string, pictures: { string } } } = {} -- the last card of each chat
-local evenings: { [string]: boolean } = {} -- the evenings Tern has, by theme and look
+local drawn: { [number]: { where: string, facts: string, css: string, pictures: { string } } } = {} -- the last card of each chat
+local evenings: { [string]: string } = {} -- the evenings Tern has, by theme and look, and the font of their letters
 local wanted: { [string]: boolean } = {}
+local face: string? = nil -- the font of the terminal, when the user chose one
 -- The badges each chat works at. The ones that came last open with a flash; every change begins a new round, because a
 -- motion that runs already would go on over it.
 type Work = { names: { [string]: boolean }, fresh: { [string]: boolean }, round: number }
@@ -179,8 +181,10 @@ local function look(cx: any)
 	local layout = if tab then session:layout(tab) else nil
 	local out, ticks, pictures, looks = {}, {}, {}, {}
 	local where: { [number]: string } = {}
+	local began, late = os.clock(), false
 	if layout then
 		local size = fit.read(cx.settings)
+		face = size.face
 		local now = os.time()
 		local all = { true, true, true, true }
 		if layout.zoomed then
@@ -214,15 +218,18 @@ local function look(cx: any)
 				local facts_now = where[pane] .. tern.json.encode(model) .. work.round
 				model.tool = live
 				local last = drawn[pane]
-				if last == nil or last.facts ~= facts_now then
+				if (last == nil or last.facts ~= facts_now) and not late then
 					local css, own = card.chat(where[pane], model, string.format("litclaude-%d-%d", pane, work.round), work.fresh)
-					last = { facts = facts_now, css = css, pictures = own }
+					last = { where = where[pane], facts = facts_now, css = css, pictures = own }
 					drawn[pane] = last
+					late = os.clock() - began > DRAW_SECONDS
 				end
-				table.insert(out, last.css)
-				looks[model.look] = true
-				table.insert(ticks, card.tick(where[pane], model, now))
-				table.move(last.pictures, 1, #last.pictures, #pictures + 1, pictures)
+				if last and last.where == where[pane] then -- or it comes with the next look
+					table.insert(out, last.css)
+					looks[model.look] = true
+					table.insert(ticks, card.tick(where[pane], model, now))
+					table.move(last.pictures, 1, #last.pictures, #pictures + 1, pictures)
+				end
 			end
 		end
 	end
@@ -254,14 +261,15 @@ local function look(cx: any)
 	end
 end
 
--- A film takes a while to draw, and Tern gives a plugin little time at once: one film each second, until all are there.
+-- A film takes a while to draw, and Tern gives a plugin little time at once: one film each second, until all are there in
+-- the font of now.
 local function dusk()
 	for name in wanted do
 		for _, theme in { "dark", "light" } do
 			local key = theme .. "-" .. name
-			if not evenings[key] then
-				evenings[key] = true
-				tern.css("night-" .. key, (card.night(name, theme)))
+			if evenings[key] ~= (face or "") then
+				evenings[key] = face or ""
+				tern.css("night-" .. key, (card.night(name, theme, face)))
 				return
 			end
 		end
@@ -316,6 +324,7 @@ local function list(cx: any)
 	local model = {
 		chats = roster.sort(chats),
 		folded = crew.folded,
+		font = face,
 		asks = asks,
 		sum = if asks > 0 then asks .. " for you" elseif working > 0 then working .. " at work" elseif rests then "nothing runs" else "",
 		tip = if rests then "No chat, helper, background task or command runs in this window. It is safe to close." else nil,

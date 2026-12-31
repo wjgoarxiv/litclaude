@@ -2,6 +2,8 @@
 -- The LIT picture above the card: while nobody has typed in the chat yet, and for a moment after a `lit` prompt. It is the
 -- small one of lib/synthwave-mark.mjs, two pixels of a terminal cell one above the other, each a square here.
 
+local grid = require("./grid")
+
 local mark = {}
 
 mark.SECONDS = 6 -- how long it stays after a `lit` prompt
@@ -51,15 +53,15 @@ local function scene(rows: number): string
 			table.insert(paths[colour], string.format("M%d %dh%dv1h-%dz", from - 1, y - 1, x - from, x - from))
 		end
 	end
-	local out = { string.format('<g transform="scale(%d)" shape-rendering="crispEdges">', PIXEL) }
+	local out = { string.format("<g transform='scale(%d)' shape-rendering='crispEdges'>", PIXEL) }
 	for _, colour in order do
-		table.insert(out, string.format('<path fill="%s" d="%s"/>', colour, table.concat(paths[colour])))
+		table.insert(out, string.format("<path fill='%s' d='%s'/>", colour, table.concat(paths[colour])))
 	end
 	return table.concat(out) .. "</g>"
 end
 
 local function glow(stops: { string }): string
-	return string.format('<linearGradient id="glow"><stop stop-color="%s"/><stop offset=".5" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>', stops[1], stops[2], stops[3])
+	return string.format("<linearGradient id='glow'><stop stop-color='%s'/><stop offset='.5' stop-color='%s'/><stop offset='1' stop-color='%s'/></linearGradient>", stops[1], stops[2], stops[3])
 end
 
 --- The picture with the name of the program and the version under it, or with the name of the workflow that just began:
@@ -67,15 +69,24 @@ end
 function mark.draw(theme: string, ink: string, version: string?, began: string?): (number, number, { string })
 	local wide = #ROWS[1] * PIXEL
 	local rows = if began then SHORE else #ROWS
-	local y = rows * PIXEL + 15
+	local y = rows * PIXEL + 2.5
+	local out = { scene(rows), glow((if began then IGNITED else GLOW :: any)[theme]) }
 	if began then
-		return math.max(wide, (#began + 21) * 7.8), y + 5, { scene(rows), glow((IGNITED :: any)[theme]), string.format('<text y="%d" font-size="13">🔥 <tspan font-weight="700" fill="url(#glow)">LIT IGNITED · %s</tspan> 🔥</text>', y, began) }
+		local name = "LIT IGNITED · " .. began
+		local ends = (3 + grid.cells(name)) * grid.CH
+		grid.letters(out, 0, y, "🔥", ink)
+		grid.letters(out, 3 * grid.CH, y, name, "url(#glow)", true)
+		grid.letters(out, ends + grid.CH, y, "🔥", ink)
+		return math.max(wide, ends + 3 * grid.CH), y + grid.ROW, out
 	end
-	local out = { scene(rows), glow((GLOW :: any)[theme]), string.format('<text x="%d" y="%d" font-size="13" text-anchor="middle" fill="url(#glow)">LIT · claude code</text>', wide / 2, y) }
+	local function centred(text: string, top: number, colour: string)
+		grid.letters(out, (wide - grid.cells(text) * grid.CH) / 2, top, text, colour)
+	end
+	centred("LIT · claude code", y, "url(#glow)")
 	if version then
-		table.insert(out, string.format('<text x="%d" y="%d" font-size="13" text-anchor="middle" fill="%s">litclaude %s</text>', wide / 2, y + 16, ink, version))
+		centred("litclaude " .. version, y + grid.ROW, ink)
 	end
-	return wide, y + (if version then 21 else 5), out
+	return wide, y + grid.ROW * (if version then 2 else 1), out
 end
 
 return mark

@@ -16,28 +16,31 @@ const APP = "/Applications/Tern.app/Contents/MacOS/tern";
 const tern = existsSync(APP) ? APP : "tern";
 const missing = process.platform === "win32" || spawnSync(tern, ["--version"]).status !== 0;
 
-/** Where the first and the last pixel stand that differ from the one at `from`, in the row `y` of a picture. Tern writes 8 bits a colour. */
-const drawnFrom = (path, y, from, to) => {
+/** The rows of pixels of a picture. Tern writes 8 bits a colour. */
+const pixels = (path) => {
   const png = readFileSync(path);
   const [wide, depth] = [png.readUInt32BE(16), { 2: 3, 6: 4 }[png[25]]];
   const parts = [];
   for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
   const raw = inflateSync(Buffer.concat(parts));
-  let above = Buffer.alloc(wide * depth);
-  for (let line = 0; ; line += 1) {
-    const start = line * (wide * depth + 1);
-    const row = Buffer.from(raw.subarray(start + 1, start + 1 + wide * depth));
+  const rows = [Buffer.alloc(wide * depth)];
+  for (let start = 0; start < raw.length; start += wide * depth + 1) {
+    const [above, row] = [rows.at(-1), Buffer.from(raw.subarray(start + 1, start + 1 + wide * depth))];
     for (let k = 0; k < row.length; k += 1) {
       const [a, b, c] = [k < depth ? 0 : row[k - depth], above[k], k < depth ? 0 : above[k - depth]];
       const near = [a, b, c].reduce((best, one) => (Math.abs(a + b - c - one) < Math.abs(a + b - c - best) ? one : best));
       row[k] += [0, a, b, (a + b) >> 1, near][raw[start]];
     }
-    above = row;
-    if (line < y) continue;
-    const other = (x) => [0, 1, 2].some((k) => Math.abs(row[x * depth + k] - row[from * depth + k]) > 12);
-    const all = Array.from({ length: to - from }, (_, k) => from + k).filter(other);
-    return [all[0], all.at(-1) + 1];
+    rows.push(row);
   }
+  return { rows: rows.slice(1), depth };
+};
+/** Where the first and the last pixel stand that differ from the one at `from`, in the row `y` of a picture. */
+const drawnFrom = (path, y, from, to) => {
+  const { rows: { [y]: row }, depth } = pixels(path);
+  const other = (x) => [0, 1, 2].some((k) => Math.abs(row[x * depth + k] - row[from * depth + k]) > 12);
+  const all = Array.from({ length: to - from }, (_, k) => from + k).filter(other);
+  return [all[0], all.at(-1) + 1];
 };
 
 test("the picture in Tern has the pixels and the colours of the terminal's small one", () => {
@@ -56,8 +59,8 @@ test("each chat gets its own card and status line, and one without a good file s
   const [state, scenes] = ["state", "scenes"].map((name) => join(dir, name));
   for (const folder of [state, scenes, join(dir, "config")]) mkdirSync(folder);
   cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
-  // Stands in for the tern command the plugin asks who looks on: a phone does. It keeps the last sheet with a new chat in it.
-  writeFileSync(join(dir, "who"), `#!/bin/sh\necho "$@" >> '${join(dir, "asked")}'\ngrep -q 'claude code' '${join(dir, "new.css")}' 2>/dev/null && cp '${join(dir, "new.css")}' '${join(dir, "kept.css")}'\necho '{"clients":[{"kind":"window","identity":{"hops":[{"method":"local"}]}},{"kind":"remote","identity":{"hops":[{"method":"local"}]}}]}'\n`);
+  // Stands in for the tern command the plugin asks who looks on: a phone does. It keeps the last sheet with a new chat in it (every letter has its own place in a picture, so the words have no blanks there).
+  writeFileSync(join(dir, "who"), `#!/bin/sh\necho "$@" >> '${join(dir, "asked")}'\ngrep -q 'claudecode' '${join(dir, "new.css")}' 2>/dev/null && cp '${join(dir, "new.css")}' '${join(dir, "kept.css")}'\necho '{"clients":[{"kind":"window","identity":{"hops":[{"method":"local"}]}},{"kind":"remote","identity":{"hops":[{"method":"local"}]}}]}'\n`);
   chmodSync(join(dir, "who"), 0o755);
   // Gives such a program up to a second of real time, or less when the sheet has what the scene waits for.
   writeFileSync(join(dir, "settle.sh"), "for k in 1 2 3 4 5 6 7 8 9 10; do grep -q \"$2\" \"$1\" 2>/dev/null && exit; sleep 0.1; done\n");
@@ -92,6 +95,9 @@ test("each chat gets its own card and status line, and one without a good file s
   };
   show("plugin", scenes);
 
+  // A row of the card and of the status line is 16.5 px high, as a cell of the terminal with Tern's own font. Tern rounds a half pixel.
+  const ROW = 16.5;
+  const near = (actual, expected, message) => assert.ok([actual].flat().every((high, k) => Math.abs(high - [expected].flat()[k]) <= 1) && [actual].flat().length === [expected].flat().length, `${message ?? "heights"}: ${actual} instead of ${expected}`);
   // From top to bottom, how much higher than the bare input each chat's part is.
   const shot = (name, from = "card") => {
     const docks = JSON.parse(readFileSync(join(out, from, `${name}.layout.json`), "utf8")).elements.filter(({ path, visible }) => visible && /\.sf-dock[^>]*$/u.test(path));
@@ -99,18 +105,18 @@ test("each chat gets its own card and status line, and one without a good file s
   };
   const others = shot("others");
   const bare = Math.min(...others);
-  const [FULL, IDLE] = [8 * 20 + 14 + 6 + 3 * 20 - 16, 5 * 20 + 14 + 6 + 20 - 16]; // rows, the gaps and the lines below, less the room Tern left
-  assert.deepEqual(shot("one"), [bare + FULL]);
-  assert.deepEqual(shot("two"), [bare + FULL, bare + IDLE], "each chat shows its own file");
+  const [FULL, IDLE] = [8 * ROW + 14 + 6 + 3 * ROW - 16, 5 * ROW + 14 + 6 + ROW - 16]; // rows, the gaps and the lines below, less the room Tern left
+  near(shot("one"), [bare + FULL]);
+  near(shot("two"), [bare + FULL, bare + IDLE], "each chat shows its own file");
   assert.deepEqual(shot("from-the-shell"), shot("two"), "nothing jumps when the focus goes to the shell");
-  assert.deepEqual(others.map((high) => high - bare).sort((a, b) => a - b), [0, IDLE, FULL].sort((a, b) => a - b), "a broken file draws nothing");
+  near(others.map((high) => high - bare).sort((a, b) => a - b), [0, IDLE, FULL], "a broken file draws nothing");
   const large = shot("large");
   assert.ok(others.every((high, chat) => Math.abs(large[chat] - high * 15 / 13) <= 2), `a larger font enlarges the card as much as the input: ${others} becomes ${large}`);
   // What moves differs from one picture to the next; a chat without news for half an hour holds still.
   const same = (one, two) => readFileSync(join(out, "card", `${one}.png`)).equals(readFileSync(join(out, "card", `${two}.png`)));
   assert.ok(!same("moves", "moves-on"), "the card moves while Claude works");
   assert.ok(same("rests", "rests-on"), "and holds still without news");
-  assert.ok(Math.max(...shot("low")) - bare <= 20 + 14 + 6 + 20 - 16, "a low chat keeps one row above and one below");
+  assert.ok(Math.max(...shot("low")) - bare <= ROW + 14 + 6 + ROW - 16 + 1, "a low chat keeps one row above and one below");
 
   // A chat nobody has typed in: the card with the LIT picture above it, without any file. A lit prompt shows the picture once more.
   const fresh = join(dir, "fresh");
@@ -124,11 +130,11 @@ test("each chat gets its own card and status line, and one without a good file s
   scene("new", scenes3);
   show("plugin-new", scenes3);
   const over = (name) => shot(name, "new").at(-1) - bare;
-  const [START, BEGAN] = [14 * 8 + 15 + 21 + 8, 12 * 8 + 15 + 5 + 8]; // rows of pixels, the words under them and the gap to the card
-  assert.deepEqual(["new", "new-narrow", "new-low"].map(over), [IDLE + START, IDLE + 20 + START, IDLE], "a low window has no place for the picture");
-  assert.deepEqual([over("began"), over("after")], [IDLE + 40 + BEGAN, IDLE + 40], "it stays for a moment");
+  const [START, BEGAN] = [14 * 8 + 2.5 + 2 * ROW + 8, 12 * 8 + 2.5 + ROW + 8]; // rows of pixels, the words under them and the gap to the card
+  near(["new", "new-narrow", "new-low"].map(over), [IDLE + ROW + START, IDLE + ROW + START, IDLE + ROW], "a low window has no place for the picture");
+  near([over("began"), over("after")], [IDLE + 2 * ROW + BEGAN, IDLE + 2 * ROW], "it stays for a moment");
   assert.equal(over("other"), -24, "the empty chat of another program is left alone; Tern has no room above its input");
-  assert.match(readFileSync(join(dir, "kept.css"), "utf8"), /LIT · claude code[^]*litclaude v9\.9\.9/u, "a phone gets it too");
+  assert.match(readFileSync(join(dir, "kept.css"), "utf8"), /LIT·claudecode[^]*litclaudev9\.9\.9/u, "a phone gets it too");
 
   // The phone: only the style file of the small plugin gets there.
   const [asked, sheet] = ["asked", "phone.css"].map((name) => readFileSync(join(dir, name), "utf8"));
@@ -147,12 +153,12 @@ test("each chat gets its own card and status line, and one without a good file s
   mkdirSync(scenes4);
   scene("phone-new", scenes4);
   show("phone", scenes4);
-  assert.ok(shot("new", "phone-new")[0] - shot("other", "phone")[0] > START + 5 * 20 + 14, "with the picture above its card");
+  assert.ok(shot("new", "phone-new")[0] - shot("other", "phone")[0] > START + 5 * ROW + 14, "with the picture above its card");
   // Rows of the card, the gaps, rows of the status line; a phone adds 8 px where the wide window takes some away.
   const above = (name) => shot(name, "phone")[0] - shot("other", "phone")[0];
-  assert.equal(above("phone"), 9 * 20 + 14 + 6 + 4 * 20 + 8, "the chat in front has its card, with the stages in two lines and the status line in three");
-  assert.equal(above("second"), 5 * 20 + 14 + 6 + 2 * 20 + 8, "the next chat has its own");
-  assert.equal(above("typing"), 20 + 14 + 6 + 20 + 8, "over the keyboard one row of each is left");
+  near(above("phone"), 9 * ROW + 14 + 6 + 5 * ROW + 8, "the chat in front has its card, with the stages in two lines, and the status line in four with the last request under it");
+  near(above("second"), 5 * ROW + 14 + 6 + 2 * ROW + 8, "the next chat has its own");
+  near(above("typing"), ROW + 14 + 6 + ROW + 8, "over the keyboard one row of each is left");
 
   // In the Console look the card begins and ends with the input.
   writeFileSync(join(state, "4.json"), files[4]);
@@ -165,9 +171,89 @@ test("each chat gets its own card and status line, and one without a good file s
     const box = (mark) => elements.find(({ path, visible }) => visible && mark.test(path)).rect;
     const [dock, input] = [box(/\.sf-dock[^>]*$/u), box(/\.sf-dock[^>]*>.*div\.sf\.sf-row[^>]*$/u)];
     const scale = readFileSync(join(out, "console", `${name}.png`)).readUInt32BE(16) / viewport.width;
-    const [left, right] = drawnFrom(join(out, "console", `${name}.png`), Math.round((dock[1] + 50) * scale), Math.round((dock[0] + 1) * scale), Math.round((dock[0] + dock[2] - 1) * scale)).map((x) => x / scale);
+    const [left, right] = drawnFrom(join(out, "console", `${name}.png`), Math.round((dock[1] + 50) * scale), Math.round((dock[0] + 1) * scale), Math.round((dock[0] + dock[2]) * scale)).map((x) => x / scale);
     assert.ok(Math.abs(left - input[0]) <= 3 && Math.abs(right - input[0] - input[2]) <= 3, `${name}: the card goes from ${left} to ${right}, the input from ${input[0]} to ${input[0] + input[2]}`);
   }
+});
+
+test("the card, the status line and the list take the font of the user's terminal, whatever its name is, on the grid of its cells", { skip: missing ? "Tern is not installed" : false, timeout: 90_000 }, (t) => {
+  const dir = mkdtempSync("/tmp/lc-font-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["state", "config", "scenes"]) mkdirSync(join(dir, folder));
+  cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: join(dir, "state") }));
+  // What a user may have typed in Tern's settings, and the fonts a picture gets for it.
+  const NAMES = [
+    ["Courier New", "'Courier New'"],
+    ["Menlo", "'Menlo'"],
+    [`O'Hara <&> ")" Mono, Menlo`, "'Menlo'"],
+    [`O'Hara <&>;) #1 Mono, "Menlo"`, `"O'Hara <&>;) #1 Mono", 'Menlo'`],
+    ["Back\\slash, 'Courier New' ,, monospace", "'Courier New', monospace"],
+    ["", null],
+  ];
+  // Stands in for the user, who chooses the font a file names; and tells in Tern's log what the pictures are made of then.
+  const window = join(dir, "plugin", "window.luau");
+  writeFileSync(window, `${readFileSync(window, "utf8")}
+local chosen
+local function choose(cx)
+	tern.timer(200, choose)
+	local ok, name = pcall(tern.fs.read, "${join(dir, "state", "font")}", 1000)
+	if ok and name and name ~= chosen then
+		chosen = name
+		cx.settings:set_many({ font_family = name })
+		local size = fit.read(cx.settings)
+		local m = { look = "idle", state = "idle", title = "가나 ab", helpers = {}, more = 0, foot = {}, hud = { last = "다시 <go> & \\"run\\"" }, fit = size }
+		local _, pictures = card.chat(".x", m, "x", {})
+		print("MADE" .. tern.json.encode({ name = name, face = size.face, left = pictures[1], hud = pictures[3], night = (select(2, card.night("work", "dark", size.face))) }) .. "EDAM")
+	end
+end
+tern.timer(200, choose)
+`);
+  writeFileSync(join(dir, "state", "4.json"), JSON.stringify({ version: 1, session: "s", at: Math.floor(Date.now() / 1000), look: "idle", state: "idle", title: "ready", helpers: [], skills: [], foot: [], note: "type `lit <task>`", last: "lit fix it" }));
+  NAMES.forEach(([name], k) => writeFileSync(join(dir, `font${k}`), name));
+  const steps = NAMES.map((_, k) => `run "cp font${k} state/font"\nwait 2500\nshot f${k}\n`).join("");
+  writeFileSync(join(dir, "scenes", "font.txt"), `size 1500 600\nready\ntabs vertical\nagent-command "${join(root, "test", "helpers", "fake-chat.sh")}"\nblock agent\nplugins expect "Ask"\nfocus left\n${steps}`);
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), join(dir, "scenes"), "--out", join(dir, "shots")], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  // What Tern shows: the card stands at the top of the chat's part, the last request at its foot. Nothing moves in them.
+  const seen = NAMES.map((_, k) => {
+    const { elements, viewport } = JSON.parse(readFileSync(join(dir, "shots", "font", `f${k}.layout.json`), "utf8"));
+    const box = (mark) => elements.find(({ path, visible }) => visible && mark.test(path)).rect;
+    const { rows, depth } = pixels(join(dir, "shots", "font", `f${k}.png`));
+    const scale = (rows[0].length / depth) / viewport.width;
+    const part = ([left, top, wide, high]) => Buffer.concat(rows.slice(Math.round(top * scale), Math.round((top + high) * scale)).map((row) => row.subarray(Math.round(left * scale) * depth, Math.round((left + wide) * scale) * depth))).toString("latin1");
+    const [left, top, wide, high] = box(/\.sf-dock[^>]*$/u);
+    return { card: part([left, top, wide, 5 * 16.5]), "status line": part([left, top + high - 16, wide, 16]), list: part(box(/\.lit$/u)) };
+  });
+  for (const name of ["card", "status line", "list"]) {
+    const [courier, menlo, broken, , list, none] = seen.map((one) => one[name]);
+    assert.ok(courier !== menlo && courier !== none, `the ${name} is drawn again when the font changes`);
+    assert.ok(broken === menlo && list === courier, `the ${name} takes the first font of a list that can be used`);
+  }
+  const log = readFileSync(join(dir, "Library", "Logs", "Tern", "tern-shot.log"), "utf8");
+  assert.doesNotMatch(log, /cannot load CSS image/u);
+  const made = [...log.matchAll(/MADE(.*?)EDAM/gu)].map(([, text]) => JSON.parse(text));
+  const text = (mark) => mark.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&");
+  for (const [name, face] of NAMES) {
+    const one = made.find((each) => each.name === name);
+    assert.equal(one?.face ?? null, face);
+    for (const url of [one.left, one.hud, one.night]) {
+      assert.match(url, /^url\("data:image\/svg\+xml,[^"\\\n#]*"\)$/u, "one string of a sheet");
+      const svg = decodeURIComponent(url.slice(24, -2));
+      assert.match(svg, /^(?:<\/?[a-z]+(?: [\w:-]+='[^'<>]*')*\/?>|[^<>&]|&(?:amp|lt|gt|quot|apos);)+$/u, "well-formed for any name");
+      assert.ok(text(svg.match(/font-family='([^']*)'/u)[1]).startsWith(face ? `${face}, ` : "Ioskeley Mono Term"));
+    }
+  }
+  // Every letter has the place of its cell: 7.8 px each, two for Hangul, which stands in their middle.
+  const places = (url, words) => {
+    const [, list] = decodeURIComponent(url).match(new RegExp(`x='([^']*)'>${words}</text>`, "u"));
+    return list.split(" ").map((x) => Number(x) / 7.8);
+  };
+  const cells = (list, from, middle) => list.forEach((x, k) => assert.ok(Math.abs(x - from[k] - (k < 2 ? middle : 0)) < 0.02, `${list}`));
+  cells(places(made[0].left, "가나ab"), [14, 16, 19, 20].map((cell) => cell - 3.5 / 7.8), 1.3 / 7.8);
+  cells(places(made[0].hud, "다시&lt;go&gt;&amp;&quot;run&quot;"), [3, 5, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19], 1.3 / 7.8);
 });
 
 test("the sidebar lists the chats of every tab with their helpers, folds, and leads to a chat", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
@@ -177,6 +263,11 @@ test("the sidebar lists the chats of every tab with their helpers, folds, and le
   for (const folder of [state, config, scenes]) mkdirSync(folder);
   cpSync(join(root, "plugins", "litclaude", "tern"), plugin, { recursive: true });
   writeFileSync(join(plugin, "config.json"), JSON.stringify({ folder: state }));
+  // Tern finds the stand-in chats idle at about the time of the first picture; here the files alone tell who works.
+  const code = readFileSync(join(plugin, "window.luau"), "utf8");
+  const told = ["states[ev.pane] = ev.new", "states[agent.pane] = agent.state"];
+  assert.ok(told.every((line) => code.includes(line)));
+  writeFileSync(join(plugin, "window.luau"), told.reduce((text, line) => text.replace(line, ""), code));
   writeFileSync(join(scenes, "crew.txt"), readFileSync(join(root, "test", "fixtures", "tern", "crew.txt"), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
   const now = Math.floor(Date.now() / 1000);
   const record = (pane, facts) => writeFileSync(join(state, `${pane}.json`), JSON.stringify({ version: 1, session: "s", at: now, look: "work", state: "WORK", title: "ready", helpers: [], skills: [], foot: [], ...facts }));
