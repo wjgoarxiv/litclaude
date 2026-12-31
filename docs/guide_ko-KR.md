@@ -300,7 +300,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 - 도구가 스스로 불러오는 파일(`pytest.ini`, `conftest.py`, 워크스페이스 패키지의 스크립트, `node_modules`)과 이번 실행이 컴파일한 프로그램은 읽지 않습니다.
 - 복원은 파일을 되돌립니다. 이미 내 컴퓨터 밖으로 나간 메시지, push, 배포는 되돌릴 수 없고, 그래서 그런 일을 거절합니다.
 
-**복원.** 끝 보고서가 그 줄을 알려 줍니다. `litclaude-ai start-work restore <작업 id>`는 저장해 둔 파일을 다시 씁니다. 그 뒤에 고친 파일도 예전 내용으로 돌아갑니다. `--exact`는 사본을 만든 뒤에 생긴 파일도 치웁니다. 사라지는 것은 없습니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/` 안의 폴더로 옮기고, 그 폴더 이름을 알려 줍니다.
+**복원.** 끝 보고서가 그 줄을 알려 줍니다. `npx @litfamily/litclaude@latest start-work restore <작업 id>`는 저장해 둔 파일을 다시 씁니다. 그 뒤에 고친 파일도 예전 내용으로 돌아갑니다. `--exact`는 사본을 만든 뒤에 생긴 파일도 치웁니다. 사라지는 것은 없습니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/` 안의 폴더로 옮기고, 그 폴더 이름을 알려 줍니다.
 프로젝트 안에서 실행하세요. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 답하고 아무것도 바꾸지 않습니다.
 
 **바꾸기 (`autonomy`).** 내가 직접 시작한 실행은 따로 말하지 않으면 zero-touch입니다. `litclaude-ai config autonomy ask`는 묻는 실행으로 바꾸고, `litclaude-ai config autonomy zero-touch`는 되돌립니다.

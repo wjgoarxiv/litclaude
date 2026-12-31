@@ -344,7 +344,7 @@ against hostile code.
 - Restore brings back files. It cannot take back a message, a push or a publish that already left
   your machine, which is why those are refused.
 
-**Restore.** The end report prints the line. `litclaude-ai start-work restore <work id>` writes the saved
+**Restore.** The end report prints the line. `npx @litfamily/litclaude@latest start-work restore <work id>` writes the saved
 files back, also over newer edits. `--exact` also takes away files made since the copy. Nothing is lost: what it
 writes over or takes away is first moved to a folder in `.litclaude/restored-over/`, and the answer names it.
 Run it from the project. An unknown id, or a run that saved nothing, answers with an error and changes

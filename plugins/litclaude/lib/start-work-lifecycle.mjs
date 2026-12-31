@@ -4576,7 +4576,7 @@ const skippedText = (work, projectRoot) => {
   return `Skipped, not run (${steps.length}); run any you want yourself:\n${lines.join("\n")}${more}`;
 };
 const restoreLine = (work) => (work.snapshot?.ok
-  ? `To put the project back as it was when the run started: \`litclaude-ai start-work restore ${work.work_id}\` (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.litclaude/restored-over/\`.${leftOutDirs(work).length ? ` The restore point ${leftOutText(work)}.` : ""}`
+  ? `To put the project back as it was when the run started: \`npx @litfamily/litclaude@latest start-work restore ${work.work_id}\` (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.litclaude/restored-over/\`.${leftOutDirs(work).length ? ` The restore point ${leftOutText(work)}.` : ""}`
   : "");
 const endReport = (work, progress, failedCheck, projectRoot) => {
   let rows = [];

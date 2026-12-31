@@ -5,6 +5,7 @@
 - A skill you call by name now lights the LIT card and shows the LIT picture: `/litclaude:lit-team fix it`, `/lit-team fix it`, or the name anywhere in a sentence that also holds a typed `lit`, such as `fix it with /lit-team lit`. Before, the picture never came for such a call, and a name in mid-sentence left the card at `ready`. Claude Code still loads the skill itself, and LitClaude adds no text to the prompt. A name in quotes or in code lights nothing.
 - In the Tern terminal the LIT card now goes to work as soon as Claude loads a LIT skill by itself, and names it until the turn ends. Before, the skill's badge went out at the next tool and the card kept saying `ready`.
 - The card now also knows the skills of the LitClaude edition for the Claude app (`/litclaude-app:lit-plan`) and the 3D skills (`/3dscenes:3d-director`).
+- The line in the end report that puts your project back now works after an install with `npx`: it begins with `npx @litfamily/litclaude@latest`. Before, it named a command that such an install does not put on your computer.
 
 ## 1.1.26 - 2026-12-31
 
