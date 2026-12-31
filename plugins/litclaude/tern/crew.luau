@@ -35,14 +35,20 @@ local function draw(ui: any, model: any)
 				ui.send("list", "go", tostring(chat.pane))
 			end }, title = chat.name .. " · " .. SAYS[chat.mood] .. (if chat.time then " · " .. chat.time else "") })
 			kit.el(row, "mark", "span", { class = "mark", text = MARK[chat.mood] })
-			kit.el(row, "name", "span", { class = "name", text = chat.name })
+			-- The blocked rows of a plan stand after its count. Without room for them and the whole name they wrap out of sight.
+			local fits = if chat.stuck then kit.el(row, "fits", "span", { class = "fits" }) else nil
+			local main = if fits then kit.el(fits, "main", "span", { class = "main" }) else row
+			kit.el(main, "name", "span", { class = "name", text = chat.name })
 			if chat.full then
-				local full = kit.el(row, "full", "span", { class = "full", title = "The context is " .. chat.full .. "% full" })
+				local full = kit.el(main, "full", "span", { class = "full", title = "The context is " .. chat.full .. "% full" })
 				kit.el(full, "warn", "span", { class = "warn", icon = "warn" })
 				kit.el(full, "percent", "span", { text = chat.full .. "%" })
 			end
 			if chat.count then
-				kit.el(row, "count", "span", { class = "count", text = chat.count })
+				kit.el(main, "count", "span", { class = "count", text = chat.count })
+			end
+			if fits then
+				kit.el(fits, "stuck", "span", { class = "stuck", text = "· " .. chat.stuck })
 			end
 			if chat.line or chat.usual then
 				local line = kit.el(box, "line", "div", { class = "line" })

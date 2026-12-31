@@ -467,6 +467,10 @@ requests are muted grey pills.
   text. A background task shows the pulse and how long it has run. It ends with its task notification (read
   for the task's id and status only), a TaskStop, a monitor's own deadline, or after 12 hours
   with no ending seen. Its command is never shown.
+- A plan's count also says how many of its open rows are marked `BLOCKED` or `IMPOSSIBLE`
+  (`3/22 · 18 blocked`). That number always belongs to the same reading of the plan as the count
+  beside it, and while there are such rows a run whose plan is known is counted from the plan
+  file as it stands. A narrow card drops the fact before the count or the next task's title loses room.
 - The stage comes from the session's workflow stack when it has a fresh frame, and otherwise
   from the newest of the ignited discipline and a LitClaude skill this request fired; with none
   of those, from the state that says work is under way.

@@ -64,6 +64,27 @@ test("active work shows its phases, progress, next task and autoloop budget", ()
   assert.deepEqual(allChecked.phases, { plan: "done", work: "done", review: "now" });
 });
 
+test("a plan with blocked rows says so in the phase row, the spinner and the evidence pane", () => {
+  const snapshot = startWork({ work: { ...working().work, total: 22, checked: 3, blocked: 18 } });
+  const model = buildBandModel({ snapshot, now: NOW, isWorking: true });
+  assert.deepEqual(model.progress, { done: 3, total: 22, unit: "tasks", blocked: 18 });
+  assert.equal(spinnerSuffix(model), "… · start-work · 3/22 · 18 blocked");
+  assert.equal(composeEvidence(buildEvidenceModel({ snapshot, now: NOW }), "gates", { columns: 100 }).map(rowText)[0].trimEnd(), "plan  demo.md · 3/22 · 18 blocked");
+  // The card without the map: the fact goes before the loop budget and the count.
+  const bare = { ...model, workflow: null };
+  const forms = [];
+  for (let columns = 100; columns >= 20; columns -= 1) {
+    const { rows } = composeBand(bare, settledSample(bare), { columns, glyphs: "basic" });
+    assert.equal(rows.length, 5);
+    assert.equal(rowWidth(rows[1]), columns);
+    const row = rowText(rows[1]);
+    const form = [/3\/22/u, / · 18 blocked/u, /⟳ 3\/8/u].map((mark) => mark.test(row)).join(" ");
+    if (forms.at(-1) !== form) forms.push(form);
+  }
+  assert.deepEqual(forms.slice(0, 2), ["true true true", "true false true"]);
+  assert.ok(!forms.slice(2).some((form) => form.split(" ")[1] === "true"), "and does not come back");
+});
+
 test("live subagents are counted as lanes in the phase row, and a failed probe is a red warning", () => {
   const agents = [agent("a1", "running", "readme-ko"), agent("a2", "running", "demo-gif"), agent("a3", "completed", "old")];
   const model = buildBandModel({ snapshot: working(), agents, now: NOW });

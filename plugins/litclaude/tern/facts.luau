@@ -171,7 +171,7 @@ function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): 
 	for _, lane in if type(record.lanes) == "table" then record.lanes else {} do
 		table.insert(lanes, str(lane) or "todo")
 	end
-	local done, total, live = num(record.done), num(record.total), tool(record, now)
+	local done, total, blocked, live = num(record.done), num(record.total), num(record.blocked), tool(record, now)
 	local foot = each(record.foot, function(one)
 		if one.kind == "ctx" then
 			return num(one.percent) and { kind = "ctx", percent = num(one.percent), size = str(one.size) }
@@ -200,6 +200,7 @@ function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): 
 		stages = if #stages > 0 then stages else nil,
 		done = if total then done or 0 else nil,
 		total = total,
+		blocked = if total and blocked and blocked > 0 then blocked else nil, -- rows of the plan that wait for something
 		unit = str(record.unit),
 		next = str(record.next),
 		waiting = str(record.waiting),

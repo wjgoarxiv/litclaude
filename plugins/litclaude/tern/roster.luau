@@ -74,7 +74,7 @@ function roster.chat(info: any, record: any, state: string?, ended: string?, sai
 	local busy = if state then state == "working" else num(record.turn) ~= nil
 	local runs = if not busy and type(record.runs) == "table" then #record.runs else nil
 	local mood = if state == "waiting_input" or (waiting and not busy) then "ask" elseif busy or working > 0 or (runs or 0) > 0 then "work" elseif ended then ended else "rest"
-	local done, total = num(record.done), num(record.total)
+	local done, total, blocked = num(record.done), num(record.total), num(record.blocked)
 	local title = str(record.title)
 	local stage = str(record.state)
 	-- A turn that was interrupted left its clock behind; it says nothing about now.
@@ -87,7 +87,7 @@ function roster.chat(info: any, record: any, state: string?, ended: string?, sai
 		elseif mood == "done" then "finished"
 		else nil
 	local shown = table.move(all, 1, math.min(#all, MOST), 1, {})
-	return { pane = info.pane, name = name(info) or title or "Claude", mood = mood, line = line, full = if context and context >= FULL then context else nil, usual = if busy and mood == "work" then whose else nil, quiet = mood ~= "work" and mood ~= "ask" and runs == 0 and record.wakes ~= true, count = if total and total > 0 then string.format("%d/%d", done or 0, total) else nil, helpers = shown, more = #all - #shown, working = working }
+	return { pane = info.pane, name = name(info) or title or "Claude", mood = mood, line = line, full = if context and context >= FULL then context else nil, usual = if busy and mood == "work" then whose else nil, quiet = mood ~= "work" and mood ~= "ask" and runs == 0 and record.wakes ~= true, count = if total and total > 0 then string.format("%d/%d", done or 0, total) else nil, stuck = if total and blocked and blocked > 0 then string.format("%d blocked", blocked) else nil, helpers = shown, more = #all - #shown, working = working }
 end
 
 --- Who needs you comes first; the others keep the order of their panes.

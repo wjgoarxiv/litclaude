@@ -872,6 +872,8 @@ Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구
 monitor, 같은 프로젝트의 다른 세션) 카드는 thread마다 한 줄씩 단계, `▉▉░░ k/n` 게이지,
 상태를 부모 아래에 들여 써서 보여 줍니다. 최대 네 줄이고 나머지는 `+N more`로 셉니다. 각 숫자를
 어디서 가져오는지는 [hooks.md](hooks.md)에 있습니다.
+실행 중인 plan에 `BLOCKED`나 `IMPOSSIBLE`로 표시된 채 남아 있는 줄이 있으면 카드가 숫자 옆에 그
+개수를 함께 적습니다(`3/22 · 18 blocked`). 카드가 좁으면 이 개수부터 뺍니다.
 다른 세션은 마지막 hook 이벤트로 구분합니다. 실행 중인 세션이 먼저, 쉬는 세션이 그다음에 나오고,
 끝난 세션은 카드에서 빠집니다. 같은 프로젝트의 herdr pane에서 도는 Claude Code 세션은
 `<skill> · <pane>` 이름의 레인 줄로 그립니다. 끝난 start-work는 1분 동안 ✓를 보여 준 뒤 줄이

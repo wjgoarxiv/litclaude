@@ -978,6 +978,67 @@ test("the desktop card draws the same map and detail line as one Svg", () => {
   }
 });
 
+const LONG_ROW = "4. README demo GIF for the page that opens first";
+const blockedWork = (extra = {}) => ({ ...atWork().work, total: 22, nextTask: LONG_ROW, ...extra });
+const svgWords = (model) => [...composeSvgCard(model, { accent: CYAN }).source.matchAll(/<(?:text|tspan)[^>]*>([^<]*)</gu)].map(([, words]) => words).join("");
+
+test("a running plan with blocked rows says how many beside its count, on both surfaces", () => {
+  const model = flowModel({ ...atWork(), work: blockedWork({ blocked: 18 }) });
+  assert.match(texts(draw(model, MAP_COLUMNS))[2], /^│ └ task 3\/22 [ ░]{8} · 18 blocked · next ▸ 4\. README demo GIF for the page that opens first +│$/u);
+  assert.match(svgWords(model), /task ?3\/22 ?·18 blocked·next ?▸ ?4\. README demo GIF for/u);
+  assert.match(composeSvgCard(model, { accent: CYAN }).alt, /stage work 3\/22 of [^·]*· 18 blocked/u);
+  // The hooks' own count of the plan brings its own number, and the two are never mixed.
+  const counted = (count) => texts(draw(flowModel({ ...atWork(), work: blockedWork({ blocked: 18 }), workflow: { record: parseStageRecord({ family: "main", stage: "work", unit: "task", at: new Date(NOW - 1000).toISOString(), ...count }, "s") } }), MAP_COLUMNS))[2];
+  assert.match(counted({ n: 5, total: 22, blocked: 16 }), /task 5\/22 [ ░]{8} · 16 blocked/u);
+  assert.match(counted({ n: 21, total: 22, blocked: 16 }), /task 21\/22 [ ░]{8} · 1 blocked/u, "never more than the open rows");
+  assert.doesNotMatch(counted({ n: 5, total: 22 }), /blocked/u);
+  // A saved plan that start-work has not taken up yet.
+  const saved = flowModel({ ignition: { discipline: "start-work", at: NOW - 5000 }, workflow: { record: { ...recorded({ family: "main", stage: "work" }).record, plan: { done: 3, total: 22, blocked: 18 } } } });
+  assert.match(texts(draw(saved, MAP_COLUMNS))[2], /task 3\/22 [ ░]{8} · 18 blocked/u);
+});
+
+test("without blocked rows the card is the same as before", () => {
+  const [bare, none] = [blockedWork(), blockedWork({ blocked: 0 })].map((work) => flowModel({ ...atWork(), work }));
+  assert.deepEqual(none, bare);
+  assert.doesNotMatch(texts(draw(bare, MAP_COLUMNS)).join("\n") + composeSvgCard(bare).source, /blocked/u);
+});
+
+test("on a narrow card the blocked rows go before the count or the next row's title loses its place", () => {
+  for (const extra of [{}, { step: { name: "Bash", at: NOW - 12_000 } }]) {
+    const [model, bare] = [{ blocked: 18 }, {}].map((more) => flowModel({ ...atWork(), work: blockedWork(more) }, extra));
+    let shown = true;
+    for (let columns = 120; columns >= 20; columns -= 1) {
+      const card = draw(model, columns);
+      assert.equal(card.rows.length, 5);
+      for (const row of card.rows) assert.equal(rowWidth(row), columns);
+      const [row, before] = [card, draw(bare, columns)].map((each) => texts(each)[2]);
+      const has = row.includes(" · 18 blocked");
+      assert.ok(shown || !has, `${columns}: it does not come back`);
+      shown = has;
+      if (!has) assert.equal(row, before, `${columns}: the row is the one without it`);
+      else assert.ok(/ 3\/22 /u.test(row) && /▸ .{16}/u.test(row), `${columns}: ${row}`);
+    }
+    assert.equal(shown, false);
+  }
+  const short = flowModel({ ...atWork(), work: blockedWork({ blocked: 18, nextTask: "4. b" }) });
+  assert.match(texts(draw(short, 60))[2], /· 18 blocked · next ▸ 4\. b/u, "a short title needs less");
+});
+
+test("the blocked rows stay in view while another skill lies on top of the run", () => {
+  const at = new Date(NOW - 1000).toISOString();
+  const frames = [
+    { skill: "start-work", family: "main", stage: "work", role: "spine", status: "paused", n: 3, total: 22, blocked: 18, unit: "task", verdicts: {}, at },
+    { skill: "lit-brainstorm", family: "main", stage: "interview", role: "side", status: "active", verdicts: {}, at },
+  ];
+  const stack = parseWorkflowStack({ version: 1, sessionId: "s", frames, history: [] }, "s");
+  const model = flowModel({ ignition: { discipline: "lit-brainstorm", at: NOW - 1000 }, work: blockedWork({ blocked: 18 }), workflow: { stack, record: stack.record } });
+  const lines = texts(draw(model, 120));
+  assert.match(lines[1], /\|\| work 3\/22/u);
+  assert.match(lines[2], /└ ↳ lit-brainstorm · back: lit continue · 18 blocked · next ▸ 4\. README/u);
+  assert.match(svgWords(model), /back: lit continue·18 blocked/u);
+  assert.match(composeSvgCard(model).alt, /18 blocked/u);
+});
+
 test("a session no family places keeps the PLAN / WORK / REVIEW track, on both surfaces", () => {
   const model = flowModel({ ignition: { discipline: "lit-docx", at: NOW - 5000 } });
   assert.equal(model.workflow, null);

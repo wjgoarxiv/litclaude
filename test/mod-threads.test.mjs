@@ -334,6 +334,58 @@ test("a start-work frame counts its run's tasks and a saved plan's successor inh
 test("countPlanTasks reads the start-work checkbox grammar, outside code fences only", () => {
   assert.deepEqual(countPlanTasks("# P\n- [x] one\n- [ ] two\n```\n- [ ] not a task\n```\n  - [ ] indented is not a task\n- [X] three\n"), { done: 2, total: 3 });
   assert.equal(countPlanTasks("no tasks here"), null);
+  assert.deepEqual(countPlanTasks("- [x] a\n  BLOCKED: was\n- [ ] b\n  BLOCKED: no key\n- [ ] c\n  IMPOSSIBLE: no such host\n- [ ] d\n"), { done: 1, total: 4, blocked: 2 }, "a ticked row is no longer blocked");
+});
+
+test("a thread's row says how many of its plan's rows are blocked, and gives that up before its state is cut", () => {
+  const counts = {
+    recorded: snapshotWith([frame("start-work", "main", "work", { n: 3, total: 22, blocked: 18 })]),
+    boulder: snapshotWith([frame("start-work", "main", "work")], { work: { id: "w", status: "active", checked: 3, total: 22, blocked: 18, lanes: [] } }),
+    plan: snapshotWith([frame("start-work", "main", "work")]),
+  };
+  counts.plan.workflow.stack.frames[0].plan = { done: 3, total: 22, blocked: 18 };
+  for (const [name, snapshot] of Object.entries(counts)) {
+    const model = buildBandModel({ snapshot, now: NOW, isWorking: true, agents: agents(["executor"]) });
+    assert.match(threadRows(draw(model))[0], /● start-work +work +▉░+ 3\/22 running · 18 blocked /u, name);
+    assert.match(composeSvgCard(model).source, />· 18 blocked</u, name);
+    assert.match(composeSvgCard(model).alt, /3\/22 running · 18 blocked/u, name);
+    const height = draw(model).rows.length;
+    for (let columns = 100; columns >= 20; columns -= 1) {
+      const card = draw(model, columns);
+      const [row] = threadRows(card);
+      assert.equal(card.rows.length, height);
+      assert.equal(rowWidth(card.rows[3]), columns);
+      assert.ok(row.includes("running · 18 blocked ") || !/running ·/u.test(row), `${columns}: whole or not at all: ${row}`);
+    }
+  }
+  const other = { id8: "22222222", at: NOW - 60_000, frames: stackOf([frame("start-work", "main", "work", { n: 1, total: 5, blocked: 2 })]).frames };
+  const beside = snapshotWith([frame("lit-loop", "loop", "GREEN", { n: 2, total: 4 })]);
+  beside.workflow.others = [other];
+  assert.match(threadRows(draw(buildBandModel({ snapshot: beside, now: NOW, isWorking: true })))[1], /1\/5 running · 2 blocked · other session 22222222/u);
+});
+
+test("a plan with blocked rows counts as the file stands now, also when no tool edited it", async () => {
+  const root = mkdtempSync(join(tmpdir(), "litclaude-threads-blocked-"));
+  try {
+    mkdirSync(join(root, ".git"));
+    mkdirSync(join(root, "plans"));
+    const dir = join(root, ".litclaude", "workflow-stack");
+    mkdirSync(dir, { recursive: true });
+    const seen = async (plan, count) => {
+      writeFileSync(join(root, "plans", "demo.md"), plan);
+      writeFileSync(join(dir, `${SID}.json`), JSON.stringify({ version: 1, sessionId: SID, frames: [{ ...frame("start-work", "main", "work", { unit: "task", ...count }), ref: { plan: "plans/demo.md" } }], history: [] }));
+      const { workflow } = await readLitSnapshot(diskIo(), { cwd: root, sessionId: SID, env: {} });
+      const facts = ({ n, total, blocked }) => ({ n, total, blocked: blocked ?? 0 });
+      assert.deepEqual(facts(workflow.record), facts(workflow.stack.frames[0].record), "the map and the row beneath it");
+      return facts(workflow.record);
+    };
+    const [a, b, c] = ["- [x] a\n", "- [ ] b\n  BLOCKED: no key\n", "- [ ] c\n"];
+    assert.deepEqual(await seen(a + b + c, { n: 1, total: 3 }), { n: 1, total: 3, blocked: 1 }, "a row blocked with a shell command");
+    assert.deepEqual(await seen(a + b.replace("[ ]", "[x]") + c, { n: 1, total: 3, blocked: 1 }), { n: 2, total: 3, blocked: 0 }, "and ticked with one");
+    assert.deepEqual(await seen(a + c, { n: 0, total: 2 }), { n: 0, total: 2, blocked: 0 }, "a plan without such rows counts as before");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the mod reads a frame's plan from this project, never through a link", async () => {

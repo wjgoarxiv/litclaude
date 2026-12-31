@@ -5,7 +5,7 @@
 import { contextFigure } from "./context-window.mjs";
 import { lookOf } from "./looks.mjs";
 import { AUTOLOOP_LIMITS, GATE_LIMITS } from "./state.mjs";
-import { DISCIPLINE_ENTRY, REVIEW_LANES, buildWorkflow } from "./workflow.mjs";
+import { DISCIPLINE_ENTRY, REVIEW_LANES, blockedIn, blockedWords, buildWorkflow } from "./workflow.mjs";
 
 export const STALL_MS = 10 * 60 * 1000;
 // An agent the host does not list, quiet this long with no call in flight, no longer counts as
@@ -232,9 +232,9 @@ const LOOP_SKILLS = new Set(["lit-loop", "litgoal", "litwork"]);
 // the frame on top the main loop's own todo or task list.
 const frameCount = (frame, snapshot, mainList) => {
   const record = frame.record;
-  if (countOrNull(record?.total) !== null) return { done: countOrNull(record.n) ?? 0, total: record.total };
+  if (countOrNull(record?.total) !== null) return { done: countOrNull(record.n) ?? 0, total: record.total, blocked: record.blocked };
   const work = snapshot.work;
-  if (work?.total > 0 && (frame.skill === "start-work" || (record?.family === "main" && record.stage === "work"))) return { done: work.checked, total: work.total };
+  if (work?.total > 0 && (frame.skill === "start-work" || (record?.family === "main" && record.stage === "work"))) return { done: work.checked, total: work.total, blocked: work.blocked };
   if (frame.plan?.total > 0) return frame.plan;
   if (LOOP_SKILLS.has(frame.skill) || record?.family === "loop") {
     const goal = goalCount(snapshot.goal);
@@ -249,7 +249,7 @@ const frameCount = (frame, snapshot, mainList) => {
 // every row checked; a paused one at k/k still waits (for a review to hand back, say). `doneAt` is
 // when: the plan file's last change, else the record's or the frame's time.
 const frameThread = (frame, index, snapshot, active, mainList = null, now = null, mainEntry = null) => {
-  const { done, total } = frameCount(frame, snapshot, active ? mainList : null);
+  const { done, total, blocked } = frameCount(frame, snapshot, active ? mainList : null);
   const started = Number.isFinite(frame.at) ? frame.at : frame.record?.at;
   const finished = Boolean(frame.record?.done) || (frame.skill === "start-work" && frame.status !== "paused" && total > 0 && done === total);
   const doneAt = [frame.planAt, frame.record?.at, started].find(Number.isFinite) ?? null;
@@ -259,6 +259,7 @@ const frameThread = (frame, index, snapshot, active, mainList = null, now = null
     stage: frame.record?.step ?? frame.record?.stage ?? null,
     done,
     total,
+    ...blockedIn(blocked, done, total),
     state: finished ? "done" : frame.status === "paused" ? "paused" : frame.skill === "start-work" && snapshot.work?.status === "paused" ? "blocked" : "running",
     doneAt: finished ? doneAt : null,
     active,
@@ -380,7 +381,10 @@ const threadsOf = ({ snapshot, lanes, tasks, lists, now, threadReserve, isWorkin
 const goalIsOpen = (goal) => Boolean(goal && NONTERMINAL_GOAL.has(goal.status));
 
 const progressOf = (snapshot) => {
-  if (snapshot.work && snapshot.work.total > 0) return { done: snapshot.work.checked, total: snapshot.work.total, unit: "tasks" };
+  if (snapshot.work && snapshot.work.total > 0) {
+    const { checked, total, blocked } = snapshot.work;
+    return { done: checked, total, unit: "tasks", ...blockedIn(blocked, checked, total) };
+  }
   const goal = snapshot.goal;
   if (goalIsOpen(goal) && goal.criteria.length > 0) {
     return { done: goal.criteria.filter(({ status }) => status === "pass").length, total: goal.criteria.length, unit: "criteria" };
@@ -591,9 +595,9 @@ const crumbOf = ({ parent, child, chain }) => `${parent} || > ${chain.length > 1
 export const spinnerSuffix = (model, base = "…") => {
   if (!model?.visible || !model.discipline) return null;
   const paused = model.workflow?.paused;
-  if (paused) return `${base} · ${paused.child} (|| ${paused.parent}${paused.count ? ` ${paused.count.done}/${paused.count.total}` : ""})`;
-  const count = model.progress ? ` · ${model.progress.done}/${model.progress.total}` : "";
-  return `${base} · ${model.discipline}${count}`;
+  const said = (count) => [`${count.done}/${count.total}`, blockedWords(count)].filter(Boolean).join(" · ");
+  if (paused) return `${base} · ${paused.child} (|| ${paused.parent}${paused.count ? ` ${said(paused.count)}` : ""})`;
+  return `${base} · ${model.discipline}${model.progress ? ` · ${said(model.progress)}` : ""}`;
 };
 
 /**
@@ -705,7 +709,7 @@ export const buildEvidenceModel = ({ snapshot, ledger = [], agents = [], activit
       quiet: Number.isFinite(activity.last[agent.id]) ? formatDuration(now - activity.last[agent.id]) : null,
     })),
     gates: gatesOf(snapshot),
-    work: snapshot.work ? { plan: snapshot.work.planName, done: snapshot.work.checked, total: snapshot.work.total, next: snapshot.work.nextTask } : null,
+    work: snapshot.work ? { plan: snapshot.work.planName, done: snapshot.work.checked, total: snapshot.work.total, blocked: snapshot.work.blocked, next: snapshot.work.nextTask } : null,
     icons,
   };
 };

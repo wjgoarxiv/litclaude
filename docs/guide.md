@@ -990,6 +990,8 @@ When several things run at once (a paused plan under a loop, parallel subagents,
 shell or monitor, another session of the same project), the card adds one row per thread with
 its stage, a `▉▉░░ k/n` gauge and its state, nested under its parent, up to four rows plus
 `+N more`. [hooks.md](hooks.md) lists where each count comes from.
+When rows of the running plan are marked `BLOCKED` or `IMPOSSIBLE`, the card says how many of
+them are still open beside the count: `3/22 · 18 blocked`. A narrow card leaves that out first.
 Other sessions are told apart by their last hook event: a running one is listed first, an idle
 one after it, and an ended one leaves the card. A Claude Code session running in a herdr pane
 of the same project draws as a lane row named `<skill> · <pane>`. A finished start-work keeps

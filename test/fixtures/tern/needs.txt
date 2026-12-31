@@ -19,6 +19,7 @@ block agent
 plugins expect "Ask"
 tab new
 ready
+run "echo working > 'talk/first job.state'; echo working > 'talk/second job.state'; sleep 1.5" done
 wait 2500
 shot working
 run "echo idle > 'talk/first job.state'; echo error > 'talk/second job.state'; sleep 1.5" done

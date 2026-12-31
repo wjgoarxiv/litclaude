@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { applySpinnerVerbs, cardVerb, removeSpinnerVerbs } from "../plugins/litclaude/lib/spinner-verbs.mjs";
+import { writeStack } from "../plugins/litclaude/lib/workflow-stack.mjs";
 
 const hookPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-hook.js", import.meta.url));
 
@@ -120,6 +121,27 @@ describe("the pane file behind the LIT card in Tern", () => {
     w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
     const { state, title, done, total, next } = w.read(7);
     assert.deepEqual({ state, title, done, total, next }, { state: "WORK", title: "tern-hud", done: 2, total: 5, next: "3. bar" });
+    assert.equal(w.read(7).blocked, null);
+  });
+
+  it("tells how many rows of the plan are blocked, also under another skill", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 5, checked: 2, unchecked: 3, next_task: "3. bar", blocked_tasks: ["4. x", "5. y"] } } },
+    }));
+    const facts = () => {
+      const { done, total, blocked, next, note } = w.read(7);
+      return { done, total, blocked, next, note };
+    };
+    const used = () => w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    used();
+    assert.deepEqual(facts(), { done: 2, total: 5, blocked: 2, next: "3. bar", note: null });
+    const frame = { family: "main", verdicts: {}, at: new Date().toISOString() };
+    writeStack(w.project, "a", { version: 1, sessionId: "a", history: [], frames: [{ ...frame, skill: "start-work", stage: "work", role: "spine", status: "paused" }, { ...frame, skill: "lit-brainstorm", stage: "interview", role: "side", status: "active" }] });
+    used();
+    assert.deepEqual(facts(), { done: 2, total: 5, blocked: 2, next: "3. bar", note: "↳ lit-brainstorm · back: lit continue" });
   });
 
   it("keeps a parked step beside the question of the last answer, until Claude works again", (t) => {

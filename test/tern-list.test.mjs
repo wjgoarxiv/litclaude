@@ -56,9 +56,9 @@ test("the list says what each chat asks and since when, and the command goes rou
   w.chat(8, "ship the page", "Two steps are parked. Shall I go on with the rest?", wait(65, { parked: "`lit approve` runs 2 steps · `lit deny` drops them" }));
   w.chat(12, "가입 화면", "두 가지 방법이 있습니다. 지금 가입 화면의 이메일 확인 단계를 먼저 고치고 나서 비밀번호 재설정 화면과 로그인 화면도 같은 방식으로 한꺼번에 바꾸는 순서로 진행해도 괜찮을까요?", wait(3));
   w.chat(16, "fetch the data", "BLOCKED: the key is missing.", wait(1, { waiting: "it is blocked · its last answer says why" }));
-  w.chat(20, "run the tests", "Shall I run them?", { look: "work", state: "WORK", turn: w.now - 300 });
+  w.chat(20, "run the tests", "Shall I run them?", { look: "work", state: "WORK", turn: w.now - 300, done: 1, total: 5, blocked: 2 });
   writeFileSync(join(w.dir, "talk", "run the tests.first"), "working blocked");
-  w.chat(24, "write the docs", "I begin.", { look: "work", state: "WORK", title: "docs", done: 2, total: 5, foot: [{ kind: "ctx", percent: 84, size: "1m" }] });
+  w.chat(24, "write the docs", "I begin.", { look: "work", state: "WORK", title: "docs", done: 2, total: 5, blocked: 2, foot: [{ kind: "ctx", percent: 84, size: "1m" }] });
   writeFileSync(join(w.dir, "talk", "write the docs.first"), "working");
   w.play("asks");
   assert.deepEqual(w.parts("asks", "asks", "chat").map(({ is }) => is), ["ask", "ask", "ask", "ask", "ask", "work.here"]);
@@ -69,8 +69,13 @@ test("the list says what each chat asks and since when, and the command goes rou
     const edge = w.parts("asks", shot, "head")[0].right;
     assert.equal(ago.length, 5);
     ago.forEach((one, k) => assert.ok(one.right <= edge && says[k].right <= one.left && says[k].right - says[k].left > 60 && says[k].bottom - says[k].top < 20, `${shot}: the question ${k} has room beside its time`));
-    assert.ok(names.at(-1).right <= full[0].left && names.at(-1).right - names.at(-1).left > 20 && full[0].right <= count[0].left && count[0].right <= edge, `${shot}: the name, the context and the count`);
+    assert.ok(names.at(-1).right <= full[0].left && names.at(-1).right - names.at(-1).left > 20 && full[0].right <= count.at(-1).left && count.at(-1).right <= edge, `${shot}: the name, the context and the count`);
   }
+  // The blocked rows of a plan stand beside its count while the whole name has room too, which the context's mark takes here.
+  const [stuck, counts, lines] = ["stuck", "count", "row"].map((name) => w.parts("asks", "asks", name));
+  const beside = stuck.map((fact, k) => fact.top < lines.at(k - 2).bottom - 4 && fact.left >= counts[k].right && fact.right <= lines.at(k - 2).right);
+  assert.deepEqual(beside, [true, false]);
+  assert.equal(new Set(lines.map(({ top, bottom }) => bottom - top)).size, 1, "every row is as high");
   const front = [1, 2, 3, 4, 5, 6].map((turn) => w.parts("asks", `turn-${turn}`, "chat").findIndex(({ is }) => is.endsWith("here")));
   assert.deepEqual(front, [0, 1, 2, 3, 4, 0]);
 });
@@ -80,7 +85,6 @@ test("how a chat ended outlasts a new start of the plugin, until it is looked at
   w.chat(4, "first job", "Done.", {});
   w.chat(8, "second job", "It broke.", {});
   w.chat(12, "third job", "Shall I go on?", { look: "turn", state: "YOUR TURN", waiting: "answer its question", at: w.now - 12 * 60 });
-  for (const name of ["first job", "second job"]) writeFileSync(join(w.dir, "talk", `${name}.first`), "working");
   w.edit("window.luau", (code) => `${code}
 local function kept(word)
 	print(word .. tern.json.encode(tern.kv.get("crew-marks") or {}) .. ";")

@@ -16,7 +16,7 @@ import { canRunParked } from "../parked-step.mjs";
 import { COMPACT_FLAG, SESSION_START_DIR, USER_DEFAULT_KEY, parseUserDefault, pickAutoHandoff, resolveCompactSwitch } from "./compact.mjs";
 import { parsePlanTaskRows } from "../plan-task-rows.mjs";
 import { xdgDataHome } from "./round.mjs";
-import { parseStageRecord } from "./workflow.mjs";
+import { blockedIn, parseStageRecord } from "./workflow.mjs";
 
 export const STATE_CAPS = Object.freeze({
   boulder: 2 * 1024 * 1024,
@@ -220,6 +220,7 @@ export const parseBoulder = (state, sessionId) => {
   if (!active || !["active", "paused"].includes(active.status) || !workBelongs(active, sessionId)) return { work: null, completed, ended };
   const progress = active.progress && typeof active.progress === "object" ? active.progress : {};
   const total = int(progress.total);
+  const checked = Math.min(int(progress.checked), total);
   // A parked step leaves the run going; it waits on the user only when every open task is BLOCKED.
   // A state written before parked steps (`paused` with one pending boundary) waits as before.
   const parked = Array.isArray(active.pending_boundaries) ? active.pending_boundaries : [];
@@ -234,7 +235,8 @@ export const parseBoulder = (state, sessionId) => {
       runnable: (legacy ? 1 : 0) + parked.filter(canRunParked).length,
       planName: str(active.plan_name, 200),
       total,
-      checked: Math.min(int(progress.checked), total),
+      checked,
+      ...blockedIn(Array.isArray(progress.blocked_tasks) ? progress.blocked_tasks.length : 0, checked, total),
       nextTask: str(progress.next_task, 400),
       lanes: laneList(active.lanes),
       lastEvent: str(Array.isArray(active.events) ? active.events.at(-1)?.event : null, 60),
@@ -410,10 +412,20 @@ export const parseWorkflowStack = (stack, sessionId) => {
   return { frames, owner: frames.indexOf(owner), record };
 };
 
-/** A plan's `{ done, total }` by the start-work checkbox grammar, or null when it has no task rows. */
+/** A plan's `{ done, total, blocked? }` by the start-work checkbox grammar, or null when it has no task rows. */
 export const countPlanTasks = (text) => {
   const rows = parsePlanTaskRows(String(text ?? ""));
-  return rows.length ? { done: rows.filter(({ checked }) => checked).length, total: rows.length } : null;
+  if (!rows.length) return null;
+  const done = rows.filter(({ checked }) => checked).length;
+  return { done, total: rows.length, ...blockedIn(rows.filter(({ checked, blocked }) => !checked && blocked).length, done, rows.length) };
+};
+
+// The hooks count a plan when a tool edits it. A row that a shell command or `lit skip-row` marked or ticked is only in
+// the file, so while either count has blocked rows, a work stage takes all of its count from the file.
+const recount = (record, plan) => {
+  if (!plan || record?.family !== "main" || record.stage !== "work" || record.unit !== "task" || !record.total || !(plan.blocked || record.blocked)) return record;
+  const { blocked: _, ...rest } = record;
+  return { ...rest, n: plan.done, total: plan.total, ...(plan.blocked ? { blocked: plan.blocked } : {}) };
 };
 
 // Each frame that names a plan gets that plan's checkbox counts, read once per plan under the cap,
@@ -427,6 +439,7 @@ const withPlanCounts = async (io, stateRoot, frames) => {
   for (const frame of frames) {
     frame.plan = frame.planRef ? read.get(frame.planRef)?.counts ?? null : null;
     frame.planAt = frame.planRef ? read.get(frame.planRef)?.at ?? null : null;
+    frame.record = recount(frame.record, frame.plan);
   }
   return frames;
 };
@@ -486,7 +499,8 @@ const readWorkflowSources = async (io, stateRoot, sessionId) => {
   const stack = parseWorkflowStack(ownStack, sessionId) ?? parseWorkflowStack(unknownStack, sessionId);
   if (stack) {
     await withPlanCounts(io, stateRoot, stack.frames);
-    if (stack.record) stack.record.plan = stack.frames[stack.owner].plan;
+    const { plan } = stack.frames[stack.owner];
+    if (stack.record) stack.record = { ...recount(stack.record, plan), plan };
   }
   const [stacks, liveness] = await Promise.all([readOtherStacks(io, stateRoot, sessionId), readLiveness(io, stateRoot)]);
   const others = stacks.map((other) => ({ ...other, liveness: liveness[other.sessionId] ?? null }));

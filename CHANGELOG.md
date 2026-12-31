@@ -14,6 +14,8 @@
 - A chat in that list has a warning with the percent when its context is 80% full or more.
 - In the Tern terminal the LIT card now says a fire word (`IGNITING`, `KINDLING`, …) while Claude works and no tool runs, one for each request. Before, it said `thinking`. The words follow the ones in Claude Code's spinner: with a `spinnerVerbs` list of your own, or after `litclaude-ai config spinner off`, the card says `thinking` as before.
 - When Tern cannot draw that list, it is tried once more after a minute. Before, one failure took it away until the window was opened again.
+- When a running plan has rows marked `BLOCKED` or `IMPOSSIBLE`, the LIT card now says how many beside its count: `3/22 · 18 blocked`. Before, a run that had tried every row could look as if it had hardly begun. The list below Tern's side tabs says it too. A narrow card leaves it out, a wide card in Tern leaves out the sunset for it, and a plan without such rows looks as before.
+- The card's `plan` stage gets its check when lit-plan's own script writes the plan file. Before, the hook broke off there and the stage stayed open.
 
 ## 1.1.26 - 2026-12-31
 

@@ -234,6 +234,7 @@ const markLane = (cwd, sessionId, top, lane, state) => {
 const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?)\/|[._-](?:test|spec)\.[A-Za-z0-9]+$/u;
 const TEST_RUN = /(?:^|[\s;&|(])(?:npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|bun\s+test|node\s+--test|npx\s+(?:vitest|jest)|vitest|jest|pytest|python3?\s+-m\s+pytest|go\s+test|cargo\s+test|make\s+test)\b/u;
 const PLAN_SCAFFOLD = /scaffold-plan\.mjs/u;
+const SCAFFOLDED_PLAN = /^[\w-]+: (plans\/[A-Za-z0-9._-]+\.md)$/mu; // the line it prints for the plan
 const LITGOAL_EVIDENCE = /\blitgoal\s+record-evidence\b/u;
 
 // lit-loop's steps as the hooks see them: a test written (or a failing run while the criterion is
@@ -403,7 +404,8 @@ export const observeWorkflowPostTool = (cwd, input, { filePaths = [], lifecycleR
   if (tool === "Bash") {
     const command = typeof input.tool_input?.command === "string" ? input.tool_input.command : "";
     if (!failed && planOpen && PLAN_SCAFFOLD.test(command) && !/--check\b|--draft-only\b/u.test(command)) {
-      return moveStage(cwd, sessionId, { family: "main", stage: "plan", done: true, ref: { plan: inProject } });
+      const plan = SCAFFOLDED_PLAN.exec(shellOutput(input.tool_response))?.[1];
+      return moveStage(cwd, sessionId, { family: "main", stage: "plan", done: true, ...(plan ? { ref: { plan } } : {}) });
     }
     if (!failed && LITGOAL_EVIDENCE.test(command)) return moveLoop(cwd, sessionId, previous, "evidence");
     // Files the command wrote move the loop as a Write or Edit would; then its test run, where a
@@ -440,7 +442,7 @@ export const observeWorkflowPostTool = (cwd, input, { filePaths = [], lifecycleR
     if (work && absolute === realOrResolved(work.active_plan)) {
       const progress = readPlanProgress(work.active_plan);
       const nearest = workFrame !== previous && workFrame?.stage === "work";
-      if (progress.total > 0) return moveStage(cwd, sessionId, { family: "main", stage: "work", n: progress.checked, total: progress.total, unit: "task" }, { nearest });
+      if (progress.total > 0) return moveStage(cwd, sessionId, { family: "main", stage: "work", n: progress.checked, total: progress.total, blocked: progress.blocked_tasks.length, unit: "task" }, { nearest });
     }
     const inProject = relative(realOrResolved(root), absolute).split("\\").join("/");
     if (planOpen && /^plans\/[A-Za-z0-9._-]+\.md$/u.test(inProject)) return moveStage(cwd, sessionId, { family: "main", stage: "plan", done: true, ref: { plan: inProject } });
