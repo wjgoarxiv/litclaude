@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- In WSL the LIT card now also goes into Tern for Windows. When Tern is installed inside WSL as well, `claude` in a WSL tab opens Tern's chat, but the window loads only the plugins of Windows, so the card never showed. `tern install` in WSL now puts it into both, and an update brings it to those who already have the card. Open a new WSL tab to see it. `tern status`, `tern remove` and `uninstall` cover both places.
+- Outside WSL nothing changes: the installer looks for no second Tern and says nothing about it, and the card and status line of a terminal stay as they are.
+
 ## 1.1.25 - 2026-12-31
 
 - In the Tern terminal a list below the side tabs now shows every Claude chat of the window and the helpers each one sent out: what each helper does, with which tool and for how long. The chat that waits for you stands first, and a click goes to it. A click on the head folds the list. It shows while Tern has its tabs at the side.

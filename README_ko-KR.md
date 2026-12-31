@@ -161,8 +161,8 @@ npx @litfamily/litclaude@latest tern install   # 넣기
 npx @litfamily/litclaude@latest tern remove    # 빼기
 ```
 
-Windows용 Tern에서 WSL 창을 열어 `claude`를 실행하면 일반 터미널과 똑같이 동작합니다. 카드와 상태 줄도 평소처럼 나오니 따로 넣을 것이
-없습니다. [Tern에서 카드가 보여 주는 것](./docs/reference_ko-KR.md#tern-터미널에서)
+Windows용 Tern에서 WSL을 쓰고 WSL 안에도 Tern을 설치했다면, WSL에서 첫 번째 명령을 실행하세요. Windows용 Tern에도 카드가 함께 들어가고, 그 뒤에 여는 WSL
+탭부터 보입니다. WSL 안에 Tern이 없다면 `claude`는 일반 터미널처럼 돌고 카드와 상태 줄도 평소처럼 나옵니다. [Tern에서 카드가 보여 주는 것](./docs/reference_ko-KR.md#tern-터미널에서)
 
 ## 자리를 비워도 이어집니다
 

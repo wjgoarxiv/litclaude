@@ -22,8 +22,50 @@ local function clear(ev: { pane: number })
 		pcall(tern.fs.remove, path)
 	end
 end
-tern.on("command_finished", clear)
-tern.on("pane_exited", clear)
+if panefile.wsl then
+	-- Tern gives every shell its pane's number, but WSL hands on only what WSLENV names, and without it the hooks write nothing.
+	local inside: { [number]: boolean } = {} -- the panes that run in WSL
+	local gone: { { pane: number } } = {}
+	local function is_wsl(program: string?): boolean
+		return string.find(string.lower(program or ""), "wsl", 1, true) ~= nil
+	end
+	tern.on("spawn", function(spec: any): any
+		if not is_wsl(spec.program) then
+			return nil
+		end
+		inside[tonumber(spec.env.TERN_PANE) or 0] = true
+		local names = spec.env.WSLENV or tern.getenv("WSLENV") or ""
+		if string.find(":" .. names .. ":", ":TERN_PANE[/:]") then
+			return nil
+		end
+		spec.env.WSLENV = "TERN_PANE/u" .. (if names == "" then "" else ":" .. names)
+		return spec
+	end)
+	pcall(function()
+		for _, info in tern.pane.list() do
+			inside[info.pane] = is_wsl(info.program) or nil
+		end
+	end)
+	-- A pane that closes may be the end of WSL itself, so its file waits for the next command that ends there.
+	tern.on("pane_exited", function(ev: { pane: number })
+		if inside[ev.pane] then
+			inside[ev.pane] = nil
+			table.insert(gone, { pane = ev.pane })
+		end
+	end)
+	tern.on("command_finished", function(ev: { pane: number })
+		if inside[ev.pane] then
+			clear(ev)
+			for _, one in gone do
+				clear(one)
+			end
+			gone = {}
+		end
+	end)
+else
+	tern.on("command_finished", clear)
+	tern.on("pane_exited", clear)
+end
 
 -- The window half reads how much of the limits is used from a chat's input; they are the same for every chat.
 local limits: { [string]: number? } = {}

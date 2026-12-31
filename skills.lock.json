@@ -711,6 +711,7 @@
     "bin/litfamily-banner.mjs",
     "bin/round-ends.mjs",
     "bin/tern-card.mjs",
+    "bin/tern-windows.mjs",
     "bin/update-notifier-refresh.mjs",
     "bin/update-notifier.mjs",
     "docs/agents.md",

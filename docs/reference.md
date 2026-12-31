@@ -473,8 +473,11 @@ LitClaude looks for `tern` on your PATH, and then where Tern installs itself: `/
 put the full path of the program in `LITCLAUDE_TERN_APP`. Without Tern, the install, the update, `doctor` and the general `--help`
 do not mention the card. When Tern comes later, the next install or update asks.
 
-In a WSL window of Tern for Windows, `claude` runs as an ordinary terminal program, so the card and the status line of the
-terminal show there and nothing has to be added. A Linux Tern that runs inside WSL is found like on any Linux.
+In a WSL tab of Tern for Windows it depends on whether Tern is installed inside WSL as well. If it is, `claude` opens Tern's chat there.
+The window belongs to Tern for Windows, which loads only the plugins of Windows, so `tern install` in WSL puts the card into both Terns, and an update brings
+it to Tern for Windows for those who already have the card. The card shows in the WSL tabs you open from then on. `status`, `remove` and `uninstall`
+cover both places. If you take the card out in Tern for Windows, updates leave it out until you run `tern install` again. The phone's plugin does not go into Tern for Windows this way.
+Without a Tern inside WSL, `claude` runs as in any terminal, with the usual card and status line, and LitClaude leaves Tern for Windows alone.
 
 Use Tern on your phone with this computer and the card and the status line are there too, with nothing to install on the phone. A phone runs no
 plugins of your computer, but it does take their style files, so `tern install` adds a second small plugin, `litclaude-phone`, that carries the

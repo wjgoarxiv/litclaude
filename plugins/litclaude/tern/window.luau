@@ -197,7 +197,9 @@ local function look(cx: any)
 			local info = session:pane(pane)
 			if info and info.kind == "agent" then
 				seen[selector] = (seen[selector] or 0) + 1
-				table.insert(chats, pane)
+				if panefile.mine(info) then
+					table.insert(chats, pane)
+				end
 			end
 		end
 		table.sort(chats)
@@ -301,7 +303,7 @@ local function list(cx: any)
 			if ended[info.pane] and shown(cx, info.pane) then
 				ended[info.pane] = nil
 			end
-			local chat = roster.chat(info, read(info.pane), states[info.pane], ended[info.pane], now)
+			local chat = roster.chat(info, if panefile.mine(info) then read(info.pane) else nil, states[info.pane], ended[info.pane], now)
 			quiet = quiet and chat ~= nil and chat.quiet
 			if chat then
 				chat.here = info.pane == focused

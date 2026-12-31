@@ -414,8 +414,10 @@ LitClaude는 먼저 PATH에서 `tern`을 찾고, 없으면 Tern이 스스로 설
 `~/.local/share/tern/build`, Windows는 `%LOCALAPPDATA%\Programs\Tern`입니다. 다른 곳에 두었다면 `LITCLAUDE_TERN_APP`에 프로그램의 전체 경로를 적으세요. Tern이 없으면 설치,
 업데이트, `doctor`, 전체 `--help` 어디에도 이 카드 이야기가 나오지 않습니다. 나중에 Tern을 설치하면 그다음 설치나 업데이트 때 묻습니다.
 
-Windows용 Tern의 WSL 창에서는 `claude`가 일반 터미널 프로그램으로 돌아갑니다. 터미널용 카드와 상태 줄이 그대로 나오므로 넣을 것이 없습니다. WSL 안에 설치한 Linux용 Tern은 보통
-Linux에서처럼 찾습니다.
+Windows용 Tern의 WSL 탭에서는 WSL 안에도 Tern을 설치했는지에 따라 다릅니다. 설치했다면 `claude`가 Tern의 채팅으로 열립니다. 그 창은 Windows용 Tern의 것이고
+Windows에 있는 플러그인만 읽습니다. 그래서 WSL에서 `tern install`을 실행하면 두 Tern에 모두 카드를 넣고, 이미 카드를 쓰던 사람에게는 업데이트가 Windows용 Tern에도 넣어 줍니다. 카드는 그 뒤에
+여는 WSL 탭부터 보입니다. `status`, `remove`, `uninstall`도 두 곳을 함께 다룹니다. Windows용 Tern에서 카드를 직접 뺐다면 `tern install`을 다시 실행할 때까지 업데이트가 넣지 않습니다. 휴대폰용
+플러그인은 이 방법으로 Windows용 Tern에 들어가지 않습니다. WSL 안에 Tern이 없다면 `claude`는 일반 터미널처럼 돌고 카드와 상태 줄도 평소처럼 나오며, LitClaude는 Windows용 Tern을 건드리지 않습니다.
 
 휴대폰의 Tern을 이 컴퓨터에 연결하면 거기에도 카드와 상태 줄이 나옵니다. 휴대폰에 설치할 것은 없습니다. 휴대폰은 컴퓨터의 플러그인을 돌리지 않지만 스타일 파일은 받기
 때문에, `tern install`이 카드를 실어 나르는 작은 플러그인 `litclaude-phone`을 하나 더 넣습니다. 휴대폰의 카드는 10초쯤 안에 따라오고 움직이지 않습니다. 흐르는 빛과 지금 도는

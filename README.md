@@ -170,8 +170,9 @@ npx @litfamily/litclaude@latest tern install
 npx @litfamily/litclaude@latest tern remove
 ```
 
-In a WSL window of Tern for Windows, `claude` runs as it does in any terminal. The usual card and status line show there, and
-there is nothing to add. [What the card in Tern shows](./docs/reference.md#in-the-tern-terminal)
+Do you use WSL in Tern for Windows? If Tern is installed inside WSL as well, run the first command there. It puts the card into
+Tern for Windows too, and WSL tabs you open from then on show it. Without a Tern inside WSL, `claude` runs as in any terminal, with the usual card and status
+line. [What the card in Tern shows](./docs/reference.md#in-the-tern-terminal)
 
 ## Let it run while you are away
 

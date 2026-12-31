@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { folderHash, runTernCli, ternEnvironment, ternOnDisk, ternPlaces } from "../bin/tern-card.mjs";
+import { folderHash, runTernCli, ternCardStep, ternEnvironment, ternOnDisk, ternPlaces, uninstallTernCard } from "../bin/tern-card.mjs";
+import { windowsTern } from "../bin/tern-windows.mjs";
 import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -306,4 +307,84 @@ it("gives Tern the folders of Windows that an unattended update leaves out", () 
   assert.deepEqual(ternEnvironment(given, { platform: "win32", home }), { ...given, APPDATA: `${home}\\AppData\\Roaming`, LOCALAPPDATA: `${home}\\AppData\\Local` });
   assert.equal(ternEnvironment({ ...given, APPDATA: "D:\\roam" }, { platform: "win32", home }).APPDATA, "D:\\roam");
   assert.equal(ternEnvironment(given, { platform: "darwin", home }), given);
+});
+
+// WSL: the window is Tern for Windows, which reads its own plugins only. `tern.exe` and `wslpath` are stand-ins that take
+// and give Windows paths as the real ones do.
+describe("the LIT card from WSL in Tern for Windows", { skip }, () => {
+  const wslBox = (t) => {
+    const b = box(t);
+    const win = join(b.dir, "win");
+    const script = (name, body) => {
+      writeFileSync(join(b.dir, "bin", name), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(b.dir, "bin", name), 0o755);
+    };
+    script("wslpath", `echo "$1" >> '${b.dir}/wslpath.log'
+case "$1" in -w) printf '%s\\n' "//wsl.localhost/Test$2" | tr / '\\\\' ;; -u) printf '%s\\n' "$2" | sed 's/^C://' ;; esac`);
+    script("tern.exe", `for x in "$@"; do case "$x" in //wsl.localhost/Test/*) x="\${x#//wsl.localhost/Test}" ;; /*) echo 'no such folder in Windows' >&2; exit 1 ;; esac; set -- "$@" "$x"; shift; done
+FAKE_TERN_LOG='${b.dir}/win.log' TERN_CONFIG_DIR='${win}' exec '${process.execPath}' '${FAKE}' "$@"`);
+    const out = [];
+    const io = { write: (text) => out.push(text) };
+    const given = { env: { ...b.env, FAKE_TERN_FAIL: "" }, litHome: join(b.dir, "lit"), windows: { wsl: true }, stdin: {}, stdout: io, stderr: io };
+    return {
+      ...b, given, there: join(win, "plugins", "litclaude"),
+      cli: async (args, extra = {}) => { out.length = 0; const status = await runTernCli(args, { ...given, ...extra }); return { status, text: out.join("") }; },
+      update: (extra = {}) => ternCardStep({ ...given, assumeYes: true, ...extra }).finish(false),
+      asked: () => ["wslpath.log", "win.log"].some((name) => existsSync(join(b.dir, name))),
+    };
+  };
+  const config = (folder) => JSON.parse(readFileSync(join(folder, "config.json"), "utf8"));
+
+  it("goes into both, and the Windows copy reads the same folder over the network path", async (t) => {
+    const b = wslBox(t);
+    assert.match((await b.cli(["install"])).text, /and in Tern for Windows, into /u);
+    assert.ok(!existsSync(b.there));
+    const { status, text } = await b.cli(["install", "--yes"]);
+    assert.equal(status, 0, text);
+    assert.match(text, /in Tern for Windows too/u);
+    assert.deepEqual(config(b.there), { folder: `//wsl.localhost/Test${join(b.dir, "lit", "tern")}`, version: `v${version}`, wsl: true });
+    assert.equal(config(b.plugin).wsl, undefined);
+    assert.match((await b.cli(["status"])).text, /is in Tern: .*\n.*is in Tern for Windows: /u);
+    assert.equal(b.update(), null, "nothing to say when both are current");
+    assert.match((await b.cli(["remove", "--yes"])).text, /out of Tern for Windows too/u);
+    assert.ok(!existsSync(b.there) && !existsSync(b.plugin));
+  });
+
+  it("an update brings it to those who said yes before, and only to them", async (t) => {
+    const b = wslBox(t);
+    b.update();
+    assert.ok(!existsSync(b.there), "no yes yet");
+    await b.cli(["install", "--yes"], { windows: { wsl: false } });
+    assert.ok(existsSync(b.plugin) && !existsSync(b.there));
+    assert.match(b.update(), /in Tern for Windows too/u);
+    assert.ok(existsSync(b.there));
+    rmSync(b.there, { recursive: true });
+    assert.equal(b.update(), null, "taken out in Tern: it stays out");
+    assert.ok(!existsSync(b.there));
+    await b.cli(["install", "--yes"]);
+    assert.ok(existsSync(b.there), "until it is asked for again");
+    assert.ok(uninstallTernCard(b.given).some((line) => /Tern for Windows/u.test(line)));
+    assert.ok(!existsSync(b.there) && !existsSync(b.plugin));
+  });
+
+  it("leaves a plugin alone that it did not add there, and a refusal does not harm the install", async (t) => {
+    const b = wslBox(t);
+    mkdirSync(b.there, { recursive: true });
+    writeFileSync(join(b.there, "plugin.toml"), 'id = "litclaude"\n');
+    const { status, text } = await b.cli(["install", "--yes"]);
+    assert.equal(status, 0, text);
+    assert.match(text, /In Tern for Windows, .* did not add, so it stays/u);
+    assert.deepEqual(readdirSync(b.there), ["plugin.toml"]);
+  });
+
+  it("outside WSL it starts nothing, says nothing and writes the same record as before", async (t) => {
+    const b = wslBox(t);
+    const windows = { wsl: false };
+    const { text } = await b.cli(["install", "--yes"], { windows });
+    assert.doesNotMatch(text + (await b.cli(["status"], { windows })).text, /Windows, |for Windows/u);
+    assert.equal(b.update({ windows }), null);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(b.dir, "lit", "tern-card.json"), "utf8"))), ["path", "sha256", "phone"]);
+    for (const platform of ["darwin", "win32"]) assert.equal(windowsTern({ env: b.env, platform }), null);
+    assert.ok(!b.asked());
+  });
 });
