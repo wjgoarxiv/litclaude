@@ -139,6 +139,47 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual(w.read(7).skills[0], { id: "debugging", now: true });
   });
 
+  it("goes to work with a skill the model loads by itself, and rests after the turn", (t) => {
+    const w = world(t);
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude:lit-team" } });
+    assert.equal(existsSync(w.folder), false, "a skill alone starts no file");
+    start(w);
+    const card = () => {
+      const { look, state, title, skills } = w.read(7);
+      return { look, state, title, skills };
+    };
+    w.hook("user-prompt-submit", { prompt: "fix it together" });
+    assert.equal(w.read(7).look, "idle");
+    const { turn, handoff, foot } = w.read(7);
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude-app:lit-team" } });
+    const lit = { look: "work", state: "WORK", title: "lit-team", skills: [{ id: "lit-team", now: true }] };
+    assert.deepEqual(card(), lit);
+    assert.deepEqual([w.read(7).tool.name, w.read(7).turn, w.read(7).handoff, w.read(7).foot], ["Skill", turn, handoff, foot]);
+    assert.equal(w.read(7).lit, null, "the picture is for a prompt");
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.deepEqual(card(), lit, "still the current work after another tool");
+    w.guard({ tool_name: "Skill", tool_input: { skill: "superpowers:brainstorming" } });
+    assert.deepEqual(card(), lit);
+    w.hook("stop", { last_assistant_message: "Done." });
+    assert.deepEqual([w.read(7).look, w.read(7).skills], ["idle", [{ id: "lit-team", now: false }]]);
+    w.hook("user-prompt-submit", { prompt: "thanks" });
+    assert.equal(w.read(7).look, "idle");
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude-app:litresearch" } });
+    assert.deepEqual([w.read(7).title, w.read(7).state, w.read(7).stages?.length > 0], ["litresearch", "DECOMPOSE", true], "with its map at once");
+  });
+
+  it("shows the picture for a skill called by name", (t) => {
+    const w = world(t);
+    start(w);
+    for (const [prompt, id] of [["/litclaude:lit-team fix it", "lit-team"], ["fix it with /lit-humanizer lit", "lit-humanizer"]]) {
+      w.hook("user-prompt-submit", { prompt });
+      const { look, title, lit, skills } = w.read(7);
+      assert.deepEqual([look, title, lit.name, skills[0]], ["work", id, id, { id, now: true }], prompt);
+    }
+    w.hook("user-prompt-submit", { prompt: "fix it with /lit-team" });
+    assert.deepEqual([w.read(7).look, w.read(7).lit], ["idle", null]);
+  });
+
   it("lists helpers that start at the same moment, and marks the one that came back", async (t) => {
     const w = world(t);
     w.hook("user-prompt-submit", { prompt: "lit fix the bug" });

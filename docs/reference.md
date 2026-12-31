@@ -451,7 +451,7 @@ terminal: the same rows, badges and gauges, in the font you chose for the termin
   list. The head says `1 for you`, `3 at work` or `nothing runs`; the last means that no chat, helper, background task or command runs in this window,
   so it is safe to close. With the tabs at the top Tern has no such place, and the list is not there.
 - A chat nobody has typed in shows the big LIT picture above the card, with the name and version of LitClaude under it. After a prompt that starts
-  a `lit` workflow the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
+  a `lit` workflow or calls a LIT skill by name the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
 
 Every chat has its own, also side by side, and both move with the input, so they cover nothing. A status line too long for one row goes on in the next one, and on a phone the stages do too. A chat less than 460 px high
 keeps one row of each. A number nobody told LitClaude reads `--%`: the limits come from the chat's own input, and context and

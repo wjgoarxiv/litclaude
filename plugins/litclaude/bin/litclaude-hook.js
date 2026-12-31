@@ -85,6 +85,7 @@ import { sessionHasWork } from "../lib/session-work.mjs";
 import { PLAN_VETOES, READ_ONLY_SKILLS, buildSkillPlan, installedExtensionPlugins, parseSkillHatch, skillPlanContext, skillPlanIds, suggestionContext } from "../lib/skill-plan.mjs";
 import { GOAL_NEVER, GOAL_OPT_IN, GOAL_STATUS, conditionHash, consentAnswer, consentIsLive, goalGuidePlain, planGoal } from "../lib/goal-pipeline.mjs";
 import { armGoal, dropGoalFile, findGoalFile, goalAskedSinceClose, markGoalAsked, noteGoalQuestion, readGoalFile, requestGoalClear, writeGoalFile } from "../lib/goal-files.mjs";
+import { calledSkill } from "../lib/called-skill.mjs";
 import { archiveStaleSessions } from "../lib/session-state.mjs";
 import { detectCheck, proposeLoopGoal } from "../scripts/goal-propose.mjs";
 import { bareLitPattern, containsSlashCommandMention, findWorkflowTrigger, hasLitTrigger, hasReviewModifier, isExactBareHandoff, isHostNews, isReviewPlanPhrase, litPlanCompanions, normalizedTriggerText, rawTriggerText, restartLitPattern, resumeLitPattern, suggestedSkills, triggerByToken, withoutCode, withoutHostNotifications, withoutTeammateMessages } from "../lib/route-match.mjs";
@@ -162,6 +163,13 @@ const writeContext = (additionalContext, systemMessage, shouldContinue = true) =
   console.log(
     JSON.stringify(payload),
   );
+};
+
+// A prompt no route took: the context when there is one, and the picture of a skill called by name.
+const answerUnrouted = (context, called) => {
+  const picture = called ? activationMessage(called) : undefined;
+  if (context) writeContext(context, picture);
+  else if (picture) console.log(JSON.stringify({ continue: true, systemMessage: picture }));
 };
 
 const activationStops = Object.freeze([Object.freeze([255, 99, 55]), NEON_START, NEON_END]);
@@ -415,13 +423,6 @@ const isExactBareScientificVisualization = (prompt) => /^\s*lit-scientific-visua
 // call opens is the host's choice. A prompt that starts with the typed slash command gets the stub's mode
 // contract from here, like the exact-bare route; a mention later in a prompt stays inert.
 const isTypedScientificVisualizationCommand = (prompt) => /^\s*\/litclaude:lit-scientific-visualization(?=$|\s)/u.test(prompt);
-// The host expands a typed `/lit-adhd`, `/lit-rewind` or `/review-work` itself, so no trigger routes
-// it, but the LIT card keys those skills' looks (lib/mod/looks.mjs) on the ignition record, so the
-// record names them. The status commands share one name there, lit-now, as `lit now` and `lit adhd` do.
-const typedLookCommand = (prompt) => {
-  if (typedStatusCommand.test(prompt)) return "lit-now";
-  return /^\s*\/(?:litclaude:)?review-(?:work|plan)(?=$|\s)/u.test(prompt) ? "review-work" : null;
-};
 
 const handoffContext = ({ typed = false } = {}) => {
   let canonicalBody;
@@ -1650,21 +1651,23 @@ switch (eventName) {
     // Re-entry and the activation record follow the route doing the work, as they did before lit-loop led it.
     const reentry = briefed?.reentry ?? (trustedResume ? null : reentryContext(baseTrigger ?? trigger, prompt, input));
     const effectiveDiscipline = trigger?.baseOf ? "lit-loop" : reentry?.discipline ?? trigger?.discipline;
+    // A skill called by name: the host loads it, so only the card, its workflow map and the picture take the name.
+    const called = trustedResume || briefed || invocation || goalAnswer || isDiagnosticLiteralPrompt(prompt) ? null : calledSkill(prompt);
     // The HUD status line reads this record back, so the visible ignition mark tracks the
     // discipline actually selected for this turn instead of anything the model chooses to draw.
     // News from the host goes on with the work at hand, so the record of the last typed prompt stays.
     try {
       if (!isHostNews(prompt)) writeIgnitionState({
         sessionId: input.session_id,
-        plan: planIds,
-        base: baseSkill,
+        plan: called ? [] : planIds,
+        base: called ? null : baseSkill,
         discipline: trustedResume || invoked?.approved || invoked?.started
           ? "start-work"
           : exactBareHandoff || typedHandoff
             ? "lit-handoff"
             : exactBareScientificVisualization
               ? "lit-scientific-visualization"
-              : nowAsk === "route" ? "lit-now" : effectiveDiscipline ?? typedLookCommand(prompt),
+              : called ?? (nowAsk === "route" ? "lit-now" : effectiveDiscipline),
       });
     } catch {
       // A HUD record is cosmetic; an unwritable home never alters the prompt hook.
@@ -1696,12 +1699,12 @@ switch (eventName) {
       // The session's workflow stack follows the discipline this prompt ignited: a new discipline
       // pauses the running one or succeeds it, the same skill resumes its frame, `lit new` starts
       // over, and a read-only discipline leaves it alone.
-      // A typed `/litclaude:<skill>` is expanded by the host and never routes here, so its skill
-      // is read off the prompt's first word.
-      const typed = /^\/(?:litclaude:)?([a-z][a-z-]{0,40})(?=\s|$)/u.exec(prompt.trim())?.[1];
+      // A skill called by name never routes here, so the call names it; `/litclaude:start-work` is read off the
+      // prompt's first word.
+      const typed = called ?? /^\/(?:litclaude:)?([a-z][a-z-]{0,40})(?=\s|$)/u.exec(prompt.trim())?.[1];
       // Under a lit-loop base the stack records the route doing the work (review-work keeps its lanes).
       const stageDiscipline = trigger?.baseOf ? baseTrigger.discipline : trigger?.discipline;
-      const started = invoked?.started || invoked?.running ? "start-work" : stageDiscipline && !trigger.safetyBlock ? stageDiscipline : typed && Object.hasOwn(DISCIPLINE_ENTRY, typed) ? typed : null;
+      const started = invoked?.started || invoked?.running ? "start-work" : called && Object.hasOwn(DISCIPLINE_ENTRY, called) ? called : stageDiscipline && !trigger.safetyBlock ? stageDiscipline : typed && Object.hasOwn(DISCIPLINE_ENTRY, typed) ? typed : null;
       // A start-work prompt that started no work (no lifecycle work of this session, nothing on
       // the stack yet) leaves the project untouched, as a refused resume route must.
       const startsNothing = started === "start-work" && !existsSync(stackPath(cwd, input.session_id)) && !activeStartWorkSummary(lifecycleRootFor(cwd, input.session_id), input.session_id);
@@ -1759,7 +1762,7 @@ switch (eventName) {
     } else if (typedScientificVisualization) {
       writeContext(scientificVisualizationContext({ typed: true }), activationMessage("lit-scientific-visualization"));
     } else if (nowAsk) {
-      writeContext(withPromptRules(nowContext(nowAsk, prompt, input)), nowAsk === "route" ? activationMessage("lit-now") : undefined);
+      writeContext(withPromptRules(nowContext(nowAsk, prompt, input)), nowAsk === "route" || called ? activationMessage("lit-now") : undefined);
     } else if (trigger && trigger.discipline === "lit-comprehend") {
       writeContext(withPromptRules(`${probeInstruction(trigger.discipline)}\n\n${comprehendContext(trigger)}`), activationMessage(trigger.discipline));
     } else if (trigger) {
@@ -1768,7 +1771,8 @@ switch (eventName) {
       // A route running under lit-loop keeps its own context, which carries no goal binding, so it is offered
       // no /goal, as before lit-loop led it.
       const loopGoal = (reentry?.stackHandled ?? false) || trigger.safetyBlock || trigger.baseOf ? null : offerLoopGoal(trigger.discipline, input);
-      const systemMessage = loopGoal ? `${activationMessage(effectiveDiscipline)}\n${loopGoal.line}\n${goalGuidePlain("loopAsked")}` : activationMessage(effectiveDiscipline);
+      const mark = activationMessage(called ?? effectiveDiscipline);
+      const systemMessage = loopGoal ? `${mark}\n${loopGoal.line}\n${goalGuidePlain("loopAsked")}` : mark;
       const routeTrigger = baseTrigger ?? trigger;
       let context = reentry?.context ?? (["frontend-ui-ux", "visual-qa"].includes(routeTrigger.discipline)
         ? uiuxActivationContext({ ...routeTrigger, uiMode: interfaceMode(normalizedTriggerText(prompt)) })
@@ -1821,12 +1825,10 @@ switch (eventName) {
       // nothing but host notifications or relayed teammate blocks is not the user's request: it gets the bare line.
       if (containsSlashCommandMention(rawTriggerText(prompt)) || isDiagnosticLiteralPrompt(prompt) || isHostNews(prompt)) {
         // Nothing to add to such a prompt: a fixed "checked" line only costs bytes on every turn, so only a late rule file speaks.
-        const stragglers = withPromptRules("").trim();
-        if (stragglers) writeContext(stragglers);
+        answerUnrouted(withPromptRules("").trim(), called);
       } else {
         const offer = suggestionsFor(prompt, input);
-        const context = withPromptRules(suggestionContext(offer.ids, offer.installed) ?? "").trim();
-        if (context) writeContext(context);
+        answerUnrouted(withPromptRules(suggestionContext(offer.ids, offer.installed) ?? "").trim(), called);
       }
     }
     break;

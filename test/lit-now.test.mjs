@@ -159,7 +159,7 @@ describe("fresh session or a session with work", () => {
         assert.match(context, ask === ASKS[1] ? /rewind\.mjs" --verdict --lang ko/u : /rewind\.mjs" --verdict --lang <ko if/u, ask);
         assert.doesNotMatch(context, NOTE);
         assert.doesNotMatch(context, /Skill\(lit-adhd\)|<litclaude-skill-body|lit-adhd\/SKILL\.md/u, "not the long body");
-        assert.equal(/LIT IGNITED/u.test(banner), ask === "lit now", ask);
+        assert.equal(/LIT IGNITED/u.test(banner), ask !== ASKS[1], ask);
         if (ask === ASKS[1]) assert.ok(Buffer.byteLength(context.replace(plugin, "/Users/someone/.claude/plugins/cache/litclaude-ai/litclaude/99.99.99")) < 700);
       }
     });

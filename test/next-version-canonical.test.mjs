@@ -38,7 +38,8 @@ function runHook(prompt) {
   assert.equal(result.status, 0, result.stderr);
   // A prompt with no trigger gets no output at all (QUIET-NO-LIT).
   if (result.stdout.trim() === "") return "";
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  // A skill called by its slash name gets the picture and no context.
+  return JSON.parse(result.stdout).hookSpecificOutput?.additionalContext ?? "";
 }
 
 function copyCanonicalPluginFixture(prefix = "litclaude-canonical-plugin-") {

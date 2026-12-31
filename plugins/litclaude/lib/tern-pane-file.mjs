@@ -104,7 +104,7 @@ const taskOf = (input) => {
   return plain(readJson(join(input.transcript_path.replace(/\.jsonl$/u, ""), "subagents", `agent-${input.agent_id}.meta.json`))?.description, 60);
 };
 
-/** PreToolUse: the tool the main conversation or one of its helpers runs now, and a LIT skill the conversation loads. */
+/** PreToolUse: the tool the main conversation or one of its helpers runs now. True when it loads a LIT skill in a chat with a card. */
 export const noteTool = (input, { env = process.env, now = Date.now() } = {}) => {
   const path = ternPanePath(env);
   const name = toolName(input.tool_name);
@@ -119,12 +119,17 @@ export const noteTool = (input, { env = process.env, now = Date.now() } = {}) =>
     return;
   }
   const skill = input.tool_name === "Skill" ? litSkillId(input.tool_input?.skill) : null;
-  changeRecord(path, input.session_id, (record) => record && {
-    ...record,
-    at,
-    tool: { name, at, ...(HEARD_TO_END.has(input.tool_name) ? {} : { until: at + UNHEARD_SECONDS }) },
-    ...(skill ? { skills: withSkills(record.skills, [skill]) } : {}),
+  let lit = false;
+  changeRecord(path, input.session_id, (record) => {
+    lit = Boolean(record && skill);
+    return record && {
+      ...record,
+      at,
+      tool: { name, at, ...(HEARD_TO_END.has(input.tool_name) ? {} : { until: at + UNHEARD_SECONDS }) },
+      ...(skill ? { skills: withSkills(record.skills, [skill]) } : {}),
+    };
   });
+  return lit;
 };
 
 /** SubagentStart and SubagentStop: a helper of this chat went to work or came back. */

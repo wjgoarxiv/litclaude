@@ -36,7 +36,8 @@ for (const [oldId, newId, agentSkill] of aliases) {
         cwd, encoding: "utf8", input: JSON.stringify({ prompt, cwd }),
       });
       assert.equal(result.status, 0, result.stderr);
-      return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.additionalContext : "";
+      // A called old command answers with the picture alone.
+      return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.additionalContext ?? "" : "";
     };
     try {
       for (const prompt of [oldId, `$${oldId} inspect the scoped task`]) {

@@ -16,6 +16,7 @@
 import { closeSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
+import { ownSkillName } from "./mod/skills.mjs";
 import { DISCIPLINE_ENTRY, STAGE_UNITS, VERDICT_STATES, WORKFLOW_FAMILIES, WORKFLOW_FRESH_MS, normalizeStage, reviewLaneOf } from "./mod/workflow.mjs";
 import { requireStateDir, resolveProjectStateRoot } from "./project-state-root.mjs";
 import { appendLitgoalLedger } from "./litgoal/ledger.mjs";
@@ -370,7 +371,7 @@ export const observeWorkflowPreTool = (cwd, input) => {
   const sessionId = typeof input?.session_id === "string" ? input.session_id : null;
   if (!sessionId) return null;
   if (input.tool_name === "Skill") {
-    const skill = String(input.tool_input?.skill ?? "").replace(/^litclaude:/u, "");
+    const skill = ownSkillName(String(input.tool_input?.skill ?? ""));
     return Object.hasOwn(DISCIPLINE_ENTRY, skill) ? startWorkflowStage(cwd, { sessionId, skill }) : null;
   }
   if (input.tool_name === "Agent" || input.tool_name === "Task") {

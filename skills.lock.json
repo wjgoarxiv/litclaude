@@ -840,6 +840,7 @@
     "plugins/litclaude/lib/automatic-update.mjs",
     "plugins/litclaude/lib/bundled-skills-integrity.mjs",
     "plugins/litclaude/lib/cache-measurement.mjs",
+    "plugins/litclaude/lib/called-skill.mjs",
     "plugins/litclaude/lib/canonical-runtime-closures.mjs",
     "plugins/litclaude/lib/canonical-runtime-commitments.mjs",
     "plugins/litclaude/lib/canonical-skill-catalog.mjs",

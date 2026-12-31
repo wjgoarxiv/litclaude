@@ -76,7 +76,7 @@ const runHook = (prompt, cwd = projectCwd()) => {
   });
   assert.equal(result.status, 0, result.stderr);
   const parsed = parseHookOutput(result.stdout);
-  return { context: parsed.hookSpecificOutput.additionalContext, message: stripAnsi(parsed.systemMessage ?? "") };
+  return { context: parsed.hookSpecificOutput?.additionalContext ?? "", message: stripAnsi(parsed.systemMessage ?? "") };
 };
 
 // The cascade's own choice, which a lit-loop base never moves.
@@ -191,10 +191,16 @@ describe("lit-hijack routing", () => {
     }
   });
 
-  it("does not activate on slash forms, code spans, or the word without lit", () => {
+  it("prints the picture for the slash command and leaves its text to Claude Code", () => {
+    for (const prompt of ["/lit-hijack these posts", "/litclaude:lit-hijack these posts"]) {
+      const { context, message } = runHook(prompt);
+      assert.match(message, /LIT IGNITED · lit-hijack /u, prompt);
+      assertNoWorkflowActivationContext(context, prompt);
+    }
+  });
+
+  it("does not activate on `/lit` phrases, code spans, or the word without lit", () => {
     for (const prompt of [
-      "/lit-hijack these posts",
-      "/litclaude:lit-hijack these posts",
       "/lit hijack these posts",
       "`lit hijack these posts`",
       "hijack these posts into my skill",

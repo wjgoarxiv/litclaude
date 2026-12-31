@@ -62,7 +62,7 @@ const runHook = (prompt, cwd = projectCwd()) => {
   });
   assert.equal(result.status, 0, result.stderr);
   const parsed = parseHookOutput(result.stdout);
-  return { context: parsed.hookSpecificOutput.additionalContext, message: stripAnsi(parsed.systemMessage ?? "") };
+  return { context: parsed.hookSpecificOutput?.additionalContext ?? "", message: stripAnsi(parsed.systemMessage ?? "") };
 };
 
 const routeOf = (prompt, cwd) => {
@@ -149,10 +149,16 @@ describe("lit-brainstorm routing", () => {
     }
   });
 
-  it("does not activate on slash forms, code spans, or the words without lit", () => {
+  it("prints the picture for the slash command and leaves its text to Claude Code", () => {
+    for (const prompt of ["/lit-brainstorm a name", "/litclaude:lit-brainstorm a name"]) {
+      const { context, message } = runHook(prompt);
+      assert.match(message, /LIT IGNITED · lit-brainstorm /u, prompt);
+      assertNoWorkflowActivationContext(context, prompt);
+    }
+  });
+
+  it("does not activate on `/lit` phrases, code spans, or the words without lit", () => {
     for (const prompt of [
-      "/lit-brainstorm a name",
-      "/litclaude:lit-brainstorm a name",
       "/lit brainstorm a name",
       "`lit brainstorm a name`",
       "brainstorm a name for my app",
