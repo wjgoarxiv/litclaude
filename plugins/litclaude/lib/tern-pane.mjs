@@ -38,14 +38,22 @@ const io = {
   })),
 };
 
-// As on the terminal card: the last answer's question or BLOCKED line, else a start-work step nobody has answered yet.
+const RESUME = "`lit resume` goes on";
+
+// The start-work step nobody has answered yet.
+const parkedOf = (work) => {
+  if (!work?.awaiting) return null;
+  return work.runnable > 0 ? `\`lit approve\` runs ${work.runnable} ${work.runnable === 1 ? "step" : "steps"} · \`lit deny\` drops ${work.runnable === 1 ? "it" : "them"}` : "start-work needs an answer · `lit now` shows it";
+};
+
+// As on the terminal card: the last answer's question or BLOCKED line, else a parked step.
 const waitOf = ({ event, input, work }) => {
   if (WORKING.has(event)) return null;
   const reason = event === "stop" ? waitingReason(input.last_assistant_message) : null;
   if (reason === "question") return { reason, text: "answer its question" };
   if (reason === "blocked") return { reason, text: "it is blocked · its last answer says why" };
-  if (!work?.awaiting) return null;
-  return { reason: "boundary", text: work.runnable > 0 ? `\`lit approve\` runs ${work.runnable} ${work.runnable === 1 ? "step" : "steps"} · \`lit deny\` drops ${work.runnable === 1 ? "it" : "them"}` : "start-work needs an answer · `lit now` shows it" };
+  const parked = parkedOf(work);
+  return parked && { reason: "boundary", text: parked };
 };
 
 const lookOf = ({ model, paused, isWorking }) => {
@@ -194,7 +202,9 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       total: count?.total ?? null,
       unit: plain(count?.unit, 12),
       next: plain(workflow?.next ?? model.next, 160),
-      waiting: look === "paused" ? "`lit resume` goes on" : waiting?.text ?? null,
+      waiting: look === "paused" ? RESUME : waiting?.text ?? null,
+      // What the user has to type; the list in the sidebar shows it before a question.
+      parked: isWorking ? null : look === "paused" ? RESUME : parkedOf(work),
       note: noteOf(look, { ...model, skills }),
       turn: isWorking ? turn : null,
       asked: event === "stop" && !(runs?.length || wakes || helpers.some(({ state }) => state === "running")) ? null : asked,

@@ -447,7 +447,10 @@ terminal: the same rows, badges and gauges, in the font you chose for the termin
   the last twenty times on this computer, and nothing is said before the fifth. After the turn: `still runs: Run the release gate` for work that goes on
   in the background, or `nothing runs · nothing for you`. An older Claude Code does not tell what runs in the background, so nothing is said there.
 - A list below Tern's side tabs shows all Claude chats of the window, whichever tab they are in: `?` waits for you, a dot works, `✓` finished
-  while you looked elsewhere. Under each chat stand its helpers with their task, tool and time. A click on a chat goes to it, and one on the head folds the
+  and `!` failed while you looked elsewhere. A chat that waits shows its question, or the `lit approve` that a parked step needs, and for how long it has
+  waited. `✓` and `!` say since when, and stay after the plugin starts anew, until you look at the chat, it works again, it closes or a day is over. A warning
+  with the percent stands on a chat whose context is 80% full or more. `Next Claude chat that needs me` in Tern's command palette goes to the next chat that
+  waits, failed or finished, round and round; it has no key until you give it one. Under each chat stand its helpers with their task, tool and time. A click on a chat goes to it, and one on the head folds the
   list. The head says `1 for you`, `3 at work` or `nothing runs`; the last means that no chat, helper, background task or command runs in this window,
   so it is safe to close. With the tabs at the top Tern has no such place, and the list is not there.
 - A chat nobody has typed in shows the big LIT picture above the card, with the name and version of LitClaude under it. After a prompt that starts

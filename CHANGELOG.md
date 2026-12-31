@@ -6,6 +6,11 @@
 - In the Tern terminal the LIT card now goes to work as soon as Claude loads a LIT skill by itself, and names it until the turn ends. Before, the skill's badge went out at the next tool and the card kept saying `ready`.
 - The card now also knows the skills of the LitClaude edition for the Claude app (`/litclaude-app:lit-plan`) and the 3D skills (`/3dscenes:3d-director`).
 - The line in the end report that puts your project back now works after an install with `npx`: it begins with `npx @litfamily/litclaude@latest`. Before, it named a command that such an install does not put on your computer.
+- The list of Claude chats below Tern's side tabs now says what a chat asks, in the words of its last answer, and how long it has waited. When a start-work step needs your `lit approve`, that stands there first. A chat that finished or failed says since when.
+- The marks for finished and failed chats in that list now stay when the LitClaude plugin in Tern starts anew. They go when you look at the chat, when it works again, when it closes, or after a day.
+- Tern's command palette has a new command, `Next Claude chat that needs me`: it goes to the next chat that waits, failed or finished, round and round. It has no key of its own.
+- A chat in that list has a warning with the percent when its context is 80% full or more.
+- When Tern cannot draw that list, it is tried once more after a minute. Before, one failure took it away until the window was opened again.
 
 ## 1.1.26 - 2026-12-31
 

@@ -120,6 +120,19 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual({ state, title, done, total, next }, { state: "WORK", title: "tern-hud", done: 2, total: 5, next: "3. bar" });
   });
 
+  it("keeps a parked step beside the question of the last answer, until Claude works again", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "paused", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", active_session_id: "a", pending_boundary: { boundary_id: "b0", action: "read", root: "/x", origin_session_id: "a" }, progress: { total: 2, checked: 1, unchecked: 1, next_task: "2. bar" } } },
+    }));
+    w.hook("stop", { last_assistant_message: "Shall I go on with the rest?" });
+    assert.deepEqual([w.read(7).waiting, w.read(7).parked], ["answer its question", "`lit approve` runs 1 step · `lit deny` drops it"]);
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.equal(w.read(7).parked, null);
+  });
+
   it("shows the tool while it runs, and a skill the session loads", (t) => {
     const w = world(t);
     w.guard({ tool_name: "Bash", tool_input: { command: "true" } });

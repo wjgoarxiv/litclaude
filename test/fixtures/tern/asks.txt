@@ -1,0 +1,82 @@
+# Six chats, each in a tab of its own: one asks a question before its options, one has a parked step, one asks a long question
+# in Korean, one is blocked, one waits in the middle of its turn, and one works with a context that is nearly full.
+size 1200 860
+ready
+tabs vertical
+agent-command "CHAT/clean the build"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/ship the page"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/가입 화면"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/fetch the data"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/run the tests"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/write the docs"
+block agent
+plugins expect "Ask"
+# Tern learns a chat's state in real time, which `wait` does not spend.
+tab new
+ready
+run "sleep 1.5" done
+tab 6
+wait 2500
+shot asks
+expect-node "span.says[title='it asks you something']"
+expect-node "button.row[title='write the docs · works']"
+expect-node "span.says[title='Shall I delete build/old and the cache?']"
+expect-node "span.says[title*='lit approve']"
+expect-node "span.says[title^='지금 가입 화면의'][title$='…']"
+expect-node "span.says[title*='it is blocked']"
+expect-node "button.row[title='clean the build · waits for you · 12m']"
+expect-node "button.row[title='ship the page · waits for you · 1h05m']"
+expect-node "button.row[title='run the tests · waits for you · <1m']"
+expect-node "span.full[title='The context is 84% full']"
+# The edge of the sidebar, to a wide one and to a narrow one.
+down 235 420
+move 300 420
+move 360 420
+up
+wait 1500
+shot wide
+down 360 420
+move 250 420
+move 170 420
+up
+wait 1500
+shot narrow
+# The command reaches every chat that waits, round and round.
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-1
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-2
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-3
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-4
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-5
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot turn-6
