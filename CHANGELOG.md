@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.25 - 2026-12-31
 
 - In the Tern terminal a list below the side tabs now shows every Claude chat of the window and the helpers each one sent out: what each helper does, with which tool and for how long. The chat that waits for you stands first, and a click goes to it. A click on the head folds the list. It shows while Tern has its tabs at the side.
 - The LIT card in Tern now also tells whose turn it is. While Claude works it says how long that kind of work usually takes on your computer, or about how long the rest of the plan will take, once it has seen it five times. After the turn it names what still runs in the background, or says `nothing runs · nothing for you`.
