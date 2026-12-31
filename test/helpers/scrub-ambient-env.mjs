@@ -30,9 +30,10 @@ process.env.LITCLAUDE_NO_UPDATE_CHECK ??= "1";
 // record, turning other-session rows into herdr lane rows; tests that need a pane set it themselves.
 delete process.env.HERDR_PANE_ID;
 // In a chat inside the Tern app the hook leaves the picture to Tern's card, and a terminal that draws round ends
-// itself changes the status line and the installer's summary. Tests of either set these variables themselves.
+// itself changes the status line and the installer's summary. In such a chat the automatic handoff also
+// reads another size of the context. Tests of either set these variables themselves.
 for (const name of Object.keys(process.env)) {
-  if (name.startsWith("TERN_") || ["TERM_PROGRAM", "WT_SESSION", "KITTY_WINDOW_ID"].includes(name)) delete process.env[name];
+  if (name.startsWith("TERN_") || ["TERM_PROGRAM", "WT_SESSION", "KITTY_WINDOW_ID", "CLAUDE_CODE_ENTRYPOINT"].includes(name)) delete process.env[name];
 }
 // The engines read the `mark` setting from the developer's own LitClaude config; the suite tests the shipped
 // default (`on`) instead, and tests of other modes set LITCLAUDE_MARK themselves.

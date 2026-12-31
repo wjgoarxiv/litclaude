@@ -23,8 +23,8 @@ const child = (body, more = {}) => spawnSync(process.execPath, ["--import", prel
 });
 
 it("a suite started inside the Tern app, or in a terminal with its own round ends, tests the same as elsewhere", () => {
-  const run = child("console.log(JSON.stringify(Object.keys(process.env).filter((name) => /^(?:TERN_|TERM_PROGRAM$|WT_SESSION$|KITTY_WINDOW_ID$)/u.test(name))));",
-    { TERN_PANE: "7", TERN_PANE_SOCKET: "/x", TERM_PROGRAM: "ghostty", WT_SESSION: "x", KITTY_WINDOW_ID: "1" });
+  const run = child("console.log(JSON.stringify(Object.keys(process.env).filter((name) => /^(?:TERN_|TERM_PROGRAM$|WT_SESSION$|KITTY_WINDOW_ID$|CLAUDE_CODE_ENTRYPOINT$)/u.test(name))));",
+    { TERN_PANE: "7", TERN_PANE_SOCKET: "/x", CLAUDE_CODE_ENTRYPOINT: "sdk-ts",TERM_PROGRAM: "ghostty", WT_SESSION: "x", KITTY_WINDOW_ID: "1" });
   assert.equal(run.stdout.trim(), "[]", run.stderr);
 });
 
