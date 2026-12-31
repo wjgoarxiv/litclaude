@@ -1623,7 +1623,11 @@ switch (eventName) {
     // `lit +viz +ui <task>` names the skill plan; the cascade routes the prompt without those names (S1).
     const hatch = parseSkillHatch(rawTriggerText(prompt), withoutHostNotifications(prompt));
     const routedPrompt = hatch ? hatch.rest : prompt;
-    const cascadeTrigger = briefed || settlesBoundary || goalAnswer || exactBareHandoff || typedHandoff || exactBareScientificVisualization || typedScientificVisualization || autoHandoffRoute || isDiagnosticLiteralPrompt(prompt) ? undefined : findWorkflowTrigger(routedPrompt);
+    // A skill called by name: the host loads it, so only the card, its workflow map and the picture take the name. One at
+    // the start is the whole call and gets no route; in the sentence a route that does fire is what the turn runs.
+    const named = trustedResume || briefed || invocation || goalAnswer || isDiagnosticLiteralPrompt(prompt) ? null : calledSkill(prompt);
+    const cascadeTrigger = briefed || settlesBoundary || goalAnswer || exactBareHandoff || typedHandoff || exactBareScientificVisualization || typedScientificVisualization || autoHandoffRoute || isDiagnosticLiteralPrompt(prompt) || (named && /^\s*\//u.test(prompt)) ? undefined : findWorkflowTrigger(routedPrompt);
+    const called = cascadeTrigger ? null : named;
     // Asked without `lit`, and only when nothing above took the prompt. Typed text only, like the answers above.
     const plainAsk = !trustedResume && !invocation && !goalAnswer && !cascadeTrigger && typedPromptEvent;
     const nowAsk = cascadeTrigger?.discipline === "lit-adhd" ? "route" : plainAsk && typedStatusCommand.test(prompt) ? "command" : plainAsk && isStatusQuestion(prompt) ? "question" : null;
@@ -1651,16 +1655,14 @@ switch (eventName) {
     // Re-entry and the activation record follow the route doing the work, as they did before lit-loop led it.
     const reentry = briefed?.reentry ?? (trustedResume ? null : reentryContext(baseTrigger ?? trigger, prompt, input));
     const effectiveDiscipline = trigger?.baseOf ? "lit-loop" : reentry?.discipline ?? trigger?.discipline;
-    // A skill called by name: the host loads it, so only the card, its workflow map and the picture take the name.
-    const called = trustedResume || briefed || invocation || goalAnswer || isDiagnosticLiteralPrompt(prompt) ? null : calledSkill(prompt);
     // The HUD status line reads this record back, so the visible ignition mark tracks the
     // discipline actually selected for this turn instead of anything the model chooses to draw.
     // News from the host goes on with the work at hand, so the record of the last typed prompt stays.
     try {
       if (!isHostNews(prompt)) writeIgnitionState({
         sessionId: input.session_id,
-        plan: called ? [] : planIds,
-        base: called ? null : baseSkill,
+        plan: planIds,
+        base: baseSkill,
         discipline: trustedResume || invoked?.approved || invoked?.started
           ? "start-work"
           : exactBareHandoff || typedHandoff
@@ -1771,7 +1773,7 @@ switch (eventName) {
       // A route running under lit-loop keeps its own context, which carries no goal binding, so it is offered
       // no /goal, as before lit-loop led it.
       const loopGoal = (reentry?.stackHandled ?? false) || trigger.safetyBlock || trigger.baseOf ? null : offerLoopGoal(trigger.discipline, input);
-      const mark = activationMessage(called ?? effectiveDiscipline);
+      const mark = activationMessage(effectiveDiscipline);
       const systemMessage = loopGoal ? `${mark}\n${loopGoal.line}\n${goalGuidePlain("loopAsked")}` : mark;
       const routeTrigger = baseTrigger ?? trigger;
       let context = reentry?.context ?? (["frontend-ui-ux", "visual-qa"].includes(routeTrigger.discipline)
@@ -1823,7 +1825,7 @@ switch (eventName) {
       // Otherwise the suggestion tier offers every skill whose rule fired, plus "none"; when none fired, a
       // compact catalog line names the main skills so the choice is still the model's. A prompt that is
       // nothing but host notifications or relayed teammate blocks is not the user's request: it gets the bare line.
-      if (containsSlashCommandMention(rawTriggerText(prompt)) || isDiagnosticLiteralPrompt(prompt) || isHostNews(prompt)) {
+      if (called || containsSlashCommandMention(rawTriggerText(prompt)) || isDiagnosticLiteralPrompt(prompt) || isHostNews(prompt)) {
         // Nothing to add to such a prompt: a fixed "checked" line only costs bytes on every turn, so only a late rule file speaks.
         answerUnrouted(withPromptRules("").trim(), called);
       } else {

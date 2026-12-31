@@ -976,7 +976,7 @@ end report name them, and `rm -r` or `find -delete` on one, or on something in i
 refused. Any other change or delete in there runs and cannot be undone. When only the files over 5 MB put the project
 over the limit, their folders are named the same way (`snapshot.large_in`). A missing `git`,
 a copy slower than 60 s or too many files directly in the project folder gives no snapshot, and the work then records `autonomy: ask` and an `autonomy_note` that says why; the run keeps the asking guard. The
-newest five run refs are kept. `litclaude-ai start-work restore <work id> [--exact]` writes the saved files back byte for byte,
+newest five run refs are kept. `npx @litfamily/litclaude@latest start-work restore <work id> [--exact]` writes the saved files back byte for byte,
 also over a newer edit; a file that did not change is not touched. `--exact` also takes away the files made since, except
 inside folders that hold their own `.git` and the folders it left out. Nothing is deleted: what a restore writes over
 (`overwritten`) or takes away (`removed`) is first moved, under the same names, to the folder its answer gives as
@@ -1197,7 +1197,11 @@ message. That context is guidance for Claude Code; it is not executed as a
 command. Slash commands and slash-command mentions are native Claude Code
 surfaces and get no route context from this prompt hook. A LIT skill called by name, at the start or in a
 sentence beside a typed `lit`, only gets the ignition record for the card and the same system message; Claude
-Code expands the first form and points the model to the skill in the second. A quoted name gets neither. Code spans, substrings, and
+Code expands the first form and points the model to the skill in the second. A quoted name gets neither. In a
+sentence some names (`/rules`, `/lsp`, `/comment-checker`, `/lit-handoff`, `/lit-scientific-visualization` and names
+with the prefix of another plugin) do not stop the route of `lit`; that route runs, and the record and the message name it.
+A prompt that begins with `lit <word>` keeps its own route, and a slash name after it changes nothing
+(`lit fix the /refactor endpoint` runs `lit-loop`). Code spans, substrings, and
 compound tokens are also ignored. Closed backtick and tilde code fences are
 inert; text outside them and intentionally unclosed fence content remains eligible.
 Natural `lit start work` as the whole prompt starts the one open plan the way

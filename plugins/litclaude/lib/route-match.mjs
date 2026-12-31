@@ -175,7 +175,7 @@ const withoutReportedLitLines = (text) => {
   const first = lines.findIndex((line) => line.trim());
   return lines.map((line, index) => (quotedLitLine.test(line) || (index > first && reportedLitLine.test(line)) ? "" : line)).join("\n");
 };
-const rawTriggerText = (text) => withoutReportedLitLines(withoutCode(withoutHostNotifications(text)).toLowerCase());
+const rawTriggerText = (text) => withoutMentionedSkills(withoutReportedLitLines(withoutCode(withoutHostNotifications(text)).toLowerCase()));
 const normalizedTriggerText = (text) => rawTriggerText(text).replace(/[_-]+/gu, " ");
 
 // A route word counts only as a word of its own (9.200). Inside a path, a file name, a URL or a name joined by an
@@ -328,6 +328,15 @@ const slashCommandMentionPattern = new RegExp(
 const slashLitPhrasePattern = /(^|\s)\/lit(?:work)?\s+(?:plan|comprehend|now(?=[\s?!.]*$)|adhd|rewind|review|research|search|query|goal|workflow|dynamic\s+workflow|ultracode|team|team\s+mode|teammates|start\s+work|ultra[\s-]?brainstorm(?:ing)?|brainstorm(?:ing)?|ideation|ideas?|hijack(?:ing)?)(?=$|[\s.,;:!?)}\]])/u;
 
 const containsSlashCommandMention = (text) => slashCommandMentionPattern.test(text) || slashLitPhrasePattern.test(text);
+
+// `lit <word>` at the start keeps its own route: a skill's slash name after it (`lit fix the /refactor endpoint`) is
+// only talk about it, so no rule reads it. `lit /refactor` calls the skill and stays.
+const leadingLitWord = /^\s*lit(?:work)?[:,]?\s+[^\s/]/u;
+const mentionedSkill = new RegExp(`(^|[\\s("'“‘「『])/(?:[a-z0-9-]+:[a-z0-9-]+|lit-[a-z-]+|goal|${Object.keys(triggerByToken).map(escapeRegExp).join("|")})(?![\\w/-])`, "gu");
+const mentionedLitPhrase = new RegExp(slashLitPhrasePattern.source, "gu");
+const withoutMentionedSkills = (raw) => leadingLitWord.test(raw)
+  ? raw.replace(mentionedSkill, `$1${NAME_MARK}`).replace(mentionedLitPhrase, `$1${NAME_MARK}`)
+  : raw;
 
 const familyTriggerTokens = new Set(["autoconference", "autoresearch", "wikify"]);
 const hasSafeFamilyArgumentBoundary = (raw, match) => {

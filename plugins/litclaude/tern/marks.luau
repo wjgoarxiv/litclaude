@@ -1,6 +1,6 @@
 --!strict
--- How the last turn of a chat ended while nobody looked, and since when a chat waits. Tern keeps a copy on disk, which all
--- its windows share, so the list knows it again after a new start of the plugin.
+-- How the last turn of a chat ended while nobody looked, and since when a chat waits. Tern keeps a copy on disk, so
+-- the list knows it again after a new start of the plugin. A window reads the copy once, when it starts.
 
 local KEY = "crew-marks"
 local DAY = 24 * 60 * 60

@@ -665,7 +665,7 @@ lit-loop, litwork, start-work를 돌리는 동안 LitClaude는 테스트 명령�
 
 긴 작업에 속하는 명령이 세 개 있고, 모두 평범한 JSON으로 답합니다.
 
-- `litclaude start-work restore <작업 id> [--exact]`는 묻지 않는 실행이 시작할 때 저장한 파일을 다시 쓰고, `--exact`는 그 뒤에 생긴 파일도 치웁니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/`로 옮깁니다. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 끝납니다.
+- `npx @litfamily/litclaude@latest start-work restore <작업 id> [--exact]`는 묻지 않는 실행이 시작할 때 저장한 파일을 다시 쓰고, `--exact`는 그 뒤에 생긴 파일도 치웁니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/`로 옮깁니다. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 끝납니다.
 - `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>`는 끝나지 않은 helper를 닫습니다. 그 실행을 맡은 세션만 쓸 수 있고, 전체 줄은 실행이 직접 알려 줍니다.
 - `litclaude start-work repair-ledger`는 helper 둘이 동시에 쓴 실행 기록을 바로잡습니다. 진 사건은 `.litclaude/start-work/ledger.quarantine.jsonl`로 옮겨집니다. 실행을 시작, 끝, 승인, 거절하는 사건이나 허가가 얽힌 충돌이면 거절합니다.
 

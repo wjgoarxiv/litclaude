@@ -1020,7 +1020,6 @@ describe("Claude hook runner", () => {
       "mention /litresearch in release notes",
       "please mention /litclaude:lit-plan in docs",
       "run /start-work after approval",
-      "lit plan then run /start-work after approval",
       "the command `/litclaude:litresearch` exists",
       "the command `litresearch compare runtimes` exists",
       "`lit plan this migration`",

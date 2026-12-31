@@ -748,8 +748,8 @@ once the global install is in place; both answer that LitClaude is not installed
 
 Three commands belong to long runs, and each answers with plain JSON.
 
-- `litclaude start-work restore <work id> [--exact]` writes back the files a no-question run saved at its
-  start; `--exact` also takes away files made since. What it writes over or takes away is moved to
+- `npx @litfamily/litclaude@latest start-work restore <work id> [--exact]` writes back the files a no-question
+  run saved at its start; `--exact` also takes away files made since. What it writes over or takes away is moved to
   `.litclaude/restored-over/` first. It exits with an error for an unknown id or a run that took no copy.
 - `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` closes a helper that never
   stopped. Only the session that owns the run may use it, and the run's own message prints the full line.

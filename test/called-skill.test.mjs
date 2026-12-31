@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { calledSkill } from "../plugins/litclaude/lib/called-skill.mjs";
+import { explainRoute } from "../plugins/litclaude/lib/route-match.mjs";
 
 const stripAnsi = (value) => value.replace(/\x1b\[[0-9;]*m/gu, "");
 const plugin = fileURLToPath(new URL("../plugins/litclaude/", import.meta.url));
@@ -30,28 +31,55 @@ const submit = (t, prompt) => {
 };
 
 describe("a skill called by name", () => {
-  it("lights the card and prints the picture once, and the model gets no text for it", (t) => {
-    for (const [prompt, skill] of [
-      ["/litclaude:lit-team fix it", "lit-team"],
-      ["/litclaude:lit-team fix it lit", "lit-team"],
-      ["/lit-team fix it", "lit-team"],
-      ["/litclaude:review-work", "review-work"],
-      ["fix it with /lit-team lit", "lit-team"],
-      ["조사하자 /litclaude:litresearch 하고 lit", "litresearch"],
-      ["lit\n/litresearch READMEs", "litresearch"],
-      ["/litclaude-app:lit-team fix it", "lit-team"],
-    ]) {
+  // [prompt, the skill the card and the picture name, the route text the model gets: null when Claude Code loads the skill].
+  const agree = (t, rows) => {
+    const seen = rows.map(([prompt]) => {
       const { context, marks, record } = submit(t, prompt);
-      assert.equal(record.discipline, skill, prompt);
-      assert.deepEqual(marks, [`LIT IGNITED · ${skill}`], prompt);
-      assert.equal(context, "", prompt);
-    }
+      const route = /\*\*LIT IGNITED · ([\w-]+)\*\*/u.exec(context)?.[1] ?? (context === "" ? null : context);
+      return [prompt, record.discipline, marks, route];
+    });
+    assert.deepEqual(seen, rows.map(([prompt, skill, route]) => [prompt, skill, [`LIT IGNITED · ${skill}`], route]));
+  };
+
+  it("lights the card and prints the picture once, and the model gets no text for it", (t) => {
+    agree(t, [
+      ["/litclaude:lit-team fix it", "lit-team", null],
+      ["/litclaude:lit-team fix it lit", "lit-team", null],
+      ["/lit-team fix it", "lit-team", null],
+      ["/litclaude:review-work", "review-work", null],
+      ["/litclaude-app:lit-team fix it", "lit-team", null],
+      ["/litclaude-app:lit-team fix it lit", "lit-team", null],
+      ["/litclaude-app:wikify build a wiki of these notes", "wikify", null],
+      ["/rules fix it lit", "rules", null],
+      ["/lit-handoff fix it lit", "lit-handoff", null],
+      ["/figures:lit-schematic draw it lit", "lit-schematic", null],
+      ["fix it with /lit-team lit", "lit-team", null],
+      ["fix the /refactor endpoint lit", "refactor", null],
+      ["조사하자 /litclaude:litresearch 하고 lit", "litresearch", null],
+      ["lit\n/litresearch READMEs", "litresearch", null],
+    ]);
   });
 
-  it("names the app plugin's skill also where the words of the prompt pick a route", (t) => {
-    const { marks, record } = submit(t, "/litclaude-app:lit-team fix it lit");
-    assert.equal(record.discipline, "lit-team");
-    assert.deepEqual(marks, ["LIT IGNITED · lit-team"]);
+  it("names what the text runs where a name in the sentence starts no skill", (t) => {
+    agree(t, ["/rules", "/lsp", "/comment-checker", "/lit-handoff", "/lit-scientific-visualization", "/figures:lit-schematic"]
+      .map((name) => [`fix the ${name} endpoint lit`, "lit-loop", "lit-loop"]));
+  });
+
+  it("keeps the route of a leading `lit <word>`, whatever name comes after it", (t) => {
+    agree(t, [
+      ["lit plan how /lit-team should split this", "lit-plan", "lit-plan"],
+      ["lit plan how /litclaude-app:lit-team should split this", "lit-plan", "lit-plan"],
+      ["lit plan how /litresearch works", "lit-plan", "lit-plan"],
+      ["lit plan then run /start-work after approval", "lit-plan", "lit-plan"],
+      ["lit goal finish the /lit-plan page", "litgoal", "litgoal"],
+      ["lit fix the /refactor endpoint", "lit-loop", "lit-loop"],
+      ["lit fix the /lit-init endpoint", "lit-loop", "lit-loop"],
+      ["lit fix the /rules endpoint", "lit-loop", "lit-loop"],
+      ["lit fix the help text of /lit plan", "lit-loop", "lit-loop"],
+      ["litwork fix the /refactor endpoint", "litwork", "litwork"],
+    ]);
+    for (const prompt of ["lit fix the /refactor endpoint", "lit fix the /figures:lit-schematic page"]) assert.deepEqual(submit(t, prompt).record.plan ?? [], submit(t, "lit fix the endpoint").record.plan ?? [], prompt);
+    assert.equal(explainRoute("lit fix the /refactor endpoint").ruleId, "natural:lit-loop");
   });
 
   it("stays dark for a quoted name, a name without a typed lit, and Claude Code's own commands", (t) => {
@@ -101,6 +129,8 @@ describe("calledSkill", () => {
       ["/superpowers:brainstorming a name lit", null],
       ["/goal fix it with /lit-team lit", null],
       ["lit plan then run /start-work after approval", null],
+      ["lit plan how /lit-team should split this", null],
+      ["fix the /rules endpoint lit", null],
       ["lit fix it", null],
       [undefined, null],
     ]) assert.equal(calledSkill(prompt), skill, String(prompt));
