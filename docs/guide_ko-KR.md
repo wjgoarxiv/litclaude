@@ -463,6 +463,15 @@ LitClaude 설치가 플러그인 캐시와 `~/.litclaude/litclaude-ai`에 남긴
 남긴 채 나머지를 `--yes`로 지웁니다. 먼저 예전 Claude Code 창을 닫으세요. 인터넷이 없으면
 `--from <경로>`로 wjgoarxiv-skills 로컬 클론을 씁니다.
 
+확장이 만든 결과물 네 가지입니다.
+
+<table>
+<tr><td valign="top"><img src="./assets/showcase/docx-report.webp" width="820" alt="한국어 운영 결과 보고서 세 쪽. 첫 쪽에 핵심 수치 세 개와 승인 요청 상자가 있고, 이어지는 쪽에는 괘선 표와 번호 붙은 절이 있다." /><br /><b>lit-docx</b> · 워드 보고서</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/pid-reactor-feed.webp" width="820" alt="반응기 원료 공급 계통 P&amp;ID. 원료 탱크 TK-101, 펌프 P-101, 가열기 E-101, 교반 반응기 R-101이 실제 생김새로 그려져 있고, 제어 밸브 TV-201과 LV-101, 안전 밸브 PSV-101, 오른쪽 범례와 아래 표제란이 있다." /><br /><b>lit-schematic</b> · P&amp;ID, 팩의 예시</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/ui-dashboard.webp" width="820" alt="Coldline 운영 대시보드. 정시율 91.7%, 온도 이탈 5건, 운행 트럭, 배송 완료의 수치 카드 네 장과 지금 표시가 있는 계획 대비 배송 막대 차트, 온도 이탈 목록이 있다." /><br /><b>frontend-ui-ux</b> · 대시보드 페이지</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/3d-lab-rig.webp" width="820" alt="실험대 위 가스 하이드레이트 실험 장치의 실사 렌더. 빨간 가스 실린더, 시린지 펌프, 가스 크로마토그래프, 유리 항온수조 속 관찰 셀이 있고, 바닥의 냉각기가 검은 호스 두 개로 수조에 이어진다." /><br /><b>3d-plant</b> · 하이드레이트 실험 장치의 P&amp;ID를 3D로 만들어 렌더링한 그림, 팩의 예시</td></tr>
+</table>
+
 발표자료나 보고서를 부탁하면서 끝에 `lit`을 붙이면(`팀 워크숍 발표자료 만들어줘 lit`,
 `사내 교육 결과 보고서 써줘 lit`) Office 파일을 받습니다. 두 스킬 모두 슬라이드나 문단을
 쓰기 전에 누가 어떻게 읽을 파일인지부터 따지고, 거기에 맞는 모양을 고릅니다. 답에서는 고른
@@ -846,8 +855,9 @@ litclaude install
 
 ### HUD
 
-대화형 설치는 최대 여섯 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, [자동 핸드오프](#자동-핸드오프)를 쓸 컨텍스트 퍼센트(다이얼, 저장해 둔 값이 없으면 끔), Claude Code의
-Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구역(기본 예), 스킬 팩(기본 아니요)이고,
+대화형 설치는 최대 일곱 가지를 카드로 하나씩 묻습니다. 상태 줄 색상, 출력 스타일, [자동 핸드오프](#자동-핸드오프)를 쓸 컨텍스트 퍼센트(다이얼, 저장해 둔 값이 없으면 끔), Claude Code의
+Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구역(기본 예), 스킬 팩(기본 아니요), 그리고 컴퓨터에 Tern이 있을 때만
+[Tern 터미널용 카드](./reference_ko-KR.md#tern-터미널에서)(기본 아니요)이고,
 아이콘 글꼴은 묻지 않고, 하나도 없을 때 설치와 업데이트가 스스로 넣습니다. 내려받기에 실패해도 설치는 실패하지 않습니다.
 전에 정해 둔 것은 다시 묻지 않습니다. `--auto-handoff <퍼센트|off>`로 다이얼 질문을 미리 답할 수 있습니다. 색상 카드에서 HUD 강조색 후보를 미리 볼 수 있습니다. LitClaude HUD는
 `[🔥LIT vX.Y.Z]`(트루컬러 터미널에서는 청록에서 빨강으로 이어지는 Tokyo Night 알약 위의 ` 🔥LIT vX.Y.Z `), 추론 강도가 붙은 모델(`O5.5 [high]`), `ctx ▎░░` 컨텍스트 막대, `5h ▏░ 4% ↻` 사용 한도 리셋

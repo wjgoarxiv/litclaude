@@ -521,6 +521,15 @@ deletes them with `--yes`. `prune-versions` lists the version folders that older
 in the plugin cache and in `~/.litclaude/litclaude-ai`, keeps the current one, and deletes the rest with
 `--yes`; close older Claude Code sessions first. Offline, `--from <path>` uses a local clone of wjgoarxiv-skills.
 
+Four things the extensions made:
+
+<table>
+<tr><td valign="top"><img src="./assets/showcase/docx-report.webp" width="820" alt="Three pages of a Korean operations report: a title page with three key figures and an approval box, then pages with ruled tables and numbered sections." /><br /><b>lit-docx</b> · a Word report</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/pid-reactor-feed.webp" width="820" alt="P&amp;ID of a reactor feed train with parts drawn as their real shapes: feed tank TK-101, pump P-101, heater E-101, stirred reactor R-101, control valves TV-201 and LV-101, relief valve PSV-101, a legend on the right and a title block at the bottom." /><br /><b>lit-schematic</b> · a P&amp;ID, pack example</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/ui-dashboard.webp" width="820" alt="Coldline operations dashboard: four figure cards (on-time rate 91.7%, five temperature excursions, trucks on the road, deliveries), a planned-versus-delivered bar chart with a now marker and an excursion list." /><br /><b>frontend-ui-ux</b> · a dashboard page</td></tr>
+<tr><td valign="top"><img src="./assets/showcase/3d-lab-rig.webp" width="820" alt="Photoreal render of a gas hydrate lab rig on a bench: a red gas cylinder, a syringe pump, a gas chromatograph, a view cell in a glass water bath, and a chiller on the floor joined to the bath by two black hoses." /><br /><b>3d-plant</b> · a hydrate lab rig built in 3D from its own P&amp;ID and rendered, pack example</td></tr>
+</table>
+
 Ask for slides or a report and end the prompt with `lit`, for example
 `팀 워크숍 발표자료 만들어줘 lit` or `write a project proposal lit`, and you get Office
 files. Before either skill writes a slide or a paragraph, it works out who will read the file
@@ -924,11 +933,12 @@ litclaude install
 
 ### Install-time questions
 
-In an interactive terminal the installer asks up to six things, each on its own card: the
+In an interactive terminal the installer asks up to seven things, each on its own card: the
 status-line colour, the LitClaude output style, the context percent for an
 [automatic handoff](#automatic-handoff) (a dial, off unless you saved one), whether Claude Code's
 Co-Authored-By line stays (default Yes), the LitFamily block in the global `CLAUDE.md` (default
-Yes) and the skill pack (default No). The icon font that draws round ends is no question: `install` and `update` add it
+Yes), the skill pack (default No) and, only when Tern is on your computer, the
+[card for the Tern terminal](./reference.md#in-the-tern-terminal) (default No). The icon font that draws round ends is no question: `install` and `update` add it
 by themselves when no icon font is here (macOS and Linux), and a failed or offline download never fails the install. A question you settled before is not asked again, and
 `--auto-handoff <percent|off>` answers the dial ahead of time. For the style you can choose `None / keep current`, ASD-STE100 or
 ELI5, each in English and 한국어. LitClaude writes a style to Claude's global

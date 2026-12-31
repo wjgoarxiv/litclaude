@@ -2,7 +2,7 @@
 
 <h1 align="center">LitClaude</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
-<p align="center">LitClaude is an add-on for Claude Code. It makes Claude check its own work before it says "done", and leaves a note so the next session starts where this one stopped.</p>
+<p align="center">LitClaude is an add-on for Claude Code. Write lit before a request, and Claude first settles what "done" means, then tests its own work, then tells you what it checked and what it could not.</p>
 <p align="center">
   <img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.26/docs/assets/readme/badge-version.svg" alt="1.1.26" />
   <a href="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.26/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litclaude@1.1.26/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
@@ -16,7 +16,8 @@ never ran. You open a new session and explain the whole project again.
 
 With LitClaude you add `lit` to the same request. Claude first writes down what "finished" means for this
 task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not.
-When you stop, type `handoff`. Claude saves a note, and the next session reads it and carries on.
+When you stop, type `handoff`. Claude saves a note. In the next session, ask Claude to read it, and you do not
+have to explain the project again.
 
 ## Two ways to use it
 
@@ -33,14 +34,14 @@ set the goal to the words before `lit`, and `lit-loop` or `litwork` at the end s
 **The full workflow.** For a bigger job, go one step at a time. Each step leaves a file the next step reads,
 and you can skip any step you do not need.
 
-| Step | Type | What happens |
-| --- | --- | --- |
-| 1. Explore | `/litclaude:lit-brainstorm <question>` | Many options, scored, cut to a short list |
-| 2. Clarify | `/litclaude:deep-interview <idea>` | Claude asks questions until the goal is clear |
-| 3. Plan | `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans, and `lit crucible` on a saved plan says how it would fail; lit-plan writes the steps and waits for your yes |
-| 4. Build | `yes` to the plan, or `/litclaude:lit-loop <task>` | Claude works through it with tests and checks |
-| 5. Review | `/litclaude:review-work` | A review in five lanes, findings first |
-| 6. Hand off | `handoff` | Decisions and the next step, saved to a file |
+| Type | What happens |
+| --- | --- |
+| `/litclaude:lit-brainstorm <question>` | Many options, scored, cut to a short list |
+| `/litclaude:deep-interview <idea>` | Claude asks questions until the goal is clear |
+| `lit-crucible <approach>` or `/litclaude:lit-plan <task>` | Crucible attacks the approach first, then plans, and `lit crucible` on a saved plan says how it would fail; lit-plan writes the steps and waits for your yes |
+| `yes` to the plan, or `/litclaude:lit-loop <task>` | Claude works through it with tests and checks |
+| `/litclaude:review-work` | A review from five angles, problems first |
+| `handoff` | Decisions and the next step, saved to a file |
 
 Install with one line (the next section has the details), then start Claude Code in your project.
 
@@ -53,9 +54,10 @@ npx @litfamily/litclaude@latest install
 ```
 
 On the first run npx asks whether to install the package; answer `y`. The installer registers
-the plugin, adds the LitClaude status line and asks up to six short questions on cards (its colour,
-an output style, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block and the skill pack); Enter
-takes the marked default, and the skill pack's default is No. It also adds the small icon font for round gauge ends, with no question, when no icon font is here.
+the plugin, adds the LitClaude status line and asks a few short questions on cards (its colour,
+an output style, the automatic handoff percent, the Co-Authored-By line, the `CLAUDE.md` block, the skill pack, and the card
+for the Tern terminal when Tern is on your computer). Enter takes the marked default. For the skill pack and the Tern card
+that is No. It also adds the small icon font for round gauge ends, with no question, when no icon font is here.
 A new install uses the `safe` permission mode, which adds no permission rules, and leaves your
 other Claude settings as they are. While Claude works, Claude Code's spinner
 shows fire words such as `🔥 KINDLING…`; `config spinner off` brings its own words back. Start Claude Code again
@@ -84,7 +86,7 @@ Then open the file and try the three actions yourself. That is how you find out 
 | `/litclaude:start-work <approved-plan>` | Your approved plan, carried out |
 | `lit review <scope>` | Findings and the work that remains |
 | `lit research <question>` | Cited public-source research |
-| `handoff` | A continuation file for the next session |
+| `handoff` | A file with the decisions and the next step |
 | `<make slides …> lit`, `<write a report …> lit` | Editable `.pptx` and `.docx` files |
 | `lit draw a P&ID …`, `lit 장치도 그려줘` | A checked equipment drawing as SVG, PDF and PNG |
 | `lit hijack <sources> into <skill>` | Someone's published technique, ported into your own skill and proven |
@@ -93,12 +95,12 @@ Then open the file and try the three actions yourself. That is how you find out 
 | `lit now` (`lit adhd` is the same) | Where things stand and what you do now; in a new session, a six-line card of your recent sessions, then `go` takes the step |
 | `lit now detail` | The full board of your recent sessions, from any session |
 | `lit 엑셀로 정리해줘`, `lit make an xlsx report` | An Excel workbook with live formulas (the `sheets` extension) |
-| `lit approve`, `lit approve x`, `lit deny`, `lit skip-row` | Answers to a long run's inbox of parked steps |
 | `lit pause`, `lit resume` | A long run held where it is, then let go on |
 
-A plan you approve runs to its last row and closes itself when its `## Done when` check passes. A step
-that needs your yes is parked and the run goes on; at the end one inbox lists what waits, and rows Claude
-could not do carry `IMPOSSIBLE: <reason>`. A `Run charter: commit on <branch> in <repo>` line in the plan
+A plan you approve runs to its last row and closes itself when its `## Done when` check passes. LitClaude first saves
+a copy of your project files and then asks nothing. A push, a publish, a tag or a version bump is skipped, and one report at the
+end lists it with the line that brings your files back. Claude Code's own permission questions still appear. Prefer to be asked?
+`npx @litfamily/litclaude@latest config autonomy ask`. A `Run charter: commit on <branch> in <repo>` line in the plan
 lets the run commit on that branch, and `yes goal` at the approval question adds Claude Code's `/goal`,
 which always ends by itself. Without `lit`, Claude is offered the skills that fit a request and decides whether to load them.
 

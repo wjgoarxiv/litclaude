@@ -2,50 +2,33 @@
 
 <h1 align="center">LitClaude</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
-<p align="center">LitClaude is an add-on for Claude Code. It makes Claude check its own work before it says "done", and leaves a note so the next session starts where this one stopped.</p>
-
-<p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litclaude"><img src="https://img.shields.io/npm/v/@litfamily/litclaude?color=FF6337&amp;label=npm" alt="npm version" /></a>
-<a href="https://www.npmjs.com/package/@litfamily/litclaude"><img src="https://img.shields.io/npm/dm/@litfamily/litclaude?color=D7F75B" alt="npm downloads per month" /></a>
-<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
-<a href="https://github.com/wjgoarxiv/litclaude/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litclaude?style=flat" alt="GitHub stars" /></a>
-</p>
-
-You ask Claude for a feature. It writes the code and says it is finished, and a day later you find the tests
-never ran. You open a new session and explain the whole project again.
-
-With LitClaude you add `lit` to the same request. Claude first writes down what "finished" means for this
-task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not.
-When you stop, type `handoff`. Claude saves a note, and the next session reads it and carries on.
-
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
-
-<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code, in eight captioned steps. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the reply opens with LIT IGNITED · lit-loop, with fire words such as Igniting and Stoking on the working line. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1, and three subagent lanes, lit-executor, qa-runner and lit-verifier, run under it. The new npm test fails first and the map turns RED; after the fix it passes 2/2 and node greet.js --shout Ada prints HELLO, ADA!. The card ends on COMPLETE · goal met · 1/1 criteria and DONE ✓." /></p>
-
-The loop above is one request from start to finish. You type `lit` and the request, the hook names the route, and the LIT card above the prompt lights its map. Claude pins one criterion it can check, three helper lanes work side by side, the new test fails first and then passes, and the card ends on COMPLETE.
-
-<p align="center"><sub>The card, the hook text and the status line are LitClaude's own output; the Claude Code chat around them is redrawn.</sub></p>
+<p align="center">LitClaude is an add-on for Claude Code. Write lit before a request, and Claude first settles what "done" means, then tests its own work, then tells you what it checked and what it could not.</p>
 
 ## Install
-
-You need Node.js with npm, and Claude Code. Run this once, from any terminal:
 
 ```bash
 npx @litfamily/litclaude@latest install
 ```
 
-The installer asks up to six short questions: the status-line colour, an optional output style,
-the context percent for an automatic handoff note, the Co-Authored-By line, a short LitFamily block in your
-`CLAUDE.md`, and the skill pack. Enter takes the marked answer each time ([what the installer looks like](./docs/guide.md#what-you-will-see-on-screen)). It also adds the small icon font that draws the round ends of the status line and the LIT card, with no question, when no icon font is here. Quit Claude Code and
-start it again afterwards, so the plugin loads.
+Run it once, from any terminal. You need Claude Code, and Node.js with npm.
 
-Want to look first? `npx @litfamily/litclaude@latest --dry-run install` prints every change and makes none.
-[What install writes](./docs/reference.md#what-install-writes) names each folder, and the reference also covers the
-[marketplace route](./docs/reference.md#plugin-only-from-the-marketplace) and the
-[Claude app and Duet](./docs/reference.md#in-the-claude-app-or-duet).
+- **Look first:** `npx @litfamily/litclaude@latest --dry-run install` prints every change and makes none.
+- **Take it out:** `npx @litfamily/litclaude@latest uninstall` removes what LitClaude added to your Claude settings.
 
-If you would rather have a coding agent do it, paste it the prompt below. It shows you what would change and waits
-for your yes.
+**Then do this:**
+
+1. Answer a few short questions, such as the colour of the status line. Enter keeps the marked answer.
+   For the two extras Enter means **No**: the skill pack, and the card for the Tern terminal, which is asked
+   only when Tern is on your computer. With Enter, a short LitFamily block goes into your global `CLAUDE.md`. If you
+   have no icon font, the installer adds a small one without asking (macOS and Linux).
+2. Quit Claude Code and start it again, so the plugin loads. There is nothing else to approve.
+3. Open a project and put `lit` in front of your next request.
+
+[Every question the installer asks](./docs/guide.md#install-time-questions) ·
+[every folder it writes to](./docs/reference.md#what-install-writes) ·
+[the plugin alone, from the marketplace](./docs/reference.md#plugin-only-from-the-marketplace)
+
+You can also hand the job to a coding agent. Paste it the prompt below. It shows you what would change and waits for your yes.
 
 <details>
 <summary>Install prompt for a coding agent</summary>
@@ -99,131 +82,169 @@ Please install LitClaude, a plugin for Claude Code, on this computer.
 
 </details>
 
+<p align="center">
+<a href="https://www.npmjs.com/package/@litfamily/litclaude"><img src="https://img.shields.io/npm/v/@litfamily/litclaude?color=FF6337&amp;label=npm" alt="npm version" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litclaude"><img src="https://img.shields.io/npm/dm/@litfamily/litclaude?color=D7F75B" alt="npm downloads per month" /></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+<a href="https://github.com/wjgoarxiv/litclaude/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litclaude?style=flat" alt="GitHub stars" /></a>
+</p>
+
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
+
+## What you see
+
+**Before.** You ask Claude for a feature. It writes the code and says it is finished. A day later you find that
+the tests never ran.
+
+**With `lit`.** You send the same request with one word in front. If your project has a test command, Claude first
+asks whether "the tests pass and this is done" should be the goal. You answer `yes` or `no`:
+
+<p align="center"><img src="./docs/assets/showcase/loop-ignition.webp" width="820" alt="After typing lit loop make the CSV parser keep commas inside quoted fields: the LIT mark, the line LIT IGNITED · lit-loop, and the question Set goal for this lit-loop: /goal `npm test` exits 0 and this is done … (yes / no), with what yes and no do." /></p>
+
+Then Claude writes a test that fails, makes the change, and runs the test again. The LIT card, a small panel by the
+prompt, ticks off each stage. It says COMPLETE when every point of the goal has passed:
+
+<p align="center"><img src="./docs/assets/showcase/card-done.webp" width="820" alt="The LIT card at the end: PIN, RED, GREEN, VERIFY, REVIEW and RECORD all ticked, DONE in the corner, and COMPLETE · goal met · 5/5 criteria · npm test passed." /></p>
+
+Here is one whole request, from the first word to the finished card:
+
+<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of one LitClaude request in Claude Code, in eight captioned steps. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; is sent and the reply opens with LIT IGNITED · lit-loop, with fire words such as Igniting and Stoking on the working line. The LIT card above the prompt draws its map, PIN, RED, GREEN, VERIFY, REVIEW and RECORD, at criterion 0/1, and three subagent lanes, lit-executor, qa-runner and lit-verifier, run under it. The new npm test fails first and the map turns RED; after the fix it passes 2/2 and node greet.js --shout Ada prints HELLO, ADA!. The card ends on COMPLETE · goal met · 1/1 criteria and DONE ✓." /></p>
+
+<p align="center"><sub>The film shows an earlier release. The card, the hook text and the status line are LitClaude's own output; the Claude Code chat around them is redrawn.</sub></p>
+
 ## Quick start
 
-Open Claude Code in a project and write your request the way you always do. Put `lit` at the start or at the end:
+Open Claude Code in a project and write your request the way you always do, with `lit` at the start or at the end:
 
 ```text
 lit fix the date parsing bug in src/dates.js, with a test
 ```
 
-The reply opens with `🔥 LIT IGNITED · lit-loop 🔥`. When your project has a test command, Claude first offers to make
-"the tests pass and this is done" the goal, and you answer `yes` or `no`. Then it writes a test that fails, fixes the
-bug, runs the test again, and ends by telling you what it checked and what it could not.
+The reply opens with `🔥 LIT IGNITED · lit-loop 🔥` and closes with a short report. Most days this is all you need.
+These are the other words worth knowing:
 
-When you stop for the day, type `handoff`. Next time, or whenever you lose the thread, type
-`lit now` and Claude tells you where things stand and what you have to do.
-If you chose an Auto handoff percent at install, Claude also writes that note by itself once the context fills
-that far, and asks you to run `/compact` ([automatic handoff](./docs/reference.md#automatic-handoff)).
+| Type this | What you get |
+| --- | --- |
+| `lit plan <task>` | A written plan. Nothing is edited until you answer `yes` |
+| `lit review <scope>` | A review from five angles, problems first |
+| `lit research <question>` | An answer with its sources |
+| `handoff` | Decisions and the next step, saved to a file |
+| `lit now` | What is done, what is running, and what you do now |
 
-A request without `lit` runs as plain Claude Code.
+Leave `lit` out and Claude Code works as usual: no LitClaude workflow starts. One question is an exception. Ask only
+"What should I do now?" and you get the `lit now` answer.
 
-## What you can type
+[Every word you can type](./docs/guide.md#every-route) · [every command and setting](./docs/reference.md#commands-and-settings)
 
-Most days `lit <task>` is all you need. For a bigger job, go step by step; each step leaves a file the next one reads.
+## What it is good at
 
-| When you want to… | Type | What you get |
-| --- | --- | --- |
-| Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
-| Think before building | `lit plan <task>` | A written plan. Nothing is edited until you answer `yes` |
-| Test a plan before it runs | `lit crucible` | How the plan could fail, where it would wait for you, and when to stop. During a run it answers `CONTINUE`, `FIX` or `STOP` |
-| Let a plan run on its own | `yes` to that plan | The whole plan worked through, then one report |
-| Clear up a vague idea | `/litclaude:deep-interview <idea>` | Questions until the goal is clear |
-| Have work reviewed | `/litclaude:review-work` | A review from five angles, problems first |
-| Research a question | `/litclaude:litresearch <question>` | An answer with its sources |
-| Stop for now | `handoff` | Decisions and the next step, saved to a file |
-| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions |
+### Let it run while you are away
 
-[All skills, with pictures](./docs/skills.md) · [every command and setting](./docs/reference.md#commands-and-settings)
+Type `lit plan <task>`, read the plan, and answer `yes`. LitClaude saves a copy of your project files, and Claude works
+through the plan row by row. LitClaude asks you nothing on the way. Claude does not push, publish, tag, raise a version
+or read secrets during the run. It skips such a step and writes it down for you.
 
-## What you see
+At the end you get one report: what is done, what is blocked and why, and what was skipped. If you do not like the result,
+bring your saved files back with `npx @litfamily/litclaude@latest start-work restore <work-id>`; the report names the id.
 
-Every picture here is drawn by LitClaude's own code, from made-up projects.
+<p align="center"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="End-of-run list from a run that asked nothing: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /></p>
 
-**While it works,** the LIT card sits by the prompt and shows the stage you are in, the helpers running beside it and how
-full the context is. Claude Code's own spinner burns along with it: `🔥 KINDLING…`, `🔥 FANNING THE FLAMES…`.
+Three things to know before you walk away. Claude Code's own permission questions still appear, and one of them can hold the
+run until you answer. The saved copy needs Git; without it, LitClaude holds risky steps for your answer. The run commits only
+when the plan names the branch.
+[How a run works](./docs/reference.md#long-runs-that-finish-themselves)
 
-<table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="The LIT card: lit-loop running, start-work blocked at GREEN 2/5 beneath it, three helper lanes running (executor at 3/6, librarian-researcher at 1/4, lit-verifier at 1/3), skill pills for start-work and lit-loop, context 23%, 5h 31%, 1w 58%, branch main, and a pixel sunset on the right." /><br /><b>LIT card</b> · a run with three helpers</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="Status line: the LIT pill with the release, O5.5 [xhigh], ctx 23%/1m, 5h 31% resets in 2h13m, 1w 58% ↻ 3d5h ! out ~3d, git main, and the last prompt under it." /><br /><b>Status line</b> · context and usage at a glance</td></tr>
-</table>
+### Get proof with "done"
 
-**When a long run ends,** you get one report: what is done, what is blocked and why, what was skipped, and the line that
-puts your files back.
+A `lit` task ends with what Claude checked and what it could not check. If the code changes after the last passing check,
+LitClaude warns that the check is out of date.
 
-<table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="End-of-run list from a zero-touch run: start-work ended by itself and nothing waits for an answer; Done: 1 of 2 rows, 1. First task; Blocked: 2. Second task (needs the release token); Skipped, not run (1), git push origin main; and the restore line litclaude-ai start-work restore work-pics." /><br /><b>start-work</b> · the end-of-run list of the zero-touch run</td></tr>
-</table>
+### Stop today, go on tomorrow
 
-[More screens: the goal question, the six-line card, a ported skill and its proof](./docs/reference.md#more-screens)
+Type `handoff` before you stop. Claude writes the decisions and the next step to a file and tells you where it is. In
+the next session, ask Claude to read that file, and you do not have to explain the project again. If you lost the thread, type
+`lit now`.
 
-### If you use the Tern terminal
+LitClaude can also save this note when a long chat fills up. This automatic handoff note is off until you choose a percentage,
+at install or later. Claude then writes the note at that point and asks you to run `/compact`
+([automatic handoff](./docs/reference.md#automatic-handoff)).
 
-[Tern](https://docs.stencil.so/tern/) is a terminal that opens `claude` in a chat window of its own. Claude Code's screen is
-not drawn there, so LitClaude brings the LIT card and the status line into that chat, above and below the input. A list below
-Tern's side tabs shows all your Claude chats, their helpers and which one waits for you. When Tern is on
-your computer (macOS, Linux or Windows), the installer asks once whether to add them. You can also do it yourself, and take them
-out again at any time:
+### See what is going on
 
-```bash
-npx @litfamily/litclaude@latest tern install
-npx @litfamily/litclaude@latest tern remove
-```
+The LIT card shows the stage, the helpers working beside Claude, and how full the context is. The status line below shows the
+model, your usage and the Git branch. Both are on after the install. The card needs Claude Code 2.1.287 or later.
 
-Do you use WSL in Tern for Windows? If Tern is installed inside WSL as well, run the first command there. It puts the card into
-Tern for Windows too, and WSL tabs you open from then on show it. Without a Tern inside WSL, `claude` runs as in any terminal, with the usual card and status
-line. [What the card in Tern shows](./docs/reference.md#in-the-tern-terminal)
+<p align="center"><img src="./docs/assets/showcase/card-threads.webp" width="820" alt="The LIT card: lit-loop running, start-work blocked at GREEN 2/5 beneath it, three helper lanes running (executor at 3/6, librarian-researcher at 1/4, lit-verifier at 1/3), skill pills for start-work and lit-loop, context 23%, 5h 31%, 1w 58%, branch main, and a pixel sunset on the right." /></p>
 
-## Let it run while you are away
+<p align="center"><img src="./docs/assets/showcase/statusline.webp" width="820" alt="Status line: the LIT pill with the release, O5.5 [xhigh], ctx 23%/1m, 5h 31% resets in 2h13m, 1w 58% ↻ 3d5h ! out ~3d, git main, and the last prompt under it." /></p>
 
-Write a plan with `lit plan <task>` and answer `yes`. LitClaude first saves a copy of your project files, then Claude works
-through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or delete
-things outside the project; those steps are skipped and listed in the report, ready for you to run yourself.
-When a row keeps failing, Claude is nudged to run a `lit crucible` check (continue, fix or stop) before it tries again.
+## It also does this
 
-If you don't like the result, run the last line of the report to bring the saved files back. The guard reads commands as text, so it
-is a careful helper and not a sandbox. [How a run works, and the run that asks first](./docs/reference.md#long-runs-that-finish-themselves)
+- **Finds the weak spots of a plan.** `lit crucible` says how a plan could fail and when to stop.
+- **Clears up a vague idea.** `/litclaude:deep-interview <idea>` asks questions until the goal is clear.
+- **Brings its own helpers.** Eleven of them share the work: writing, testing, reviewing, research and Korean prose ([agents](./docs/agents.md)).
 
-## Extensions
+[All skills, with pictures](./docs/skills.md)
 
-Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seven extra plugins on the
-[wjgoarxiv/wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up: ask for a deck,
-Claude asks once whether to install the plugin, and after your `y` it installs it and makes the deck. The 3D scenes
-plugin has no such prompt; the installer's skill-pack question adds it, or `npx @litfamily/litclaude extensions install 3dscenes`.
+### Extensions
 
-<table>
-<tr><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="200" alt="Contact sheet of a ten-slide newsroom-style deck: black masthead bands, an orange data series, bar and line charts and big figures." /><br /><b>lit-pptx</b> · a deck</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="200" alt="Three pages of a Korean operations report: a title page with three key figures and an approval box, then pages with ruled tables and numbered sections." /><br /><b>lit-docx</b> · a Word report</td><td width="25%" valign="top"><img src="./docs/assets/showcase/pid-reactor-feed.webp" width="200" alt="P&amp;ID of a reactor feed train with parts drawn as their real shapes: feed tank TK-101, pump P-101, heater E-101, stirred reactor R-101, control valves TV-201 and LV-101, relief valve PSV-101, a legend on the right and a title block at the bottom." /><br /><b>lit-schematic</b> · a P&amp;ID, pack example</td><td width="25%" valign="top"><img src="./docs/assets/showcase/ui-dashboard.webp" width="200" alt="Coldline operations dashboard: four figure cards (on-time rate 91.7%, five temperature excursions, trucks on the road, deliveries), a planned-versus-delivered bar chart with a now marker and an excursion list." /><br /><b>frontend-ui-ux</b> · a dashboard page</td></tr>
-<tr><td colspan="4" valign="top"><img src="./docs/assets/showcase/3d-lab-rig.webp" width="820" alt="Photoreal render of a gas hydrate lab rig on a bench: a red gas cylinder, a syringe pump, a gas chromatograph, a view cell in a glass water bath, and a chiller on the floor joined to the bath by two black hoses." /><br /><b>3d-plant</b> · a hydrate lab rig built in 3D from its own P&amp;ID and rendered, pack example</td></tr>
-</table>
+Seven extra plugins make files, pictures and 3D scenes. They come from
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Ask for a slide deck, and Claude asks once whether to install
+the plugin. After your `y` it installs it and makes the deck.
 
 | Plugin | What it makes |
 | --- | --- |
 | `decks` | PowerPoint decks |
 | `documents` | Word reports, proposals and manuscripts |
 | `sheets` | Excel workbooks with live formulas |
-| `figures` | Diagrams, P&IDs and cutaways, journal figures |
+| `figures` | Diagrams, journal figures, and plant drawings with `lit-schematic` |
 | `design` | Web pages, and a visual check of a finished one |
 | `video-covers` | Short films and README covers |
-| `3dscenes` | 3D scenes (rendering needs Blender, which the pack does not install) |
+| `3dscenes` | 3D scenes. Rendering needs Blender, which you install yourself |
 
-[Installing by hand, updating and removing them](./docs/reference.md#extensions)
+Claude does not offer `3dscenes` by itself. Say yes to the skill pack at install, or run
+`npx @litfamily/litclaude extensions install 3dscenes`. [Installing by hand, updating, removing](./docs/reference.md#extensions)
+
+<p align="center"><img src="./docs/assets/showcase/deck-newsroom.webp" width="820" alt="Contact sheet of a ten-slide newsroom-style deck: black masthead bands, an orange data series, bar and line charts and big figures." /><br /><sub>A ten-slide deck from the <code>decks</code> plugin.</sub></p>
+
+### If you use the Tern terminal
+
+[Tern](https://docs.stencil.so/tern/) opens `claude` in a chat window of its own, where the LIT card and the status line do not
+show by themselves. LitClaude can put both into that chat, but only after your yes:
+
+```bash
+npx @litfamily/litclaude@latest tern install
+```
+
+`tern remove` takes them out again. [The card in Tern, on a phone and in WSL](./docs/reference.md#in-the-tern-terminal)
+
+## Limits
+
+- **Claude can still be wrong.** LitClaude makes it test and report. Read the report before you rely on the work.
+- **The stop before a push is no sandbox.** While Claude works through a plan alone, a guard reads each command as text. A
+  script that Claude wrote can still do something the guard does not see. [Safety](./docs/guide.md#safety)
+- **The saved copy leaves some files out:** files over 5 MB, `node_modules`, `.env` files and keys.
+- **It needs Claude Code.** The chat in the Claude app has its own, smaller build
+  ([LitClaude in the Claude app](./docs/reference.md#in-the-claude-app-or-duet)).
+- **It goes online for updates.** LitClaude asks the npm registry for a new release at most once a day, and you can turn that off
+  ([privacy](./docs/privacy.md)).
 
 ## Check, update, remove
 
 ```bash
-npx @litfamily/litclaude@latest doctor      # is everything in place?
-npx @litfamily/litclaude@latest update      # get the newest release now
-npx @litfamily/litclaude@latest uninstall   # take out what LitClaude added
+npx @litfamily/litclaude@latest doctor
 ```
 
-A healthy `doctor` ends in `DOCTOR_PASS`. You rarely need `update`, because LitClaude looks for a new release once a day.
+`doctor` checks that everything is in place and ends in `DOCTOR_PASS`. New releases install by themselves. To get one now, use `update`
+in place of `doctor`; to take LitClaude out, use `uninstall`. The `.litclaude/` folders in your projects hold your own records, so
+`uninstall` leaves them there.
 
 ## Learn more
 
 | Page | What it covers |
 | --- | --- |
-| [Guide](./docs/guide.md) | Every install option, the screens you will see, each way of working, safety |
-| [Reference](./docs/reference.md) | The LIT card, automatic handoff, long runs, how it works, all commands and settings |
+| [Guide](./docs/guide.md) | Every install option, each way of working, safety |
+| [Reference](./docs/reference.md) | The LIT card, long runs, all commands and settings |
 | [All skills](./docs/skills.md) | One row and one picture per skill |
 | [Hooks](./docs/hooks.md), [agents](./docs/agents.md), [privacy](./docs/privacy.md) | What runs, who runs it, and what leaves your machine |
 | [Moving from an older install](./docs/migration.md) | Package names, ownership conflicts, npm or marketplace |
@@ -274,5 +295,6 @@ find it.
 To contribute, start with the [contributing guide](./CONTRIBUTING.md); questions go to
 [support](./SUPPORT.md), security reports follow [security](./SECURITY.md), and the
 [code of conduct](./CODE_OF_CONDUCT.md) applies to everyone. LitClaude is released under the
-[MIT license](./LICENSE). The LitClaude and LitFamily names and logos are covered separately by the
+[MIT license](./LICENSE). It is an independent project, not made by or affiliated with Anthropic.
+The LitClaude and LitFamily names and logos are covered separately by the
 [trademark policy](./TRADEMARK.md): a fork is welcome under a name of its own.

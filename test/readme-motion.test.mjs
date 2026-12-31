@@ -43,7 +43,8 @@ const retiredArt = [
   "docs/assets/cover.svg",
 ];
 
-// The GitHub README is a landing page with exactly one cover. Every asset loads from the repository
+// The GitHub README is a landing page with exactly one cover. A reader meets the name, one sentence and the
+// install line first, then the badges and the nav, and only after them the pictures and the film. Every asset loads from the repository
 // by a relative path that exists; the brand mark and copyable ASCII sit in the LITFAMILY section at
 // the end, and the icon and font licenses live on the guide.
 function assertPresentation(content, installAnchor, guidePage) {
@@ -60,27 +61,33 @@ function assertPresentation(content, installAnchor, guidePage) {
   );
   assert.ok(content.startsWith('<p align="center"><picture>'), "the page opens with the cover");
   assert.doesNotMatch(content, /View the static cover|정지 표지 보기/u, "no keyboard-only static-cover link should remain");
-  const hero = /^<p align="center"><picture>[\s\S]*?<\/picture><\/p>\n\n<h1 align="center">LitClaude<\/h1>\n([\s\S]*?)\n<!-- demo-gif -->/u.exec(content);
-  assert.ok(hero, "the title, pitch, badges and nav come straight after the cover and before the demo slot");
+  const hero = /^<p align="center"><picture>[\s\S]*?<\/picture><\/p>\n\n<h1 align="center">LitClaude<\/h1>\n([\s\S]*?)\n## ([^\n]+)\n\n```bash\nnpx @litfamily\/litclaude@latest install\n```\n([\s\S]*?)\n## /u.exec(content);
+  assert.ok(hero, "the title and pitch come straight after the cover, and the first section opens with the install line");
+  assert.equal(hero[2].toLowerCase(), installAnchor, "the first section is the install section");
   assert.match(hero[1], /^<p align="center"><strong>[^<\n]+<\/strong><\/p>$/mu, "hero needs a text headline");
   assert.match(hero[1], /^<p align="center">[^<\n]*Claude Code[^<\n]*<\/p>$/mu, "hero must explain the host-specific value");
-  for (const badge of ["img.shields.io/npm/v/@litfamily/litclaude", "img.shields.io/npm/dm/@litfamily/litclaude", "img.shields.io/badge/license-MIT", "img.shields.io/github/stars/wjgoarxiv/litclaude"]) {
-    assert.ok(hero[1].includes(`src="https://${badge}`), `hero shows the ${badge} badge`);
+  assert.doesNotMatch(hero[1], /<img|<details>/u, "nothing pushes the install line down: no picture, badge or fold above it");
+  for (const command of ["--dry-run install", "uninstall"]) {
+    assert.ok(hero[3].slice(0, hero[3].indexOf("<details>")).includes(`npx @litfamily/litclaude@latest ${command}\``), `the install section shows ${command} beside the install line`);
   }
-  assert.ok(hero[1].includes(`href="#${installAnchor}"`), "install action is in the hero nav");
-  assert.ok(hero[1].includes(`href="${assetRef(guidePage)}"><img src="${assetRef("docs/assets/readme/lucide-book-open.svg")}"`), "the book icon opens the guide");
+  for (const badge of ["img.shields.io/npm/v/@litfamily/litclaude", "img.shields.io/npm/dm/@litfamily/litclaude", "img.shields.io/badge/license-MIT", "img.shields.io/github/stars/wjgoarxiv/litclaude"]) {
+    assert.ok(hero[3].includes(`src="https://${badge}`), `the install section shows the ${badge} badge`);
+  }
+  assert.ok(hero[3].includes(`href="#${installAnchor}"`), "install action is in the nav");
+  assert.ok(hero[3].includes(`href="${assetRef(guidePage)}"><img src="${assetRef("docs/assets/readme/lucide-book-open.svg")}"`), "the book icon opens the guide");
   assert.doesNotMatch(content, /ignition-|lucide-play/u, "the retired brand film and its play icon are not linked");
-  assert.ok(hero[1].includes(`<img src="${assetRef("docs/assets/readme/lucide-shield-check.svg")}"`), "the shield icon stays in the nav");
-  const heroImages = [...hero[1].matchAll(/<img src="([^"]+)"/gu)].map((match) => match[1]);
-  assert.ok(heroImages.every((src) => src.startsWith("https://img.shields.io/") || src.startsWith(assetRef("docs/assets/readme/lucide-"))), "no artwork other than badges and icons before the demo");
-  assert.doesNotMatch(hero[1], /^#{1,6} |<details>/mu, "hero precedes body sections");
-  const beforeFirstSection = content.slice(0, content.indexOf("\n## "));
+  assert.ok(hero[3].includes(`<img src="${assetRef("docs/assets/readme/lucide-shield-check.svg")}"`), "the shield icon stays in the nav");
+  const heroImages = [...hero[3].matchAll(/<img src="([^"]+)"/gu)].map((match) => match[1]);
+  assert.ok(heroImages.every((src) => src.startsWith("https://img.shields.io/") || src.startsWith(assetRef("docs/assets/readme/lucide-"))), "no artwork other than badges and icons in the install section");
+  const opening = hero[0];
   for (const artwork of ["ascii-readme.svg", "litclaude-wordmark.svg", "litclaude-clay-icon.png", "badge-version.svg"]) {
-    assert.ok(!beforeFirstSection.includes(artwork), `${artwork} does not stack above the first section`);
+    assert.ok(!opening.includes(artwork), `${artwork} does not stack in the opening`);
   }
   const demo = content.split("\n").find((line) => line.startsWith("<!-- demo-gif -->"));
   const film = installAnchor === "install" ? "demo.webp" : "demo-ko.webp";
   assert.match(demo, new RegExp(`^<!-- demo-gif --><p align="center"><img src="\\./docs/assets/${film.replace(".", "\\.")}" width="960" alt="[^"]{60,}" /></p>$`, "u"), "the demo slot plays the session film");
+  assert.ok(content.indexOf(demo) > hero[0].length, "the film follows the install section");
+  for (const row of content.match(/^\|(?: -{3,} \|)+$/gmu) ?? []) assert.equal(row.split("---").length - 1, 2, "a table has two columns, so a phone does not cut it");
   assert.ok(content.split("\n").some((line) => line.toLowerCase() === `## ${installAnchor}`), "install action must resolve to its section");
   const litfamily = content.indexOf("\n## LITFAMILY\n");
   assert.ok(litfamily > 0, "the LITFAMILY section holds the brand mark");
@@ -157,12 +164,22 @@ test("README presentation rejects missing, shifted, stacked, or disconnected vis
   const mark = `<p align="center"><img src="./docs/assets/readme/ascii-readme.svg" width="480" alt="LitClaude ASCII logo" /></p>`;
   const hostValue = content.match(/^<p align="center">[^<\n]*Claude Code[^<\n]*<\/p>$/mu)?.[0];
   assert.ok(hostValue);
+  const badges = content.match(/^<p align="center">\n<a href="https:\/\/www\.npmjs\.com[\s\S]*?<\/p>$/mu)?.[0];
+  const film = content.match(/^<!-- demo-gif -->.*$/mu)?.[0];
+  assert.ok(badges && film);
   for (const mutation of [
     content.replace('<h1 align="center">LitClaude</h1>', ""),
     content.replace(/^<p align="center"><strong>[^<\n]+<\/strong><\/p>$/mu, ""),
     content.replace(hostValue, ""),
     content.replace("<h1 align=\"center\">LitClaude</h1>", `<h1 align="center">LitClaude</h1>\n${mark}`),
-    content.replace("<!-- demo-gif -->", `<p align="center"><img src="./docs/assets/litclaude-wordmark.svg" width="480" alt="LITCLAUDE display type" /></p>\n\n<!-- demo-gif -->`),
+    content.replace("## Install", `<p align="center"><img src="./docs/assets/showcase/statusline.webp" width="480" alt="A picture above the install line" /></p>\n\n## Install`),
+    content.replace("## Install", `${badges}\n\n## Install`),
+    content.replace("## Install\n", "## Install\n\nA paragraph before the install line.\n"),
+    content.replace("- **Look first:**", `<p align="center"><img src="./docs/assets/showcase/statusline.webp" width="480" alt="A picture in the install section" /></p>\n\n- **Look first:**`),
+    content.replaceAll("--dry-run install` prints", "install` prints"),
+    content.replace("@latest uninstall` removes", "@latest install` removes"),
+    content.replace(film, "").replace("## Install", `${film}\n\n## Install`),
+    content.replace("| Type this | What you get |\n| --- | --- |", "| Type this | What you get | Why |\n| --- | --- | --- |"),
     content.replace(mark, ""),
     content.replace(mark, "").replace("## Install", `## Install\n${mark}`),
     content.replace('href="#install"', 'href="#missing-install"'),
