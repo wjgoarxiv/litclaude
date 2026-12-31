@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { folderHash, runTernCli, ternOnDisk, ternPlaces } from "../bin/tern-card.mjs";
+import { folderHash, runTernCli, ternEnvironment, ternOnDisk, ternPlaces } from "../bin/tern-card.mjs";
 import { shellFreeCommand } from "../plugins/litclaude/lib/npm-invocation.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -298,4 +298,12 @@ it("the real tern takes the card in and out of a folder of its own", { skip: ski
   const removed = b.tern(["remove", "--yes"], real);
   assert.equal(removed.status, 0, removed.stderr);
   assert.ok(!existsSync(b.plugin) && !existsSync(b.phone));
+});
+
+it("gives Tern the folders of Windows that an unattended update leaves out", () => {
+  const home = "C:\\Users\\me";
+  const given = { PATH: "p", USERPROFILE: home };
+  assert.deepEqual(ternEnvironment(given, { platform: "win32", home }), { ...given, APPDATA: `${home}\\AppData\\Roaming`, LOCALAPPDATA: `${home}\\AppData\\Local` });
+  assert.equal(ternEnvironment({ ...given, APPDATA: "D:\\roam" }, { platform: "win32", home }).APPDATA, "D:\\roam");
+  assert.equal(ternEnvironment(given, { platform: "darwin", home }), given);
 });

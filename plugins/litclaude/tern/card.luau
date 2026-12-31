@@ -508,7 +508,8 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 			local across, tall, shapes = mark.draw(theme, INK[theme].ink, m.hud.version, if m.new then nil else plain(m.began))
 			-- It begins where the card does. For a place 100% is the width without the picture, so that is added.
 			local whole = string.format("(100%% + %s)", z(across))
-			local left = string.format("calc((%s - %s) / 2)", whole, (string.gsub(size.inner, "100%%", { ["100%"] = whole })))
+			local free = string.format(if size.right == "auto" then "calc((100%% - %s) / 2)" else "calc(100%% - %s - %s)", size.inner, size.right)
+			local left = string.gsub(free, "100%%", { ["100%"] = whole })
 			table.insert(out, string.format("@container lit (height >= %s) { %s .tv-dock { --lit-rise: %dpx; } %s .sf-dock { padding-top: %s !important; background: %s %s calc(-1 * %s) / %s %s no-repeat content-box border-box; } }",
 				pane(HIGH), where, tall + mark.GAP, where, rise, own(across, tall, shapes), left, rise, z(across), z(tall)))
 		end
@@ -527,7 +528,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	return table.concat({
 		-- Tern leaves 24 px above the input's part; the card stands there, so both of its halves start at the same height.
 		string.format("%s .tn-body { container: lit / size; } %s .tv-dock { --lit-aside: %dpx; } %s .sf-dock { padding-top: %s; }", where, where, evening.SIDE, where, rise),
-		string.format("%s { %s width: %s; height: %s; margin: 0 auto %s;", a, BOX, size.inner, z(high), z(14)),
+		string.format("%s { %s width: %s; height: %s; margin: 0 %s %s auto;", a, BOX, size.inner, z(high), size.right, z(14)),
 		-- Words that are longer than the card end before its right edge.
 		string.format("border-right: %s solid transparent; background-origin: border-box; background-clip: padding-box%s;", z(2), string.rep(", border-box", 4 + #sizes_moving)),
 		string.format("background-size: %s; background-position: %s; %s",
@@ -538,7 +539,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 			b, BOX, size.zoom, foot - 60, size.wide, size.wide, evening.HIGH, evening.WIDE, table.concat(dusk, ", "), table.concat(dusk_sizes, ", "), table.concat(dusk_spots, ", "), if moves then evening.PLAY else ""),
 		string.format("@media (prefers-reduced-motion: reduce) { %s, %s { animation: none; } }", a, b),
 		if moves then glow.keyframes(name, still_first, badges, lights, still_last, high, { from = from, ends = ends, foot = foot }, z) else "",
-		string.format("%s { %s width: %s; height: %s; margin: %s auto 0; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, size.inner, z(low), z(6), z(span), z(low)),
+		string.format("%s { %s width: %s; height: %s; margin: %s %s 0 auto; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, size.inner, z(low), z(6), size.right, z(span), z(low)),
 		string.format("@container lit (width < %s) { %s { height: %s; background-size: %s %s; } }", pane(two), c, z(#tight * ROW), z(span_tight), z(#tight * ROW)),
 		string.format("@container lit (width < %s) { %s { height: %s; background-size: %s %s; } }", pane(many), c, z(#short_hud * ROW), z(span_short), z(#short_hud * ROW)),
 		-- Little width: no evening. Little height: one row for the card and one for the status line.

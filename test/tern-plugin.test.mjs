@@ -6,6 +6,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 import { synthwaveRows } from "../plugins/litclaude/lib/synthwave-mark.mjs";
 import { PIXEL_ROWS } from "../plugins/litclaude/lib/synthwave-rows.mjs";
@@ -14,6 +15,30 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const APP = "/Applications/Tern.app/Contents/MacOS/tern";
 const tern = existsSync(APP) ? APP : "tern";
 const missing = process.platform === "win32" || spawnSync(tern, ["--version"]).status !== 0;
+
+/** Where the first and the last pixel stand that differ from the one at `from`, in the row `y` of a picture. Tern writes 8 bits a colour. */
+const drawnFrom = (path, y, from, to) => {
+  const png = readFileSync(path);
+  const [wide, depth] = [png.readUInt32BE(16), { 2: 3, 6: 4 }[png[25]]];
+  const parts = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  const raw = inflateSync(Buffer.concat(parts));
+  let above = Buffer.alloc(wide * depth);
+  for (let line = 0; ; line += 1) {
+    const start = line * (wide * depth + 1);
+    const row = Buffer.from(raw.subarray(start + 1, start + 1 + wide * depth));
+    for (let k = 0; k < row.length; k += 1) {
+      const [a, b, c] = [k < depth ? 0 : row[k - depth], above[k], k < depth ? 0 : above[k - depth]];
+      const near = [a, b, c].reduce((best, one) => (Math.abs(a + b - c - one) < Math.abs(a + b - c - best) ? one : best));
+      row[k] += [0, a, b, (a + b) >> 1, near][raw[start]];
+    }
+    above = row;
+    if (line < y) continue;
+    const other = (x) => [0, 1, 2].some((k) => Math.abs(row[x * depth + k] - row[from * depth + k]) > 12);
+    const all = Array.from({ length: to - from }, (_, k) => from + k).filter(other);
+    return [all[0], all.at(-1) + 1];
+  }
+};
 
 test("the picture in Tern has the pixels and the colours of the terminal's small one", () => {
   const source = readFileSync(join(root, "plugins", "litclaude", "tern", "mark.luau"), "utf8");
@@ -37,7 +62,7 @@ test("each chat gets its own card and status line, and one without a good file s
   // Gives such a program up to a second of real time, or less when the sheet has what the scene waits for.
   writeFileSync(join(dir, "settle.sh"), "for k in 1 2 3 4 5 6 7 8 9 10; do grep -q \"$2\" \"$1\" 2>/dev/null && exit; sleep 0.1; done\n");
   writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: state, phone: join(dir, "phone.css"), tern: join(dir, "who") }));
-  const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
+  const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", name === "console" ? "console-chat.sh" : "fake-chat.sh")));
   scene("card", scenes);
 
   const now = Math.floor(Date.now() / 1000);
@@ -128,4 +153,19 @@ test("each chat gets its own card and status line, and one without a good file s
   assert.equal(above("phone"), 9 * 20 + 14 + 6 + 4 * 20 + 8, "the chat in front has its card, with the stages in two lines and the status line in three");
   assert.equal(above("second"), 5 * 20 + 14 + 6 + 2 * 20 + 8, "the next chat has its own");
   assert.equal(above("typing"), 20 + 14 + 6 + 20 + 8, "over the keyboard one row of each is left");
+
+  // In the Console look the card begins and ends with the input.
+  writeFileSync(join(state, "4.json"), files[4]);
+  const scenes5 = join(dir, "scenes5");
+  mkdirSync(scenes5);
+  scene("console", scenes5);
+  show("plugin", scenes5);
+  for (const name of ["wide", "narrow", "large"]) {
+    const { elements, viewport } = JSON.parse(readFileSync(join(out, "console", `${name}.layout.json`), "utf8"));
+    const box = (mark) => elements.find(({ path, visible }) => visible && mark.test(path)).rect;
+    const [dock, input] = [box(/\.sf-dock[^>]*$/u), box(/\.sf-dock[^>]*>.*div\.sf\.sf-row[^>]*$/u)];
+    const scale = readFileSync(join(out, "console", `${name}.png`)).readUInt32BE(16) / viewport.width;
+    const [left, right] = drawnFrom(join(out, "console", `${name}.png`), Math.round((dock[1] + 50) * scale), Math.round((dock[0] + 1) * scale), Math.round((dock[0] + dock[2] - 1) * scale)).map((x) => x / scale);
+    assert.ok(Math.abs(left - input[0]) <= 3 && Math.abs(right - input[0] - input[2]) <= 3, `${name}: the card goes from ${left} to ${right}, the input from ${input[0]} to ${input[0] + input[2]}`);
+  }
 });

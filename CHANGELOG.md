@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, an update that runs by itself now brings the LIT card in the Tern terminal up to date too. Before, it left the old card there without a word, and an old card is narrower than the chat's input at a larger font size.
+- In the Tern terminal's Console chat style, the LIT card, the LIT picture and the status line now begin exactly where the input begins. Before, they stood 11 px too far left at the normal font size, and more at a larger one.
+
 ## 1.1.24 - 2026-12-30
 
 - In the Tern terminal the LIT card and the status line are now as wide as the chat's input and grow with your font size. Before, they kept one size, so at a larger font they looked small and narrow beside the input. They follow all three chat styles and the chat width you chose in Tern.

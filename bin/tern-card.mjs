@@ -48,7 +48,18 @@ const writeRecord = (litHome, record) => {
   writeFileSync(recordPath(litHome), `${JSON.stringify(record)}\n`);
 };
 
-const runTern = (command, args, env) => {
+/**
+ * The environment Tern gets. An unattended update hands on a short list of names without APPDATA and LOCALAPPDATA, and
+ * without them Tern on Windows names no plugins folder, so the old card stayed there and nothing said so.
+ */
+export const ternEnvironment = (env, { platform = process.platform, home = homedir() } = {}) => (platform !== "win32" ? env : {
+  ...env,
+  APPDATA: env.APPDATA || win32.join(home, "AppData", "Roaming"),
+  LOCALAPPDATA: env.LOCALAPPDATA || win32.join(home, "AppData", "Local"),
+});
+
+const runTern = (command, args, given) => {
+  const env = ternEnvironment(given);
   const invocation = shellFreeCommand(command, args, { env });
   const result = spawnSync(invocation.command, invocation.args, { encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"], timeout: 90_000 });
   return { ok: result.status === 0, stdout: result.stdout ?? "", why: result.error?.message ?? `${result.stderr}${result.stdout}`.trim() };

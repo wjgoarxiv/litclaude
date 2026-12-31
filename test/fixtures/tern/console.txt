@@ -1,0 +1,21 @@
+# Tern's Console look puts the input a little to the right of its column, by the width of the terminal's letters. The card
+# stands over the input there too, in a wide chat, in a narrow one and with larger letters.
+size 1700 900
+ready
+agent-command "FAKE_CHAT"
+block agent
+plugins expect "Ask"
+plugins run chat:console
+zoom
+wait 2500
+shot wide
+size 700 900
+wait 1500
+shot narrow
+size 1700 900
+font 18
+wait 1500
+shot large
+font 13
+plugins run chat:reader
+zoom
