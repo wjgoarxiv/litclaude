@@ -22,6 +22,7 @@ expression against the source state that informed it.
 | `Leonxlnx/taste-skill` | MIT | `dfb6f9f9e93a39f673b1827c0889cc28326d1800` | 2026-08-18 |
 | `rebelytics/one-skill-to-rule-them-all` | CC-BY-4.0 | `281f13466cd3a73e9ebc9d210907748e1941a3dd` | 2026-08-18 |
 | `AllstarGER/one-skill-to-rule-them-all` | CC-BY-4.0 | `764d8ebea9c74c669eb8e0e98051300d499efbc9` | 2026-08-18 |
+| `mmnavarr/overseer` | MIT | `0edc0536b278e274a0db3763c32674f79b5b21e8` | 2026-12-31 |
 
 The fourth entry is a fork of the third that targets a different host family. It is pinned
 separately because the two diverge in where session observations are stored and which instruction
@@ -60,6 +61,15 @@ proposes edits for human review and never edits a skill itself.
 Not taken: the skill text, the reference files, the helper script, the storage layout, and the
 observation log format. LitFamily writes observations into its own state root under its own schema,
 with its own redaction boundary.
+
+### `mmnavarr/overseer`
+
+Taken: the idea that someone who runs several agents wants one place that shows the state of each at a
+glance, the helpers under the agent that sent them out, the one that waits for a person first, and a
+click that leads there.
+
+Not taken: the application, its code and components, its worktree and pull request handling, its messages
+between agents, and its texts. The list in the Tern sidebar is LitClaude's own and reads LitClaude's own files.
 
 ## Verification
 

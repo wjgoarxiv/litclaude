@@ -153,7 +153,7 @@ Claude Code의 진행 표시도 함께 타오릅니다: `🔥 KINDLING…`, `�
 ### Tern 터미널을 쓴다면
 
 [Tern](https://docs.stencil.so/tern/)은 `claude`를 자체 채팅창으로 여는 터미널입니다. 그 창에는 Claude Code 화면이 나오지 않기 때문에, LitClaude가
-채팅 입력칸 위에 LIT 카드를, 아래에 상태 줄을 넣어 줍니다. 컴퓨터에 Tern이 있으면(macOS, Linux, Windows) 설치할 때 넣을지 한 번 묻습니다.
+채팅 입력칸 위에 LIT 카드를, 아래에 상태 줄을 넣어 줍니다. Tern의 옆쪽 탭 아래에는 모든 Claude 채팅과 helper, 그리고 나를 기다리는 채팅을 보여 주는 목록이 나옵니다. 컴퓨터에 Tern이 있으면(macOS, Linux, Windows) 설치할 때 넣을지 한 번 묻습니다.
 나중에 직접 넣거나 뺄 수도 있습니다.
 
 ```bash

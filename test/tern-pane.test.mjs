@@ -152,6 +152,95 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual(readdirSync(w.folder), ["7.json"], "no lock or half-written file stays");
   });
 
+  it("tells a helper's task and the tool it runs", (t) => {
+    const w = world(t);
+    w.hook("user-prompt-submit", { prompt: "lit fix the bug" });
+    const transcript_path = join(w.dir, "chat.jsonl");
+    const notes = join(w.dir, "chat", "subagents");
+    const helper = () => w.read(7).helpers.map(({ name, task, tool }) => ({ name, task, tool }));
+    w.hook("subagent-start", { agent_id: "h1", agent_type: "litclaude:qa-runner", transcript_path });
+    assert.deepEqual(helper(), [{ name: "qa-runner", task: null, tool: null }], "its note may come a moment later");
+    mkdirSync(notes, { recursive: true });
+    writeFileSync(join(notes, "agent-h1.meta.json"), JSON.stringify({ agentType: "qa-runner", description: "Check the form\non a phone", prompt: "secret-word" }));
+    w.guard({ tool_name: "Read", tool_input: { file_path: "/etc/hosts" }, agent_id: "h1", transcript_path });
+    assert.deepEqual(helper(), [{ name: "qa-runner", task: "Check the form on a phone", tool: "Read" }]);
+    assert.equal(w.read(7).tool, null);
+    assert.ok(!/secret-word|hosts/u.test(readFileSync(w.file(7), "utf8")));
+    w.guard({ tool_name: "Read", tool_input: {}, agent_id: "../h1", transcript_path });
+    w.hook("subagent-stop", { agent_id: "h1" });
+    assert.deepEqual(w.read(7).helpers.map(({ state, tool }) => [state, tool]), [["back", null]]);
+  });
+
+  it("tells what still runs after a turn, as Claude Code lists it", (t) => {
+    const w = world(t);
+    const stop = (extra) => {
+      w.hook("stop", { last_assistant_message: "Done.", ...extra });
+      const { runs, wakes } = w.read(7);
+      return { runs, wakes };
+    };
+    w.hook("user-prompt-submit", { prompt: "lit fix the bug" });
+    w.hook("subagent-start", { agent_id: "h1", agent_type: "qa-runner" });
+    assert.deepEqual(stop({}), { runs: null, wakes: false }, "an older Claude Code tells nothing");
+    const background_tasks = [
+      { id: "b1", type: "shell", status: "running", description: "Run the release gate", command: "secret-command" },
+      { id: "h1", type: "subagent", status: "running", description: "Check the form", agent_type: "qa-runner" },
+      { id: "m1", type: "monitor", status: "running", description: "x".repeat(300) },
+    ];
+    assert.deepEqual(stop({ background_tasks, session_crons: [{ id: "c", schedule: "0 9 * * 1", recurring: true, prompt: "secret-prompt" }] }), { runs: ["Run the release gate", "x".repeat(60)], wakes: true });
+    assert.equal(w.read(7).helpers[0].state, "running");
+    assert.ok(!/secret/u.test(readFileSync(w.file(7), "utf8")));
+    assert.deepEqual(stop({ background_tasks: [], session_crons: [] }), { runs: [], wakes: false });
+    assert.equal(w.read(7).helpers[0].state, "back", "its end was never heard");
+  });
+
+  it("learns how long a workflow usually takes, and tells it from the fifth time on", (t) => {
+    const w = world(t);
+    const times = join(w.folder, "times.json");
+    const ask = (prompt, seconds, extra = {}) => {
+      w.hook("user-prompt-submit", { prompt });
+      const { usual } = w.read(7);
+      const record = w.read(7);
+      writeFileSync(w.file(7), JSON.stringify({ ...record, asked: { ...record.asked, at: record.asked.at - seconds } }));
+      w.hook("stop", { last_assistant_message: "Done.", background_tasks: [], session_crons: [], ...extra });
+      return usual;
+    };
+    assert.equal(ask("lit fix the bug", 3), null);
+    assert.equal(existsSync(times), false, "a turn of a few seconds teaches nothing");
+    ask("lit fix the bug", 500, { background_tasks: [{ id: "b1", type: "shell", status: "running", description: "gate" }] });
+    assert.equal(existsSync(times), false, "it goes on in the background");
+    for (const minutes of [2, 4, 6, 8, 30]) assert.equal(ask("lit fix the bug", minutes * 60), null);
+    assert.deepEqual(ask("lit fix the bug", 60).map((seconds) => Math.round(seconds / 60)), [4, 8], "the middle half");
+    assert.equal(ask("litresearch the market", 60), null, "each workflow has its own");
+    const told = readFileSync(times, "utf8");
+    assert.deepEqual(Object.keys(JSON.parse(told).kinds), ["lit-loop", "litresearch"]);
+    writeFileSync(times, "{ broken");
+    assert.equal(ask("lit fix the bug", 60), null, "a broken file is an empty one");
+  });
+
+  it("tells how long the rest of a plan may take", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    const plan = (checked) => writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 9, checked, unchecked: 9 - checked, next_task: "bar" } } },
+    }));
+    const row = (seconds) => {
+      const record = w.read(7);
+      writeFileSync(w.file(7), JSON.stringify({ ...record, row: { ...record.row, at: record.row.at - seconds } }));
+      w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    };
+    plan(0);
+    w.hook("user-prompt-submit", { prompt: "lit start work" });
+    for (let done = 1; done <= 5; done += 1) {
+      plan(done);
+      assert.equal(w.read(7).left, null);
+      row(done * 60);
+    }
+    const { left, usual } = w.read(7);
+    assert.equal(usual, null, "the rest of the plan says more than the workflow");
+    assert.deepEqual(left.map((seconds) => Math.round(seconds / 60)), [8, 16], "four rows of 2 to 4 minutes");
+  });
+
   it("keeps what the last stop said about context and model", (t) => {
     const w = world(t);
     start(w);

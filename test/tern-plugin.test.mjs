@@ -169,3 +169,33 @@ test("each chat gets its own card and status line, and one without a good file s
     assert.ok(Math.abs(left - input[0]) <= 3 && Math.abs(right - input[0] - input[2]) <= 3, `${name}: the card goes from ${left} to ${right}, the input from ${input[0]} to ${input[0] + input[2]}`);
   }
 });
+
+test("the sidebar lists the chats of every tab with their helpers, folds, and leads to a chat", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const dir = mkdtempSync("/tmp/lc-crew-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const [state, plugin, config, scenes] = ["state", "plugin", "config", "scenes"].map((name) => join(dir, name));
+  for (const folder of [state, config, scenes]) mkdirSync(folder);
+  cpSync(join(root, "plugins", "litclaude", "tern"), plugin, { recursive: true });
+  writeFileSync(join(plugin, "config.json"), JSON.stringify({ folder: state }));
+  writeFileSync(join(scenes, "crew.txt"), readFileSync(join(root, "test", "fixtures", "tern", "crew.txt"), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", "fake-chat.sh")));
+  const now = Math.floor(Date.now() / 1000);
+  const record = (pane, facts) => writeFileSync(join(state, `${pane}.json`), JSON.stringify({ version: 1, session: "s", at: now, look: "work", state: "WORK", title: "ready", helpers: [], skills: [], foot: [], ...facts }));
+  // A shell and a chat in each tab: the chats are the panes 4, 8 and 12.
+  record(4, {
+    title: "signup-page", done: 2, total: 5, turn: now - 700, asked: { kind: "start-work", at: now - 700 }, left: [600, 1300], skills: [{ id: "start-work", now: true }],
+    helpers: ["Fix the words of the form", "Check the form on a phone", null, ...Array(5).fill("Read the docs")].map((task, k) => ({ id: `h${k}`, name: "qa-runner", task, tool: k ? "Read" : null, state: k === 2 ? "back" : "running", at: now - 100 * k })),
+  });
+  record(8, { look: "turn", state: "YOUR TURN", title: "release-notes", waiting: "answer its question" });
+  record(12, { look: "idle", state: "idle", runs: [], wakes: false });
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: config, TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const out = process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots");
+  const run = spawnSync(tern, ["plugin", "test", plugin, scenes, "--out", out], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const seen = (name, mark) => JSON.parse(readFileSync(join(out, "crew", `${name}.layout.json`), "utf8")).elements.filter(({ path, visible }) => visible && path.startsWith("aside#sidebar") && mark.test(path)).map(({ path }) => path.split(">").at(-1));
+  assert.deepEqual(seen("list", />div\.chat[^>]*$/u), ["div.chat.ask", "div.chat.work", "div.chat.rest.here"], "who waits for you comes first");
+  assert.deepEqual([seen("list", />div\.helper\.runs$/u).length, seen("list", />div\.helper\.back$/u).length, seen("list", />div\.more$/u).length], [6, 0, 1], "who works comes first, and the rest is a number");
+  assert.equal(seen("list", />span\.usual$/u).length, 1);
+  assert.deepEqual(seen("jumped", />div\.chat[^>]*$/u), ["div.chat.ask.here", "div.chat.work", "div.chat.rest"], "a click goes to the chat");
+  assert.deepEqual([seen("folded", />div\.chat[^>]*$/u).length, seen("folded", />button\.head$/u).length], [0, 1]);
+});

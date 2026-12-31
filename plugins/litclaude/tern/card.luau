@@ -248,7 +248,16 @@ local function body(m: any, lead: string): { any }
 		end
 		table.insert(rows, row)
 	end
-	table.insert(rows, skills(line():pad(2), m))
+	local last = skills(line():pad(2), m)
+	if m.whose then
+		local whose = if m.phone then cut(m.whose, PHONE) else m.whose
+		if #last.parts > 0 and m.phone and last.at + 3 + cells(whose) > PHONE then
+			table.insert(rows, last)
+			last = line():pad(2)
+		end
+		last:put((if #last.parts > 0 then " · " else "") .. whose, "dim")
+	end
+	table.insert(rows, last)
 	if #rows == 2 then
 		table.insert(rows, line()) -- the sun needs three rows
 	end

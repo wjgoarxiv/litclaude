@@ -160,7 +160,8 @@ puts your files back.
 ### If you use the Tern terminal
 
 [Tern](https://docs.stencil.so/tern/) is a terminal that opens `claude` in a chat window of its own. Claude Code's screen is
-not drawn there, so LitClaude brings the LIT card and the status line into that chat, above and below the input. When Tern is on
+not drawn there, so LitClaude brings the LIT card and the status line into that chat, above and below the input. A list below
+Tern's side tabs shows all your Claude chats, their helpers and which one waits for you. When Tern is on
 your computer (macOS, Linux or Windows), the installer asks once whether to add them. You can also do it yourself, and take them
 out again at any time:
 

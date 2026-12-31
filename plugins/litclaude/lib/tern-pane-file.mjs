@@ -1,5 +1,5 @@
 // The small file behind the LIT card in Tern, one per pane: `<litHome>/tern/<pane>.json`. The hooks of a Claude chat
-// write it and the Tern plugin in ../tern draws it. It holds names, counts, times and
+// write it and the Tern plugin in ../tern draws it. It holds names, counts, times, the short names of helpers' tasks and
 // the first words of the last request; never an answer or a full path, and only its owner can read it. Hooks of one chat can run at the same moment, so every change is made under a lock.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -27,7 +27,7 @@ export const ternPanePath = (env = process.env) => (inChatHost(env) && PANE.test
 
 const isRealFolder = (path) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 
-const read = (path) => {
+export const readJson = (path) => {
   try {
     return lstatSync(path).isFile() ? JSON.parse(readFileSync(path, "utf8")) : null;
   } catch {
@@ -35,7 +35,7 @@ const read = (path) => {
   }
 };
 
-const withLock = (path, work) => {
+export const withLock = (path, work) => {
   const lock = `${path}.lock`;
   const until = Date.now() + LOCK_WAIT_MS;
   let fd;
@@ -57,28 +57,31 @@ const withLock = (path, work) => {
   }
 };
 
+export const writeJson = (path, value) => {
+  const staging = `${path}.${process.pid}.tmp`;
+  const fd = openSync(staging, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | NO_FOLLOW, 0o600);
+  try {
+    writeFileSync(fd, `${JSON.stringify(value)}\n`);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(staging, path);
+};
+
 /** Replaces the record by `change(record of this session, or null)`; a null answer leaves the file alone. */
 export const changeRecord = (path, sessionId, change) => {
   if (!isRealFolder(dirname(path))) return;
   withLock(path, () => {
-    const found = read(path);
+    const found = readJson(path);
     const next = change(found?.session === sessionId ? found : null);
-    if (!next) return;
-    const staging = `${path}.${process.pid}.tmp`;
-    const fd = openSync(staging, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | NO_FOLLOW, 0o600);
-    try {
-      writeFileSync(fd, `${JSON.stringify(next)}\n`);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(staging, path);
+    if (next) writeJson(path, next);
   });
 };
 
 export const makeFolder = (path) => mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 
 export const removeRecord = (path, sessionId) => {
-  if (isRealFolder(dirname(path)) && read(path)?.session === sessionId) rmSync(path, { force: true });
+  if (isRealFolder(dirname(path)) && readJson(path)?.session === sessionId) rmSync(path, { force: true });
 };
 
 export const clearStale = (path, now) => {
@@ -95,12 +98,26 @@ export const withSkills = (skills, ids) => [...ids.map((id) => ({ id, now: true 
 
 const toolName = (tool) => plain(/^mcp__.+__([^_].*)$/u.exec(tool ?? "")?.[1] ?? tool, 32);
 
-/** PreToolUse: the tool the main conversation runs now, and a LIT skill it loads. */
+// Claude Code keeps a note of each helper beside the chat's transcript; `description` is the task's name of a few words.
+const taskOf = (input) => {
+  if (!/^[\w-]{1,64}$/u.test(input.agent_id) || typeof input.transcript_path !== "string") return null;
+  return plain(readJson(join(input.transcript_path.replace(/\.jsonl$/u, ""), "subagents", `agent-${input.agent_id}.meta.json`))?.description, 60);
+};
+
+/** PreToolUse: the tool the main conversation or one of its helpers runs now, and a LIT skill the conversation loads. */
 export const noteTool = (input, { env = process.env, now = Date.now() } = {}) => {
   const path = ternPanePath(env);
   const name = toolName(input.tool_name);
-  if (path === null || name === null || (typeof input.agent_id === "string" && input.agent_id)) return;
+  if (path === null || name === null) return;
   const at = seconds(now);
+  if (typeof input.agent_id === "string" && input.agent_id) {
+    changeRecord(path, input.session_id, (record) => {
+      const known = record?.helpers.find(({ id }) => id === input.agent_id);
+      if (!known || (known.tool === name && known.task)) return null;
+      return { ...record, at, helpers: record.helpers.map((helper) => (helper === known ? { ...helper, task: helper.task ?? taskOf(input), tool: name } : helper)) };
+    });
+    return;
+  }
   const skill = input.tool_name === "Skill" ? litSkillId(input.tool_input?.skill) : null;
   changeRecord(path, input.session_id, (record) => record && {
     ...record,
@@ -119,8 +136,8 @@ export const noteHelper = (event, input, { env = process.env, now = Date.now() }
   changeRecord(path, input.session_id, (record) => {
     if (!record) return null;
     const known = record.helpers.find((helper) => helper.id === id);
-    if (event === "subagent-stop") return known ? { ...record, at, helpers: record.helpers.map((helper) => (helper === known ? { ...helper, state: "back" } : helper)) } : null;
+    if (event === "subagent-stop") return known ? { ...record, at, helpers: record.helpers.map((helper) => (helper === known ? { ...helper, state: "back", tool: null } : helper)) } : null;
     const name = plain(input.agent_type?.replace(/^litclaude:/u, ""), 40) ?? "helper";
-    return { ...record, at, helpers: [...record.helpers.filter((helper) => helper !== known), { id, name, state: "running", at }].slice(-12) };
+    return { ...record, at, helpers: [...record.helpers.filter((helper) => helper !== known), { id, name, task: taskOf(input) ?? known?.task ?? null, state: "running", at, tool: null }].slice(-12) };
   });
 };

@@ -11,6 +11,7 @@ import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
 import { isHostNews } from "./route-match.mjs";
 import { makeRedactor } from "./rewind/redact.mjs";
 import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
+import { noteTime, usualTime } from "./tern-times.mjs";
 
 const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop"]);
 const WORKING = new Set(["user-prompt-submit", "post-tool-use", "post-tool-use-failure"]);
@@ -114,6 +115,19 @@ const handoffOf = (env, stateRoot) => {
   }
 };
 
+// A stop lists what goes on without the chat; before that, and with an older Claude Code, nobody knows (null). Helpers
+// have their own list.
+const OWN_LIST = new Set(["subagent", "teammate"]);
+const runsOf = ({ background_tasks: tasks }) => (Array.isArray(tasks) ? tasks.filter((task) => task && !OWN_LIST.has(task.type)).map((task) => plain(task.description, 60) ?? plain(task.type, 20) ?? "task").slice(0, 6) : null);
+
+// The row of the plan the chat is at and since when. A row that is done teaches how long one takes.
+const rowOf = ({ path, work, previous, isNew, at }) => {
+  if (!work?.total) return null;
+  const known = previous?.row?.id === work.id ? previous.row : null;
+  if (known && work.checked > known.done) noteTime(path, "row", (at - known.at) / (work.checked - known.done));
+  return known && known.done === work.checked && !isNew ? known : { id: work.id, done: work.checked, at };
+};
+
 const sameFacts = (a, b) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
 
 /** Brings the pane's file up to date after a hook of its chat. Throws when it cannot; the hook ignores that. */
@@ -139,7 +153,10 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
   const handoff = handoffOf(env, stateRoot);
 
   changeRecord(path, session, (previous) => {
-    const helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
+    let helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
+    const runs = event === "stop" ? runsOf(input) : null;
+    const wakes = event === "stop" && Array.isArray(input.session_crons) && input.session_crons.length > 0;
+    if (runs && !input.background_tasks.some((task) => OWN_LIST.has(task?.type))) helpers = helpers.map((helper) => (helper.state === "running" ? { ...helper, state: "back", tool: null } : helper));
     let skills = previous?.skills ?? (stack?.frames ?? []).filter(({ skill }) => skill).map(({ skill }) => ({ id: skill, now: false })).reverse();
     if (event === "user-prompt-submit" && !news) skills = skills.map(({ id }) => ({ id, now: false }));
     if (event === "user-prompt-submit" && ignition) skills = withSkills(skills, [...new Set([ignition.base ?? ignition.discipline, ignition.discipline])]);
@@ -154,6 +171,12 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
     const count = workflow?.count ?? workflow?.paused?.count ?? model.progress;
     const planRef = stack?.frames[stack.owner].planRef;
     const turn = event === "user-prompt-submit" ? at : previous?.turn ?? at;
+    // From the request until nothing runs any more, however many turns that takes.
+    const asked = event === "user-prompt-submit" && !news ? { kind: plain(ignition?.discipline, 40) ?? "chat", at } : previous?.asked ?? null;
+    if (runs?.length === 0 && !wakes && asked && !helpers.some(({ state }) => state === "running")) noteTime(path, asked.kind, at - asked.at);
+    const row = rowOf({ path, work, previous, isNew: event === "user-prompt-submit", at });
+    const each = isWorking && row ? usualTime(path, "row") : null;
+    const rest = row ? work.total - work.checked : 0;
     const record = {
       version: 1,
       session,
@@ -169,6 +192,12 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       waiting: look === "paused" ? "`lit resume` goes on" : waiting?.text ?? null,
       note: noteOf(look, { ...model, skills }),
       turn: isWorking ? turn : null,
+      asked: event === "stop" && !(runs?.length || wakes || helpers.some(({ state }) => state === "running")) ? null : asked,
+      row,
+      left: each && rest > 0 ? each.map((one) => one * rest) : null,
+      usual: isWorking && asked && !(each && rest > 0) ? usualTime(path, asked.kind) : null,
+      runs,
+      wakes,
       tool: null,
       helpers,
       skills,

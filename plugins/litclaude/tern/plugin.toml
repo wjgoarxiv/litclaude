@@ -2,7 +2,11 @@ schema = 1
 id = "litclaude"
 name = "LitClaude"
 version = "2"
-description = "The LIT card and the status line inside each Claude chat: where its work stands."
+description = "The LIT card and the status line inside each Claude chat, and a list of the chats and their helpers in the sidebar."
 icon = "sparkle"
 host = "host.luau"
 window = "window.luau"
+
+[ui.crew]
+entry = "crew.luau"
+styles = ["crew.css"]

@@ -22,10 +22,12 @@ end
 local function str(value: any): string?
 	return if type(value) == "string" and value ~= "" then value else nil
 end
+facts.str = str
 
 local function num(value: any): number?
 	return if type(value) == "number" and value == value and value >= 0 and value < 1e12 then math.floor(value) else nil
 end
+facts.num = num
 
 --- The entries of a list that `read` makes something of.
 local function each(value: any, read: (any) -> any): { any }
@@ -95,6 +97,48 @@ local function left(ends: number?, now: number, step: number): string?
 	return if minutes >= 60 then string.format("%dh%dm", minutes // 60, minutes % 60) else string.format("%dm", minutes)
 end
 
+-- `4-8 min` or `2-3 h`, of two numbers of seconds.
+local function span(times: any): string?
+	local low, high = if type(times) == "table" then num(times[1]) else nil, if type(times) == "table" then num(times[2]) else nil
+	if not low or not high then
+		return nil
+	end
+	local from, to, unit = math.max(1, low // 60), math.max(1, math.ceil(high / 60)), "min"
+	if to >= 90 then
+		from, to, unit = math.max(1, math.round(from / 60)), math.round(to / 60), "h"
+	end
+	return if from >= to then string.format("%d %s", to, unit) else string.format("%d–%d %s", from, to, unit)
+end
+
+--- Whose turn it is, when it is not the user's: how long the work usually takes, what goes on without the chat, or that
+--- nothing runs. Nil when nobody told.
+function facts.whose(record: any, now: number): string?
+	if str(record.waiting) then
+		return nil
+	elseif num(record.turn) then
+		local left, usual, asked = span(record.left), span(record.usual), if type(record.asked) == "table" then num(record.asked.at) else nil
+		if left then
+			return "about " .. left .. " left"
+		elseif usual and asked then
+			return if now - asked > record.usual[2] then "longer than usual" else "usually " .. usual
+		end
+		return nil
+	end
+	local helps = false
+	for _, one in if type(record.helpers) == "table" then record.helpers else {} do
+		helps = helps or type(one) == "table" and one.state == "running"
+	end
+	local runs = if type(record.runs) == "table" then record.runs else nil
+	if runs and str(runs[1]) then
+		return "still runs: " .. runs[1] .. (if #runs > 1 then string.format(" +%d", #runs - 1) else "")
+	elseif helps then
+		return "helpers still work"
+	elseif record.wakes == true then
+		return "goes on by itself later"
+	end
+	return if runs and record.look ~= "paused" then "nothing runs · nothing for you" else nil
+end
+
 --- `new`: the chat is still empty.
 function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): Facts?
 	if type(record) ~= "table" or record.version ~= 1 then
@@ -160,6 +204,7 @@ function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): 
 		next = str(record.next),
 		waiting = str(record.waiting),
 		note = str(record.note),
+		whose = facts.whose(record, now),
 		tool = live,
 		helpers = table.move(order, 1, math.min(#helpers, MOST), 1, {}),
 		more = math.max(0, #helpers - MOST),

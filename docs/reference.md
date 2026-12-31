@@ -441,6 +441,13 @@ neither the LIT card nor the status line shows by itself. LitClaude can put both
   Tern reduces motion, it holds still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
 - The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits with the time until each starts again (`↻ 2h5m`), the branch, and
   under it your last request.
+- The last row of the card tells whose turn it is. While Claude works: `usually 4–8 min`, or `about 13–19 min left` in a plan. These come from
+  the last twenty times on this computer, and nothing is said before the fifth. After the turn: `still runs: Run the release gate` for work that goes on
+  in the background, or `nothing runs · nothing for you`. An older Claude Code does not tell what runs in the background, so nothing is said there.
+- A list below Tern's side tabs shows all Claude chats of the window, whichever tab they are in: `?` waits for you, a dot works, `✓` finished
+  while you looked elsewhere. Under each chat stand its helpers with their task, tool and time. A click on a chat goes to it, and one on the head folds the
+  list. The head says `1 for you`, `3 at work` or `nothing runs`; the last means that no chat, helper, background task or command runs in this window,
+  so it is safe to close. With the tabs at the top Tern has no such place, and the list is not there.
 - A chat nobody has typed in shows the big LIT picture above the card, with the name and version of LitClaude under it. After a prompt that starts
   a `lit` workflow the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
 
@@ -473,7 +480,7 @@ cards. They follow within about ten seconds and hold still: no moving light, no 
 one row of each is left, and about eight chats, the latest ones, have a card. On a Windows computer this needs the right to make symbolic links
 (Developer Mode gives it); without it the phone shows no card, and the computer still does. A Tern window on another computer shows none, and neither
 does a chat you reach with plain ssh. The hooks keep one small file per
-chat in `~/.litclaude/tern/`, which only you can read: names, counts, times and the first 120 characters of your last request. While a phone or
+chat in `~/.litclaude/tern/`, which only you can read: names, counts, times, the short names of tasks and the first 120 characters of your last request. One more file there, `times.json`, keeps how many seconds each kind of work took. While a phone or
 another computer is connected to this Tern, the cards go to it over Tern's own connection.
 It goes when the chat ends. In a Tern chat the
 [automatic handoff](#automatic-handoff) works as in a terminal, but nothing compacts by itself: type `/compact` when

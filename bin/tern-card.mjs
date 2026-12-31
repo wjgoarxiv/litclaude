@@ -18,7 +18,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 const SOURCES = { [ID]: fileURLToPath(new URL("../plugins/litclaude/tern", import.meta.url)), [PHONE]: fileURLToPath(new URL("../plugins/litclaude/tern-phone", import.meta.url)) };
 
 export const TERN_LATER = `${CLI} install`;
-export const TERN_ADDS = "The LIT card at the foot of Tern shows where the LIT work in the focused Claude chat stands. It is a Tern plugin, so it runs with your rights; it reads small state files on this computer. A second small plugin shows the cards on a phone that looks on.";
+export const TERN_ADDS = "The LIT card at the foot of Tern shows where the LIT work in the focused Claude chat stands, and a list in the sidebar shows all chats and their helpers. It is a Tern plugin, so it runs with your rights; it reads small state files on this computer. A second small plugin shows the cards on a phone that looks on.";
 
 // The question speaks of a phone, so a card that went in without that part says so.
 const phoneNote = (litHome) => (readRecord(litHome).phone ? "" : " Its part for a phone could not be added, so it shows on this computer only (Windows needs Developer Mode for that part).");
