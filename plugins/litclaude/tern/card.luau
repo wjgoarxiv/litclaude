@@ -462,11 +462,21 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	local hud, tight, short_hud = status(m, m.phone == true), status(m, true), status(m, true, true)
 	local low = #hud * ROW
 	local span, span_tight, span_short = reach(hud), reach(tight), reach(short_hud)
-	-- The chat width under which the facts take two lines. Facts that one line never holds always do.
-	local need = hud[1].at * CH
-	local two = if need > size.most then 99999 else need + size.beside
+	-- The chat width under which the facts take two lines. A phone's line stays as wide as the input.
+	local need, need_tight = hud[1].at * CH, math.max(tight[1].at, tight[2].at) * CH
+	local two = if not m.phone then need + size.row elseif need > size.most then 99999 else need + size.beside
 	-- And the one under which two are not enough. A phone folds them by itself.
-	local many = if m.phone then 0 else math.max(tight[1].at, tight[2].at) * CH + size.beside
+	local many = if m.phone then 0 else math.min(two, need_tight + size.beside)
+	-- Where the card begins in the input's part. The status line begins there too; one row of facts that is wider than the
+	-- card grows to both sides, so the input stays in its middle.
+	local start = string.format(if size.right == "auto" then "calc((100%% - %s) / 2)" else "calc(100%% - %s - %s)", size.inner, size.right)
+	local function stands(left: string): string
+		return string.format("width: %s; margin: %s 0 0 %s;", if m.phone then size.inner else string.format("calc(100%% - %s - %.1fpx)", left, size.past), z(6), left)
+	end
+	-- A last request that is too long fades out, but no fact does.
+	local function fade(facts: number): string
+		return string.format("mask-image: linear-gradient(90deg, #000 max(%s, calc(100%% - 24px)), transparent);", z(facts))
+	end
 
 	-- How many cells a row keeps free at its right end for the sun; the dome is narrower in the upper rows.
 	local function under(k: number): number
@@ -642,8 +652,7 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 			local across, tall, shapes = mark.draw(theme, INK[theme].ink, m.hud.version, if m.new then nil else m.began)
 			-- It begins where the card does. For a place 100% is the width without the picture, so that is added.
 			local whole = string.format("(100%% + %s)", z(across))
-			local free = string.format(if size.right == "auto" then "calc((100%% - %s) / 2)" else "calc(100%% - %s - %s)", size.inner, size.right)
-			local left = string.gsub(free, "100%%", { ["100%"] = whole })
+			local left = string.gsub(start, "100%%", { ["100%"] = whole })
 			table.insert(out, string.format("@container lit (height >= %s) { %s .tv-dock { --lit-rise: %.1fpx; } %s .sf-dock { padding-top: %s !important; background: %s %s calc(-1 * %s) / %s %s no-repeat content-box border-box; } }",
 				pane(HIGH), where, tall + mark.GAP, where, rise, own(across, tall, shapes), left, rise, z(across), z(tall)))
 		end
@@ -662,9 +671,11 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 		string.format("mask-image: linear-gradient(#000, #000)%s; mask-size: %s; mask-position: %s; mask-repeat: no-repeat; }", string.rep(", linear-gradient(#000, #000)", #sizes - 1), table.concat(sizes, ", "), table.concat(spots, ", ")),
 		string.format("@media (prefers-reduced-motion: reduce) { %s, %s { animation: none; } }", a, b),
 		if moves then glow.keyframes(name, still_first, badges, lights, still_last, high + 8, { from = from, ends = ends, foot = foot }, z) else "",
-		string.format("%s { %s width: %s; height: %s; margin: %s %s 0 auto; background-size: %s %s; mask-image: linear-gradient(90deg, #000 calc(100%% - 24px), transparent); }", c, BOX, size.inner, z(low), z(6), size.right, z(span), z(low)),
-		string.format("@container lit (width < %s) { %s { height: %s; background-size: %s %s; } }", pane(two), c, z(#tight * ROW), z(span_tight), z(#tight * ROW)),
-		string.format("@container lit (width < %s) { %s { height: %s; background-size: %s %s; } }", pane(many), c, z(#short_hud * ROW), z(span_short), z(#short_hud * ROW)),
+		-- A chat with background jobs or helpers has its input at `order: 1`, and the line stands below that.
+		string.format("%s { %s order: 2; %s height: %s; background-size: %s %s; %s }",
+			c, BOX, stands(if m.phone then start else string.format("calc(%s + min(0px, (%s - %s) / 2))", start, size.inner, z(need))), z(low), z(span), z(low), fade(if m.phone then 0 else need)),
+		string.format("@container lit (width < %s) { %s { %s height: %s; background-size: %s %s; %s } }", pane(two), c, stands(start), z(#tight * ROW), z(span_tight), z(#tight * ROW), fade(if m.phone then 0 else need_tight)),
+		string.format("@container lit (width < %s) { %s { height: %s; background-size: %s %s; %s } }", pane(many), c, z(#short_hud * ROW), z(span_short), z(#short_hud * ROW), fade(0)),
 		table.concat(steps, "\n"),
 	}
 	if not m.phone then

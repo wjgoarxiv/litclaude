@@ -3,6 +3,8 @@
 ## Unreleased
 
 - In WSL the LIT card now also goes into Tern for Windows. When Tern is installed inside WSL as well, `claude` in a WSL tab opens Tern's chat, but the window loads only the plugins of Windows, so the card never showed. `tern install` in WSL now puts it into both, and an update brings it to those who already have the card. Open a new WSL tab to see it. `tern status`, `tern remove` and `uninstall` cover both places.
+- In the Tern terminal the status line now always stands below the input. In a chat with background jobs or helpers it had moved above it.
+- That line takes one row whenever the chat has room for it. A row that is longer than the input grows to both sides, with the input in its middle; before, it took two rows even in a wide window.
 - Outside WSL nothing changes: the installer looks for no second Tern and says nothing about it, and the card and status line of a terminal stay as they are.
 
 ## 1.1.25 - 2026-12-31

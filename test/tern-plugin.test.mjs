@@ -65,7 +65,7 @@ test("each chat gets its own card and status line, and one without a good file s
   // Gives such a program up to a second of real time, or less when the sheet has what the scene waits for.
   writeFileSync(join(dir, "settle.sh"), "for k in 1 2 3 4 5 6 7 8 9 10; do grep -q \"$2\" \"$1\" 2>/dev/null && exit; sleep 0.1; done\n");
   writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: state, phone: join(dir, "phone.css"), tern: join(dir, "who") }));
-  const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", name === "console" ? "console-chat.sh" : "fake-chat.sh")));
+  const scene = (name, folder) => writeFileSync(join(folder, `${name}.txt`), readFileSync(join(root, "test", "fixtures", "tern", `${name}.txt`), "utf8").replaceAll("FAKE_CHAT", join(root, "test", "helpers", ["console", "phone-tray"].includes(name) ? "console-chat.sh" : "fake-chat.sh")));
   scene("card", scenes);
 
   const now = Math.floor(Date.now() / 1000);
@@ -131,7 +131,7 @@ test("each chat gets its own card and status line, and one without a good file s
   show("plugin-new", scenes3);
   const over = (name) => shot(name, "new").at(-1) - bare;
   const [START, BEGAN] = [14 * 8 + 2.5 + 2 * ROW + 8, 12 * 8 + 2.5 + ROW + 8]; // rows of pixels, the words under them and the gap to the card
-  near(["new", "new-narrow", "new-low"].map(over), [IDLE + ROW + START, IDLE + ROW + START, IDLE + ROW], "a low window has no place for the picture");
+  near(["new", "new-narrow", "new-low"].map(over), [IDLE + START, IDLE + ROW + START, IDLE], "a low window has no place for the picture, and a narrow one has the facts in two rows");
   near([over("began"), over("after")], [IDLE + 2 * ROW + BEGAN, IDLE + 2 * ROW], "it stays for a moment");
   assert.equal(over("other"), -24, "the empty chat of another program is left alone; Tern has no room above its input");
   assert.match(readFileSync(join(dir, "kept.css"), "utf8"), /LIT·claudecode[^]*litclaudev9\.9\.9/u, "a phone gets it too");
@@ -147,6 +147,14 @@ test("each chat gets its own card and status line, and one without a good file s
   mkdirSync(scenes2);
   scene("phone", scenes2);
   show("phone", scenes2);
+  // The same first chat with a background job: a phone does not show it over the input, and the line keeps its place.
+  const scenes6 = join(dir, "scenes6");
+  mkdirSync(scenes6);
+  scene("phone-tray", scenes6);
+  show("phone", scenes6);
+  const { elements: parts } = JSON.parse(readFileSync(join(out, "phone-tray", "tray.layout.json"), "utf8"));
+  const [part, field] = [/\.sf-dock[^>]*$/u, /\.sf-dock[^>]*>div\.sf\.sf-col[^>]*$/u].map((mark) => parts.find(({ path, visible }) => visible && mark.test(path) && !/\.sf-tray\b(?!-low)/u.test(path)).rect);
+  near(part[1] + part[3] - field[1] - field[3], 6 + 5 * ROW + 12, "all rows of the status line are below the input");
   // The new chat on a phone.
   cpSync(join(dir, "kept.css"), join(dir, "phone", "phone.css"));
   const scenes4 = join(dir, "scenes4");
@@ -174,6 +182,96 @@ test("each chat gets its own card and status line, and one without a good file s
     const [left, right] = drawnFrom(join(out, "console", `${name}.png`), Math.round((dock[1] + 50) * scale), Math.round((dock[0] + 1) * scale), Math.round((dock[0] + dock[2]) * scale)).map((x) => x / scale);
     assert.ok(Math.abs(left - input[0]) <= 3 && Math.abs(right - input[0] - input[2]) <= 3, `${name}: the card goes from ${left} to ${right}, the input from ${input[0]} to ${input[0] + input[2]}`);
   }
+});
+
+test("the status line stands below the input, and is one row in the middle of a pane that has the room", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, async (t) => {
+  const dir = mkdtempSync("/tmp/lc-line-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["state", "config", "scenes"]) mkdirSync(join(dir, folder));
+  cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: join(dir, "state") }));
+  // Stands in for the user, who chooses the chat width a file names.
+  const window = join(dir, "plugin", "window.luau");
+  writeFileSync(window, `${readFileSync(window, "utf8")}
+local function choose(cx)
+	tern.timer(200, choose)
+	local ok, name = pcall(tern.fs.read, "${join(dir, "state", "width")}", 1000)
+	if ok and name ~= cx.settings:get("chat_width") then
+		cx.settings:set_many({ chat_width = name })
+	end
+end
+tern.timer(200, choose)
+`);
+  // The row of facts is 135 cells long, more than the card gets in any look but at the width Full.
+  const LONG = 135 * 7.8;
+  writeFileSync(join(dir, "state", "4.json"), JSON.stringify({
+    version: 1, session: "s", at: Math.floor(Date.now() / 1000), look: "work", state: "WORK", title: "signup-page", helpers: [], skills: [], handoff: 40, last: "lit start work",
+    stages: [{ name: "interview", state: "done" }, { name: "work", state: "now" }],
+    foot: [{ kind: "ctx", percent: 42, size: "1m" }, { kind: "git", text: "feat/the-line-below-the-input" }, { kind: "model", text: "Opus 5.6 [1m] [very high]" }, { kind: "version", text: "v9.9.9" }],
+  }));
+  const chat = join(root, "test", "helpers", "console-chat.sh");
+  writeFileSync(join(dir, "scenes", "tray.txt"), readFileSync(join(root, "test", "fixtures", "tern", "tray.txt"), "utf8").replaceAll("FAKE_CHAT", chat));
+  // In each look the narrowest window with the room for one row, and one that is a little narrower. A window is 2 px wider than its pane.
+  const LOOKS = [["Standard", "reader", 13], ["Standard", "reader", 18], ["Standard", "spine", 15], ["Standard", "console", 13], ["Standard", "console", 18], ["Wide", "reader", 15], ["Wide", "spine", 13], ["Full", "reader", 13], ["Full", "spine", 18]];
+  let before;
+  const steps = LOOKS.map(([width, look, font]) => {
+    const [zoom, turn] = [font / 13, width === before ? "" : `zoom\nfocus left\nrun "printf ${width} > state/width"\nfocus right\nzoom\n`];
+    before = width;
+    const holds = Math.ceil((LONG + 32 + (look === "console" ? 12 : 0) + 2) * zoom) + 1;
+    return `${turn}plugins run chat:${look}\nfont ${font}\n${[["one", holds], ["two", holds - 4]].map(([name, wide]) => `size ${wide} 900\nwait 1500\nshot ${width}-${look}-${font}-${name}\n`).join("")}`;
+  });
+  writeFileSync(join(dir, "scenes", "long.txt"), `size 1900 900\nready\nagent-command "${chat}"\nblock agent\nplugins expect "Ask"\nzoom\nwait 2500\nshot wide\nsize 500 900\nwait 1500\nshot narrow\n${steps.join("")}zoom\nfocus left\nrun "printf Standard > state/width" done\n`);
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const out = process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots");
+  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), join(dir, "scenes"), "--out", out], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  // In px before the zoom: how high the part under the input is, and of the first row drawn there how long it is, how much of the pane
+  // is free at its two ends, how far it begins from the card and how far its middle is from the input's.
+  const line = (from, name, zoom = 1) => {
+    const { elements, viewport } = JSON.parse(readFileSync(join(out, from, `${name}.layout.json`), "utf8"));
+    const box = (mark) => elements.find(({ path, visible }) => visible && mark.test(path) && !/\.sf-tray-(?:card|dotted)/u.test(path)).rect;
+    const [pane, dock, editor, row] = [box(/\.tn-body$/u), box(/\.sf-dock[^>]*$/u), box(/\.sf-dock[^>]*>div\.sf\.sf-col[^>]*$/u), box(/\.sf-dock[^>]*>.*div\.sf\.sf-row[^>]*$/u)];
+    // The Reader look draws the input as the box around its row, the others give that box the whole width.
+    const input = editor[2] < dock[2] ? editor : row;
+    const under = editor[1] + editor[3];
+    const { rows, depth } = pixels(join(out, from, `${name}.png`));
+    const scale = rows[0].length / depth / viewport.width;
+    const [first, last] = [pane[0] + 4, pane[0] + pane[2] - 4].map((x) => Math.round(x * scale));
+    const drawn = (y) => {
+      const pixel = rows[Math.round(y * scale)];
+      const all = [];
+      for (let x = first; x < last; x += 1) if ([0, 1, 2].some((k) => Math.abs(pixel[x * depth + k] - pixel[first * depth + k]) > 40)) all.push(x / scale);
+      return all;
+    };
+    const card = drawn(dock[1] + 1.5 * 16.5 * zoom)[0];
+    let facts = [];
+    for (let y = under + 4 * zoom; facts.length === 0 && y < dock[1] + dock[3] - 8; y += 1) if (drawn(y).length > 0) facts = Array.from({ length: 24 }, (_, k) => drawn(y + k * zoom / 2)).flat();
+    const [left, right] = [Math.min(...facts), Math.max(...facts)];
+    return { foot: (dock[1] + dock[3] - under) / zoom, long: (right - left) / zoom, free: [(left - pane[0]) / zoom, (pane[0] + pane[2] - right) / zoom], left: (left - card) / zoom, middle: ((left + right) / 2 - input[0] - input[2] / 2) / zoom };
+  };
+  const about = (actual, expected, room, message) => assert.ok(Math.abs(actual - expected) <= room, `${message}: ${actual} instead of ${expected}`);
+  await t.test("below the input of a chat with a background job, in each look and in a low window", () => {
+    for (const [name, rows] of [["reader", 2], ["spine", 2], ["console", 2], ["low", 1]]) {
+      const { foot } = line("tray", name);
+      assert.ok(foot >= 6 + rows * 16.5 - 1 && foot < 6 + rows * 16.5 + 15, `${name}: ${foot} px under the input for ${rows} rows`);
+    }
+  });
+  await t.test("one row where 16 px stay free at both ends, else two that begin with the card", () => {
+    const one = line("long", "wide");
+    assert.ok(one.foot < 6 + 2 * 16.5 + 15, `a wide pane has the facts in one row, over the last request: ${one.foot}`);
+    about(one.long, LONG, 3, "with all of them");
+    about(line("long", "narrow").left, 0, 1, "a narrow pane has them in many rows");
+    for (const [width, look, font] of LOOKS) {
+      const [name, zoom] = [`${width}-${look}-${font}`, font / 13];
+      const [full, less] = ["one", "two"].map((rows) => line("long", `${name}-${rows}`, zoom));
+      about(full.long, LONG, 3, `${name}: a row with all the facts`);
+      about(full.middle, 0, 2, `${name}: its middle is the input's`);
+      assert.ok(Math.min(...full.free) >= 15.5 && Math.min(...full.free) <= 20, `${name}: free at the ends: ${full.free}`);
+      about(less.foot - full.foot, 16.5, 1, `${name}: a narrower pane has one more row`);
+      about(less.left, 0, 1, `${name}: which begins with the card`);
+    }
+  });
 });
 
 test("the card, the status line and the list take the font of the user's terminal, whatever its name is, on the grid of its cells", { skip: missing ? "Tern is not installed" : false, timeout: 90_000 }, (t) => {

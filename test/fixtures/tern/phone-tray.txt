@@ -1,0 +1,10 @@
+# The first chat of phone.txt with a background job.
+remote loopback me@devbox
+phone on
+size 402 874
+ready
+agent-command "FAKE_CHAT tray"
+block agent
+plugins expect "Ask"
+wait 2500
+shot tray
