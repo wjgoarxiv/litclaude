@@ -441,6 +441,9 @@ terminal: the same rows, badges and gauges, in the font you chose for the termin
   edge leaves out the version first, then the model and the limits. While Claude works it moves as in a terminal: the badge of the stage breathes, a light sweeps
   over it and over the skill in use, a comet runs along the edges, stars twinkle and the sea rolls. At rest, or when your system or
   Tern reduces motion, it holds still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
+- While Claude works and no tool runs, the card says a fire word such as `IGNITING · 0:12`, one for each request. It is one of the words LitClaude gives
+  Claude Code's spinner and has the same switch: with a `spinnerVerbs` list of your own, after `config spinner off`, or without LitClaude's list it says
+  `thinking`. A change shows from the next request on. Tern's own `Working` row stays as it is.
 - The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits with the time until each starts again (`↻ 2h5m`), the branch, and
   under it your last request.
 - The last row of the card tells whose turn it is. While Claude works: `usually 4–8 min`, or `about 13–19 min left` in a plan. These come from
@@ -958,7 +961,7 @@ answers to `litclaude-ai` as well.
 | `mark` | `on`, `meta`, `off` | Whether files LitClaude makes carry its marks |
 | `agentFile` | `on`, `off` | The short LitFamily block in your global `CLAUDE.md` |
 | `attribution` | `keep`, `off` | Keeps or hides Claude Code's Co-Authored-By and pull request line |
-| `spinner` | `on`, `off` | Fire words in Claude Code's spinner while it works; a `spinnerVerbs` list of your own is left alone |
+| `spinner` | `on`, `off` | Fire words in Claude Code's spinner, and on the LIT card in Tern, while Claude works; a `spinnerVerbs` list of your own is left alone |
 
 The brand pill and the installer use the Tokyo Night colours, and that is fixed. `look` only switches the
 desktop app's moving backdrop.

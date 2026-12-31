@@ -60,7 +60,7 @@ local function tool(record: Facts, now: number): Facts?
 	if name and since and now < (num(live["until"]) or math.huge) then
 		return { name = name, time = clock(since, now) }
 	end
-	return if now - at < QUIET then { name = "thinking", time = clock(turn, now) } else nil
+	return if now - at < QUIET then { name = str(record.word) or "thinking", time = clock(turn, now) } else nil
 end
 
 local DAYS = { Sun = 1, Mon = 2, Tue = 3, Wed = 4, Thu = 5, Fri = 6, Sat = 7 }

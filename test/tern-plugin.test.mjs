@@ -354,6 +354,35 @@ tern.timer(200, choose)
   cells(places(made[0].hud, "다시&lt;go&gt;&amp;&quot;run&quot;"), [3, 5, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19], 1.3 / 7.8);
 });
 
+test("a card says its chat's fire word while no tool runs, and thinking without one", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const dir = mkdtempSync("/tmp/lc-word-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["state", "config", "scenes"]) mkdirSync(join(dir, folder));
+  cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: join(dir, "state") }));
+  // Tells in Tern's log what the live step of each card is made of.
+  const window = join(dir, "plugin", "window.luau");
+  const code = readFileSync(window, "utf8");
+  const sheet = 'tern.css("clock", live)';
+  assert.ok(code.includes(sheet));
+  writeFileSync(window, code.replace(sheet, `${sheet} print("LIVE" .. tern.json.encode(live) .. "EVIL")`));
+  const now = Math.floor(Date.now() / 1000);
+  const record = (name, facts) => writeFileSync(join(dir, name), JSON.stringify({ version: 1, session: "s", at: now, look: "work", state: "WORK", title: "ready", turn: now, helpers: [], skills: [], foot: [], ...facts }));
+  record("state/4.json", { word: "IGNITING" });
+  record("state/6.json", { word: "ROASTING" });
+  record("tool.json", { word: "IGNITING", tool: { name: "Bash", at: now } });
+  record("old.json", {});
+  const chat = `agent-command "${join(root, "test", "helpers", "fake-chat.sh")}"\nblock agent\nplugins expect "Ask"\n`;
+  writeFileSync(join(dir, "scenes", "word.txt"), `size 1700 800\nready\n${chat}${chat}focus left\nfocus left\nwait 2500\nshot words\nrun "cp tool.json state/4.json; cp old.json state/6.json" done\nwait 2500\nshot others\n`);
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), join(dir, "scenes"), "--out", process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots")], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const log = readFileSync(join(dir, "Library", "Logs", "Tern", "tern-shot.log"), "utf8");
+  const live = new Set([...log.matchAll(/--lit-tool: \\+"\S+ (\S+) \d+:\d\d\\+"/gu)].map(([, name]) => name));
+  assert.deepEqual(live, new Set(["IGNITING", "ROASTING", "Bash", "thinking"]), "each chat its own word; a tool goes before it; an older file has none");
+});
+
 test("the sidebar lists the chats of every tab with their helpers, folds, and leads to a chat", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
   const dir = mkdtempSync("/tmp/lc-crew-");
   t.after(() => rmSync(dir, { recursive: true, force: true }));

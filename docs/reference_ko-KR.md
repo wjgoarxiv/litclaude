@@ -387,6 +387,9 @@ npx @litfamily/litclaude@latest config band auto   # motion subtle, glyphs basic
 - 카드는 입력칸 위에 섭니다. 단계, 계획의 진행(`2/5`)과 다음 할 일, 지금 도는 도구, helper, 스킬, 컨텍스트, 5시간과 주간 한도, Git 브랜치, 모델, 버전이 나옵니다. 채팅이 좁으면 글은 저녁 하늘 앞에서 `…`로 끝나고, 아래 테두리에서는 버전부터 빠지고 그다음 모델과 한도가 빠집니다. Claude가 일하는 동안에는 터미널에서처럼
   움직입니다. 지금 단계의 뱃지가 숨 쉬고, 그 뱃지와 쓰는 스킬 위로 빛이 지나가고, 테두리를 따라 혜성이 돌고, 별이 깜빡이고 바다가 일렁입니다. 쉴 때나 시스템이
   움직임을 줄이면 멈춥니다. Claude가 나를 기다리면 호박색이 되고 `YOUR TURN`과 무엇을 기다리는지를 알려 줍니다.
+- Claude가 일하는데 도는 도구가 없을 때는 카드에 `IGNITING · 0:12`처럼 불 단어가 나옵니다. 요청마다 하나씩이고, LitClaude가 Claude Code 진행 표시에 넣는 단어 가운데 하나입니다.
+  켜고 끄는 설정도 같습니다. 직접 정한 `spinnerVerbs`가 있거나, `config spinner off`로 껐거나, LitClaude의 단어 목록이 없으면 `thinking`이 나옵니다. 설정을 바꾸면 다음 요청부터 바뀝니다.
+  Tern이 따로 보여 주는 `Working` 줄은 그대로입니다.
 - 상태 줄은 입력칸 아래에 섭니다. 버전, 모델, 컨텍스트, `handoff@40%`, 5시간과 주간 한도와 다시 채워질 때까지 남은 시간(`↻ 2h5m`), 브랜치가 나오고, 그 밑에 마지막에 한 말이 나옵니다.
 - 카드의 마지막 줄은 지금 누구 차례인지 알려 줍니다. Claude가 일하는 동안에는 `usually 4–8 min`(보통 4~8분), 계획을 실행할 때는 `about 13–19 min left`(13~19분쯤 남음)처럼
   나옵니다. 이 컴퓨터에서 최근 스무 번 걸린 시간으로 셈하고, 다섯 번이 쌓이기 전에는 아무 말도 하지 않습니다. 차례가 끝나면 뒤에서 아직 도는 일을 `still runs: Run the release gate`처럼 알려 주거나,
@@ -805,7 +808,7 @@ LitClaude를 움직이는 말은 두 종류입니다. 첫째는 Claude Code 프�
 | `mark` | `on`, `meta`, `off` | LitClaude가 만든 파일에 표시를 남길지 |
 | `agentFile` | `on`, `off` | 전역 `CLAUDE.md`의 짧은 LitFamily 구역 |
 | `attribution` | `keep`, `off` | Claude Code의 Co-Authored-By 줄과 PR 줄을 두거나 숨깁니다 |
-| `spinner` | `on`, `off` | Claude가 일하는 동안 Claude Code 진행 표시에 불 단어를 보여 줍니다. 직접 정한 `spinnerVerbs`는 건드리지 않습니다 |
+| `spinner` | `on`, `off` | Claude가 일하는 동안 Claude Code 진행 표시와 Tern의 LIT 카드에 불 단어를 보여 줍니다. 직접 정한 `spinnerVerbs`는 건드리지 않습니다 |
 
 브랜드 알약과 설치 화면은 Tokyo Night 색을 쓰고, 이것은 고정입니다. `look`은 데스크톱 앱의 움직이는 배경만 바꿉니다.
 

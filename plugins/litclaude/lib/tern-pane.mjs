@@ -10,6 +10,8 @@ import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
 import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
 import { isHostNews } from "./route-match.mjs";
 import { makeRedactor } from "./rewind/redact.mjs";
+import { readSettings } from "./round-caps.mjs";
+import { cardVerb } from "./spinner-verbs.mjs";
 import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
 import { noteTime, usualTime } from "./tern-times.mjs";
 
@@ -207,6 +209,8 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       parked: isWorking ? null : look === "paused" ? RESUME : parkedOf(work),
       note: noteOf(look, { ...model, skills }),
       turn: isWorking ? turn : null,
+      // What the card says while no tool runs, in place of `thinking`.
+      word: event === "user-prompt-submit" ? cardVerb(readSettings(env), turn, Number(env.TERN_PANE)) : previous?.word ?? null,
       asked: event === "stop" && !(runs?.length || wakes || helpers.some(({ state }) => state === "running")) ? null : asked,
       row,
       left: each && rest > 0 ? each.map((one) => one * rest) : null,

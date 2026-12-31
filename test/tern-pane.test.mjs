@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { applySpinnerVerbs, cardVerb, removeSpinnerVerbs } from "../plugins/litclaude/lib/spinner-verbs.mjs";
+
 const hookPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-hook.js", import.meta.url));
 
 const guardPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-guard.js", import.meta.url));
@@ -18,7 +20,7 @@ const world = (t) => {
   const folder = join(dir, "home", ".litclaude", "tern");
   const env = { ...process.env, HOME: join(dir, "home"), TMPDIR: join(dir, "tmp"), LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", CLAUDE_CODE_ENTRYPOINT: "sdk-ts", TERN_PANE: "7" };
   mkdirSync(env.TMPDIR);
-  for (const name of ["LITCLAUDE_HOME", "LITCLAUDE_HUD_STATE_ROOT", "LITCLAUDE_ACTIVATION_STATE_ROOT", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"]) delete env[name];
+  for (const name of ["LITCLAUDE_HOME", "LITCLAUDE_HUD_STATE_ROOT", "LITCLAUDE_ACTIVATION_STATE_ROOT", "CLAUDE_CONFIG_DIR", "CLAUDE_HOME", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"]) delete env[name];
   const hook = (event, input = {}, extra = {}) => {
     const result = spawnSync(process.execPath, [hookPath, event], { cwd: project, encoding: "utf8", input: JSON.stringify({ cwd: project, session_id: "a", ...input }), env: { ...env, ...extra } });
     assert.equal(result.status, 0, result.stderr);
@@ -131,6 +133,35 @@ describe("the pane file behind the LIT card in Tern", () => {
     assert.deepEqual([w.read(7).waiting, w.read(7).parked], ["answer its question", "`lit approve` runs 1 step · `lit deny` drops it"]);
     w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
     assert.equal(w.read(7).parked, null);
+  });
+
+  it("has one fire word for a turn while Claude Code's spinner has LitClaude's words", (t) => {
+    const w = world(t);
+    const claude = join(w.dir, "home", ".claude");
+    mkdirSync(claude, { recursive: true });
+    const ask = (settings) => {
+      if (settings) writeFileSync(join(claude, "settings.json"), typeof settings === "string" ? settings : JSON.stringify(settings));
+      w.hook("user-prompt-submit", { prompt: "hello" });
+      return w.read(7).word;
+    };
+    assert.equal(ask(null), null, "no settings");
+    const ours = { model: "secret-model", litclaude: {} };
+    applySpinnerVerbs(ours, ours.litclaude);
+    const word = ask(ours);
+    assert.equal(word, cardVerb(ours, w.read(7).turn, 7));
+    assert.ok(word);
+    assert.ok(!readFileSync(w.file(7), "utf8").includes("secret-model"), "nothing else of the settings is kept");
+    const own = { ...ours, spinnerVerbs: { mode: "append", verbs: ["Pondering"] } };
+    writeFileSync(join(claude, "settings.json"), JSON.stringify(own));
+    w.guard({ tool_name: "Bash", tool_input: { command: "true" } });
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.equal(w.read(7).word, word, "the same word until the turn ends");
+    assert.equal(ask(own), null, "a list of the user's own");
+    assert.ok(ask(ours));
+    const off = structuredClone(ours);
+    removeSpinnerVerbs(off, off.litclaude);
+    assert.equal(ask(off), null, "`config spinner off` or an uninstall");
+    assert.equal(ask("{"), null, "a file that cannot be read");
   });
 
   it("shows the tool while it runs, and a skill the session loads", (t) => {

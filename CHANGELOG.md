@@ -10,6 +10,7 @@
 - The marks for finished and failed chats in that list now stay when the LitClaude plugin in Tern starts anew. They go when you look at the chat, when it works again, when it closes, or after a day.
 - Tern's command palette has a new command, `Next Claude chat that needs me`: it goes to the next chat that waits, failed or finished, round and round. It has no key of its own.
 - A chat in that list has a warning with the percent when its context is 80% full or more.
+- In the Tern terminal the LIT card now says a fire word (`IGNITING`, `KINDLING`, …) while Claude works and no tool runs, one for each request. Before, it said `thinking`. The words follow the ones in Claude Code's spinner: with a `spinnerVerbs` list of your own, or after `litclaude-ai config spinner off`, the card says `thinking` as before.
 - When Tern cannot draw that list, it is tried once more after a minute. Before, one failure took it away until the window was opened again.
 
 ## 1.1.26 - 2026-12-31

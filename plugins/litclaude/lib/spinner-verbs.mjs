@@ -18,6 +18,12 @@ export const writeSpinnerMode = (litHome, mode) => writeLitConfigKey(litHome, "s
 
 const isOurs = (settings, record) => record.spinnerVerbs !== undefined && JSON.stringify(settings.spinnerVerbs) === JSON.stringify(record.spinnerVerbs);
 
+// The LIT card in Tern has room for a word as long as its own `thinking`, and none for the flame.
+const CARD_VERBS = FIRE_VERBS.map((verb) => verb.replace("🔥 ", "")).filter((word) => word.length <= "thinking".length);
+
+/** The fire word of a turn on the card of a Tern pane; null when Claude Code's words are not LitClaude's. */
+export const cardVerb = (settings, turn, pane) => (isOurs(settings ?? {}, settings?.litclaude ?? {}) ? CARD_VERBS[(turn + pane) % CARD_VERBS.length] : null);
+
 /** Writes the fire words; `user` when `settings` holds a list LitClaude did not write, which is left alone. */
 export const applySpinnerVerbs = (settings, record) => {
   if (settings.spinnerVerbs !== undefined && !isOurs(settings, record)) return "user";

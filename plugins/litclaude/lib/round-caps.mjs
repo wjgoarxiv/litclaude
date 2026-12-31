@@ -58,7 +58,8 @@ export const storedGlyphs = (settings) => {
     ?? Object.entries(configs).find(([key, config]) => key.startsWith("litclaude@") && config?.options?.glyphs !== undefined)?.[1].options.glyphs;
 };
 
-const readSettings = (env) => {
+/** Claude Code's settings of the user, or null. */
+export const readSettings = (env) => {
   try {
     return JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR || env.CLAUDE_HOME || join(withHome(env).HOME, ".claude"), "settings.json"), "utf8"));
   } catch {
