@@ -916,7 +916,7 @@ const invocationContext = (invoked, invocation) => {
   }
   if (invoked.choose) {
     const list = invoked.choose.length ? `Open plans: ${invoked.choose.map(clipPath).join(", ")}.` : "No plan under plans/ has an open task.";
-    return [`LitClaude did not start start-work: ${invocation?.plan ? "that plan" : "no single open plan"} could be chosen. ${list} Ask the user which plan to run with \`/litclaude:start-work <plan>\`; do not implement anything from this prompt.`, "LitClaude start-work needs a plan name."];
+    return [`LitClaude did not start start-work: ${invocation?.plan ? "more than one open plan has that name" : "no single open plan could be chosen"}. ${list} Ask the user which plan to run with \`/litclaude:start-work <plan>\`; do not implement anything from this prompt.`, "LitClaude start-work needs a plan name."];
   }
   if (invocation && invocation.kind !== "start") {
     return [`BLOCKED: \`lit ${invocation.kind}\` was not applied: ${invoked.refused ?? invoked.failed}. Tell the user in one sentence and start no other work.`, `LitClaude lit ${invocation.kind} was not applied.`];

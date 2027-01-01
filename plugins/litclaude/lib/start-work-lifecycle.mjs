@@ -3544,9 +3544,11 @@ export const adoptStartWork = (root, { sessionId, plan, promptId = null, now = D
     const state = readState(canonicalRoot);
     const work = state.active_work_id ? state.works[state.active_work_id] : null;
     if (!work || !["active", "paused"].includes(work.status) || work.root_session_id === sessionId) return null;
+    const named = plansNamed(canonicalRoot, plan);
+    if (named.length > 1) return null; // the start lists them
     let wanted;
     try {
-      wanted = canonicalPlan(canonicalRoot, plan).normalize("NFC");
+      wanted = canonicalPlan(canonicalRoot, named[0] ?? plan).normalize("NFC");
     } catch {
       return { refused: `start-work ${work.work_id} (${work.plan_name}) is running in another session; ${plan} was not found, so nothing was taken over.` };
     }
@@ -4865,6 +4867,20 @@ export const openPlans = (root) => {
   }).map((name) => `plans/${name}`);
 };
 
+// The plans a typed start can mean: the file it names, with or without `plans/` and `.md`, else the open
+// plans with that name once the date in front is left out.
+const plansNamed = (root, typed) => {
+  const isFile = (path) => {
+    const stats = lstatSync(resolve(root, path), { throwIfNoEntry: false });
+    return stats !== undefined && !stats.isDirectory();
+  };
+  const bare = basename(typed) === typed;
+  const file = [typed, `${typed}.md`, ...(bare ? [`plans/${typed}`, `plans/${typed}.md`] : [])].find(isFile);
+  if (file) return [file];
+  const name = typed.replace(/\.md$/u, "");
+  return bare ? openPlans(root).filter((plan) => basename(plan, ".md").replace(/^\d{4}-\d{2}-\d{2}-/u, "") === name) : [];
+};
+
 // `approvedCharter` is the charter hash the approval question recorded (a `yes` start); a plan whose
 // grant lines changed since then starts with the project grants only, until it is approved again.
 const derivedGrants = (root, plan, workId, approvedCharter) => {
@@ -4905,11 +4921,16 @@ const derivedGrants = (root, plan, workId, approvedCharter) => {
 /**
  * Starts the work a typed `/litclaude:start-work [plan]` asked for, with the hook's session and
  * prompt identity. Returns `{started}`, `{running}` (this session already runs that plan),
- * `{choose: [plans]}` (no plan named and not exactly one open), or `{refused}`.
+ * `{choose: [plans]}` (several plans have the name, or no plan named and not exactly one open), or `{refused}`.
  */
 export const startWorkFromInvocation = (root, { sessionId, promptId, plan = null, approvedCharter }) => {
   const canonicalRoot = canonicalDirectory(root, "cwd root");
-  const candidates = plan ? [plan] : openPlans(canonicalRoot);
+  const candidates = plan ? plansNamed(canonicalRoot, plan) : openPlans(canonicalRoot);
+  if (plan && !candidates.length) {
+    if (basename(plan) !== plan) return { refused: `${plan}: plan file does not exist` };
+    const open = openPlans(canonicalRoot);
+    return { refused: `no open plan is named ${plan}. ${open.length ? `Open plans: ${open.join(", ")}` : "No plan under plans/ has an open task"}` };
+  }
   if (candidates.length !== 1) return { choose: candidates };
   let planPath;
   try {

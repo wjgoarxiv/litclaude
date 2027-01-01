@@ -963,6 +963,7 @@ flowchart LR
 
 `/litclaude:start-work plans/<slug>.md`를 입력하는 것이 곧 승인입니다. hook이 그 계획을 바로
 시작하고, 프로젝트와 plan 폴더, 계획에 적힌 `Scope roots:` 줄의 범위에 접근할 수 있게 합니다.
+폴더와 `.md`, 앞의 날짜를 빼고 `/litclaude:start-work order-page`처럼 이름만 적어도 됩니다.
 열린 계획이 하나뿐이면 `/litclaude:start-work`만 쳐도, `lit start work`라고 써도 시작합니다.
 여러 개면 목록만 보여 주고 아무것도 시작하지 않습니다. `lit workflow`도 사용자를 기다립니다. native
 `Workflow`를 먼저 제안하고, 사용자가 opt-in한 뒤에만 호출합니다. 이 경로는

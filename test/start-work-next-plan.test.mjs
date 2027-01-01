@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, it } from "node:test";
 
-import { startWorkFromInvocation } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
+import { adoptStartWork, startWorkFromInvocation } from "../plugins/litclaude/lib/start-work-lifecycle.mjs";
 
 const bases = [];
 after(() => { for (const base of bases) rmSync(base, { recursive: true, force: true }); });
@@ -289,5 +289,56 @@ describe("the next plan typed through the prompt hook", () => {
     assert.equal(initB.status, 0, initB.stderr + initB.stdout);
     assert.equal(readState(root).works[first].status, "completed");
     assert.equal(readState(root).active_work_id, "work-b");
+  });
+});
+
+describe("a plan typed by its name alone (9.427)", () => {
+  const start = (root, plan, sessionId = "s1") => startWorkFromInvocation(root, { sessionId, promptId: `p-${plan}`, plan });
+  const add = (root, name, rows = ["- [ ] 1. Row"]) => writeFileSync(join(root, "plans", name), planText(rows));
+
+  it("finds the plan without the folder, the ending or the date", () => {
+    for (const typed of ["order-page", "order-page.md", "2027-01-01-order-page", "plans/2027-01-01-order-page"]) {
+      const root = project();
+      add(root, "2027-01-01-order-page.md");
+      const result = start(root, typed);
+      assert.equal(result.started?.ref, "plans/2027-01-01-order-page.md", `${typed}: ${JSON.stringify(result)}`);
+    }
+  });
+
+  it("prefers the full name, also beside a folder of that name", () => {
+    const root = project();
+    add(root, "order-page.md");
+    add(root, "2027-01-01-order-page.md");
+    mkdirSync(join(root, "order-page"));
+    assert.equal(start(root, "order-page").started?.ref, "plans/order-page.md");
+  });
+
+  it("starts nothing when two open plans have the name, and lists those two", () => {
+    const root = project();
+    add(root, "2027-01-01-order-page.md");
+    add(root, "2027-01-02-order-page.md");
+    assert.deepEqual(start(root, "order-page"), { choose: ["plans/2027-01-01-order-page.md", "plans/2027-01-02-order-page.md"] });
+  });
+
+  it("leaves a finished plan of that name out, and names the open plans when none fits", () => {
+    const root = project();
+    add(root, "2026-01-01-order-page.md", ["- [x] 1. Row"]);
+    const result = start(root, "order-page");
+    assert.match(result.refused ?? "", /no open plan is named order-page.*plans\/a\.md, plans\/b\.md/u);
+    assert.throws(() => readState(root), { code: "ENOENT" });
+  });
+
+  it("keeps a wrong path refused, and a plan of another folder is not searched for", () => {
+    const root = project();
+    for (const typed of ["plans/no.md", "other/a", "../a"]) assert.match(start(root, typed).refused ?? "", /plan file does not exist/u, typed);
+  });
+
+  it("is the same start for the session that already runs it, and takes over a stale run of another", () => {
+    const root = project();
+    add(root, "2027-01-01-order-page.md");
+    const first = start(root, "order-page");
+    assert.equal(startWorkFromInvocation(root, { sessionId: "s1", promptId: "again", plan: "order-page" }).running?.workId, first.started.workId);
+    const later = Date.now() + 3 * 60 * 60_000;
+    assert.equal(adoptStartWork(root, { sessionId: "s2", plan: "order-page", promptId: "p2", now: later }).adopted?.workId, first.started.workId);
   });
 });

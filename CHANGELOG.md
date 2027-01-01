@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `/litclaude:start-work order-page` now finds the plan by its name alone, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`. Before, it wanted the whole path. When no open plan has that name, or two have it, nothing starts and the reply lists the plans.
+
 ## 1.1.27 - 2027-01-01
 
 - A skill you call by name now lights the LIT card and shows the LIT picture: `/litclaude:lit-team fix it`, `/lit-team fix it`, or the name in a sentence that ends with `lit`, such as `fix it with /lit-team lit`. Before, the picture never came for such a call, and a name in mid-sentence left the card at `ready`. Claude Code still loads the skill itself, and LitClaude starts no second workflow for it. A name in quotes or in code lights nothing.

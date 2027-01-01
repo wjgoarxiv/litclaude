@@ -1086,7 +1086,8 @@ flowchart LR
 
 Typing `/litclaude:start-work plans/<slug>.md` is the approval: the hook starts that plan
 right away, with access to the project, the plan folder and any `Scope roots:` line the plan
-declares. With one open plan, `/litclaude:start-work` alone or `lit start work` starts it;
+declares. The plan's name alone works too, without the folder, the `.md` or the date in front:
+`/litclaude:start-work order-page`. With one open plan, `/litclaude:start-work` alone or `lit start work` starts it;
 with several, the hook lists them and starts nothing. `lit workflow` also
 waits for you: it proposes a native `Workflow` and calls it only after you opt in. Set
 `CLAUDE_CODE_DISABLE_WORKFLOWS=1` to turn that route off. When Claude Code gives the model
