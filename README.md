@@ -216,6 +216,10 @@ show by themselves. LitClaude can put both into that chat, but only after your y
 npx @litfamily/litclaude@latest tern install
 ```
 
+With the card in, each chat shows the LIT card above its input and the status line under it, and the sidebar lists your Claude chats: the one that waits for you, the ones at work and the ones that are finished.
+
+<p align="center"><img src="./docs/assets/showcase/tern.webp" width="820" alt="A Tern window with three Claude chats for made-up projects. The open chat, bakery, runs a start-work plan: the pixel LIT mark and the line LIT IGNITED · start-work, the LIT card with the plan order-page.md at work 3/6, the next row 4. Message the baker and the start-work skill, and under the input the status line with local-lab, ctx 24%/200k and git order-page, and the last request lit start work. Under the tabs the list shows Jeju post photo waiting with the question Which one should come first?, Ingredient search finished, and Phone number check at work, 3/6." /><br /><sub>Three Claude chats in Tern. The answers come from a stand-in model on the same computer.</sub></p>
+
 `tern remove` takes them out again. [The card in Tern, on a phone and in WSL](./docs/reference.md#in-the-tern-terminal)
 
 ## Limits

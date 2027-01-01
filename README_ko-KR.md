@@ -209,6 +209,10 @@ LIT 카드는 지금 단계, Claude 옆에서 일하는 도우미, 컨텍스트�
 npx @litfamily/litclaude@latest tern install
 ```
 
+카드를 넣으면 각 채팅에는 입력창 위에 LIT 카드가, 그 아래에 상태 줄이 나옵니다. 사이드바에는 Claude 채팅이 모두 모여서 답을 기다리는 채팅, 일하는 채팅, 끝난 채팅이 한눈에 보입니다.
+
+<p align="center"><img src="./docs/assets/showcase/tern.webp" width="820" alt="가상의 프로젝트 세 개를 연 Tern 창. 열린 채팅 bakery는 start-work 계획을 실행 중이다. 픽셀 LIT 마크와 LIT IGNITED · start-work 줄, 계획 order-page.md가 work 3/6인 LIT 카드, 다음 행 4. Message the baker와 start-work 스킬이 보이고, 입력창 아래에 local-lab, ctx 24%/200k, git order-page가 있는 상태 줄과 마지막 요청 lit start work가 있다. 탭 아래 목록에는 Which one should come first? 질문으로 기다리는 Jeju post photo, 끝난 Ingredient search, 3/6으로 일하는 Phone number check가 있다." /><br /><sub>Tern에서 연 Claude 채팅 세 개. 답은 같은 컴퓨터에서 도는 대역 모델이 냅니다.</sub></p>
+
 `tern remove`로 다시 뺄 수 있습니다. [Tern, 휴대폰, WSL에서 보는 카드](./docs/reference_ko-KR.md#tern-터미널에서)
 
 ## 알아 둘 한계
