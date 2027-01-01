@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.29 - 2027-01-02
 
 - In Tern, the time a plan may still take no longer counts its blocked rows.
 
