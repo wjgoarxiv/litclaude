@@ -327,9 +327,9 @@ describe("the pane file behind the LIT card in Tern", () => {
   it("tells how long the rest of a plan may take", (t) => {
     const w = world(t);
     mkdirSync(join(w.project, ".litclaude"));
-    const plan = (checked) => writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+    const plan = (checked, blocked = []) => writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
       active_work_id: "w1",
-      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 9, checked, unchecked: 9 - checked, next_task: "bar" } } },
+      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 9, checked, unchecked: 9 - checked, next_task: "bar", blocked_tasks: blocked } } },
     }));
     const row = (seconds) => {
       const record = w.read(7);
@@ -346,6 +346,9 @@ describe("the pane file behind the LIT card in Tern", () => {
     const { left, usual } = w.read(7);
     assert.equal(usual, null, "the rest of the plan says more than the workflow");
     assert.deepEqual(left.map((seconds) => Math.round(seconds / 60)), [8, 16], "four rows of 2 to 4 minutes");
+    plan(5, ["6. x", "7. y"]);
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.deepEqual(w.read(7).left.map((seconds) => Math.round(seconds / 60)), [4, 8], "a blocked row takes no time");
   });
 
   it("keeps what the last stop said about context and model", (t) => {

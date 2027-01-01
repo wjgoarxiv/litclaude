@@ -191,7 +191,8 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
     if (runs?.length === 0 && !wakes && asked && !helpers.some(({ state }) => state === "running")) noteTime(path, asked.kind, at - asked.at);
     const row = rowOf({ path, work, previous, isNew: event === "user-prompt-submit", at });
     const each = isWorking && row ? usualTime(path, "row") : null;
-    const rest = row ? work.total - work.checked : 0;
+    // Claude does not work on a blocked row, so it takes no time.
+    const rest = row ? work.total - work.checked - (work.blocked ?? 0) : 0;
     const record = {
       version: 1,
       session,
