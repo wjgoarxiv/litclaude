@@ -22,10 +22,17 @@ button.row { display: flex; align-items: center; gap: 7px; width: 100%; padding:
 .done > .row .mark { color: var(--ok); }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t1); }
 .rest > .row .name { color: var(--t2); }
-.count { font: 11px/18px var(--lit-font, var(--mono)); color: var(--t3); }
+.count, .stuck { font: 11px/18px var(--lit-font, var(--mono)); color: var(--t3); }
+.fits { display: flex; flex: 1; flex-wrap: wrap; column-gap: 7px; min-width: 0; height: 18px; overflow: hidden; }
+.main { display: flex; flex: 1 1 auto; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+.main .name { flex: 1 1 auto; }
+.stuck { white-space: nowrap; }
+.full { display: flex; flex: none; align-items: center; gap: 3px; font: 11px/18px var(--lit-font, var(--mono)); color: var(--warn); }
+.warn { display: flex; width: 11px; height: 11px; line-height: 0; }
 .line { display: flex; gap: 8px; padding: 0 8px 0 27px; font-size: 11px; line-height: 15px; color: var(--t3); white-space: nowrap; }
 .says { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.usual { flex: none; }
+.usual, .ago { flex: none; }
+.ago { font: 10px/15px var(--lit-font, var(--mono)); }
 .ask > .line { color: var(--warn); }
 .failed > .line { color: var(--bad); }
 .crew { margin: 2px 0 0 13px; padding-left: 9px; border-left: 1px solid color-mix(in srgb, var(--t1) 16%, transparent); }

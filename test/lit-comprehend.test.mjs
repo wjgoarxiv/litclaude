@@ -113,7 +113,6 @@ describe("lit-comprehend explainer artifact skill", () => {
       "`comprehend`",
       "```text\ncomprehend\n```",
       "/comprehend",
-      "/litclaude:lit-comprehend",
     ]) {
       const result = runHook("user-prompt-submit", {
         hook_event_name: "UserPromptSubmit",

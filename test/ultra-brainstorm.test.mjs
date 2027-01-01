@@ -33,7 +33,7 @@ const runHook = (prompt) => {
   });
   assert.equal(result.status, 0, result.stderr);
   const parsed = parseHookOutput(result.stdout);
-  return { context: parsed.hookSpecificOutput.additionalContext, route: /LIT IGNITED · ([a-z-]+)/u.exec(parsed.systemMessage ?? "")?.[1] ?? null };
+  return { context: parsed.hookSpecificOutput?.additionalContext ?? "", route: /LIT IGNITED · ([a-z-]+)/u.exec(parsed.systemMessage ?? "")?.[1] ?? null };
 };
 
 describe("ultra-brainstorm enrollment", () => {

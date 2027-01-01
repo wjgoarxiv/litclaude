@@ -71,6 +71,20 @@ export const normalizeStage = (family, stage) => {
 const count = (value) => (Number.isInteger(value) && value >= 0 && value <= 9999 ? value : null);
 
 /**
+ * `{ blocked }` for a plan's count: its open rows marked BLOCKED or IMPOSSIBLE, never more than are open, and
+ * nothing at all when there are none. It has to come from the same reading of the plan as `done` and `total`.
+ */
+export const blockedIn = (blocked, done, total) => {
+  const rows = Math.min(count(blocked) ?? 0, total - done);
+  return rows > 0 ? { blocked: rows } : {};
+};
+
+/** `18 blocked`, the short fact beside a count, or null. */
+export const blockedWords = (counted) => (counted?.blocked > 0 ? `${counted.blocked} blocked` : null);
+/** The fact stays away where the next row's title would get fewer cells than this. */
+export const TITLE_CELLS = 16;
+
+/**
  * The stage record as the card trusts it: a known family and stage, at most eight verdicts and
  * nothing else. A record names the session that wrote it, or none when `litclaude-ai
  * workflow-stage` could not tell; another session's record is ignored.
@@ -91,6 +105,7 @@ export const parseStageRecord = (record, sessionId) => {
     step: typeof record.stage === "string" ? record.stage.trim().slice(0, 24) : stage,
     n: count(record.n),
     total: count(record.total),
+    ...blockedIn(record.blocked, count(record.n) ?? 0, count(record.total) ?? 0),
     unit: STAGE_UNITS.includes(record.unit) ? record.unit : null,
     done: record.done === true,
     verdicts: Object.fromEntries(verdicts),
@@ -162,7 +177,7 @@ const percent = (value) => (Number.isFinite(value) ? Math.round(value <= 1 ? val
  * The map: `{ family, stages: [{ id, label, state }], current, count, items, verdicts, next, paused }`,
  * or null when nothing places the session on a family's map (the card then keeps its PLAN / WORK /
  * REVIEW track). `state` is done, now or todo; `current` is the index of the stage that is now,
- * or -1 once the family is done. `count` is the current stage's n/m, `items` short facts about
+ * or -1 once the family is done. `count` is the current stage's n/m (with a plan's `blocked` rows), `items` short facts about
  * it, `verdicts` the review lanes or a crucible verdict, `next` the next task or criterion. Under
  * a side frame the map is the paused spine's: its stage marked `||` with its count, `paused` names
  * the parent and the child, and the items give the child and the way back.
@@ -202,6 +217,7 @@ export const buildWorkflow = ({ snapshot, skills = [], completion = null, now })
       const counted = record?.stage === "work" && record.unit === "task" && record.total ? record : null;
       if (work && (work.total > 0 || counted)) {
         countOf = counted ? { done: Math.min(counted.n ?? 0, counted.total), total: counted.total, unit: "task" } : { done: work.checked, total: work.total, unit: "task" };
+        Object.assign(countOf, blockedIn((counted ?? work).blocked, countOf.done, countOf.total));
         next = countOf.done === work.checked ? plainText(work.nextTask) : null;
         if (work.awaiting) items.push(work.runnable > 0 ? "paused · approval needed" : "paused · waiting on you");
         else if (work.parked > 0) items.push(`${work.parked} parked`);
@@ -210,9 +226,10 @@ export const buildWorkflow = ({ snapshot, skills = [], completion = null, now })
         next = plainText(goal.criteria.find(({ status }) => status !== "pass")?.description);
       } else if (record?.stage === "work" && record.total) {
         countOf = { done: Math.min(record.n ?? 0, record.total), total: record.total, unit: record.unit ?? "iteration" };
+        Object.assign(countOf, blockedIn(record.blocked, countOf.done, countOf.total));
       } else if (record?.plan?.total) {
         // A work stage with nothing else to count counts the plan it took over from lit-plan.
-        countOf = { done: record.plan.done, total: record.plan.total, unit: "task" };
+        countOf = { ...record.plan, unit: "task" };
       }
     }
     if (stage === "review") {
@@ -238,7 +255,7 @@ export const buildWorkflow = ({ snapshot, skills = [], completion = null, now })
       countOf = { done: goal.criteria.filter(({ status }) => status === "pass").length, total: goal.criteria.length, unit: "criterion" };
       next = goal.criteria.find(({ status }) => status !== "pass")?.description || null;
     } else if (record?.plan?.total) {
-      countOf = { done: record.plan.done, total: record.plan.total, unit: "task" };
+      countOf = { ...record.plan, unit: "task" };
     }
     if (record && record.step.toUpperCase() !== record.stage) items.push(record.step.toLowerCase());
     if (completion) stage = "RECORD";

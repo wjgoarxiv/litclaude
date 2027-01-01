@@ -63,7 +63,7 @@ const counts = (frame) => ({ stage: frame.stage, n: frame.n, total: frame.total 
 /**
  * Applies one event to the stack and returns the next stack with the transitions it made
  * (`started`, `paused`, `resumed`, `side.done`, `finished`, `dropped`), which the caller may log.
- * Events: `start {skill, ref?, restart?}`, `continue`, `move {family, stage, n?, total?, unit?,
+ * Events: `start {skill, ref?, restart?}`, `continue`, `move {family, stage, n?, total?, blocked?, unit?,
  * done?, verdicts?, ref?, scope?}` (the hooks' observations) and `record {...same fields}` (the model's
  * `litclaude-ai workflow-stage` call, which updates the top frame or opens one).
  */
@@ -161,6 +161,11 @@ export const applyStackEvent = (stack, event, now = new Date()) => {
     for (const key of ["n", "total"]) {
       const value = countOf(fields[key]);
       if (value !== undefined) frame[key] = value;
+    }
+    // The blocked rows belong to the count they came with, so a new count brings its own or none.
+    if (countOf(fields.n) !== undefined || countOf(fields.total) !== undefined) {
+      delete frame.blocked;
+      if (countOf(fields.blocked)) frame.blocked = fields.blocked;
     }
     if (STAGE_UNITS.includes(fields.unit)) frame.unit = fields.unit;
     if (typeof fields.done === "boolean") frame.done = fields.done;

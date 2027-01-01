@@ -13,7 +13,7 @@ import { CARD_MAX, composeBand, rowText, rowWidth } from "../plugins/litclaude/l
 import { TIMINGS, lerpColor, motionProfile } from "../plugins/litclaude/lib/mod/motion.mjs";
 import { ACCENT_CODES, MOD_CHOICES, accentFromSettings, accentHex, normalizeModSettings, xterm256Hex } from "../plugins/litclaude/lib/mod/settings.mjs";
 import { EXTENSION_PLUGINS, LIT_SKILL_IDS, chipStates, litSkillId, noteSkill } from "../plugins/litclaude/lib/mod/skills.mjs";
-import { EXTENSION_SKILLS } from "../plugins/litclaude/lib/extensions-notice.mjs";
+import { PACK_SKILLS } from "../plugins/litclaude/lib/extensions-notice.mjs";
 import { parseWorkflowStack, readGitBranch, readLitSnapshot, readPluginVersions } from "../plugins/litclaude/lib/mod/state.mjs";
 import { parseStageRecord } from "../plugins/litclaude/lib/mod/workflow.mjs";
 import { recordWorkflowStage, runWorkflowStageCli, startWorkflowStage } from "../plugins/litclaude/lib/workflow-stage.mjs";
@@ -232,12 +232,15 @@ test("chips: LitFamily skills only, newest first, a refire within the same momen
   assert.equal(litSkillId("lit-plan"), "lit-plan");
   for (const id of ["lit-now", "lit-adhd", "litclaude:lit-adhd", "lit-rewind"]) assert.equal(litSkillId(id), "lit-now", `${id}: one skill, one name on the card`);
   assert.equal(litSkillId("litclaude:lit-korean"), "lit-korean", "a LitClaude slash command is ours too");
-  for (const [id, plugin] of Object.entries(EXTENSION_SKILLS)) {
+  assert.equal(litSkillId("litclaude-app:lit-team"), "lit-team", "the app plugin carries the same skills");
+  assert.equal(litSkillId("litclaude-app:lit-adhd"), "lit-now");
+  for (const [id, plugin] of Object.entries(PACK_SKILLS)) {
     assert.equal(litSkillId(`${plugin}:${id}`), id, `a LitFamily extension skill lights the card: ${plugin}:${id}`);
   }
-  assert.deepEqual([...EXTENSION_PLUGINS].sort(), [...new Set(Object.values(EXTENSION_SKILLS))].sort(), "the mod's extension plugins follow the extensions list");
+  assert.deepEqual([...EXTENSION_PLUGINS].sort(), [...new Set(Object.values(PACK_SKILLS))].sort(), "the mod's extension plugins follow the extensions list");
   assert.equal(litSkillId("design:lit-diagram-drawer"), "lit-diagram-drawer", "an extension plugin may carry a sibling LitFamily skill");
   assert.equal(litSkillId("design:brainstorming"), null, "only LitFamily skill ids count inside an extension plugin");
+  assert.equal(litSkillId("3d-director"), null, "a 3D skill of the user's own is not LitFamily's");
   assert.equal(litSkillId("someone:frontend-ui-ux"), null, "another plugin's same-name skill is not LitFamily's");
   assert.equal(litSkillId("superpowers:brainstorming"), null);
   assert.equal(litSkillId("commit"), null);
@@ -973,6 +976,67 @@ test("the desktop card draws the same map and detail line as one Svg", () => {
     for (const words of svg) assert.ok(source.includes(`>${words}<`) || source.includes(`>${words} <`) || source.includes(words), `${name}: ${words}`);
     assert.match(alt, /stage /u, name);
   }
+});
+
+const LONG_ROW = "4. README demo GIF for the page that opens first";
+const blockedWork = (extra = {}) => ({ ...atWork().work, total: 22, nextTask: LONG_ROW, ...extra });
+const svgWords = (model) => [...composeSvgCard(model, { accent: CYAN }).source.matchAll(/<(?:text|tspan)[^>]*>([^<]*)</gu)].map(([, words]) => words).join("");
+
+test("a running plan with blocked rows says how many beside its count, on both surfaces", () => {
+  const model = flowModel({ ...atWork(), work: blockedWork({ blocked: 18 }) });
+  assert.match(texts(draw(model, MAP_COLUMNS))[2], /^│ └ task 3\/22 [ ░]{8} · 18 blocked · next ▸ 4\. README demo GIF for the page that opens first +│$/u);
+  assert.match(svgWords(model), /task ?3\/22 ?·18 blocked·next ?▸ ?4\. README demo GIF for/u);
+  assert.match(composeSvgCard(model, { accent: CYAN }).alt, /stage work 3\/22 of [^·]*· 18 blocked/u);
+  // The hooks' own count of the plan brings its own number, and the two are never mixed.
+  const counted = (count) => texts(draw(flowModel({ ...atWork(), work: blockedWork({ blocked: 18 }), workflow: { record: parseStageRecord({ family: "main", stage: "work", unit: "task", at: new Date(NOW - 1000).toISOString(), ...count }, "s") } }), MAP_COLUMNS))[2];
+  assert.match(counted({ n: 5, total: 22, blocked: 16 }), /task 5\/22 [ ░]{8} · 16 blocked/u);
+  assert.match(counted({ n: 21, total: 22, blocked: 16 }), /task 21\/22 [ ░]{8} · 1 blocked/u, "never more than the open rows");
+  assert.doesNotMatch(counted({ n: 5, total: 22 }), /blocked/u);
+  // A saved plan that start-work has not taken up yet.
+  const saved = flowModel({ ignition: { discipline: "start-work", at: NOW - 5000 }, workflow: { record: { ...recorded({ family: "main", stage: "work" }).record, plan: { done: 3, total: 22, blocked: 18 } } } });
+  assert.match(texts(draw(saved, MAP_COLUMNS))[2], /task 3\/22 [ ░]{8} · 18 blocked/u);
+});
+
+test("without blocked rows the card is the same as before", () => {
+  const [bare, none] = [blockedWork(), blockedWork({ blocked: 0 })].map((work) => flowModel({ ...atWork(), work }));
+  assert.deepEqual(none, bare);
+  assert.doesNotMatch(texts(draw(bare, MAP_COLUMNS)).join("\n") + composeSvgCard(bare).source, /blocked/u);
+});
+
+test("on a narrow card the blocked rows go before the count or the next row's title loses its place", () => {
+  for (const extra of [{}, { step: { name: "Bash", at: NOW - 12_000 } }]) {
+    const [model, bare] = [{ blocked: 18 }, {}].map((more) => flowModel({ ...atWork(), work: blockedWork(more) }, extra));
+    let shown = true;
+    for (let columns = 120; columns >= 20; columns -= 1) {
+      const card = draw(model, columns);
+      assert.equal(card.rows.length, 5);
+      for (const row of card.rows) assert.equal(rowWidth(row), columns);
+      const [row, before] = [card, draw(bare, columns)].map((each) => texts(each)[2]);
+      const has = row.includes(" · 18 blocked");
+      assert.ok(shown || !has, `${columns}: it does not come back`);
+      shown = has;
+      if (!has) assert.equal(row, before, `${columns}: the row is the one without it`);
+      else assert.ok(/ 3\/22 /u.test(row) && /▸ .{16}/u.test(row), `${columns}: ${row}`);
+    }
+    assert.equal(shown, false);
+  }
+  const short = flowModel({ ...atWork(), work: blockedWork({ blocked: 18, nextTask: "4. b" }) });
+  assert.match(texts(draw(short, 60))[2], /· 18 blocked · next ▸ 4\. b/u, "a short title needs less");
+});
+
+test("the blocked rows stay in view while another skill lies on top of the run", () => {
+  const at = new Date(NOW - 1000).toISOString();
+  const frames = [
+    { skill: "start-work", family: "main", stage: "work", role: "spine", status: "paused", n: 3, total: 22, blocked: 18, unit: "task", verdicts: {}, at },
+    { skill: "lit-brainstorm", family: "main", stage: "interview", role: "side", status: "active", verdicts: {}, at },
+  ];
+  const stack = parseWorkflowStack({ version: 1, sessionId: "s", frames, history: [] }, "s");
+  const model = flowModel({ ignition: { discipline: "lit-brainstorm", at: NOW - 1000 }, work: blockedWork({ blocked: 18 }), workflow: { stack, record: stack.record } });
+  const lines = texts(draw(model, 120));
+  assert.match(lines[1], /\|\| work 3\/22/u);
+  assert.match(lines[2], /└ ↳ lit-brainstorm · back: lit continue · 18 blocked · next ▸ 4\. README/u);
+  assert.match(svgWords(model), /back: lit continue·18 blocked/u);
+  assert.match(composeSvgCard(model).alt, /18 blocked/u);
 });
 
 test("a session no family places keeps the PLAN / WORK / REVIEW track, on both surfaces", () => {

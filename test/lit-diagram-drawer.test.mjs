@@ -29,7 +29,7 @@ const hookSkills = (prompt) => {
     input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, cwd: root }),
   });
   assert.equal(result.status, 0, result.stderr);
-  const context = parseHookOutput(result.stdout).hookSpecificOutput.additionalContext;
+  const context = parseHookOutput(result.stdout).hookSpecificOutput?.additionalContext ?? "";
   const activation = context.split(/(?:^|\n\n)## Project Instructions\n/u, 1)[0];
   return { context: activation, skills: [...new Set([...activation.matchAll(/Skill\(([a-z-]+)\)/gu)].map((match) => match[1]))] };
 };

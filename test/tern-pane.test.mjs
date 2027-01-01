@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { applySpinnerVerbs, cardVerb, removeSpinnerVerbs } from "../plugins/litclaude/lib/spinner-verbs.mjs";
+import { writeStack } from "../plugins/litclaude/lib/workflow-stack.mjs";
+
 const hookPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-hook.js", import.meta.url));
 
 const guardPath = fileURLToPath(new URL("../plugins/litclaude/bin/litclaude-guard.js", import.meta.url));
@@ -18,7 +21,7 @@ const world = (t) => {
   const folder = join(dir, "home", ".litclaude", "tern");
   const env = { ...process.env, HOME: join(dir, "home"), TMPDIR: join(dir, "tmp"), LITCLAUDE_NO_AUTO_UPDATE: "1", LITCLAUDE_NO_UPDATE_CHECK: "1", CLAUDE_CODE_ENTRYPOINT: "sdk-ts", TERN_PANE: "7" };
   mkdirSync(env.TMPDIR);
-  for (const name of ["LITCLAUDE_HOME", "LITCLAUDE_HUD_STATE_ROOT", "LITCLAUDE_ACTIVATION_STATE_ROOT", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"]) delete env[name];
+  for (const name of ["LITCLAUDE_HOME", "LITCLAUDE_HUD_STATE_ROOT", "LITCLAUDE_ACTIVATION_STATE_ROOT", "CLAUDE_CONFIG_DIR", "CLAUDE_HOME", "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"]) delete env[name];
   const hook = (event, input = {}, extra = {}) => {
     const result = spawnSync(process.execPath, [hookPath, event], { cwd: project, encoding: "utf8", input: JSON.stringify({ cwd: project, session_id: "a", ...input }), env: { ...env, ...extra } });
     assert.equal(result.status, 0, result.stderr);
@@ -118,6 +121,69 @@ describe("the pane file behind the LIT card in Tern", () => {
     w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
     const { state, title, done, total, next } = w.read(7);
     assert.deepEqual({ state, title, done, total, next }, { state: "WORK", title: "tern-hud", done: 2, total: 5, next: "3. bar" });
+    assert.equal(w.read(7).blocked, null);
+  });
+
+  it("tells how many rows of the plan are blocked, also under another skill", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "active", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", progress: { total: 5, checked: 2, unchecked: 3, next_task: "3. bar", blocked_tasks: ["4. x", "5. y"] } } },
+    }));
+    const facts = () => {
+      const { done, total, blocked, next, note } = w.read(7);
+      return { done, total, blocked, next, note };
+    };
+    const used = () => w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    used();
+    assert.deepEqual(facts(), { done: 2, total: 5, blocked: 2, next: "3. bar", note: null });
+    const frame = { family: "main", verdicts: {}, at: new Date().toISOString() };
+    writeStack(w.project, "a", { version: 1, sessionId: "a", history: [], frames: [{ ...frame, skill: "start-work", stage: "work", role: "spine", status: "paused" }, { ...frame, skill: "lit-brainstorm", stage: "interview", role: "side", status: "active" }] });
+    used();
+    assert.deepEqual(facts(), { done: 2, total: 5, blocked: 2, next: "3. bar", note: "↳ lit-brainstorm · back: lit continue" });
+  });
+
+  it("keeps a parked step beside the question of the last answer, until Claude works again", (t) => {
+    const w = world(t);
+    mkdirSync(join(w.project, ".litclaude"));
+    writeFileSync(join(w.project, ".litclaude", "boulder.json"), JSON.stringify({
+      active_work_id: "w1",
+      works: { w1: { work_id: "w1", status: "paused", plan_name: "tern-hud", active_plan: "plans/tern-hud.md", session_ids: ["a"], root_session_id: "a", active_session_id: "a", pending_boundary: { boundary_id: "b0", action: "read", root: "/x", origin_session_id: "a" }, progress: { total: 2, checked: 1, unchecked: 1, next_task: "2. bar" } } },
+    }));
+    w.hook("stop", { last_assistant_message: "Shall I go on with the rest?" });
+    assert.deepEqual([w.read(7).waiting, w.read(7).parked], ["answer its question", "`lit approve` runs 1 step · `lit deny` drops it"]);
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.equal(w.read(7).parked, null);
+  });
+
+  it("has one fire word for a turn while Claude Code's spinner has LitClaude's words", (t) => {
+    const w = world(t);
+    const claude = join(w.dir, "home", ".claude");
+    mkdirSync(claude, { recursive: true });
+    const ask = (settings) => {
+      if (settings) writeFileSync(join(claude, "settings.json"), typeof settings === "string" ? settings : JSON.stringify(settings));
+      w.hook("user-prompt-submit", { prompt: "hello" });
+      return w.read(7).word;
+    };
+    assert.equal(ask(null), null, "no settings");
+    const ours = { model: "secret-model", litclaude: {} };
+    applySpinnerVerbs(ours, ours.litclaude);
+    const word = ask(ours);
+    assert.equal(word, cardVerb(ours, w.read(7).turn, 7));
+    assert.ok(word);
+    assert.ok(!readFileSync(w.file(7), "utf8").includes("secret-model"), "nothing else of the settings is kept");
+    const own = { ...ours, spinnerVerbs: { mode: "append", verbs: ["Pondering"] } };
+    writeFileSync(join(claude, "settings.json"), JSON.stringify(own));
+    w.guard({ tool_name: "Bash", tool_input: { command: "true" } });
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.equal(w.read(7).word, word, "the same word until the turn ends");
+    assert.equal(ask(own), null, "a list of the user's own");
+    assert.ok(ask(ours));
+    const off = structuredClone(ours);
+    removeSpinnerVerbs(off, off.litclaude);
+    assert.equal(ask(off), null, "`config spinner off` or an uninstall");
+    assert.equal(ask("{"), null, "a file that cannot be read");
   });
 
   it("shows the tool while it runs, and a skill the session loads", (t) => {
@@ -137,6 +203,47 @@ describe("the pane file behind the LIT card in Tern", () => {
     w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude:debugging" } });
     assert.ok(w.read(7).tool.until > 0, "no hook hears a skill load end, so it shows for a moment only");
     assert.deepEqual(w.read(7).skills[0], { id: "debugging", now: true });
+  });
+
+  it("goes to work with a skill the model loads by itself, and rests after the turn", (t) => {
+    const w = world(t);
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude:lit-team" } });
+    assert.equal(existsSync(w.folder), false, "a skill alone starts no file");
+    start(w);
+    const card = () => {
+      const { look, state, title, skills } = w.read(7);
+      return { look, state, title, skills };
+    };
+    w.hook("user-prompt-submit", { prompt: "fix it together" });
+    assert.equal(w.read(7).look, "idle");
+    const { turn, handoff, foot } = w.read(7);
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude-app:lit-team" } });
+    const lit = { look: "work", state: "WORK", title: "lit-team", skills: [{ id: "lit-team", now: true }] };
+    assert.deepEqual(card(), lit);
+    assert.deepEqual([w.read(7).tool.name, w.read(7).turn, w.read(7).handoff, w.read(7).foot], ["Skill", turn, handoff, foot]);
+    assert.equal(w.read(7).lit, null, "the picture is for a prompt");
+    w.hook("post-tool-use", { tool_name: "Bash", tool_input: { command: "true" }, tool_response: {} });
+    assert.deepEqual(card(), lit, "still the current work after another tool");
+    w.guard({ tool_name: "Skill", tool_input: { skill: "superpowers:brainstorming" } });
+    assert.deepEqual(card(), lit);
+    w.hook("stop", { last_assistant_message: "Done." });
+    assert.deepEqual([w.read(7).look, w.read(7).skills], ["idle", [{ id: "lit-team", now: false }]]);
+    w.hook("user-prompt-submit", { prompt: "thanks" });
+    assert.equal(w.read(7).look, "idle");
+    w.guard({ tool_name: "Skill", tool_input: { skill: "litclaude-app:litresearch" } });
+    assert.deepEqual([w.read(7).title, w.read(7).state, w.read(7).stages?.length > 0], ["litresearch", "DECOMPOSE", true], "with its map at once");
+  });
+
+  it("shows the picture for a skill called by name", (t) => {
+    const w = world(t);
+    start(w);
+    for (const [prompt, id] of [["/litclaude:lit-team fix it", "lit-team"], ["fix it with /lit-humanizer lit", "lit-humanizer"]]) {
+      w.hook("user-prompt-submit", { prompt });
+      const { look, title, lit, skills } = w.read(7);
+      assert.deepEqual([look, title, lit.name, skills[0]], ["work", id, id, { id, now: true }], prompt);
+    }
+    w.hook("user-prompt-submit", { prompt: "fix it with /lit-team" });
+    assert.deepEqual([w.read(7).look, w.read(7).lit], ["idle", null]);
   });
 
   it("lists helpers that start at the same moment, and marks the one that came back", async (t) => {

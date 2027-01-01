@@ -441,17 +441,23 @@ terminal: the same rows, badges and gauges, in the font you chose for the termin
   edge leaves out the version first, then the model and the limits. While Claude works it moves as in a terminal: the badge of the stage breathes, a light sweeps
   over it and over the skill in use, a comet runs along the edges, stars twinkle and the sea rolls. At rest, or when your system or
   Tern reduces motion, it holds still. When Claude waits for you, the card turns amber and says `YOUR TURN` and what it waits for.
+- While Claude works and no tool runs, the card says a fire word such as `IGNITING · 0:12`, one for each request. It is one of the words LitClaude gives
+  Claude Code's spinner and has the same switch: with a `spinnerVerbs` list of your own, after `config spinner off`, or without LitClaude's list it says
+  `thinking`. A change shows from the next request on. Tern's own `Working` row stays as it is.
 - The status line stands below the input: version, model, context, `handoff@40%`, the 5-hour and weekly limits with the time until each starts again (`↻ 2h5m`), the branch, and
   under it your last request.
 - The last row of the card tells whose turn it is. While Claude works: `usually 4–8 min`, or `about 13–19 min left` in a plan. These come from
   the last twenty times on this computer, and nothing is said before the fifth. After the turn: `still runs: Run the release gate` for work that goes on
   in the background, or `nothing runs · nothing for you`. An older Claude Code does not tell what runs in the background, so nothing is said there.
 - A list below Tern's side tabs shows all Claude chats of the window, whichever tab they are in: `?` waits for you, a dot works, `✓` finished
-  while you looked elsewhere. Under each chat stand its helpers with their task, tool and time. A click on a chat goes to it, and one on the head folds the
+  and `!` failed while you looked elsewhere. A chat that waits shows its question, or the `lit approve` that a parked step needs, and for how long it has
+  waited. `✓` and `!` say since when, and stay after the plugin starts anew, until you look at the chat, it works again, it closes or a day is over. A warning
+  with the percent stands on a chat whose context is 80% full or more. `Next Claude chat that needs me` in Tern's command palette goes to the next chat that
+  waits, failed or finished, round and round; it has no key until you give it one. Under each chat stand its helpers with their task, tool and time. A click on a chat goes to it, and one on the head folds the
   list. The head says `1 for you`, `3 at work` or `nothing runs`; the last means that no chat, helper, background task or command runs in this window,
   so it is safe to close. With the tabs at the top Tern has no such place, and the list is not there.
 - A chat nobody has typed in shows the big LIT picture above the card, with the name and version of LitClaude under it. After a prompt that starts
-  a `lit` workflow the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
+  a `lit` workflow or calls a LIT skill by name the picture is back for six seconds and says `LIT IGNITED` and which one. A chat less than 560 px high leaves it out.
 
 Every chat has its own, also side by side, and both move with the input, so they cover nothing. A status line too long for one row goes on in the next one, and on a phone the stages do too. A chat less than 460 px high
 keeps one row of each. A number nobody told LitClaude reads `--%`: the limits come from the chat's own input, and context and
@@ -955,7 +961,7 @@ answers to `litclaude-ai` as well.
 | `mark` | `on`, `meta`, `off` | Whether files LitClaude makes carry its marks |
 | `agentFile` | `on`, `off` | The short LitFamily block in your global `CLAUDE.md` |
 | `attribution` | `keep`, `off` | Keeps or hides Claude Code's Co-Authored-By and pull request line |
-| `spinner` | `on`, `off` | Fire words in Claude Code's spinner while it works; a `spinnerVerbs` list of your own is left alone |
+| `spinner` | `on`, `off` | Fire words in Claude Code's spinner, and on the LIT card in Tern, while Claude works; a `spinnerVerbs` list of your own is left alone |
 
 The brand pill and the installer use the Tokyo Night colours, and that is fixed. `look` only switches the
 desktop app's moving backdrop.

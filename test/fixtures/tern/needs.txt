@@ -1,0 +1,59 @@
+# A chat that finishes and one that fails while a shell is in front, and one that asks. What the list knows of them stays when
+# the plugin starts anew, the command goes from one to the next, and a look or new work takes a mark away.
+size 1200 780
+ready
+tabs vertical
+confirm-close never
+agent-command "CHAT/first job"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/second job"
+block agent
+plugins expect "Ask"
+tab new
+ready
+agent-command "CHAT/third job"
+block agent
+plugins expect "Ask"
+tab new
+ready
+run "echo working > 'talk/first job.state'; echo working > 'talk/second job.state'; sleep 1.5" done
+wait 2500
+shot working
+run "echo idle > 'talk/first job.state'; echo error > 'talk/second job.state'; sleep 1.5" done
+wait 2500
+shot ended
+expect-node "button.row[title='first job · finished · <1m']"
+expect-node "button.row[title='second job · failed · <1m']"
+palette "Reload plugins"
+key Enter
+wait 4000
+shot reloaded
+expect-node "button.row[title='third job · waits for you · 12m']"
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot next-1
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot next-2
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot next-3
+plugins run plugin.litclaude.next-chat
+wait 1500
+shot next-4
+tab 4
+run "echo working > 'talk/first job.state'; echo working > 'talk/second job.state'; sleep 1.5" done
+wait 2500
+run "echo idle > 'talk/first job.state'; echo idle > 'talk/second job.state'; sleep 1.5" done
+wait 2500
+shot again
+run "echo working > 'talk/first job.state'; sleep 1.5" done
+wait 2500
+shot works
+tab 3
+close
+wait 2500
+shot closed

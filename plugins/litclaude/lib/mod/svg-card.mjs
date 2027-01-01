@@ -29,6 +29,7 @@ import { CLUB_GLINT, CLUB_GOLD, CLUB_PILL, CLUB_STOPS, LOOKS, lookOf } from "./l
 import { BAR_STOPS, TIMINGS, gradientAt, lerpColor, rainbowAt } from "./motion.mjs";
 import { BRAND_STOPS, SKY, neonStops, shoreSvg, stopsOf, sunsetSvg } from "./svg-sunset.mjs";
 import { toneInk } from "./brand-ink.mjs";
+import { TITLE_CELLS, blockedWords } from "./workflow.mjs";
 
 // The brand letters' tone-on-tone ink, one stop per brand stop: that stop's hue, deep enough for 4.5:1.
 const BRAND_INK = BRAND_STOPS.map((stop) => `#${toneInk([1, 3, 5].map((i) => Number.parseInt(stop.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, "0")).join("")}`);
@@ -215,10 +216,13 @@ const phaseRow = (model, accent, animate) => {
       x += 15 + widthOf(LABELS[id]);
     }
   });
-  // Joined right-aligned; the leftmost group goes first when the row is short of room.
+  // Joined right-aligned; the blocked rows and then the leftmost group go first when the row is short of room.
   let groups = rightOfPhases(model);
   const joined = (list) => list.flatMap((pieces, index) => (index > 0 ? [["  ·  ", { fill: C.faint }], ...pieces] : pieces));
   const spanOf = (pieces) => pieces.reduce((sum, [body]) => sum + widthOf(body), 0);
+  const blocked = blockedWords(model.progress);
+  const withBlocked = blocked ? [...groups, [[blocked, { fill: C.white }]]] : groups;
+  if (x + 24 + spanOf(joined(withBlocked)) <= width - pad) groups = withBlocked;
   while (groups.length && x + 24 + spanOf(joined(groups)) > width - pad) groups = groups.slice(1);
   if (groups.length) out.push(run(width - pad - spanOf(joined(groups)), y, joined(groups)).markup);
   return out.join("");
@@ -334,6 +338,13 @@ const detailRowSvg = (model, accent, animate) => {
   const pieces = [];
   if (flow.verdicts) pieces.push(flow.verdicts.map(({ name, state }) => [`${name} ${VERDICT_FILL[state][0]} `, { fill: VERDICT_FILL[state][1] }]));
   for (const item of flow.items) pieces.push([[item, { fill: C.white }]]);
+  // The blocked rows show only where everything else on the row keeps its room.
+  const blocked = blockedWords(flow.count ?? flow.paused?.count);
+  if (blocked) {
+    const others = pieces.reduce((sum, group) => sum + 22 + group.reduce((all, [body]) => all + widthOf(body), 0), 0);
+    const title = flow.next ? 22 + (textWidth("next ▸ ") + Math.min(TITLE_CELLS, textWidth(flow.next))) * cell : 0;
+    if (x + 22 + widthOf(blocked) + others + title <= pad + room) pieces.splice(flow.count ? 0 : pieces.length, 0, [[blocked, { fill: C.white }]]);
+  }
   for (const group of pieces) {
     const span = group.reduce((sum, [body]) => sum + widthOf(body), 0);
     if (x + 22 + span > pad + room) break;
@@ -532,14 +543,17 @@ const threadRowsSvg = (model, { animate = false, rewind = false } = {}) => {
       ? [[" ", {}], [" ".repeat(textWidth(cells)), { gauge: thread.done / thread.total, color: rewind ? "url(#lit-rainbow)" : color }], [` ${count}`, { fill: C.white }], [` ${thread.state}`, { fill: color }]]
       : [[" ", {}], [PULSE, { fill: rewind ? "url(#lit-rainbow)" : C.rail, pulse: true }], [" ", {}],
         ...(facts.startsWith(thread.state) ? [[facts, { fill: color }]] : [[thread.state, { fill: color }], [` · ${facts}`, { fill: C.dim }]])];
-    const pieces = [
+    const rowOf = (blocked) => [
       [line.lead, { fill: C.dim }],
       [`${mark} `, { fill: color, bold: true }],
       [name + " ".repeat(Math.max(0, nameCells - textWidth(name))), { fill: C.white, bold: thread.active }],
       ...(stageCells ? [[` ${truncateToWidth(thread.stage ?? "", stageCells).padEnd(stageCells)}`, { fill: C.dim }]] : []),
       ...progress,
+      ...(blocked ? [[` · ${blocked}`, { fill: C.white }]] : []),
       ...(thread.session ? [[` · other session ${thread.session}`, { fill: C.dim }]] : []),
     ];
+    const full = rowOf(blockedWords(thread));
+    const pieces = full.reduce((sum, [body]) => sum + textWidth(body), 0) <= room ? full : rowOf(null);
     // Pieces past the room are cut from the right, as the terminal card clips its rows.
     let used = 0;
     const kept = [];
@@ -609,13 +623,15 @@ export const svgCardAlt = (model) => {
   if (flow) {
     const stage = flow.stages[flow.current];
     parts.push(stage ? `stage ${stage.label} of ${flow.stages.map(({ id }) => id).join(", ")}` : "all stages done");
+    const blocked = blockedWords(flow.count ?? flow.paused?.count);
+    if (blocked) parts.push(blocked);
     if (flow.verdicts) parts.push(flow.verdicts.map(({ name, state }) => `${name} ${state}`).join(", "));
   } else if (current && !model.idle) {
     parts.push(`phase ${LABELS[current]}`);
   }
   if (model.step) parts.push(`running ${model.step.name}`);
   const threads = model.threads ? [...model.threads.chain, ...model.threads.lanes, ...(model.threads.herdrLanes ?? []), ...model.threads.others] : [];
-  if (threads.length) parts.push(`threads ${threads.map((thread) => `${thread.name} ${gauge(thread.done, thread.total) ? `${gauge(thread.done, thread.total)} ${thread.state}` : threadFacts(thread)}`).join(", ")}${model.threads.more ? `, ${model.threads.more} more` : ""}`);
+  if (threads.length) parts.push(`threads ${threads.map((thread) => `${thread.name} ${gauge(thread.done, thread.total) ? [`${gauge(thread.done, thread.total)} ${thread.state}`, blockedWords(thread)].filter(Boolean).join(" · ") : threadFacts(thread)}`).join(", ")}${model.threads.more ? `, ${model.threads.more} more` : ""}`);
   if (model.skills.length) parts.push(`skills ${model.skills.map(({ id }) => id).join(", ")}`);
   const { context, rates } = model.figures;
   if (context !== null) parts.push(`context ${context}%`);

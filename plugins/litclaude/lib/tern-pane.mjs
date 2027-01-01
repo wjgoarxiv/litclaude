@@ -10,11 +10,14 @@ import { readGitBranch, readLitSnapshot } from "./mod/state.mjs";
 import { buildBandModel, formatDuration, waitingReason } from "./mod/view.mjs";
 import { isHostNews } from "./route-match.mjs";
 import { makeRedactor } from "./rewind/redact.mjs";
+import { readSettings } from "./round-caps.mjs";
+import { cardVerb } from "./spinner-verbs.mjs";
 import { changeRecord, clearStale, makeFolder, plain, removeRecord, seconds, ternPanePath, withSkills } from "./tern-pane-file.mjs";
 import { noteTime, usualTime } from "./tern-times.mjs";
 
-const EVENTS = new Set(["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop"]);
-const WORKING = new Set(["user-prompt-submit", "post-tool-use", "post-tool-use-failure"]);
+// `pre-tool-use` only for a LIT skill the conversation loads (bin/litclaude-guard.js).
+const EVENTS = new Set(["session-start", "user-prompt-submit", "pre-tool-use", "post-tool-use", "post-tool-use-failure", "stop"]);
+const WORKING = new Set(["user-prompt-submit", "pre-tool-use", "post-tool-use", "post-tool-use-failure"]);
 // The card drops a file after a day, so an unchanged one is stamped again well before that.
 const RESTAMP_SECONDS = 60 * 60;
 // A helper whose end was never heard leaves with the next prompt after this long.
@@ -37,14 +40,22 @@ const io = {
   })),
 };
 
-// As on the terminal card: the last answer's question or BLOCKED line, else a start-work step nobody has answered yet.
+const RESUME = "`lit resume` goes on";
+
+// The start-work step nobody has answered yet.
+const parkedOf = (work) => {
+  if (!work?.awaiting) return null;
+  return work.runnable > 0 ? `\`lit approve\` runs ${work.runnable} ${work.runnable === 1 ? "step" : "steps"} · \`lit deny\` drops ${work.runnable === 1 ? "it" : "them"}` : "start-work needs an answer · `lit now` shows it";
+};
+
+// As on the terminal card: the last answer's question or BLOCKED line, else a parked step.
 const waitOf = ({ event, input, work }) => {
   if (WORKING.has(event)) return null;
   const reason = event === "stop" ? waitingReason(input.last_assistant_message) : null;
   if (reason === "question") return { reason, text: "answer its question" };
   if (reason === "blocked") return { reason, text: "it is blocked · its last answer says why" };
-  if (!work?.awaiting) return null;
-  return { reason: "boundary", text: work.runnable > 0 ? `\`lit approve\` runs ${work.runnable} ${work.runnable === 1 ? "step" : "steps"} · \`lit deny\` drops ${work.runnable === 1 ? "it" : "them"}` : "start-work needs an answer · `lit now` shows it" };
+  const parked = parkedOf(work);
+  return parked && { reason: "boundary", text: parked };
 };
 
 const lookOf = ({ model, paused, isWorking }) => {
@@ -102,7 +113,7 @@ const footOf = ({ event, input, previous, branch, version, context }) => {
     context ?? (compacted ? null : kept("ctx")),
     branch ? { kind: "git", text: plain(branch, 60) } : null,
     typeof input.model === "string" && input.model ? { kind: "model", text: modelLabel(input.model, input.effort?.level) } : kept("model"),
-    version ? { kind: "version", text: `v${version}` } : null,
+    version ? { kind: "version", text: `v${version}` } : kept("version"),
   ].filter(Boolean);
 };
 
@@ -150,9 +161,11 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
   const waiting = waitOf({ event, input, work });
   const context = event === "stop" ? contextOf(input) : null;
   const at = seconds(now);
-  const handoff = handoffOf(env, stateRoot);
+  const loading = event === "pre-tool-use";
+  const handoff = loading ? null : handoffOf(env, stateRoot);
 
   changeRecord(path, session, (previous) => {
+    if (loading && !previous) return null;
     let helpers = (previous?.helpers ?? []).filter((helper) => event !== "user-prompt-submit" || (helper.state === "running" && at - helper.at < HELPER_SECONDS));
     const runs = event === "stop" ? runsOf(input) : null;
     const wakes = event === "stop" && Array.isArray(input.session_crons) && input.session_crons.length > 0;
@@ -160,17 +173,19 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
     let skills = previous?.skills ?? (stack?.frames ?? []).filter(({ skill }) => skill).map(({ skill }) => ({ id: skill, now: false })).reverse();
     if (event === "user-prompt-submit" && !news) skills = skills.map(({ id }) => ({ id, now: false }));
     if (event === "user-prompt-submit" && ignition) skills = withSkills(skills, [...new Set([ignition.base ?? ignition.discipline, ignition.discipline])]);
+    const turn = event === "user-prompt-submit" ? at : previous?.turn ?? at;
+    // As on the terminal card, a skill of this request is the work at hand until the turn ends, however it was loaded.
+    const chips = skills.map(({ id, now: isNow }) => (isNow && isWorking ? { id, at: turn * 1000, state: "current" } : { id, at: turn * 1000 - 1, state: "recent" }));
     const model = buildBandModel({
-      snapshot, now, isWorking, waiting, usage: context ? { context: { percent: context.percent } } : null,
+      snapshot, now, isWorking, waiting, turnStartedAt: turn * 1000, usage: context ? { context: { percent: context.percent } } : null,
       agents: helpers.filter(({ state }) => state === "running").map(({ id, name }) => ({ id, name, status: "running" })),
-      skills: skills.map(({ id }) => ({ id, at: previous?.at ? previous.at * 1000 : now, state: "recent" })),
+      skills: chips,
     });
     const { workflow } = model;
     const look = lookOf({ model, isWorking, paused: work?.lastEvent === "work.paused_by_user" });
     if (look === "idle") skills = skills.map(({ id }) => ({ id, now: false }));
     const count = workflow?.count ?? workflow?.paused?.count ?? model.progress;
     const planRef = stack?.frames[stack.owner].planRef;
-    const turn = event === "user-prompt-submit" ? at : previous?.turn ?? at;
     // From the request until nothing runs any more, however many turns that takes.
     const asked = event === "user-prompt-submit" && !news ? { kind: plain(ignition?.discipline, 40) ?? "chat", at } : previous?.asked ?? null;
     if (runs?.length === 0 && !wakes && asked && !helpers.some(({ state }) => state === "running")) noteTime(path, asked.kind, at - asked.at);
@@ -187,22 +202,27 @@ export const updateTernPane = async ({ event, input, stateRoot, version = null, 
       stages: workflow?.stages.map(({ label, state }) => ({ name: plain(label, 24), state })) ?? null,
       done: count?.done ?? null,
       total: count?.total ?? null,
+      blocked: count?.blocked ?? null,
       unit: plain(count?.unit, 12),
       next: plain(workflow?.next ?? model.next, 160),
-      waiting: look === "paused" ? "`lit resume` goes on" : waiting?.text ?? null,
+      waiting: look === "paused" ? RESUME : waiting?.text ?? null,
+      // What the user has to type; the list in the sidebar shows it before a question.
+      parked: isWorking ? null : look === "paused" ? RESUME : parkedOf(work),
       note: noteOf(look, { ...model, skills }),
       turn: isWorking ? turn : null,
+      // What the card says while no tool runs, in place of `thinking`.
+      word: event === "user-prompt-submit" ? cardVerb(readSettings(env), turn, Number(env.TERN_PANE)) : previous?.word ?? null,
       asked: event === "stop" && !(runs?.length || wakes || helpers.some(({ state }) => state === "running")) ? null : asked,
       row,
       left: each && rest > 0 ? each.map((one) => one * rest) : null,
       usual: isWorking && asked && !(each && rest > 0) ? usualTime(path, asked.kind) : null,
       runs,
       wakes,
-      tool: null,
+      tool: loading ? previous.tool : null,
       helpers,
       skills,
       lanes: look === "review" ? workflow.verdicts.map(({ state }) => (state === "pending" ? "todo" : state)) : null,
-      handoff,
+      handoff: loading ? previous.handoff : handoff,
       // The status line repeats the last request, as on the terminal; the first words of it are enough, without its secrets.
       last: event === "user-prompt-submit" && !news ? plain(makeRedactor({ env })(input.prompt)?.replace(/[\s`]+/gu, " "), 120) : previous?.last ?? null,
       foot: footOf({ event, input, previous, branch, version, context }),

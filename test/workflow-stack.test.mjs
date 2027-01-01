@@ -54,6 +54,15 @@ test("an interjected discipline pauses the spine with its stage and count and pu
   assert.deepEqual(transitions.filter(({ type }) => type === "paused").map(({ skill, stage, n, total }) => [skill, stage, n, total]), [["lit-loop", "RED", 1, 4]]);
 });
 
+test("the blocked rows belong to the count they came with: a new count brings its own or none", () => {
+  const work = { type: "move", family: "main", stage: "work", unit: "task" };
+  const { stack } = run([{ type: "start", skill: "start-work" }, { ...work, n: 3, total: 22, blocked: 18 }]);
+  assert.equal(stack.frames[0].blocked, 18);
+  assert.equal(run([{ ...work, verdicts: {} }], stack).stack.frames[0].blocked, 18, "a move without a count keeps it");
+  assert.equal(run([{ ...work, n: 4, total: 22, blocked: 17 }], stack).stack.frames[0].blocked, 17);
+  for (const count of [{ n: 4 }, { n: 4, total: 22, blocked: 0 }, { n: 4, total: 22, blocked: "17" }]) assert.ok(!("blocked" in run([{ ...work, ...count }], stack).stack.frames[0]), JSON.stringify(count));
+});
+
 test("a successor in the main chain finishes the spine instead of pausing it", () => {
   const { stack } = run([
     { type: "start", skill: "lit-plan" },

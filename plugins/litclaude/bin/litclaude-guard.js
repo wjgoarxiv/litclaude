@@ -18,7 +18,11 @@ await runPreToolUse(process.argv[2] ?? "", input);
 if (process.env.TERN_PANE) {
   try {
     const { noteTool } = await import("../lib/tern-pane-file.mjs");
-    noteTool(input);
+    // A LIT skill the conversation loads is its work from now on: the card names it and draws its map.
+    if (noteTool(input)) {
+      const { updateTernPane } = await import("../lib/tern-pane.mjs");
+      await updateTernPane({ event: "pre-tool-use", input });
+    }
   } catch {
     // The file only feeds the card.
   }

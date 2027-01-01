@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { applySpinnerVerbs, FIRE_VERBS, removeSpinnerVerbs } from "../plugins/litclaude/lib/spinner-verbs.mjs";
+import { applySpinnerVerbs, cardVerb, FIRE_VERBS, removeSpinnerVerbs } from "../plugins/litclaude/lib/spinner-verbs.mjs";
 
 const binPath = join(fileURLToPath(new URL("..", import.meta.url)), "bin", "litclaude-ai.js");
 const FIRE = { mode: "replace", verbs: [...FIRE_VERBS] };
@@ -47,6 +47,16 @@ describe("spinner verbs on settings.json data", () => {
     assert.equal(applySpinnerVerbs(later, record), "user");
     removeSpinnerVerbs(later, record);
     assert.deepEqual([later.spinnerVerbs, record], [own, {}]);
+  });
+
+  it("gives the card in Tern a short one of these words, only while the list is LitClaude's", () => {
+    const settings = { litclaude: {} };
+    applySpinnerVerbs(settings, settings.litclaude);
+    const words = new Set(Array.from({ length: 60 }, (_, turn) => cardVerb(settings, turn, 4)));
+    assert.equal(words.size, 13);
+    for (const word of words) assert.ok(FIRE_VERBS.includes(`🔥 ${word}`) && word.length <= "thinking".length, word);
+    assert.notEqual(cardVerb(settings, 7, 4), cardVerb(settings, 7, 6), "two chats that start together");
+    for (const other of [null, {}, { ...settings, spinnerVerbs: undefined }, { ...settings, spinnerVerbs: { mode: "append", verbs: ["Pondering"] } }, { spinnerVerbs: settings.spinnerVerbs }]) assert.equal(cardVerb(other, 7, 4), null);
   });
 });
 

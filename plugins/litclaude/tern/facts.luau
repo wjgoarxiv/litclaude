@@ -60,7 +60,7 @@ local function tool(record: Facts, now: number): Facts?
 	if name and since and now < (num(live["until"]) or math.huge) then
 		return { name = name, time = clock(since, now) }
 	end
-	return if now - at < QUIET then { name = "thinking", time = clock(turn, now) } else nil
+	return if now - at < QUIET then { name = str(record.word) or "thinking", time = clock(turn, now) } else nil
 end
 
 local DAYS = { Sun = 1, Mon = 2, Tue = 3, Wed = 4, Thu = 5, Fri = 6, Sat = 7 }
@@ -171,7 +171,7 @@ function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): 
 	for _, lane in if type(record.lanes) == "table" then record.lanes else {} do
 		table.insert(lanes, str(lane) or "todo")
 	end
-	local done, total, live = num(record.done), num(record.total), tool(record, now)
+	local done, total, blocked, live = num(record.done), num(record.total), num(record.blocked), tool(record, now)
 	local foot = each(record.foot, function(one)
 		if one.kind == "ctx" then
 			return num(one.percent) and { kind = "ctx", percent = num(one.percent), size = str(one.size) }
@@ -200,6 +200,7 @@ function facts.of(record: any, now: number, input: () -> Facts, new: boolean?): 
 		stages = if #stages > 0 then stages else nil,
 		done = if total then done or 0 else nil,
 		total = total,
+		blocked = if total and blocked and blocked > 0 then blocked else nil, -- rows of the plan that wait for something
 		unit = str(record.unit),
 		next = str(record.next),
 		waiting = str(record.waiting),

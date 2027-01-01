@@ -15,6 +15,7 @@ local CH, ROW = grid.CH, grid.ROW
 local LEFT = -3.5 -- px, where the first cell of a row begins: the frame's line stands in the middle of it, on the card's edge
 local RIGHT = 3.3 -- and how far the last one goes over the right edge
 local PHONE = 41 -- cells; the words that fit in a row on a phone
+local TITLE = 16 -- cells the next row's title keeps beside the number of blocked ones
 local STAGES = 55 -- cells the row of the stages may take beside the sun in a chat of the usual width
 
 -- `live` names a pill that moves while Claude works, or a rail a light walks along. A `chip` without colours is a quiet one.
@@ -223,15 +224,25 @@ local function skills(row: any, m: any)
 	return row
 end
 
--- The rows of the card's left side, between its two edges, and which of them has the task.
-local function body(m: any, lead: string): ({ any }, number?)
-	local rows, at = path(m), nil
+-- The rows of the card's left side, between its two edges, and which of them has the task. Where the plan has blocked rows
+-- the third number is how many cells that row needs to say so and still name the next one; `slim` leaves them out.
+local function body(m: any, lead: string, slim: boolean?): ({ any }, number?, number?)
+	local rows, at, needs = path(m), nil, nil
 	local task = line(2)
 	if m.total or m.waiting or m.next or (m.note and m.skills) then
 		task:put("└ ", "dim")
 		if m.total then
 			task:put((m.unit or "task") .. " ", "dim"):put(tostring(m.done), "ink", { bold = true }):put(string.format("/%d ", m.total), "dim")
 			task:gauge(100 * m.done / math.max(1, m.total), if m.phone then 5 else 8, GAUGE.task)
+			if m.blocked and not slim then
+				local said, after = string.format("%d blocked", m.blocked), m.waiting or m.next or m.note
+				local label = if m.waiting or not m.next then 0 elseif m.phone then 2 else 7
+				local least = task.at + 3 + cells(said) + (if after then 3 + label + math.min(TITLE, cells(after)) else 0)
+				if not m.phone or least <= PHONE + 2 then
+					task:put(" · ", "dim"):put(said, "ink")
+					needs = least
+				end
+			end
 			if m.waiting or m.next or m.note then
 				task:put(" · ", "dim")
 			end
@@ -295,7 +306,7 @@ local function body(m: any, lead: string): ({ any }, number?)
 			end
 		end
 	end
-	return rows, at
+	return rows, at, needs
 end
 
 -- What stands in the lower edge, and what goes first where it is too long.
@@ -438,9 +449,13 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	local lowest = string.format("%.0fpx", math.max(LOW, 300 * size.zoom))
 	local brand = if look.pill then "night" else "tone"
 	local top = line(3):chip("🔥 LIT", brand, look.pill or PILL, "brand"):put(" · ", "dim"):put(cut(m.title, 40), look.lead, { bold = m.look ~= "idle" }):gap(1)
-	local rows, task = body(m, look.lead)
-	table.insert(rows, 1, top)
-	table.insert(rows, line())
+	local rows, task, needs = body(m, look.lead)
+	-- The rows of a chat too narrow for the blocked ones. On a phone, whose width is known, `body` has decided already.
+	local slim = if needs and not m.phone then (body(m, look.lead, true)) else nil
+	for _, all in { rows, slim :: any } do
+		table.insert(all, 1, top)
+		table.insert(all, line())
+	end
 	local high = #rows * ROW
 	local foot = high - ROW
 	local function reach(lines: { any }): number
@@ -503,22 +518,26 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	end
 	local function themed(theme: string): { string }
 		local edge = edges(theme)
-		local left = draw(rows, theme, moves, LEFT)
-		table.insert(left, string.format("<path fill='none' stroke='%s' d='M12.1 8.5H4.5A4 4 0 0 0 .5 12.5V%.1fA4 4 0 0 0 4.5 %.1fH12.1'/>", edge[1], high - 12, high - 8))
+		local function lefts(list: { any }): string
+			local left = draw(list, theme, moves, LEFT)
+			table.insert(left, string.format("<path fill='none' stroke='%s' d='M12.1 8.5H4.5A4 4 0 0 0 .5 12.5V%.1fA4 4 0 0 0 4.5 %.1fH12.1'/>", edge[1], high - 12, high - 8))
+			return own(wide, high, left)
+		end
 		local right = { string.format("<path fill='none' stroke='%s' d='M%.1f 8.5H%.1fA4 4 0 0 1 %.1f 12.5V%.1fA4 4 0 0 1 %.1f %.1fH%.1f'/>", edge[3], SPAN - 12.1, SPAN - 4.5, SPAN - 0.5, high - 12, SPAN - 4.5, high - 8, SPAN - 12.1) }
 		local said = line():put(state, look.lead, { bold = m.look ~= "idle" })
 		table.move(draw({ said }, theme, false, SPAN - ends + CH), 1, 9, 2, right)
 		return {
-			own(wide, high, left), own(SPAN, high, right), own(span, low, draw(hud, theme)), own(span_tight, #tight * ROW, draw(tight, theme)),
+			lefts(rows), own(SPAN, high, right), own(span, low, draw(hud, theme)), own(span_tight, #tight * ROW, draw(tight, theme)),
 			own(short.at * CH + 8, ROW, draw({ short }, theme)), own(SPAN, ROW, draw({ said }, theme, false, SPAN - (cells(state) + 1) * CH)),
 			if m.phone then nil else own(span_short, #short_hud * ROW, draw(short_hud, theme)),
+			if slim then lefts(slim) else nil,
 		}
 	end
 
 	-- Words that are too long end with … before the sun, the live tool or the right edge, and never inside a letter or a pill.
 	-- Only the sheet knows the width of the chat, so it has a step for every second cell.
 	local tool = if m.tool then cells(toolname(m)) + 8 else 0 -- the sign, the name, the clock of `12:34`
-	local cuts, steps, evens = {}, {}, NARROW
+	local cuts, steps, evens, thin = {}, {}, NARROW, nil :: number?
 	if not m.phone then
 		local most = 0
 		for _, k in { 2, (task or 0) + 1, #rows - 1 } do
@@ -528,14 +547,26 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 			local at, bare = rows[k].at, 2 + (if task and k == task + 1 and tool > 0 then tool + 1 else 0)
 			cuts[k] = { at = at, ends = rows[k]:ends(), bare = bare, sunny = if k > #rows - 4 then under(k) else bare }
 			most = math.max(most, at + bare, at + cuts[k].sunny)
+			if slim and task and k == task + 1 then
+				cuts[k].slim = { at = slim[k].at, ends = slim[k]:ends() }
+				-- A width the card never gets counts as none, because the pane can be wider than the card.
+				local function from(wide: number): number
+					return if wide > (size.most + LEFT + RIGHT) // CH then 99999 else wide
+				end
+				thin = from((needs :: number) + bare)
+				evens = math.max(evens, from((needs :: number) + cuts[k].sunny))
+			end
 		end
-		-- The evening stays away where the stage at work or a helper would stand under the sun.
+		-- The evening stays away where the stage at work, the blocked rows or a helper would stand under the sun.
 		for k = math.max(2, #rows - 3), #rows - 1 do
 			evens = math.max(evens, (if cuts[k] then rows[k].now or 0 else rows[k].at) + under(k))
 		end
 		local widths = { evens }
+		if thin and thin ~= evens then
+			table.insert(widths, thin)
+		end
 		for n = math.min(most, (size.most + LEFT + RIGHT) // CH), 24, -2 do
-			if n ~= evens then
+			if n ~= evens and n ~= thin then
 				table.insert(widths, n)
 			end
 		end
@@ -545,11 +576,12 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 		for n, wide in widths do
 			local set = {}
 			for k, one in cuts do
-				local room, last = wide - (if wide >= evens then one.sunny else one.bare), #one.ends
-				while last > 1 and one.ends[last] > room - 1 do
+				local row = if one.slim and wide < (thin :: number) then one.slim else one
+				local room, last = wide - (if wide >= evens then one.sunny else one.bare), #row.ends
+				while last > 1 and row.ends[last] > room - 1 do
 					last -= 1
 				end
-				table.insert(set, string.format("--lit-cut-%d: %s;", k, if one.at <= room then "9999px" else z(one.ends[last] * CH + LEFT)))
+				table.insert(set, string.format("--lit-cut-%d: %s;", k, if row.at <= room then "9999px" else z(row.ends[last] * CH + LEFT)))
 			end
 			local rule = string.format("%s .tv-dock { %s }", where, table.concat(set, " "))
 			table.insert(steps, if n == 1 then rule else string.format("@container lit (width < %s) { %s }", holds(widths[n - 1]), rule))
@@ -626,6 +658,10 @@ local function chat(where: string, m: any, name: string, fresh: { [string]: bool
 	local function images(theme: string): string
 		light = if theme == "light" then 2 else 1
 		local now, out = themed(theme), {}
+		if thin then
+			table.insert(out, string.format("%s .tv-dock { --lit-left: %s; } @container lit (width < %s) { %s .tv-dock { --lit-left: %s; } }", where, now[1], holds(thin), where, now[8]))
+			now[1] = "var(--lit-left)"
+		end
 		local edge = edges(theme)
 		local bar = string.format("linear-gradient(90deg, %s, %s 45%%, %s)", edge[1], edge[2], edge[3])
 		for k, row in feet do

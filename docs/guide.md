@@ -344,7 +344,7 @@ against hostile code.
 - Restore brings back files. It cannot take back a message, a push or a publish that already left
   your machine, which is why those are refused.
 
-**Restore.** The end report prints the line. `litclaude-ai start-work restore <work id>` writes the saved
+**Restore.** The end report prints the line. `npx @litfamily/litclaude@latest start-work restore <work id>` writes the saved
 files back, also over newer edits. `--exact` also takes away files made since the copy. Nothing is lost: what it
 writes over or takes away is first moved to a folder in `.litclaude/restored-over/`, and the answer names it.
 Run it from the project. An unknown id, or a run that saved nothing, answers with an error and changes
@@ -757,8 +757,8 @@ once the global install is in place; both answer that LitClaude is not installed
 
 Three commands belong to long runs, and each answers with plain JSON.
 
-- `litclaude start-work restore <work id> [--exact]` writes back the files a no-question run saved at its
-  start; `--exact` also takes away files made since. What it writes over or takes away is moved to
+- `npx @litfamily/litclaude@latest start-work restore <work id> [--exact]` writes back the files a no-question
+  run saved at its start; `--exact` also takes away files made since. What it writes over or takes away is moved to
   `.litclaude/restored-over/` first. It exits with an error for an unknown id or a run that took no copy.
 - `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>` closes a helper that never
   stopped. Only the session that owns the run may use it, and the run's own message prints the full line.
@@ -1000,6 +1000,8 @@ When several things run at once (a paused plan under a loop, parallel subagents,
 shell or monitor, another session of the same project), the card adds one row per thread with
 its stage, a `▉▉░░ k/n` gauge and its state, nested under its parent, up to four rows plus
 `+N more`. [hooks.md](hooks.md) lists where each count comes from.
+When rows of the running plan are marked `BLOCKED` or `IMPOSSIBLE`, the card says how many of
+them are still open beside the count: `3/22 · 18 blocked`. A narrow card leaves that out first.
 Other sessions are told apart by their last hook event: a running one is listed first, an idle
 one after it, and an ended one leaves the card. A Claude Code session running in a herdr pane
 of the same project draws as a lane row named `<skill> · <pane>`. A finished start-work keeps

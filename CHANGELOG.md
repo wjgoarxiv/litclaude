@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- A skill you call by name now lights the LIT card and shows the LIT picture: `/litclaude:lit-team fix it`, `/lit-team fix it`, or the name in a sentence that ends with `lit`, such as `fix it with /lit-team lit`. Before, the picture never came for such a call, and a name in mid-sentence left the card at `ready`. Claude Code still loads the skill itself, and LitClaude starts no second workflow for it. A name in quotes or in code lights nothing.
+- The card and the picture always name the workflow that runs. A few names, such as `/rules` or `/lsp`, call no skill in mid-sentence: `fix the /rules endpoint lit` runs `lit-loop`, and the card says so.
+- A prompt that begins with `lit` and a word now keeps its own workflow when a skill's name comes later: `lit plan how /lit-team should split this` makes a plan, and `lit fix the /refactor endpoint` runs `lit-loop`. Before, such a name stopped the workflow.
+- In the Tern terminal the LIT card now goes to work as soon as Claude loads a LIT skill by itself, and names it until the turn ends. Before, the skill's badge went out at the next tool and the card kept saying `ready`.
+- The card now also knows the skills of the LitClaude edition for the Claude app (`/litclaude-app:lit-plan`) and the 3D skills (`/3dscenes:3d-director`).
+- The line in the end report that puts your project back now works after an install with `npx`: it begins with `npx @litfamily/litclaude@latest`. Before, it named a command that such an install does not put on your computer.
+- The list of Claude chats below Tern's side tabs now says what a chat asks, in the words of its last answer, and how long it has waited. When a start-work step needs your `lit approve`, that stands there first. A chat that finished or failed says since when.
+- The marks for finished and failed chats in that list now stay when the LitClaude plugin in Tern starts anew. They go when you look at the chat, when it works again, when it closes, or after a day.
+- Tern's command palette has a new command, `Next Claude chat that needs me`: it goes to the next chat that waits, failed or finished, round and round. It has no key of its own.
+- A chat in that list has a warning with the percent when its context is 80% full or more.
+- In the Tern terminal the LIT card now says a fire word (`IGNITING`, `KINDLING`, …) while Claude works and no tool runs, one for each request. Before, it said `thinking`. The words follow the ones in Claude Code's spinner: with a `spinnerVerbs` list of your own, or after `litclaude-ai config spinner off`, the card says `thinking` as before.
+- When Tern cannot draw that list, it is tried once more after a minute. Before, one failure took it away until the window was opened again.
+- When a running plan has rows marked `BLOCKED` or `IMPOSSIBLE`, the LIT card now says how many beside its count: `3/22 · 18 blocked`. Before, a run that had tried every row could look as if it had hardly begun. The list below Tern's side tabs says it too. A narrow card leaves it out, a wide card in Tern leaves out the sunset for it, and a plan without such rows looks as before.
+- The card's `plan` stage gets its check when lit-plan's own script writes the plan file. Before, the hook broke off there and the stage stayed open.
+
 ## 1.1.26 - 2026-12-31
 
 - In WSL the LIT card now also goes into Tern for Windows. When Tern is installed inside WSL as well, `claude` in a WSL tab opens Tern's chat, but the window loads only the plugins of Windows, so the card never showed. `tern install` in WSL now puts it into both, and an update brings it to those who already have the card. Open a new WSL tab to see it. `tern status`, `tern remove` and `uninstall` cover both places.

@@ -9,6 +9,7 @@ local facts = require("./facts")
 local card = require("./card")
 local fit = require("./fit")
 local roster = require("./roster")
+local marks = require("./marks")
 
 local MAX_BYTES = 64 * 1024
 local READ_MS = 150
@@ -281,39 +282,66 @@ end
 -- The list in the sidebar.
 local crew = { mounted = false, off = false, text = "", folded = tern.kv.get("crew-folded") == true, listed = 0 }
 local states: { [number]: string } = {} -- Tern's word for each chat; it tells every change
-local ended: { [number]: string } = {} -- how a turn ended while its tab was not in front
+local said: { [number]: string? } = {} -- the last answer of each chat
 
 local function shown(cx: any, pane: number): boolean
 	local focused = cx.session:focused()
 	return focused ~= nil and cx.session:tab_of(focused) == cx.session:tab_of(pane)
 end
 
-local function list(cx: any)
-	local now = os.time()
+-- One chat of the list with its mark: how a turn ended leaves with a look or new work, a wait with its end.
+local function member(cx: any, info: any, now: number): any
+	local pane = info.pane
+	local mark = marks.of(pane, now)
+	local ended = if mark and mark.how ~= "ask" then mark.how else nil
+	if ended and (states[pane] == "working" or shown(cx, pane)) then
+		ended = nil
+		marks.put(pane, nil)
+	end
+	local record = if panefile.mine(info) then read(pane) else nil
+	local chat = roster.chat(info, record, states[pane], ended, said[pane], now)
+	if chat then
+		if chat.mood == "ask" then
+			marks.put(pane, "ask", if facts.num(record.turn) then now else facts.num(record.at) or now)
+		elseif not ended then
+			marks.put(pane, nil)
+		end
+		mark = marks.of(pane, now)
+		chat.time = if mark and mark.how == chat.mood then roster.since(mark.at, now) else nil
+		chat.here = pane == cx.session:focused()
+	end
+	return chat
+end
+
+local function gather(cx: any, now: number): ({ any }, boolean)
 	if now - crew.listed >= LIST_SECONDS then
 		crew.listed = now
 		for _, agent in cx.agents:list() do
 			states[agent.pane] = agent.state
+			said[agent.pane] = agent.last_message
 		end
 	end
-	local chats, working, asks, quiet = {}, 0, 0, true
-	local focused = cx.session:focused()
+	local chats, quiet = {}, true
 	for _, info in cx.session:panes() do
 		if info.kind == "agent" then
-			if ended[info.pane] and shown(cx, info.pane) then
-				ended[info.pane] = nil
-			end
-			local chat = roster.chat(info, if panefile.mine(info) then read(info.pane) else nil, states[info.pane], ended[info.pane], now)
+			local chat = member(cx, info, now)
 			quiet = quiet and chat ~= nil and chat.quiet
 			if chat then
-				chat.here = info.pane == focused
-				working += chat.working + (if chat.mood == "work" then 1 else 0)
-				asks += if chat.mood == "ask" then 1 else 0
 				table.insert(chats, chat)
 			end
 		elseif info.kind == "terminal" and info.busy then
 			quiet = false
 		end
+	end
+	return chats, quiet
+end
+
+local function list(cx: any)
+	local chats, quiet = gather(cx, os.time())
+	local working, asks = 0, 0
+	for _, chat in chats do
+		working += chat.working + (if chat.mood == "work" then 1 else 0)
+		asks += if chat.mood == "ask" then 1 else 0
 	end
 	if #chats == 0 or crew.off then
 		if crew.mounted then
@@ -352,22 +380,38 @@ local function list(cx: any)
 			tern.kv.set("crew-folded", crew.folded)
 			pcall(list, later)
 		end
-	end, closed = function(_, why)
+	end, closed = function(reason)
 		crew.mounted, crew.text = false, ""
-		crew.off = why ~= "detached" -- put away by the user, or broken: not again in this window
+		crew.off = reason ~= "detached" -- put away by the user, or broken: not again in this window
 	end })
 end
 
-tern.on("agent_state", function(ev)
+tern.command({ id = "next-chat", title = "Next Claude chat that needs me", run = function(cx)
+	local chat = roster.next((gather(cx, os.time())))
+	if chat then
+		cx.layout:focus(chat.pane)
+	else
+		cx:toast("info", "No other Claude chat needs you")
+	end
+end })
+
+tern.on("agent_state", function(ev, cx)
 	states[ev.pane] = ev.new
+	crew.listed = 0 -- its last answer is another one now
 	if ev.new == "working" then
-		ended[ev.pane] = nil
+		marks.put(ev.pane, nil)
+	elseif ev.old == "working" and ev.new == "idle" and not marks.of(ev.pane, os.time()) and not shown(cx, ev.pane) then
+		marks.put(ev.pane, "done", os.time()) -- `agent_finished` does not tell every end
 	end
 end)
 tern.on("agent_finished", function(ev, cx)
 	if (ev.result == "done" or ev.result == "failed") and not shown(cx, ev.pane) then
-		ended[ev.pane] = ev.result
+		marks.put(ev.pane, ev.result, os.time())
 	end
+end)
+tern.on("pane_closed", function(ev)
+	states[ev.pane], said[ev.pane] = nil, nil
+	marks.put(ev.pane, nil)
 end)
 
 local function tick(cx: any)

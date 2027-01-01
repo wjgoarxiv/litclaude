@@ -40,6 +40,7 @@ import { barCells, gradientAt, lerpColor, rainbowAt } from "./motion.mjs";
 import { glyphSet } from "./settings.mjs";
 import { SUN_W, mixed, paintScene } from "./sunset.mjs";
 import { compactTokens, formatDuration } from "./view.mjs";
+import { TITLE_CELLS, blockedWords } from "./workflow.mjs";
 
 export const PALETTE = Object.freeze({
   pink: "#ff2d95",
@@ -207,6 +208,12 @@ const fitJoined = (segments, room) => {
     kept = kept.filter((part) => part !== worst);
   }
   return kept;
+};
+
+// `18 blocked` beside a count, the first part of a row to go.
+const blockedSegment = (count) => {
+  const words = blockedWords(count);
+  return words && segment("blocked", 99, [span(words, { fg: PALETTE.white })], " · ");
 };
 
 const joinSegments = (kept, joinerColor) => kept.flatMap((part, index) => (index > 0 ? [span(part.joiner, { fg: joinerColor }), ...part.spans] : part.spans));
@@ -417,7 +424,7 @@ const phaseRow = (model, sample, { inner, glyphs, accent, rainbow }) => {
     if (model.autoloop) {
       right.push(segment("loop", 4, [span(`${glyphs.loop} ${model.autoloop.n}/${model.autoloop.max}`, { fg: PALETTE.violet }), span(` · ${formatDuration(model.autoloop.leftMs)}`, { fg: PALETTE.dim })]));
     }
-    right.push(progressSegment(model, sample, glyphs, inner >= 70 ? 8 : 5));
+    right.push(progressSegment(model, sample, glyphs, inner >= 70 ? 8 : 5), blockedSegment(model.progress));
   }
   const track = tracks.find((candidate) => rowWidth(candidate) + 2 + 10 <= inner) ?? tracks.at(-1);
   const kept = fitJoined(right, inner - rowWidth(track) - 2);
@@ -566,7 +573,7 @@ const verdictSpans = (verdicts, glyphs, cut = Infinity) => verdicts.flatMap(({ n
   return [...(index > 0 ? [span(" ")] : []), span(text, { fg: color })];
 });
 
-// └ task 3/7 ███░░░░░ · paused · next ▸ <task>                    - Bash · 0:12
+// └ task 3/7 ███░░░░░ · 2 blocked · paused · next ▸ <task>        - Bash · 0:12
 const detailRow = (model, sample, { inner, glyphs, accent }) => {
   const flow = model.workflow;
   const right = stepSpans(sample, accent);
@@ -590,11 +597,15 @@ const detailRow = (model, sample, { inner, glyphs, accent }) => {
     segments.push(forms.find((form) => before + form.width <= room) ?? forms.at(-1));
   }
   (flow?.items ?? []).forEach((item, index) => segments.push(segment(`item-${index}`, 3 + index, [span(item, { fg: PALETTE.white })], " · ")));
-  let left = joinSegments(fitJoined(segments, room), PALETTE.faint);
+  segments.splice(flow?.count ? 1 : segments.length, 0, blockedSegment(flow?.count ?? flow?.paused?.count));
+  const label = [span("next ", { fg: PALETTE.dim }), span(`${glyphs.next} `, { fg: accent })];
+  const titleRoom = (row) => room - rowWidth(row) - (row.length ? textWidth(" · ") : 0) - rowWidth(label);
+  const kept = fitJoined(segments, room);
+  let left = joinSegments(kept, PALETTE.faint);
+  if (flow?.next && titleRoom(left) < Math.min(TITLE_CELLS, textWidth(flow.next))) left = joinSegments(kept.filter(({ id }) => id !== "blocked"), PALETTE.faint);
   if (flow?.next) {
     const gap = left.length ? [span(" · ", { fg: PALETTE.faint })] : [];
-    const label = [span("next ", { fg: PALETTE.dim }), span(`${glyphs.next} `, { fg: accent })];
-    const avail = room - rowWidth(left) - rowWidth(gap) - rowWidth(label);
+    const avail = titleRoom(left);
     if (avail >= 6) left = [...left, ...gap, ...label, span(truncateToWidth(flow.next, avail), { fg: PALETTE.white })];
   }
   if (!left.length && !right.length) return fitRow([], inner);
@@ -703,6 +714,7 @@ const threadRows = (model, sample, { inner, glyphs, rainbow }) => {
   const lastIndex = lines.length - 1;
   const out = lines.map((line, index) => {
     const tail = index === lastIndex && more > 0 ? [span(`+${more} more`, { fg: PALETTE.dim })] : [];
+    const room = tail.length ? inner - rowWidth(tail) - 1 : inner;
     let body;
     if (line.fork) {
       body = [span(line.fork, { fg: PALETTE.dim })];
@@ -711,17 +723,19 @@ const threadRows = (model, sample, { inner, glyphs, rainbow }) => {
       const [stateGlyph, color] = THREAD_STATE[thread.state](glyphs);
       const glyph = thread.task ? TASK_GLYPH[thread.task] ?? "$" : stateGlyph;
       const name = truncateToWidth(thread.name, nameWidth);
-      body = [
+      const rowOf = (blocked) => [
         span(line.lead, { fg: PALETTE.dim }),
         span(`${glyph} `, { fg: color }),
         span(name + " ".repeat(Math.max(0, nameWidth + leadWidth - textWidth(line.lead) - textWidth(name))), { fg: line.last ? THREAD_NAME.last : THREAD_NAME.mid, bold: thread.active }),
         ...(stageWidth ? [span(` ${(thread.stage ?? "").slice(0, stageWidth).padEnd(stageWidth)}`, { fg: PALETTE.dim })] : []),
         ...progressSpans(thread, sample, rainbow, index, color, glyphs),
+        ...(blocked ? [span(` · ${blocked}`, { fg: PALETTE.white })] : []),
         ...(thread.session ? [span(` · other session ${thread.session}`, { fg: PALETTE.dim })] : []),
       ];
+      body = rowOf(blockedWords(thread));
+      if (rowWidth(body) > room) body = rowOf(null);
     }
     if (!tail.length) return fitRow(body, inner);
-    const room = inner - rowWidth(tail) - 1;
     const clipped = clipRow(body, room);
     return fitRow([...clipped, span(" ".repeat(Math.max(1, inner - rowWidth(clipped) - rowWidth(tail)))), ...tail], inner);
   });
@@ -1055,7 +1069,7 @@ export const composeEvidence = (evidence, tab, { columns, glyphs: glyphMode = "b
     return rows;
   }
   if (tab === "gates") {
-    if (evidence.work) line(span("plan  ", { fg: PALETTE.dim }), span(`${evidence.work.plan ?? "plan"} · ${evidence.work.done}/${evidence.work.total}`, { fg: PALETTE.white }));
+    if (evidence.work) line(span("plan  ", { fg: PALETTE.dim }), span([evidence.work.plan ?? "plan", `${evidence.work.done}/${evidence.work.total}`, blockedWords(evidence.work)].filter(Boolean).join(" · "), { fg: PALETTE.white }));
     if (evidence.gates.length === 0) line(span("No gate is armed in this session.", { fg: PALETTE.dim }));
     for (const entry of gateEntries(evidence.gates, glyphs)) line(...entry);
     if (evidence.icons) line(span("icons ", { fg: PALETTE.dim }), span(evidence.icons, { fg: PALETTE.dim }));

@@ -51,13 +51,18 @@ export const LIT_SKILL_IDS = Object.freeze([
   "wikify",
 ]);
 
-// The wjgoarxiv-skills plugins that ship LitFamily's moved skills (extensions-notice.mjs
-// EXTENSION_SKILLS, kept equal by a test). A skill they carry fires as `<plugin>:<id>`.
-export const EXTENSION_PLUGINS = Object.freeze(["decks", "documents", "sheets", "figures", "design", "video-covers"]);
+// The wjgoarxiv-skills plugins that ship LitFamily's moved skills and the 3D ones (extensions-notice.mjs
+// PACK_SKILLS, kept equal by a test). A skill they carry fires as `<plugin>:<id>`.
+export const EXTENSION_PLUGINS = Object.freeze(["decks", "documents", "sheets", "figures", "design", "video-covers", "3dscenes"]);
+const PACK_ONLY = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
 
 const KNOWN = new Set(LIT_SKILL_IDS);
+const CARRIED = new Set([...LIT_SKILL_IDS, ...PACK_ONLY]);
 const EXTENSIONS = new Set(EXTENSION_PLUGINS);
-const PLUGIN_PREFIX = "litclaude:";
+// LitClaude itself, and its edition for the Claude app, which an account can sync into Claude Code.
+const OWN_PREFIX = /^litclaude(?:-app)?:/u;
+/** A skill name without LitClaude's own plugin prefix. */
+export const ownSkillName = (name) => name.replace(OWN_PREFIX, "");
 const KEEP = 12;
 // A Skill call and the prompt expansion it causes arrive moments apart; they are one firing.
 const SAME_FIRING_MS = 1500;
@@ -68,15 +73,15 @@ const STATUS_NAMES = new Set(["lit-now", "lit-adhd", "lit-rewind"]);
 /** The chip id for a skill or command name, or null when it is not LitClaude's. */
 export const litSkillId = (name) => {
   const raw = typeof name === "string" ? name.trim() : "";
-  if (STATUS_NAMES.has(raw.startsWith(PLUGIN_PREFIX) ? raw.slice(PLUGIN_PREFIX.length) : raw)) return "lit-now";
-  if (raw.startsWith(PLUGIN_PREFIX)) {
-    const id = raw.slice(PLUGIN_PREFIX.length);
+  const id = ownSkillName(raw);
+  if (STATUS_NAMES.has(id)) return "lit-now";
+  if (id !== raw) {
     return /^[a-z0-9][a-z0-9-]{0,63}$/u.test(id) ? id : null;
   }
   const colon = raw.indexOf(":");
   if (colon > 0 && EXTENSIONS.has(raw.slice(0, colon))) {
-    const id = raw.slice(colon + 1);
-    return KNOWN.has(id) ? id : null;
+    const carried = raw.slice(colon + 1);
+    return CARRIED.has(carried) ? carried : null;
   }
   return KNOWN.has(raw) ? raw : null;
 };

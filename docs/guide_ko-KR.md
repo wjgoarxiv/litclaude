@@ -300,7 +300,7 @@ Claude에게 그 파일을 읽고 현재 상태와 다음 행동을 확인해 �
 - 도구가 스스로 불러오는 파일(`pytest.ini`, `conftest.py`, 워크스페이스 패키지의 스크립트, `node_modules`)과 이번 실행이 컴파일한 프로그램은 읽지 않습니다.
 - 복원은 파일을 되돌립니다. 이미 내 컴퓨터 밖으로 나간 메시지, push, 배포는 되돌릴 수 없고, 그래서 그런 일을 거절합니다.
 
-**복원.** 끝 보고서가 그 줄을 알려 줍니다. `litclaude-ai start-work restore <작업 id>`는 저장해 둔 파일을 다시 씁니다. 그 뒤에 고친 파일도 예전 내용으로 돌아갑니다. `--exact`는 사본을 만든 뒤에 생긴 파일도 치웁니다. 사라지는 것은 없습니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/` 안의 폴더로 옮기고, 그 폴더 이름을 알려 줍니다.
+**복원.** 끝 보고서가 그 줄을 알려 줍니다. `npx @litfamily/litclaude@latest start-work restore <작업 id>`는 저장해 둔 파일을 다시 씁니다. 그 뒤에 고친 파일도 예전 내용으로 돌아갑니다. `--exact`는 사본을 만든 뒤에 생긴 파일도 치웁니다. 사라지는 것은 없습니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/` 안의 폴더로 옮기고, 그 폴더 이름을 알려 줍니다.
 프로젝트 안에서 실행하세요. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 답하고 아무것도 바꾸지 않습니다.
 
 **바꾸기 (`autonomy`).** 내가 직접 시작한 실행은 따로 말하지 않으면 zero-touch입니다. `litclaude-ai config autonomy ask`는 묻는 실행으로 바꾸고, `litclaude-ai config autonomy zero-touch`는 되돌립니다.
@@ -674,7 +674,7 @@ lit-loop, litwork, start-work를 돌리는 동안 LitClaude는 테스트 명령�
 
 긴 작업에 속하는 명령이 세 개 있고, 모두 평범한 JSON으로 답합니다.
 
-- `litclaude start-work restore <작업 id> [--exact]`는 묻지 않는 실행이 시작할 때 저장한 파일을 다시 쓰고, `--exact`는 그 뒤에 생긴 파일도 치웁니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/`로 옮깁니다. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 끝납니다.
+- `npx @litfamily/litclaude@latest start-work restore <작업 id> [--exact]`는 묻지 않는 실행이 시작할 때 저장한 파일을 다시 쓰고, `--exact`는 그 뒤에 생긴 파일도 치웁니다. 덮어쓰거나 치우는 파일은 먼저 `.litclaude/restored-over/`로 옮깁니다. 모르는 id이거나 사본을 만들지 못한 실행이면 오류로 끝납니다.
 - `litclaude start-work lane-finalize --work-id <id> --lane <id> --session-id <id>`는 끝나지 않은 helper를 닫습니다. 그 실행을 맡은 세션만 쓸 수 있고, 전체 줄은 실행이 직접 알려 줍니다.
 - `litclaude start-work repair-ledger`는 helper 둘이 동시에 쓴 실행 기록을 바로잡습니다. 진 사건은 `.litclaude/start-work/ledger.quarantine.jsonl`로 옮겨집니다. 실행을 시작, 끝, 승인, 거절하는 사건이나 허가가 얽힌 충돌이면 거절합니다.
 
@@ -882,6 +882,8 @@ Co-Authored-By 줄을 남길지(기본 예), 전역 `CLAUDE.md`의 LitFamily 구
 monitor, 같은 프로젝트의 다른 세션) 카드는 thread마다 한 줄씩 단계, `▉▉░░ k/n` 게이지,
 상태를 부모 아래에 들여 써서 보여 줍니다. 최대 네 줄이고 나머지는 `+N more`로 셉니다. 각 숫자를
 어디서 가져오는지는 [hooks.md](hooks.md)에 있습니다.
+실행 중인 plan에 `BLOCKED`나 `IMPOSSIBLE`로 표시된 채 남아 있는 줄이 있으면 카드가 숫자 옆에 그
+개수를 함께 적습니다(`3/22 · 18 blocked`). 카드가 좁으면 이 개수부터 뺍니다.
 다른 세션은 마지막 hook 이벤트로 구분합니다. 실행 중인 세션이 먼저, 쉬는 세션이 그다음에 나오고,
 끝난 세션은 카드에서 빠집니다. 같은 프로젝트의 herdr pane에서 도는 Claude Code 세션은
 `<skill> · <pane>` 이름의 레인 줄로 그립니다. 끝난 start-work는 1분 동안 ✓를 보여 준 뒤 줄이

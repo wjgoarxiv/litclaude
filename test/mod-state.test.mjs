@@ -298,6 +298,13 @@ test("parseBoulder: parked steps keep the run going; it waits only when every op
   assert.equal(old.awaiting, "b0");
 });
 
+test("parseBoulder: the rows that are blocked come with the count, and are never more than the open ones", () => {
+  const workWith = (progress) => parseBoulder(boulder("s1", { progress }), "s1").work;
+  assert.equal(workWith({ total: 22, checked: 3, unchecked: 19, next_task: "4. a", blocked_tasks: Array(18).fill("b"), impossible_tasks: ["b"] }).blocked, 18, "an impossible row is one of them already");
+  assert.equal(workWith({ total: 7, checked: 5, unchecked: 2, next_task: null, blocked_tasks: ["a", "b", "c"] }).blocked, 2);
+  for (const blocked_tasks of [[], undefined, "3"]) assert.ok(!("blocked" in workWith({ total: 7, checked: 4, unchecked: 3, next_task: "5. a", blocked_tasks })));
+});
+
 test("parseBoulder: runnable counts only steps an answer can run; held steps keep the run paused", () => {
   const stateWith = (work) => ({ active_work_id: "w1", works: { w1: { work_id: "w1", root_session_id: "s1", active_session_id: "s1", session_ids: ["s1"], plan_name: "p.md", ...work } } });
   const held = (id) => ({ boundary_id: id, kind: "command", tier: "X", command: "echo $X", hold_reason: "it expands a shell variable or substitution", origin_session_id: "s1" });

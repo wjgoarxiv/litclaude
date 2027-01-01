@@ -997,18 +997,29 @@ describe("Claude hook runner", () => {
     }
   });
 
-  it("does not activate from slash commands, slash mentions, code spans, or code fences", () => {
+  // Claude Code loads the skill a slash command names, so the hook adds no text; it only prints the picture.
+  it("a slash command at the start gets the picture and no context", () => {
+    for (const [prompt, skill] of [
+      ["/lit-plan build a plan", "lit-plan"],
+      ["/lit-crucible lit should stay on the slash surface", "lit-crucible"],
+      ["/lit-init should stay on the slash surface", "lit-init"],
+    ]) {
+      const result = runHook("user-prompt-submit", { hook_event_name: "UserPromptSubmit", prompt, cwd: root });
+      assert.equal(result.status, 0, result.stderr);
+      const parsed = parseHookOutput(result.stdout);
+      assert.match(parsed.systemMessage.replace(/\x1b\[[0-9;]*m/gu, ""), new RegExp(`LIT IGNITED · ${skill} `, "u"), prompt);
+      assertNoWorkflowActivationContext(parsed.hookSpecificOutput?.additionalContext ?? "");
+    }
+  });
+
+  it("does not activate from slash mentions, code spans, or code fences", () => {
     for (const prompt of [
-      "/lit-plan build a plan",
       "please document /lit search routing",
       "the command /lit query should be documented",
       "mention /lit research in release notes",
       "mention /litresearch in release notes",
       "please mention /litclaude:lit-plan in docs",
-      "/lit-crucible lit should stay on the slash surface",
-      "/lit-init should stay on the slash surface",
       "run /start-work after approval",
-      "lit plan then run /start-work after approval",
       "the command `/litclaude:litresearch` exists",
       "the command `litresearch compare runtimes` exists",
       "`lit plan this migration`",

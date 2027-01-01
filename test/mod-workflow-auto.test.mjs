@@ -193,6 +193,59 @@ test("the map advances through lit-plan, start-work and review-work from the hoo
   }
 });
 
+test("a plan that lit-plan's own script wrote finishes the plan stage and names the plan", async () => {
+  const project = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-auto-scaffold-")));
+  const env = { ...process.env, LITCLAUDE_HUD_STATE_ROOT: join(project, ".hud"), LITCLAUDE_DISABLE_UPDATE_CHECK: "1" };
+  try {
+    mkdirSync(join(project, ".git"));
+    const host = await diskHost(project);
+    await host.fire("session.start", {});
+    await host.fire("turn.start", {});
+    await host.tool(env, "Skill", { skill: "litclaude:lit-plan" }, { skill: "litclaude:lit-plan" });
+    const command = 'node "/plugin/scripts/scaffold-plan.mjs" demo';
+    await host.tool(env, "Bash", { command: `${command} --draft-only` }, { response: { stdout: "created: .litclaude/drafts/demo.md\n" } });
+    assert.notEqual(readStack(project, SESSION).frames.at(-1).done, true, "a draft is no plan yet");
+    await host.tool(env, "Bash", { command }, { response: { stdout: "exists: .litclaude/drafts/demo.md\ncreated: plans/demo.md\nnext: fill it\n" } });
+    const { stage, done, ref } = readStack(project, SESSION).frames.at(-1);
+    assert.deepEqual({ stage, done, ref }, { stage: "plan", done: true, ref: { plan: "plans/demo.md" } });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("a row marked blocked in the plan shows on the card at once, and leaves it when it is ticked", async () => {
+  const project = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-auto-blocked-")));
+  const env = { ...process.env, LITCLAUDE_HUD_STATE_ROOT: join(project, ".hud"), LITCLAUDE_DISABLE_UPDATE_CHECK: "1" };
+  const plan = join(project, "plans", "demo.md");
+  const BLOCKED = `${PLAN(1)}  BLOCKED: no key\n- [ ] 3. Publish\n  IMPOSSIBLE: no such host\n`;
+  try {
+    mkdirSync(join(project, ".git"));
+    mkdirSync(join(project, "plans"));
+    writeFileSync(plan, PLAN(0));
+    const host = await diskHost(project);
+    await host.fire("session.start", {});
+    await host.fire("turn.start", {});
+    await host.tool(env, "Skill", { skill: "litclaude:start-work" }, { skill: "litclaude:start-work" });
+    startWork(project, ["init", "--plan", "plans/demo.md", "--work-id", "w1", "--session-id", SESSION, "--grant", `read:${project}`, "--grant", `write:${project}`, "--idempotency-key", "init-1"], env);
+    const edited = async (text) => {
+      writeFileSync(plan, text);
+      await host.tool(env, "Edit", { file_path: plan, old_string: "a", new_string: "b" });
+      return { detail: (await host.rows()).detail, frame: readStack(project, SESSION).frames.at(-1) };
+    };
+    const blocked = await edited(BLOCKED);
+    assert.match(blocked.detail, /^└ task 1\/3 [ ░]*· 2 blocked/u);
+    assert.deepEqual([blocked.frame.n, blocked.frame.total, blocked.frame.blocked], [1, 3, 2]);
+    const ticked = await edited(BLOCKED.replace("- [ ] 2.", "- [x] 2."));
+    assert.match(ticked.detail, /^└ task 2\/3 [ ░]*· 1 blocked/u);
+    const done = await edited(BLOCKED.replaceAll("- [ ]", "- [x]"));
+    assert.match(done.detail, /^└ task 3\/3/u);
+    assert.doesNotMatch(done.detail, /blocked/u);
+    assert.ok(!("blocked" in done.frame));
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("a lit-loop criterion steps from PIN to RECORD on the tests it writes, passes, runs and records", async () => {
   const project = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-auto-loop-")));
   const env = { ...process.env, LITCLAUDE_HUD_STATE_ROOT: join(project, ".hud"), LITCLAUDE_DISABLE_UPDATE_CHECK: "1" };

@@ -16,10 +16,16 @@ const outer = realpathSync(mkdtempSync(join(tmpdir(), "litclaude-temp-cleanup-")
 after(() => rmSync(outer, { recursive: true, force: true }));
 
 // A test process as `npm test` starts it, with a temp dir of its own so the check counts only its folders.
-const child = (body) => spawnSync(process.execPath, ["--import", preload, "--input-type=module", "-e", body], {
+const child = (body, more = {}) => spawnSync(process.execPath, ["--import", preload, "--input-type=module", "-e", body], {
   cwd: outer,
   encoding: "utf8",
-  env: { PATH: process.env.PATH, HOME: join(outer, "home"), TMPDIR: outer, LITCLAUDE_NO_UPDATE_CHECK: "1" },
+  env: { PATH: process.env.PATH, HOME: join(outer, "home"), TMPDIR: outer, LITCLAUDE_NO_UPDATE_CHECK: "1", ...more },
+});
+
+it("a suite started inside the Tern app, or in a terminal with its own round ends, tests the same as elsewhere", () => {
+  const run = child("console.log(JSON.stringify(Object.keys(process.env).filter((name) => /^(?:TERN_|TERM_PROGRAM$|WT_SESSION$|KITTY_WINDOW_ID$|CLAUDE_CODE_ENTRYPOINT$)/u.test(name))));",
+    { TERN_PANE: "7", TERN_PANE_SOCKET: "/x", CLAUDE_CODE_ENTRYPOINT: "sdk-ts",TERM_PROGRAM: "ghostty", WT_SESSION: "x", KITTY_WINDOW_ID: "1" });
+  assert.equal(run.stdout.trim(), "[]", run.stderr);
 });
 
 describe("the suite cleans its system-temp folders", () => {

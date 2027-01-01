@@ -354,6 +354,131 @@ tern.timer(200, choose)
   cells(places(made[0].hud, "다시&lt;go&gt;&amp;&quot;run&quot;"), [3, 5, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19], 1.3 / 7.8);
 });
 
+test("a card says its chat's fire word while no tool runs, and thinking without one", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const dir = mkdtempSync("/tmp/lc-word-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["state", "config", "scenes"]) mkdirSync(join(dir, folder));
+  cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: join(dir, "state") }));
+  // Tells in Tern's log what the live step of each card is made of.
+  const window = join(dir, "plugin", "window.luau");
+  const code = readFileSync(window, "utf8");
+  const sheet = 'tern.css("clock", live)';
+  assert.ok(code.includes(sheet));
+  writeFileSync(window, code.replace(sheet, `${sheet} print("LIVE" .. tern.json.encode(live) .. "EVIL")`));
+  const now = Math.floor(Date.now() / 1000);
+  const record = (name, facts) => writeFileSync(join(dir, name), JSON.stringify({ version: 1, session: "s", at: now, look: "work", state: "WORK", title: "ready", turn: now, helpers: [], skills: [], foot: [], ...facts }));
+  record("state/4.json", { word: "IGNITING" });
+  record("state/6.json", { word: "ROASTING" });
+  record("tool.json", { word: "IGNITING", tool: { name: "Bash", at: now } });
+  record("old.json", {});
+  const chat = `agent-command "${join(root, "test", "helpers", "fake-chat.sh")}"\nblock agent\nplugins expect "Ask"\n`;
+  writeFileSync(join(dir, "scenes", "word.txt"), `size 1700 800\nready\n${chat}${chat}focus left\nfocus left\nwait 2500\nshot words\nrun "cp tool.json state/4.json; cp old.json state/6.json" done\nwait 2500\nshot others\n`);
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), join(dir, "scenes"), "--out", process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots")], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const log = readFileSync(join(dir, "Library", "Logs", "Tern", "tern-shot.log"), "utf8");
+  const live = new Set([...log.matchAll(/--lit-tool: \\+"\S+ (\S+) \d+:\d\d\\+"/gu)].map(([, name]) => name));
+  assert.deepEqual(live, new Set(["IGNITING", "ROASTING", "Bash", "thinking"]), "each chat its own word; a tool goes before it; an older file has none");
+});
+
+test("a card says how many rows of its plan are blocked where the count and the next row keep their room", { skip: missing ? "Tern is not installed" : false, timeout: 90_000 }, (t) => {
+  const dir = mkdtempSync("/tmp/lc-blocked-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["state", "config", "scenes"]) mkdirSync(join(dir, folder));
+  cpSync(join(root, "plugins", "litclaude", "tern"), join(dir, "plugin"), { recursive: true });
+  writeFileSync(join(dir, "plugin", "config.json"), JSON.stringify({ folder: join(dir, "state") }));
+  const record = { version: 1, session: "s", at: Math.floor(Date.now() / 1000), look: "work", state: "WORK", title: "signup-page", done: 3, total: 22, unit: "task", next: "4. Show the errors of the form beside its fields", helpers: [], skills: [{ id: "start-work", now: true }], foot: [{ kind: "ctx", percent: 45, size: "200k" }] };
+  const cases = {
+    long: { ...record, blocked: 18 },
+    short: { ...record, blocked: 18, next: "4. b" },
+    asks: { ...record, blocked: 18, next: null, waiting: "answer its question" },
+    under: { ...record, blocked: 18, next: null, note: "↳ lit-brainstorm · back: lit continue" },
+    none: { ...record, blocked: 0 },
+    wrong: { ...record, blocked: "18" },
+    before: record,
+  };
+  writeFileSync(join(dir, "state", "cases"), JSON.stringify(cases));
+  // Tells in Tern's log the letters of the pictures, each of which has its own place.
+  const window = join(dir, "plugin", "window.luau");
+  writeFileSync(window, `${readFileSync(window, "utf8")}
+local cases = {}
+local function draw_case()
+	local one = table.remove(cases)
+	if not one then
+		return
+	end
+	local m = facts.of(one.record, os.time(), function() return {} end) :: any
+	m.phone, m.fit = one.phone or nil, if one.phone then nil else fit.of("Reader", "Standard", 13)
+	local css, pictures = card.chat(".x", m, "x", {})
+	local words, high = {}, string.match(pictures[1], "height='([%d.]+)'")
+	for k, picture in pictures do
+		local texts = {}
+		for text in string.gmatch(picture, "<text[^>]*>[^<]*") do
+			table.insert(texts, text)
+		end
+		words[k] = table.concat(texts)
+	end
+	-- The left picture and the one a narrower chat has, the width where they change, and the widest chat without the sunset.
+	local lefts, dusk = {}, 0
+	for left in string.gmatch(css, "%-%-lit%-left: var%(%-%-lit%-p(%d+)%)") do
+		table.insert(lefts, tonumber(left))
+	end
+	for wide in string.gmatch(css, "@container lit %(width < (%d+)px%) { [^{}]*{ display: none; } }") do
+		dusk = math.max(dusk, tonumber(wide) :: number)
+	end
+	print("MADE" .. tern.json.encode({ name = one.name, phone = one.phone, words = words, high = high, size = #css, lefts = lefts, turn = string.match(css, "@container lit %(width < (%d+)px%) { [^{}]*{ %-%-lit%-left"), dusk = dusk }) .. "EDAM")
+	tern.timer(100, draw_case) -- one card at a time: Tern stops a plugin that takes long
+end
+tern.timer(100, function()
+	for name, record in tern.json.decode(tern.fs.read("${join(dir, "state", "cases")}", 10000)) do
+		for _, phone in { false, true } do
+			table.insert(cases, { name = name, record = record, phone = phone })
+		end
+	end
+	tern.timer(100, draw_case)
+end)
+`);
+  writeFileSync(join(dir, "state", "4.json"), JSON.stringify(cases.long));
+  writeFileSync(join(dir, "scenes", "blocked.txt"), `size 1700 900\nready\nagent-command "${join(root, "test", "helpers", "fake-chat.sh")}"\nblock agent\nplugins expect "Ask"\nfocus left\nwait 2500\nshot wide\nsize 900 900\nwait 1500\nshot narrow\n`);
+  const env = { ...process.env, HOME: dir, TERN_CONFIG_DIR: join(dir, "config"), TERN_DAEMON_SOCKET: join(dir, "d.sock") };
+  for (const name of ["TERN_PANE", "TERN_PANE_SOCKET", "TERN_WINDOW_KEY"]) delete env[name];
+  const out = process.env.LITCLAUDE_TERN_SHOTS || join(dir, "shots");
+  const run = spawnSync(tern, ["plugin", "test", join(dir, "plugin"), join(dir, "scenes"), "--out", out], { encoding: "utf8", env, cwd: dir });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const log = readFileSync(join(dir, "Library", "Logs", "Tern", "tern-shot.log"), "utf8");
+  const made = new Map([...log.matchAll(/MADE(.*?)EDAM/gu)].map(([, text]) => JSON.parse(text)).map((one) => [`${one.name}${one.phone ? " on a phone" : ""}`, one]));
+  assert.deepEqual([...made.keys()].sort(), Object.keys(cases).flatMap((name) => [name, `${name} on a phone`]).sort(), "every card was drawn");
+  // The row of the task in the pictures that have one: its letters from left to right, one blank where cells are free.
+  const rows = (name, from = 0) => made.get(name).words.slice(from).flatMap((text) => {
+    const lines = new Map();
+    for (const [, about, words] of text.matchAll(/<text([^>]*)>([^<]*)/gu)) {
+      const [x, y] = ["x", "y"].map((key) => new RegExp(` ${key}='([^']*)'`, "u").exec(about)[1]);
+      const places = x.split(" ").map(Number);
+      const letters = places.length > 1 ? [...words] : [words];
+      lines.set(y, [...(lines.get(y) ?? []), ...letters.map((letter, k) => [places[k], letter])]);
+    }
+    return [...lines.values()].map((line) => line.sort(([a], [b]) => a - b).map(([at, letter], k, all) => (k && at - all[k - 1][0] > 8.5 ? " " : "") + letter).join("")).filter((line) => line.startsWith("task "));
+  });
+  assert.match(rows("long")[0], /^task 3\/22 · 18 blocked · next 4\. Show the errors/u);
+  assert.match(rows("short")[0], /^task 3\/22 · 18 blocked · next 4\. b$/u);
+  assert.match(rows("asks")[0], /^task 3\/22 · 18 blocked · answer its question$/u);
+  assert.match(rows("under")[0], /^task 3\/22 · 18 blocked · ↳ lit-brainstorm · back: lit continue$/u);
+  // The row takes 61 cells with 16 of the title, and two stay free: 492 px; a card is 52 px narrower than its pane. Under that width
+  // the chat has the row it has without blocked ones, and the sunset stays away from words that need its place.
+  const { lefts, turn, dusk } = made.get("long");
+  assert.deepEqual([lefts.map((left) => rows("long", left)[0]), Number(turn)], [[rows("long")[0], rows("before")[0], rows("long")[0], rows("before")[0]], 544]);
+  assert.ok(dusk > 99_999 && made.get("short").dusk < 760 && made.get("before").dusk < 760, "a card has at most 92 cells, so no chat is wide enough for the long title and the sunset");
+  assert.match(rows("long on a phone")[0], /^task 3\/22 · 4\. Show the errors/u);
+  assert.match(rows("short on a phone")[0], /^task 3\/22 · 18 blocked · 4\. b$/u);
+  for (const phone of ["", " on a phone"]) {
+    const before = made.get(`before${phone}`);
+    for (const name of ["none", "wrong"]) assert.deepEqual({ ...made.get(name + phone), name: "before" }, before, `${name}${phone}: the card is the same as before`);
+    for (const name of ["long", "short", "asks", "under"]) assert.equal(made.get(name + phone).high, before.high, `${name}${phone}: the card is as high`);
+  }
+});
+
 test("the sidebar lists the chats of every tab with their helpers, folds, and leads to a chat", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
   const dir = mkdtempSync("/tmp/lc-crew-");
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -1037,7 +1037,7 @@ describe("zero-touch: the answer-free end", () => {
     assert.match(message, /1\. First/u);
     assert.match(message, /2\. Second.*needs the release token/su);
     assert.match(message, /`git push origin main`/u);
-    assert.match(message, /start-work restore work-zt/u);
+    assert.match(message, /`npx @litfamily\/litclaude@latest start-work restore work-zt`/u, "after an npx install no `litclaude-ai` is on the PATH");
     assert.doesNotMatch(message, /lit approve|lit deny|lit skip-row|Answer with/u);
     const state = readState(root);
     assert.equal(state.active_work_id, null);
