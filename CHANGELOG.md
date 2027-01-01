@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.28 - 2027-01-01
 
 - `/litclaude:start-work order-page` now finds the plan by its name alone, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`. Before, it wanted the whole path. When no open plan has that name, or two have it, nothing starts and the reply lists the plans.
 
